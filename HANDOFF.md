@@ -34,12 +34,22 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b209** (written 24 Dec 2026 by Claude, in a cloud session of the
-  Claude app — the first build made from an account that had never seen this
-  project, using only this file, `AGENTS.md` and the code). **b208 + b209 were pushed
-  first to the branch `claude/b208-light-page-turn` for you to approve. If you are
-  reading this on `main`, they are live; if `main` still says b207, they are waiting
-  for your "push".**
+- Current build: **b209 — LIVE on `main` since 25 Dec 2026** (the user said "push").
+  Written 24 Dec 2026 by Claude, in a cloud session of the Claude app — the first
+  build made from an account that had never seen this project, using only this
+  file, `AGENTS.md` and the code. It waited on the branch
+  `claude/b208-light-page-turn` until approved; that branch is now merged and is
+  kept only as a record (the user decides when a branch is deleted).
+- **Waiting on:** the user's first try on the real tablet. b208 + b209 were verified
+  in a test browser only. **If the report is bad, the way back is one command:**
+  `git revert --no-edit 513f895..HEAD` on `main` (everything after b207) and push —
+  the app is b207 again, label and all (`sw.js` changes with it, so devices update). Nothing stored was changed in shape, so b207 reads everything
+  b209 wrote; the only new records are `zr`, `zr:<page>`, `inkInsetSeen` and
+  `inkPin`, which b207 ignores.
+- **The PC folder is behind until someone pulls.** b209 was built in the cloud. The
+  first PC worker after this must run `git pull --ff-only origin main` (it will
+  also bring `GET-LATEST-FROM-GITHUB.bat`, the double-click way to do it next
+  time).
 - **What b208 + b209 are, in plain words** (the scroll and zoom rebuild you asked for):
   1. **Scrolling from page to page is smooth.** Turning to the next page used to
      re-read your whole library at every join. It no longer does: the pages either
@@ -404,7 +414,7 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
-- **b208 + b209** `10c0b3b` (and the small commits after it on the same branch, to `git log` for exact hashes) - **the scroll and zoom rebuild.** The user asked for scrolling, zooming and "the weird things" to be made flawless after many builds had each fixed one symptom. Everything below was **measured in a real browser on b207 first**, then fixed, then measured again with the same suite (`node tests/browser-run.mjs`: 116 checks, passing at the default size and at about the tablet's - 1244x779 and 779x1244 at 2.25; the same suites fail on b207 exactly where described).
+- **b208 + b209** `10c0b3b` `76fb216` `d800b90` `0f2bea7` (app, docs, the Settings help text, the pen guard; fast-forwarded onto `main` 25 Dec 2026) - **the scroll and zoom rebuild.** *Does this touch stored data? Is there a migration?* **No and no:** no record changes shape and nothing is converted on opening; four small new records (`zr`, `zr:<page>`, `inkInsetSeen` on the device; `inkPin` synced); the old `zoom:<page>` records are left where they are and no longer read. b207 reads everything b209 writes. The user asked for scrolling, zooming and "the weird things" to be made flawless after many builds had each fixed one symptom. Everything below was **measured in a real browser on b207 first**, then fixed, then measured again with the same suite (`node tests/browser-run.mjs`: 116 checks, passing at the default size and at about the tablet's - 1244x779 and 779x1244 at 2.25; the same suites fail on b207 exactly where described).
   - **b208 - a page reached by scrolling is not loaded, it is mounted.** Each join ran all of `render()`: 11 storage reads (3 of them the whole notes store), a cursor over every asset, every list repainted, pictures and handwriting read again. Cost grew with the LIBRARY, not the page: with 500 pages, 186-403ms mid-swap per join and ink up to 2,797px off its page. Now: neighbours' ink and picture addresses are kept (`warm`), the turn is synchronous (`lightOpen`/`lightMount`/`settleLight`), lists catch up when hands are off (`afterTurnSoon`, `refreshListsSoon`, `handsBusy`). ~6ms a turn at any library size; 0 frames mid-swap, 0 with ink off its page. A pen landing on a neighbour's band turns to it first (`turnToBandUnder`) - strokes were being stored past the foot of the page above. **Save safety:** a stroke drawn while a page's ink was loading was lost; the ink's save marked the WORDS saved; words typed during a save were marked saved and not written; turning the page then dropped them for good. All four closed (`S.loading`/`early`, `dirtySeq`, `writeNote`, one waiting capture per page).
   - **b209 - zoom.** (1) `.sheet` was `max-width`, so past 100% it got NARROWER (635 units at 125%, 397 at 200%), typing re-wrapped under ink that did not, and there was no sideways scroll; now `width:794` always, padding a fixed 35.73 (4.5% of the page), sideways scroll with rails on the finger. (2) The kept zoom is a ratio of the fit (`state.zr`), re-applied when the writing area changes width (`refitZoom`, from where you last actually were - `noteWhere`); stored under `zr:`; the old `zoom:` records had decayed (0.91 -> 0.43 -> floor across reopenings) and are no longer read. (3) **Every zoom step was corrected twice** - `applyZoom` re-anchored and then `watchPad` moved the scroll again by the band's change in height (608px a step in the test) - which is what turned pages mid-zoom; `padSeen()` ends it. (4) A pinch is one transform on the scroller + ink layer, computed FROM the result (`pinchPlan`), committed when the fingers lift (and mid-way before it gets soft); focal on both axes within 4px every frame; un-quantised; no handover while it lasts; a pinch that ends where it began changes nothing; the finger left down re-bases instead of throwing the page back. (5) Ctrl+wheel / touchpad pinch zoom the page, not the app. (6) `elPageBox`/`pageToClient` used the scroller's edge while the lasso used the ink origin: on a wide screen a box in the margin caught the paragraph and a box over its right end caught nothing - one origin now (`S.offX`). (7) **Ink pin**: page x=0 is the unzoomed centring margin of the writing area AS IT IS NOW, so the same stroke sits 99 units in at one width and 163 units outside the paper at another; `inkInset()` can be pinned to one number (Settings; own synced record `inkPin`, given the inset of the last pen stroke on that device). Unpinned, nothing draws differently. (8) A remembered scroll place is scaled to the zoom it is restored at.
   - **Also in b209 - Settings' help text.** The floating message's style was written for the class `.hint`, which all 28 lines of help text in Settings also carry: every one was lifted out of the dialog and stacked in one unreadable pill at the foot of the screen, and the pill's own words came out grey on black. The style now belongs to `#hint` alone. Found while adding the ink-pin switch's own explanation.
