@@ -116,4 +116,13 @@ eq("it is given the place the pen last wrote, on this device", /ink\.insetSeen/.
 eq("which stays on this device", /if \(k === "inkInsetSeen"\) return true;/.test(html));
 eq("unpinned, nothing draws differently from before", /return sheetInsetAtOne\(scroller\);\s*\n  \}/.test(fn("inkInset")));
 eq("the ink layer sits exactly over its scroller", /cv\.style\.left = ol \+ "px"; cv\.style\.top = ot \+ "px";/.test(html));
+
+console.log("\n(also b209) the help text in Settings is in Settings:");
+/* The floating message's style was written for the class .hint, which every
+   line of help text in Settings also carries: all twenty-eight were lifted out
+   of the dialog and stacked in one pill at the foot of the screen, and the
+   pill's own words came out grey on black. Found while adding one more. */
+eq("the floating style belongs to the one floating message", has(/\n  #hint\{\s*\n\s*position:fixed;/));
+eq("and no longer to everything with the class", !has(/\n  \.hint\{\s*\n\s*position:fixed;/));
+eq("help text keeps its own plain rule", has(/\.hint\{margin:8px 0 0; font-size:12\.5px; line-height:1\.5; color:var\(--ink-2\)\}/));
 process.exitCode = bad ? 1 : 0;

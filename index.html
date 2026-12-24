@@ -1180,9 +1180,16 @@
   .edgestack .edgetab.pinned{outline:2px solid var(--live); outline-offset:-2px}
   body.lefty .edgestack{left:auto; right:0}
 
-  .hint{
+  /* The passing message at the foot of the screen — that one element, by its
+     id. This rule was written for the CLASS, and every line of help text in
+     Settings carries the same class: so all twenty-eight of them were lifted
+     out of the dialog and stacked on top of one another in this pill at the
+     bottom of the screen, where none could be read; and the plainer rule meant
+     for those help texts, further down, came back the other way and turned the
+     pill's own words grey on black. */
+  #hint{
     position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:78;
-    padding:10px 16px; border-radius:20px; font-size:13px;
+    padding:10px 16px; border-radius:20px; font-size:13px; line-height:1.4; margin:0;
     background:var(--ink); color:var(--panel); box-shadow:0 8px 24px var(--shadow);
   }
   .hint[hidden]{display:none}
