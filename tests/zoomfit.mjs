@@ -33,6 +33,7 @@ eq("a change of writing area puts the page back to that share", /applyZoom\(want
    /clampZoom\(\(state\.zr > 0 \? state\.zr : 1\) \* baseScale\(\)\)/.test(fn("refitZoom")));
 eq("driven by the writing area actually changing width", /if \(wide && w > 0 && typeof refitZoom === "function"\) refitZoom\(\);/.test(html));
 eq("not while a page turn or a remembered place is still setting the scroll", /placeRestoring/.test(fn("refitZoom")) && /swapping\(\)/.test(fn("refitZoom")));
+eq("nor under a nib that is already down", /document\.body\.classList\.contains\("drawing"\)/.test(fn("refitZoom")));
 eq("what is remembered per page is the share, under a new key", has(/C\.setMeta\("zr:" \+ state\.noteId, state\.zr\)/) && has(/C\.getMeta\("zr:" \+ id, null\)/));
 eq("the worn-down records are never read again", !has(/getMeta\("zoom:" \+ id/));
 eq("and it stays on this device", has(/if \(k === "zr" \|\| String\(k\)\.indexOf\("zr:"\) === 0\) return true;/));

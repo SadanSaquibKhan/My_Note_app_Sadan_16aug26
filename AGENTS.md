@@ -123,6 +123,13 @@ compensates:
     across, run it there). A suite that passes on the old build proves nothing
     about your fix; b208 and b209 were each written against a suite that had
     first been seen to fail on b207 in the place the user described.
+  - **Run them at the tablet's size as well as the default:**
+    `MARGIN_W=1244 MARGIN_H=779 MARGIN_DPR=2.25 node tests/browser-run.mjs`
+    (about a Tab S10+ on its side) and `MARGIN_W=779 MARGIN_H=1244 …` (upright —
+    narrower than the 794-unit page, which is its own case: the fit is below 1
+    and the ink inset is 0). b209 passed all four suites at all three sizes.
+    Write suites so they survive that: measure the page, do not assume how
+    many screens tall it is.
   - Headless Chrome paints in software, so absolute frame *times* there mean
     little; counts, positions and "which frame" are exact.
 - Before calling a build done: run all of the above, then ship.
@@ -154,9 +161,9 @@ Every shipped change follows this exact sequence:
    what they reported, and what to test next on the tablet (confirm the new
    build number in Settings first, since the service worker can lag).
 
-As of the last edit to this file the build was **b209** (commit `10c0b3b`,
-on the branch `claude/b208-light-page-turn` until the user approved it for
-`main`). Check `index.html`'s `BUILD` constant and `git log` for
+As of the last edit to this file the build was **b209** (the commits from
+`10c0b3b` on, on the branch `claude/b208-light-page-turn` until the user
+approved it for `main`). Check `index.html`'s `BUILD` constant and `git log` for
 the real current state — don't trust this number once time has passed.
 
 **The test folder is shared ground.** Several `*.mjs` suites carry assertions
@@ -466,7 +473,9 @@ it and from the screen.
   the page back to its share, anchored to **where you last actually were**
   (`noteWhere`, taken at real scrolls and when a page settles) — not to the
   scroll position it finds, which the browser may already have clamped because
-  the box grew. It waits while `swapping()` or `placeRestoring`.
+  the box grew. It waits while `swapping()` or `placeRestoring`, and while a
+  stroke is being drawn (the lists can fold *because* the pen came down; the
+  page must not change size under a stroke that has begun).
 - Per-page memory is `zr:<noteId>`, the global one `zr`; both stay on the
   device (`localMetaKey`). **The old `zoom:<id>` records are never read**: they
   drifted (the fit differed between save and load: 0.91 → 0.43 → the floor over

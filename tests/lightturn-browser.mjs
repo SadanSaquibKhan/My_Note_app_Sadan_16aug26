@@ -35,7 +35,12 @@ try {
   T.head("a slow drag across the joins and back:");
   const d0 = (await liveInfo(cdp)).diag;
   await startRecorder(cdp, fx);
-  await drags(1, 6); await drags(-1, 5);
+  /* however tall a page is on this screen (the same page is a few screens long
+     upright and many on its side), drag until three joins have gone by, then
+     back over two of them */
+  const liveN = async () => P.map(p => p.id).indexOf((await liveInfo(cdp)).mounted);
+  for (let k = 0; k < 60 && (await liveN()) < 3; k++) await drags(1, 1);
+  for (let k = 0; k < 60 && (await liveN()) > 1; k++) await drags(-1, 1);
   await sleep(700);
   let a = analyse(await stopRecorder(cdp));
   const d1 = (await liveInfo(cdp)).diag;
@@ -54,7 +59,7 @@ try {
   T.head("a throw across several pages:");
   await openNote(cdp, fx, 0);
   await startRecorder(cdp, fx);
-  for (let k = 0; k < 4; k++){ await touchDrag(cdp, { x: cx, y0: bot, y1: top + 150, steps: 8, stepMs: 12 }); await sleep(1300); }
+  for (let k = 0; k < 14 && (k < 4 || (await liveN()) < 1); k++){ await touchDrag(cdp, { x: cx, y0: bot, y1: Math.min(bot - 120, top + 150), steps: 8, stepMs: 12 }); await sleep(1300); }
   await sleep(900);
   a = analyse(await stopRecorder(cdp));
   T.eq("the throw carried on across a join", a.turns >= 1, a.pages);

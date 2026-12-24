@@ -18,8 +18,8 @@
    Run: node tests/browser-run.mjs zoom */
 import { openTab, makeFixture, openNote, paperBox, liveInfo, touchDrag, pinch, penStroke, line, wheel, startRecorder, stopRecorder, analyse, call, ev, sleep, waitFor, kit } from "./_browser.mjs";
 const T = kit();
-const W0 = 1000, H0 = 900;
-const tab = await openTab({ width: W0, height: H0, dpr: 1 });
+const W0 = Number(process.env.MARGIN_W || 1000), H0 = Number(process.env.MARGIN_H || 900), DPR = Number(process.env.MARGIN_DPR || 1);
+const tab = await openTab({ width: W0, height: H0, dpr: DPR });
 const cdp = tab.cdp;
 /* So this suite can also be pointed at a build from before b209, to see what
    it was like: such a build does not say where its ink origin is or what its
@@ -28,7 +28,11 @@ const cdp = tab.cdp;
 await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.MarginDiag = {
   inkInset: function(){ var p = document.getElementById("paper"); return Math.max(0, (p.clientWidth - Math.min(794, p.clientWidth)) / 2); },
   zoom: function(){ var p = document.getElementById("paper"); var z = parseFloat(p.style.getPropertyValue("--z")) || 1, fit = p.clientWidth / 794; return { z: z, fit: fit, ratio: z / fit }; } };` });
-const size = (w, h) => cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false, screenWidth: w, screenHeight: h });
+/* a clearly wider and a clearly narrower writing area than the one the suite starts in */
+/* where page x = 0 sits in the starting window: the margin an unzoomed sheet would have there (none, on a screen narrower than the page) */
+const INSET0 = Math.max(0, (W0 - 794) / 2);
+const WIDE = W0 + 300, NARROW = Math.max(700, W0 - 180), MID = W0 + 100;
+const size = (w, h) => cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: DPR, mobile: false, screenWidth: w, screenHeight: h });
 const geo = () => call(cdp, function(){
   const p = document.getElementById("paper"), sh = p.querySelector(".sheet"), b = document.getElementById("body");
   const pr = p.getBoundingClientRect(), sr = sh.getBoundingClientRect();
@@ -121,15 +125,15 @@ try {
 
   T.head("the zoom you chose survives the writing area changing:");
   await to100();
-  await size(1300, H0); await sleep(450);
+  await size(WIDE, H0); await sleep(450);
   g = await geo();
   T.eq("a wider window: still 100%, still across the screen", g.label === "100%" && near(g.sheetPx, g.W, 1.5), g);
-  await size(820, H0); await sleep(450);
+  await size(NARROW, H0); await sleep(450);
   g = await geo();
   T.eq("a narrower one: the same", g.label === "100%" && near(g.sheetPx, g.W, 1.5), g);
   T.eq("and the ink moved with the page", (o => o && Math.abs(o[0]) <= 1 && Math.abs(o[1]) <= 0.003)(await inkOffNow()), await inkOffNow());
   await press("zoomIn", 2);                           /* 150% */
-  await size(1100, H0); await sleep(450);
+  await size(MID, H0); await sleep(450);
   g = await geo();
   T.eq("150% stays 150% when the window changes", g.label === "150%" && near(g.ratio, 1.5, 0.003), [g.label, g.ratio]);
   await size(W0, H0); await sleep(450);
@@ -242,7 +246,7 @@ try {
   const k1 = await lineAt("2-12"); g = await geo();
   T.eq("the page got bigger", g.ratio > ratioBefore * 1.3, [ratioBefore, g.ratio]);
   T.eq("the line under the cursor stayed under it (within 6px)", Math.abs((k1.y + k1.h / 2) - (k0.y + k0.h / 2 )) <= 6 * g.z + 6, [k0, k1]);
-  T.eq("the browser's own zoom was left alone", (await ev(cdp, `Math.round(window.devicePixelRatio * 100)`)) === 100);
+  T.eq("the browser's own zoom was left alone", (await ev(cdp, `Math.round(window.devicePixelRatio * 100)`)) === Math.round(DPR * 100));
   T.eq("and nothing turned a page during any of it", (d => d.fullTurns === turns0.fullTurns && d.lightTurns === turns0.lightTurns)((await liveInfo(cdp)).diag), [(await liveInfo(cdp)).diag, turns0]);
 
   T.head("handwriting can be fixed to the paper (Settings):");
@@ -261,27 +265,27 @@ try {
       const d = cv.getContext("2d").getImageData(px - 3, py - 3, 7, 7).data; let hit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) hit = 1;
       return hit; }, 140 / z200); };
   T.eq("(setup) in the window it was drawn in, the stroke is on its line", (await onLine()) === 1);
-  await size(1300, H0); await sleep(450);
+  await size(WIDE, H0); await sleep(450);
   T.eq("(the fault) in a wider window the same stroke has slid off that line", (await onLine()) === 0);
   await size(W0, H0); await sleep(450);
   await ev(cdp, `document.getElementById("setInkPin").click()`); await sleep(300);
   T.eq("switched on: nothing moves in the window you are in", (await onLine()) === 1);
-  T.eq("it was fixed where the pen last wrote, not wherever the screen happens to be", near(await ev(cdp, `window.MarginDiag.inkInset()`), (W0 - 794) / 2, 0.6), await ev(cdp, `window.MarginDiag.inkInset()`));
-  await size(1300, H0); await sleep(450);
+  T.eq("it was fixed where the pen last wrote, not wherever the screen happens to be", near(await ev(cdp, `window.MarginDiag.inkInset()`), INSET0, 0.6), await ev(cdp, `window.MarginDiag.inkInset()`));
+  await size(WIDE, H0); await sleep(450);
   T.eq("and now the wider window shows it on the same line", (await onLine()) === 1);
-  await size(820, H0); await sleep(450);
+  await size(NARROW, H0); await sleep(450);
   T.eq("so does a narrow one", (await onLine()) === 1);
   await press("zoomIn", 2); await sleep(200);
   T.eq("and zoomed in", (await onLine()) === 1);
   await press("zoomOut", 4); await sleep(200);
   T.eq("and zoomed out", (await onLine()) === 1);
-  await size(1300, H0); await sleep(450); await to100();
+  await size(WIDE, H0); await sleep(450); await to100();
   await openNote(cdp, fx, 1); await to100();
   T.eq("it is still fixed after the page is opened again", (await onLine()) === 1);
-  T.eq("it is kept as its own record, which Reset all cannot sweep away", (await call(cdp, async function(){ return [await MarginCore.getMeta("inkPin", null), "inkPin" in ((await MarginCore.getMeta("cfg", null)) || {})]; })).join() === [(W0 - 794) / 2, false].join(),
+  T.eq("it is kept as its own record, which Reset all cannot sweep away", (await call(cdp, async function(){ return [await MarginCore.getMeta("inkPin", null), "inkPin" in ((await MarginCore.getMeta("cfg", null)) || {})]; })).join() === [INSET0, false].join(),
        await call(cdp, async function(){ return [await MarginCore.getMeta("inkPin", null), "inkPin" in ((await MarginCore.getMeta("cfg", null)) || {})]; }));
   await ev(cdp, `document.getElementById("inkPinLeft").click()`); await sleep(200);
-  T.eq("the nudge moves all of it, 4 units a press", near(await ev(cdp, `window.MarginDiag.inkInset()`), (W0 - 794) / 2 + 4, 0.01), await ev(cdp, `window.MarginDiag.inkInset()`));
+  T.eq("the nudge moves all of it, 4 units a press", near(await ev(cdp, `window.MarginDiag.inkInset()`), INSET0 + 4, 0.01), await ev(cdp, `window.MarginDiag.inkInset()`));
   await ev(cdp, `document.getElementById("inkPinRight").click()`); await sleep(200);
   await ev(cdp, `document.getElementById("setInkPin").click()`); await sleep(300);
   T.eq("switched off, it follows the writing area again (nothing stored was changed)", (await onLine()) === 0);
@@ -295,7 +299,7 @@ try {
      the page across a wide screen it sits a couple of hundred units away. So a
      box drawn in the margin beside a paragraph caught the paragraph, and a box
      drawn over the right-hand end of a long one caught nothing at all. */
-  await size(1180, H0); await sleep(400);
+  await size(WIDE, H0); await sleep(400);
   await openNote(cdp, fx, 1); await to100();
   await call(cdp, function(){ const p = document.getElementById("paper"), pr = p.getBoundingClientRect(), el = document.querySelector('#body [data-lm="long"]').getBoundingClientRect(); p.scrollLeft = 0; p.scrollTop += el.top - (pr.top + pr.height * 0.3); });
   await sleep(350);

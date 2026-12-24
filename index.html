@@ -11407,7 +11407,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        above it grows — which, with the lists folding away just after a page
        opens, put the middle of the PREVIOUS page on screen and turned to it. */
     if ((typeof swapping === "function" && swapping()) ||
-        (typeof placeRestoring !== "undefined" && placeRestoring)){
+        (typeof placeRestoring !== "undefined" && placeRestoring) ||
+        /* nor under a nib: the lists can fold away BECAUSE the pen came down,
+           and the page must not change size beneath a stroke that has begun.
+           It is put right the moment the pen lifts. */
+        document.body.classList.contains("drawing")){
       clearTimeout(refit.t); refit.t = setTimeout(refitZoom, 120); return;
     }
     var want = clampZoom((state.zr > 0 ? state.zr : 1) * baseScale());
@@ -19257,7 +19261,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        somewhere you went: the refit that follows wants the place before it */
     var sc = $("paper"), a = refit.at;
     if (a && a.note === state.noteId && (a.w !== sc.clientWidth || a.h !== sc.clientHeight) &&
-        Math.abs(a.z - (state.zoom || 1)) < 0.0005 && Date.now() - (refit.sized || 0) < 400) return;
+        Math.abs(a.z - (state.zoom || 1)) < 0.0005 && Date.now() - (refit.sized || 0) < 400){
+      /* ...but once the box has settled, wherever that left you IS where you
+         are (the keyboard opening, a bar folding with no change of width) */
+      clearTimeout(refit.tail);
+      refit.tail = setTimeout(function(){ refit.noted = Date.now(); noteWhere(); }, 450);
+      return;
+    }
     /* a few times a second is plenty, and the last one always lands */
     var now = Date.now();
     if (now - (refit.noted || 0) > 140){ refit.noted = now; noteWhere(); }

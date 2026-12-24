@@ -45,7 +45,12 @@ export async function waitFor(cdp, expr, label, timeout = 20000){
 }
 
 /* A fresh tab on the working build, as a tablet: touch on, service worker bypassed. */
+/* MARGIN_W / MARGIN_H / MARGIN_DPR override a suite's own screen, so the same
+   checks can be run at the tablet's size (1244 x 779 at 2.25, either way up). */
 export async function openTab({ width = 876, height = 1300, dpr = 1 } = {}){
+  if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
+  if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
+  if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
   const t = await (await fetch(`${CDP}/json/new?about:blank`, { method: "PUT" })).json();
   const cdp = await Cdp.attach(t.webSocketDebuggerUrl);
   await Promise.all([cdp.send("Page.enable"), cdp.send("Runtime.enable")]);
