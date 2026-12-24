@@ -1,7 +1,12 @@
-import io, re, sys
+# python tests/bump.py <folder holding index.html> <N>
+# Sets BUILD in index.html and CACHE in sw.js to the same number and checks
+# that they match. Works the same on Windows, macOS and Linux (it used to join
+# paths with a backslash, so it could only be run on the Windows PC — which is
+# how a build made anywhere else ended up bumped by hand, or not at all).
+import io, os, re, sys
 d = sys.argv[1]
 n = sys.argv[2]
-p = d + "\\index.html"
+p = os.path.join(d, "index.html")
 s = io.open(p, encoding="utf-8").read()
 s2 = re.sub(r'(var BUILD\s*=\s*"[^"]*\bb)\d+(")', r'\g<1>' + n + r'\g<2>', s)
 if s2 == s:
@@ -9,7 +14,7 @@ if s2 == s:
     sys.exit(1)
 io.open(p, "w", encoding="utf-8", newline="").write(s2)
 
-q = d + "\\sw.js"
+q = os.path.join(d, "sw.js")
 c = io.open(q, encoding="utf-8").read()
 c2 = re.sub(r'(const CACHE\s*=\s*"margin-[0-9\-]+-v)\d+(")', r'\g<1>' + n + r'\g<2>', c)
 if c2 == c:

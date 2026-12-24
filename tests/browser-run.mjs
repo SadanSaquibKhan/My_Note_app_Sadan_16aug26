@@ -1,0 +1,73 @@
+/* Runs the real-browser suites: starts a static server on this folder, starts a
+   headless Chrome with the DevTools port open, runs each suite, stops both.
+
+     node tests/browser-run.mjs                 every suite listed below
+     node tests/browser-run.mjs lightturn       only suites whose name contains "lightturn"
+
+   Chrome is found from the CHROME environment variable, or the usual places on
+   Windows, macOS and Linux. Nothing needs installing. */
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, extname, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = normalize(join(here, ".."));
+const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
+const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
+const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const suites = SUITES.filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+                ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };
+const server = createServer(async (req, res) => {
+  try {
+    let p = decodeURIComponent((req.url || "/").split("?")[0]); if (p === "/") p = "/index.html";
+    const file = normalize(join(root, p));
+    if (!file.startsWith(root)){ res.writeHead(403); res.end(); return; }
+    await stat(file);
+    res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+    res.end(await readFile(file));
+  } catch (e) { res.writeHead(404); res.end("not found"); }
+});
+function findChrome(){
+  const c = [process.env.CHROME,
+    "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Google/Chrome/Application/chrome.exe"),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].filter(Boolean);
+  return c.find(p => existsSync(p));
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const chromePath = findChrome();
+if (!chromePath){ console.error("No Chrome found. Set CHROME to its full path."); process.exit(2); }
+if (!suites.length){ console.error("No suite matches."); process.exit(2); }
+await new Promise(r => server.listen(PORT, "127.0.0.1", r));
+const profile = mkdtempSync(join(tmpdir(), "margin-chrome-"));
+const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=" + DBG, "--user-data-dir=" + profile,
+  "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+let up = false;
+for (let i = 0; i < 60 && !up; i++){ try { await fetch(`http://127.0.0.1:${DBG}/json/version`); up = true; } catch (e) { await sleep(250); } }
+let bad = 0;
+if (!up){ console.error("Chrome did not open its DevTools port."); bad = 1; }
+else for (const s of suites){
+  console.log("\n================ " + s + " ================");
+  /* not spawnSync: this process is also the web server the suite loads the app
+     from, and a blocked event loop serves nothing */
+  const code = await new Promise(res => {
+    const c = spawn(process.execPath, [join(here, s), "--port=" + PORT].concat(process.argv.slice(2).filter(a => a.startsWith("--"))), { stdio: "inherit" });
+    const t = setTimeout(() => { try { c.kill(); } catch (e) {} res(124); }, 600000);
+    c.on("exit", st => { clearTimeout(t); res(st == null ? 1 : st); });
+  });
+  if (code !== 0) bad++;
+}
+try { chrome.kill(); } catch (e) {}
+server.close();
+await sleep(300);
+try { rmSync(profile, { recursive: true, force: true }); } catch (e) {}
+console.log(bad ? "\nBROWSER SUITES: " + bad + " failed" : "\nBROWSER SUITES: all passed");
+process.exit(bad ? 1 : 0);

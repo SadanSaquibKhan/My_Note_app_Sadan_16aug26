@@ -65,7 +65,10 @@ eq("9  going back via overscroll lands on the page, not its next peek",
    has(/pageBottom\(p\) : p\.scrollHeight/) &&
    has(/bot - usablePageViewport\(\)\.height/));
 eq("10 neighbour ink no longer rebuilds the whole peek band",
-   has(/Only redraw the ink canvas/) &&
+   /* b208: fetching a neighbour's handwriting no longer repaints anything at
+      all — the band draws itself from what is in hand — so there is still no
+      rebuild of the band, and now no second paint of its canvas either */
+   has(/warmInkLoad\(n\.id\)\.then\(function\(w\)\{\s*\n        pageInkDepth\[n\.id\] = C\.inkDepth/) &&
    !/if \(dir < 0 && typeof paintPrevPeek === "function"\) paintPrevPeek\(\);/.test(html));
 eq("11 paper's own scrollbar is hidden (the third bar)",
    has(/\.paper::-webkit-scrollbar\{display:none\}/) &&
@@ -323,7 +326,10 @@ eq("85 glide dies at a real edge so it cannot run forever",
 eq("86 a slow lift is not turned into a throw",
    has(/Math\.sqrt\(vx\*vx \+ vy\*vy\) < 0\.06/));
 eq("87 one-finger pan and two-finger pan share the same glide",
-   has(/startGlide\(S, gest\.base\.v\.vx/) && has(/startGlide\(pan\.S, pan\.vx, pan\.vy\)/));
+   /* b209: the same glide still; a drag that was plainly up-and-down no longer
+      throws the page sideways with it, now that a zoomed page can scroll that way */
+   has(/startGlide\(S, gest\.base\.v\.vx/) &&
+   has(/startGlide\(pan\.S, pan\.rail === "y" \? 0 : pan\.vx, pan\.rail === "x" \? 0 : pan\.vy\)/));
 eq("88 auto-scroll while writing cannot bolt",
    has(/S\.scroller\.scrollTop \+= 12/) && has(/now - lastAutoScroll < 60/));
 eq("89 preview height still matches the live page formula",

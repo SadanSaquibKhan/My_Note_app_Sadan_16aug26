@@ -76,7 +76,10 @@ eq("lasso delete records gone ids",
 eq("page save writes removed",
    /saveAsset\(a\.id, \{ strokes: strokes, removed:/.test(html));
 eq("page load reads removed",
-   /noteSurface\.removed = \(a && a\.removed\) \|\| \{\}/.test(html));
+   /* b208: the read goes through the pages kept in hand; the erasure map
+      still travels with the strokes on both halves of that */
+   /removed: \(a && a\.removed\) \|\| \{\}/.test(html) &&
+   /noteSurface\.removed = got\.removed \|\| \{\};/.test(html));
 eq("pages with no removed still work (missing means {})",
    /S\.removed = S\.removed \|\| \{\}/.test(html));
 

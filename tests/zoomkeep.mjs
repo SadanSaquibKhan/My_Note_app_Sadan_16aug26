@@ -22,18 +22,20 @@ console.log("\narriving by scrolling keeps the zoom you were using:");
    is what feels broken. */
 eq("whatever the page remembers", /if \(arrivedByScrolling\(\)\)\{/.test(html));
 eq("and it is remembered for next time, not silently dropped",
-   /C\.setMeta\("zoom:" \+ id, keep \/ \(baseScale\(\) \|\| 1\)\);/.test(html));
+   /* b209: the held share itself, under the new key */
+   /C\.setMeta\("zr:" \+ id, state\.zr\);/.test(html));
 eq("the stored zoom still applies when you go and open a page",
-   /if \(z != null\) return applyZoom\(z \* b\);/.test(html));
+   /if \(r != null && r > 0\) return applyZoom\(r \* b\);/.test(html));
 eq("and a page never zoomed still inherits rather than snapping to 100%",
-   /applyZoom\(\(state && state\.zoom\) \|\| \(cfg\.defaultZoom \|\| 1\) \* b\);/.test(html));
+   /applyZoom\(\(\(state && state\.zr > 0\) \? state\.zr : \(cfg\.defaultZoom \|\| 1\)\) \* b\);/.test(html));
 
 console.log("\nthe 100% label stored the wrong kind of number:");
 /* What is stored is a ratio of the fit, and loading multiplies it by the fit
    again — so storing the fit itself squared it. */
-eq("it stores one, not the fit", /if \(state\.noteId\) C\.setMeta\("zoom:" \+ state\.noteId, 1\);/.test(html));
+eq("it stores one, not the fit", /if \(state\.noteId\) C\.setMeta\("zr:" \+ state\.noteId, 1\);/.test(html));
 eq("and it is no longer possible to store a scale there",
-   !/setMeta\("zoom:" \+ state\.noteId, baseScale\(\)\)/.test(html));
+   !/setMeta\("zoom:" \+ state\.noteId, baseScale\(\)\)/.test(html) &&
+   !/setMeta\("zr:" \+ state\.noteId, baseScale\(\)\)/.test(html));
 
 /* ---- what the two numbers actually did ---- */
 console.log("\nthe arithmetic that was wrong:");

@@ -38,14 +38,21 @@ eq("the block under the eye is noted before the band is emptied",
 eq("it is the first block still on screen", has(/if \(kr\.bottom > pr\.top\)\{ aIdx = ki; aOff = kr\.top - pr\.top; break; \}/));
 eq("the direction is recorded when the target is chosen",
    has(/anchorTop = nb\.top; dir = 1;/) && has(/anchorTop = pb\.top; dir = -1;/));
-eq("it travels with the swap", has(/handover\.pending = \{ id: id, keepAt: keepAt, aIdx: aIdx, aOff: aOff, dir: dir \}/));
+eq("it travels with the swap", has(/handover\.pending = \{ id: id, keepAt: keepAt, aIdx: aIdx, aOff: aOff, dir: dir, light: light \}/));
 eq("and the same block is put back where it was",
    has(/var kid = \$\("body"\)\.children\[pend\.aIdx\];/));
 eq("bounded, so a mismatch degrades rather than throws the page",
    has(/if \(Math\.abs\(d\) > 1 && Math\.abs\(d\) < 400\)\{/));
 eq("skipped entirely when the block cannot be found", has(/if \(pend\.aIdx >= 0\)\{/) && has(/if \(kid\)\{/));
 eq("it runs inside the settle loop, after the clamp resolves",
-   html.indexOf("var kid = $(\"body\").children[pend.aIdx];") > html.indexOf("(function settle(){"));
+   /* lastIndexOf: since b208 the same line also appears earlier, in the single
+      pass that finishes a turn made from memory, where nothing arrives late
+      and there is no clamp to wait out */
+   html.lastIndexOf("var kid = $(\"body\").children[pend.aIdx];") > html.indexOf("(function settle(){"));
+eq("a turn made from memory pins the same block, once, in the same turn",
+   has(/function settleLight\(pend, p\)\{/) &&
+   html.indexOf("var kid = $(\"body\").children[pend.aIdx];") > html.indexOf("function settleLight(pend, p){") &&
+   has(/if \(pend\.light\)\{ settleLight\(pend, p\); return; \}/));
 eq("the incoming page is not emptied while it is still on screen",
    has(/Do not wipe the incoming page/) &&
    !/if \(\$\("nextPeekBody"\)\) \$\("nextPeekBody"\)\.innerHTML = "";/.test(html));

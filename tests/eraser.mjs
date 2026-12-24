@@ -107,8 +107,14 @@ eq("a picture claims its height before its bytes arrive",
    has(/im\.style\.aspectRatio = \(isFinite\(ar\) && ar > 0\) \? String\(ar\) : "";/));
 eq("the shape is remembered on the figure, so a reload knows it too",
    has(/fig\.setAttribute\("data-ar", \(w \/ h\)\.toFixed\(4\)\)/));
-eq("the live page uses it", has(/var im = reserveBox\(fig\);\s*\n      return C\.reviveAsset/));
-eq("a neighbour's preview uses it too", has(/var im = reserveBox\(fig\);\s*\n      C\.getAsset/));
+/* b208: the box is still claimed before anything is read — and now the picture
+   may not need reading at all, because its address is kept while a page near
+   you shows it. The claim comes first on both paths; that is what these pin. */
+eq("the live page uses it",
+   has(/var im = reserveBox\(fig\);\s*\n      function pour\(k\)\{/) &&
+   has(/reserveBox\(fig, k\.w, k\.h, im\);/));
+eq("a neighbour's preview uses it too",
+   has(/fig\.textContent = "";\s*\n      var im = reserveBox\(fig\);\s*\n      \/\* The same address the page itself uses/));
 eq("the swap re-applies its anchor while the page is still short",
    has(/\(function settle\(\)\{/) &&
    has(/p\.scrollTop >= p\.scrollHeight - p\.clientHeight - 2/));

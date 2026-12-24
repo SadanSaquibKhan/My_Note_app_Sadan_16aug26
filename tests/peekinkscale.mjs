@@ -28,7 +28,8 @@ eq("the size comes from the rendered rectangle, divided by that zoom",
    right only where the sheet happened to be sitting at that inset — which is
    exactly 100%, and nowhere else. See joinorigin.mjs. */
 eq("and the sideways correction no longer measures anything at all",
-   /var offX = paper \? sheetInsetAtOne\(paper\) : 0;/.test(html));
+   /* b209: through inkInset, the one place both canvases ask */
+   /var offX = paper \? inkInset\(paper\) : 0;/.test(html));
 eq("clientWidth is no longer part of the peek canvas's arithmetic",
    !/var w = host\.clientWidth, h = host\.clientHeight;/.test(html));
 eq("and neither is the ratio it was used for",

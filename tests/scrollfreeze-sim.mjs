@@ -136,7 +136,10 @@ console.log("\nsimulated backward drag — FIXED model (12 pages, 180ms load; ch
 
 console.log("\nthe 400ms duration still exists, but the gate now exempts a held chip:");
 eq("the fling cooldown is still 400ms off pan (160ms on pan) — unchanged",
-   /handover\.until = Date\.now\(\) \+\s*\n      \(\(typeof pan === "object" && pan && pan\.on\) \? 160 : 400\)/.test(html));
+   /* b208: a page already in hand is turned to inside the frame, so it has
+      nothing to wait out; the 400/160 pair still stands for a page that has to
+      be loaded */
+   /handover\.until = Date\.now\(\) \+ \(light \? 40 :\s*\n      \(\(typeof pan === "object" && pan && pan\.on\) \? 160 : 400\)\);/.test(html));
 eq("but pageHandover only applies that wait when NO chip is held",
    /if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/.test(html));
 

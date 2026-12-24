@@ -21,11 +21,18 @@ console.log("one place knows where an unzoomed sheet would sit:");
 eq("it has a name", /function sheetInsetAtOne\(scroller\)\{/.test(html));
 /* Measuring the sheet looks equivalent and is not: past 100% the sheet is wider
    than the scroller and its rect says nothing about the unzoomed case. */
+/* b209: still from the stylesheet and still never from a clipped rectangle —
+   read once now (pageW) instead of on every pen sample. And both canvases now
+   ask ONE function where page x = 0 is (inkInset), which is this inset until
+   the user pins it to a fixed number; they cannot disagree, because neither
+   works it out for itself any more. */
 eq("the width comes from the stylesheet, not from a measurement",
-   /getPropertyValue\("--page-w"\)\) \|\| 794;\s*\n\s*return Math\.max\(0, \(wide - Math\.min\(pageW, wide\)\) \/ 2\);/.test(html));
+   /getPropertyValue\("--page-w"\)\) \|\| 794;/.test(html) &&
+   /var w = pageW\(\);\s*\n\s*return Math\.max\(0, \(wide - Math\.min\(w, wide\)\) \/ 2\);/.test(html));
 eq("the live canvas's drift is built on it",
-   /return here - sheetInsetAtOne\(scroller\) \* z;/.test(html));
-eq("and so is the preview canvas's offset", /var offX = paper \? sheetInsetAtOne\(paper\) : 0;/.test(html));
+   /return here - inkInset\(scroller\) \* z;/.test(html) &&
+   /function inkInset\(scroller\)\{[\s\S]{0,400}return sheetInsetAtOne\(scroller\);\s*\n  \}/.test(html));
+eq("and so is the preview canvas's offset", /var offX = paper \? inkInset\(paper\) : 0;/.test(html));
 eq("the preview no longer divides a measurement by the zoom",
    !/\(hr0\.left - paper\.getBoundingClientRect\(\)\.left\) \/ z : 0;/.test(html));
 eq("drift is still zero at 100% by construction", /zero at 100% by construction/.test(html));

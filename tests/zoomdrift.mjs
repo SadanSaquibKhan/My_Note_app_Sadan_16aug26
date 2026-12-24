@@ -24,20 +24,32 @@ console.log("the ink follows the page as it zooms:");
 const fn = html.match(/function sheetDrift\(scroller\)\{[\s\S]*?\n  \}/);
 eq("there is one compensation", !!fn);
 const d = fn ? fn[0] : "";
-eq("it is zero at 100% by construction", /here - atOne \* z/.test(d));
+/* (These two had gone stale at b207, when the inset moved into a function of
+   its own; restated at b209 against what the code says now.) The page-x origin
+   is the inset an unzoomed sheet would have — or the number it has been pinned
+   to — times the zoom, taken off where the sheet actually is. */
+eq("it is zero at 100% by construction", /return here - inkInset\(scroller\) \* z;/.test(d));
 /* Measuring the rendered sheet looks equivalent and is not: past 100% the
    sheet is wider than the scroller and the rect is no guide to where an
    unzoomed one would have sat. */
 eq("the sheet's own width comes from the stylesheet, not from a clipped rect",
-   /getPropertyValue\("--page-w"\)/.test(d) && !/sr\.width \/ \(z/.test(d));
+   /function pageW\(\)\{[\s\S]{0,260}getPropertyValue\("--page-w"\)/.test(html) && !/sr\.width \/ \(z/.test(d));
 eq("a page with no sheet mounted is harmless", /if \(!sheet\) return 0;/.test(d));
 
+/* b209: both through S.offX, which is the drift and nothing else. They each
+   subtracted scrollLeft as well — but the drift is measured off the sheet's own
+   rectangle and already has it, so the day the page could scroll sideways the
+   ink would have moved twice as far as the paper. */
 eq("the canvas draws through it",
-   /setTransform\(dpr \* z, 0, 0, dpr \* z,\s*\(sheetDrift\(S\.scroller\) - S\.scroller\.scrollLeft\)/.test(html));
+   /S\.offX = function\(\)\{\s*\n\s*var d = sheetDrift\(S\.scroller\);/.test(html) &&
+   /setTransform\(dpr \* z, 0, 0, dpr \* z,\s*\n\s*S\.offX\(\) \* dpr,/.test(html));
 /* Both directions or neither: if the nib landed by one rule and the ink were
    drawn by another, every stroke would appear offset from where it was made. */
 eq("and the nib lands through the same one",
-   /function\(e\)\{[\s\S]{0,400}e\.clientX - r\.left \+ S\.scroller\.scrollLeft - sheetDrift\(S\.scroller\)/.test(html));
+   /function\(e\)\{[\s\S]{0,400}x: \(e\.clientX - r\.left - S\.offX\(\)\) \/ z,/.test(html));
+eq("and scrollLeft is not taken off a second time by either",
+   !/sheetDrift\(S\.scroller\) - S\.scroller\.scrollLeft\) \* dpr/.test(html) &&
+   !/S\.scroller\.scrollLeft - sheetDrift\(S\.scroller\)/.test(html));
 
 /* Reference: what the compensation has to produce. Scroller 820 wide, sheet
    794 — so 13px each side at 100%. */
@@ -96,12 +108,17 @@ console.log("zoom stops undoing itself at every join:");
    these two now read `z * b`. Same behaviour, one multiplication later: a raw
    scale means something different on every screen, so a page zoomed on the
    tablet came back a different size on the laptop. */
+/* b209: the share of the fit is now HELD (state.zr), not divided back out of
+   the real scale each time — that division is what wore the number down
+   whenever the writing area was a different width at the two moments. Kept
+   under "zr:" so the worn-down "zoom:" records are simply never read again. */
 eq("a page you have never zoomed inherits the zoom you are using",
-   /applyZoom\(\(state && state\.zoom\) \|\| \(cfg\.defaultZoom \|\| 1\) \* b\)/.test(html));
+   /applyZoom\(\(\(state && state\.zr > 0\) \? state\.zr : \(cfg\.defaultZoom \|\| 1\)\) \* b\);/.test(html));
 eq("a page you did zoom deliberately still keeps its own",
-   /if \(z != null\) return applyZoom\(z \* b\);/.test(html));
+   /if \(r != null && r > 0\) return applyZoom\(r \* b\);/.test(html));
 eq("and what is remembered is a ratio, so it means the same on any screen",
-   /setMeta\("zoom:" \+ state\.noteId, state\.zoom \/ \(baseScale\(\) \|\| 1\)\)/.test(html));
+   /setMeta\("zr:" \+ state\.noteId, state\.zr\)/.test(html) &&
+   !/setMeta\("zoom:" \+ state\.noteId, state\.zoom \/ \(baseScale\(\) \|\| 1\)\)/.test(html));
 
 console.log("every control agrees what 100% is:");
 /* The ladder, the presets, Ctrl+0 and the boot default all still worked in the
@@ -109,9 +126,9 @@ console.log("every control agrees what 100% is:");
    100% — which is what "sometimes it zooms back on its own" was. */
 eq("the ladder is rungs of the fit", /var ZOOMS = \[0\.5, 0\.75, 1, 1\.25/.test(html));
 eq("stepping works in ratios and converts once at the end",
-   /var cur = \(state\.zoom \|\| b\) \/ b, next = null;/.test(html) &&
+   /var cur = \(state\.zr > 0\) \? state\.zr : \(state\.zoom \|\| b\) \/ b, next = null;/.test(html) &&
    /applyZoom\(next \* b\);/.test(html));
-eq("the 100% preset goes to the fit", /applyZoom\(baseScale\(\)\); C\.setMeta\("zoom", 1\)/.test(html));
+eq("the 100% preset goes to the fit", /applyZoom\(baseScale\(\)\); C\.setMeta\("zr", 1\)/.test(html));
 eq("Ctrl+0 goes to the fit", /k === "0"\)\{ e\.preventDefault\(\); applyZoom\(baseScale\(\)\)/.test(html));
 eq("and boot treats its stored preference as a ratio",
    /applyZoom\(\(prefs\[0\] \|\| 1\) \* \(baseScale\(\) \|\| 1\)\)/.test(html));
@@ -120,7 +137,13 @@ console.log("the page's margins are the page's, not the screen's:");
 /* 4vw is a slice of the window. With the side panels open the page is far
    narrower than the window, so the margins stayed at their maximum and ate
    88px of a 640px page — a seventh of it, gone to white space. */
-eq("side padding is a share of the page", /clamp\(14px,4\.5%,44px\)/.test(html));
+/* b209: and a fixed share. The percentage was of the WRITING AREA in the
+   sheet's zoomed units, so it changed with the zoom and the window and took the
+   line breaks with it. 35.73 is 4.5% of the 794-unit page: what the margin
+   always was with the page across the screen. */
+eq("side padding is a share of the page",
+   /--page-pad:35\.73px/.test(html) && /\.sheet\{width:var\(--page-w\); max-width:none; margin:0 auto; padding:0 var\(--page-pad\) 24px;/.test(html));
+eq("the band either side uses the same one", /padding:0 var\(--page-pad\) 24px;\s*\n\s*min-height:var\(--page-h\);/.test(html));
 eq("and the old screen-derived one is gone", !/clamp\(16px,4vw,44px\)/.test(html));
 
 process.exitCode = bad ? 1 : 0;

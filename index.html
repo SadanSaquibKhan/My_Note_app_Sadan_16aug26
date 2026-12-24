@@ -519,8 +519,8 @@
   .prevpeek{padding:0}
   .prevpeek[hidden]{display:none}
   .peekpage{
-    position:relative; max-width:var(--page-w); margin:0 auto;
-    padding:0 clamp(14px,4.5%,44px) 24px;
+    position:relative; width:var(--page-w); max-width:none; margin:0 auto;
+    padding:0 var(--page-pad) 24px;
     min-height:var(--page-h);
   }
   .peekink{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
@@ -569,6 +569,9 @@
     position:relative; background:var(--slab); border-top:1px solid var(--rule);
     border-bottom:1px solid var(--rule);
     margin:0; height:26px; display:flex; align-items:center; justify-content:center;
+    /* never narrower than the paper it divides: zoomed in, the paper is wider
+       than the screen and the join has to run on across it */
+    min-width:var(--page-w);
   }
   .pageend-line span{
     background:transparent; padding:0;
@@ -665,7 +668,7 @@
     font-family:var(--mono); font-size:9px; letter-spacing:.2em; color:var(--ink-2);
     padding:6px 0 0 10px;
   }
-  .paper.tpl-cornell .sheet{padding-left:33%}
+  .paper.tpl-cornell .sheet{padding-left:calc(var(--page-w) * .33)}
 
   #body{font-size:var(--body-size)}
   #body pre{
@@ -1459,6 +1462,9 @@
   /* above pictures so a stroke on a photo is visible; pointer-events stay
      off so a finger can still tap the picture to select it */
   .inklayer{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:6}
+  /* while two fingers are scaling the page: one picture, moved by the compositor */
+  body.pinching #paper, body.pinching #inkLayer{will-change:transform}
+  body.pinching .pagewrap{overflow:hidden}
   body.penning .sheet{user-select:none; -webkit-user-select:none}
   /* stops Android's long-press callout appearing over pictures and links
      while Margin's own spot menu is opening */
@@ -1695,8 +1701,28 @@
      is for. The room belongs to the writing area itself. */
   /* A4 across at 96dpi, and taller than A4 down it — a long page, the way a
      Samsung Notes page runs on rather than stopping at a printed sheet. */
-  :root{--page-w:794px; --page-h:1500px}
-  .sheet{max-width:var(--page-w); margin:0 auto; padding:0 clamp(14px,4.5%,44px) 24px; zoom:var(--z,1)}
+  /* ---- the page is one width, in its own units, at every zoom ----
+     It was `max-width`, which is "as wide as the page OR as wide as the screen
+     allows, whichever is less" — measured in the sheet's own zoomed units. So
+     zooming in past the point where the page fills the screen did not bring the
+     paper nearer, it made the paper NARROWER: 794 units across at 100%, 635 at
+     125%, 397 at 200%. The typing re-wrapped to fit while the handwriting,
+     which is stored in page units, stayed where it was — so the two slid apart
+     with every step, and anything written near the right edge ended up off a
+     page that could not be scrolled sideways to reach it.
+
+     The side margin had the same fault in miniature: it was a percentage of the
+     screen, so it changed with the zoom and with the window, and took the line
+     breaks with it. It is now what it always was with the page across the
+     screen (4.5% of the page), as a fixed length.
+
+     A page that is one size is a page whose layout cannot depend on how you
+     happen to be looking at it. Past 100% it is simply wider than the screen,
+     and scrolls sideways like paper under a magnifier. */
+  :root{--page-w:794px; --page-h:1500px; --page-pad:35.73px}
+  .sheet{width:var(--page-w); max-width:none; margin:0 auto; padding:0 var(--page-pad) 24px; zoom:var(--z,1)}
+  .sheet.prac{width:auto}
+  @media print{ .sheet{width:auto; max-width:var(--page-w); padding:0 clamp(14px,4.5%,44px) 24px} }
   #body{
     min-height:var(--page-h); outline:none; font-size:16px; line-height:var(--lead);
     padding-top:calc(var(--lead) - 5px); padding-bottom:20vh;
@@ -1826,6 +1852,8 @@
   }
   .field input:focus{outline:2px solid var(--live); outline-offset:-1px}
   .hint{margin:8px 0 0; font-size:12.5px; line-height:1.5; color:var(--ink-2)}
+  .pinrow{display:flex; gap:8px; margin:6px 0 10px}
+  .pinrow[hidden]{display:none}
   .swatches{display:flex; gap:8px; flex-wrap:wrap}
   .swatches button{
     width:40px; height:40px; border:1px solid var(--rule); border-radius:3px; padding:0;
@@ -2569,6 +2597,18 @@
           <p class="hint">Each double-tap adds half a new page of paper. Writing
           near the bottom no longer grows the page on its own — that used to
           make the jump from one page to the next jerk.</p>
+          <label class="check"><input type="checkbox" id="setInkPin"> Keep handwriting fixed to the paper</label>
+          <p class="hint">Until this is on, handwriting can slide sideways across a
+          page when the writing area changes width &mdash; the lists folding away,
+          the tablet turning, the same page on the laptop. Switch it on once, on
+          the device you write on. It is fixed where it sat the last time you
+          wrote with the pen here, and stays there on every screen. If older
+          handwriting ends up to one side, these move all of it back:
+          <span id="inkPinOut"></span></p>
+          <div class="pinrow" id="inkPinRow" hidden>
+            <button class="ghost" id="inkPinLeft" title="Move all handwriting left">&larr; Left</button>
+            <button class="ghost" id="inkPinRight" title="Move all handwriting right">Right &rarr;</button>
+          </div>
           <label class="check" data-adv="1"><input type="checkbox" id="setPinch"> Pinch with two fingers to zoom</label>
           <label class="check"><input type="checkbox" id="setPageFlow"> Keep scrolling past the end to reach the next page</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setHints"> Show the small passing messages (&ldquo;Zoom unlocked&rdquo;, &ldquo;Undo&rdquo;&hellip;)</label>
@@ -3070,7 +3110,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b207";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b209";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -3280,6 +3320,7 @@ var MarginCore = (function(){
     });
   }
   function putOne(store, value){
+    if (store === "assets" && value && value.kind === "audio") _audioIdx = null;
     return open().then(function(db){
       var t = db.transaction([store], "readwrite");
       t.objectStore(store).put(value);
@@ -3290,6 +3331,8 @@ var MarginCore = (function(){
     });
   }
   function putMany(stores, groups){
+    if (groups && groups.assets && groups.assets.some(function(a){ return a && a.kind === "audio"; }))
+      _audioIdx = null;
     return open().then(function(db){
       var t = db.transaction(stores, "readwrite");
       Object.keys(groups).forEach(function(name){
@@ -5555,8 +5598,32 @@ var MarginCore = (function(){
   /* Every recording that touched this page: the ones filed against it, plus
      any whose page track passed through it. Without this, a recording that
      began on p1 was invisible from p2 even though it covers it. */
+  /* The recordings, kept in hand.
+
+     Opening a page asks "which recordings touch this page", and the only way
+     to answer used to be to read EVERY asset in the library — every page's
+     handwriting, every picture — and throw away all but the recordings. A page
+     is opened each time you scroll across a join, so the cost of turning one
+     page grew with everything you had ever written: fine in a new notebook,
+     a visible freeze in a full one.
+
+     There are only ever a handful of recordings, so they are read once and
+     remembered. Anything that writes or removes one (putOne, putMany, purge)
+     forgets the list, and the next question reads it again. */
+  var _audioIdx = null, _audioIdxP = null;
+  function audioIndex(){
+    if (_audioIdx) return Promise.resolve(_audioIdx);
+    if (_audioIdxP) return _audioIdxP;
+    _audioIdxP = getAll("assets").then(function(l){
+      _audioIdxP = null;
+      _audioIdx = l.filter(function(a){ return a.kind === "audio" && !a.deletedAt; });
+      return _audioIdx;
+    }, function(e){ _audioIdxP = null; throw e; });
+    return _audioIdxP;
+  }
+  function dropAudioIndex(){ _audioIdx = null; }
   function audioTouching(noteId){
-    return getAll("assets").then(function(l){
+    return audioIndex().then(function(l){
       return l.filter(function(a){
         if (a.kind !== "audio" || a.deletedAt) return false;
         if (a.noteId === noteId) return true;
@@ -5982,6 +6049,7 @@ var MarginCore = (function(){
 
   /* hard erase — the only thing that actually removes bytes */
   function purge(ids){
+    _audioIdx = null;      /* a purged page can take its recordings with it */
     return open().then(function(db){
       var t = db.transaction(["notebooks","notes","practices","assets","sections","chunks"], "readwrite");
       var nb = t.objectStore("notebooks"), nt = t.objectStore("notes");
@@ -6061,10 +6129,14 @@ var MarginCore = (function(){
     if (k === "lastHash" || k === "openNotebooks" || k === "recentNotebooks") return true;
     if (k === "secPlace" || k === "gFold" || k === "nbFold" || k === "sFold") return true;
     if (k === "pageInkDepth" || k === "pageExtra") return true;
+    if (k === "inkInsetSeen") return true;      /* this screen's own writing layout */
     if (String(k).indexOf("sync") === 0) return true;
     if (String(k).indexOf("place:") === 0) return true;
     if (String(k).indexOf("nplace:") === 0) return true;
     if (String(k).indexOf("zoom:") === 0) return true;
+    /* the zoom you are using, and each page's: how you look at a page on this
+       screen is not something another screen should be told to copy */
+    if (k === "zr" || String(k).indexOf("zr:") === 0) return true;
     return false;
   }
   function setMeta(k, v){
@@ -6831,7 +6903,7 @@ var MarginCore = (function(){
     createImage:createImage, imagesFor:imagesFor, blobToData:blobToData, dataToBlob:dataToBlob,
     createFile:createFile, filesFor:filesFor, createAudio:createAudio, audioFor:audioFor,
     offsetInAudio:offsetInAudio, audioAt:audioAt,
-    audioTouching:audioTouching, pageAtMoment:pageAtMoment,
+    audioTouching:audioTouching, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
     practiceAll:practiceAll, weakNotes:weakNotes,
     snippet:snippet, search:search, practicePages:practicePages,
     TEMPLATES:TEMPLATES,
@@ -6949,6 +7021,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var saveTimer = null;
   function markDirty(){
     state.dirty = true;
+    /* Which edit this is. A write takes a moment, and anything typed in that
+       moment used to be reported as saved along with it: the lamp went green,
+       the dirty flag went down, and the next autosave found nothing to do — so
+       those last letters stayed out of storage until you happened to type
+       again. A finished write may only call the page saved if no newer edit
+       has been made since it was captured. */
+    state.dirtySeq = (state.dirtySeq || 0) + 1;
+    state.lastEditAt = Date.now();
     document.body.dataset.save = "dirty";
     $("saveWord").textContent = "unsaved";
     clearTimeout(saveTimer);
@@ -7022,34 +7102,126 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof flushPractice === "function" && prac.open){
       var b = flushPractice(); if (b && b.then) waiting.push(b);
     }
-    if (!state.dirty || !state.note || state.saving){
+    if (!state.dirty || !state.note){
       return waiting.length ? Promise.all(waiting).then(function(){}) : Promise.resolve();
     }
-    state.saving = true;
     var id = state.note.id;
+    /* The words are captured NOW, whatever else is in the air. This used to
+       stand down while an earlier write was still running — and the callers
+       that turn the page straight afterwards then replaced the page, cleared
+       the dirty flag, and the edit made during that write was gone for good.
+       A capture that arrives mid-write waits its turn instead; nothing that
+       was on the page when flush() was called is ever dropped. */
     var patch = {
       title: $("noteTitle").value,
       html: serializeBody(),
       pinned: $("pinBtn").getAttribute("aria-pressed") === "true"
     };
-    /* The ink and sheet writes started above are waited for here too. They were
-       awaited only on the branch where the note itself was clean, so the one
-       case that matters — a page dirty in both — returned as soon as the words
-       were down and left the drawing still going. */
-    if (waiting.length) waiting.push(C.saveNote(id, patch));
-    return (waiting.length ? Promise.all(waiting).then(function(r){ return r[r.length - 1]; })
-                           : C.saveNote(id, patch)).then(function(saved){
+    var seq = state.dirtySeq || 0;
+    state.lastCapture = { id: id, html: patch.html, title: patch.title };
+    if (state.saving){
+      /* one waiting copy PER PAGE, newest wins. A single slot let a second
+         page's words push out the first page's while both were waiting behind
+         one slow write. */
+      (state.saveNext = state.saveNext || {})[id] = { id: id, patch: patch, seq: seq };
+      var behind = state.savingP || Promise.resolve();
+      return waiting.length ? Promise.all(waiting.concat([behind])).then(function(){}) : behind;
+    }
+    return writeNote(id, patch, seq, waiting);
+  }
+  function writeNote(id, patch, seq, waiting){
+    state.saving = true;
+    /* The ink and sheet writes started by flush() are waited for here too. They
+       were awaited only on the branch where the note itself was clean, so the
+       one case that matters — a page dirty in both — returned as soon as the
+       words were down and left the drawing still going. */
+    var write = C.saveNote(id, patch);
+    var all = (waiting && waiting.length)
+      ? Promise.all(waiting.concat([write])).then(function(r){ return r[r.length - 1]; })
+      : write;
+    state.savingP = all.then(function(saved){
       state.saving = false;
-      if (state.note && state.note.id === id) state.note = saved;
-      markSaved();
+      if (state.note && state.note.id === id){
+        state.note = saved;
+        /* only if nothing has been typed since this copy was taken */
+        if ((state.dirtySeq || 0) === seq) markSaved();
+      }
+      patchListRecord(saved);
       paintFoot();
       broadcastChange();
       if (typeof scheduleSync === "function") scheduleSync(2000);
-      return refreshLists();
+      var nx = nextWaitingSave();
+      if (nx) return writeNote(nx.id, nx.patch, nx.seq, []);
+      return refreshListsSoon();
     }).catch(function(e){
       state.saving = false;
       say("Could not save: " + (e && e.message ? e.message : e));
+      var nx = nextWaitingSave();
+      if (nx) return writeNote(nx.id, nx.patch, nx.seq, []);
     });
+    return state.savingP;
+  }
+  function nextWaitingSave(){
+    var q = state.saveNext; if (!q) return null;
+    for (var k in q){
+      if (Object.prototype.hasOwnProperty.call(q, k)){ var nx = q[k]; delete q[k]; return nx; }
+    }
+    return null;
+  }
+
+  /* The record just written, put straight into the lists already in memory, so
+     the page list and the previews either side read the newest words without
+     the whole library being fetched again to find them. */
+  function patchListRecord(saved){
+    if (!saved || !saved.id) return;
+    [state.notes, state.allNotes, state.starred, state.weak].forEach(function(list){
+      if (!list) return;
+      for (var i = 0; i < list.length; i++){
+        if (list[i] && list[i].id === saved.id){ list[i] = saved; break; }
+      }
+    });
+  }
+
+  /* ---- the lists are re-read when your hands are off the page ----
+     Every save used to end by reading the library again — every notebook's
+     pages, the trash, a pass over every asset — and repainting every list.
+     Nothing in those lists changes because a page gained a sentence or a
+     stroke except that page's own row, which patchListRecord has already
+     updated. And the read landed 700ms after the last stroke: exactly when the
+     pen is coming back down for the next word, in a library whose size decides
+     how long the pen then waits.
+
+     So while a hand is on the page — writing, typing, scrolling, dragging a
+     chip — the re-read waits. It runs the moment things go quiet, and never
+     later than twenty seconds, so nothing can keep the lists stale for long. */
+  var listsSoon = { t: 0, since: 0 };
+  function handsBusy(){
+    var now = Date.now();
+    if (typeof pan === "object" && pan && pan.on) return true;
+    if (typeof glide === "object" && glide && glide.raf) return true;
+    if (typeof chipDrag !== "undefined" && chipDrag) return true;
+    if (typeof swapping === "function" && swapping()) return true;
+    if (document.body.classList.contains("drawing")) return true;
+    if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return true;
+    if (typeof ink === "object" && ink && ink.penNear && now - (ink.lastPenAt || 0) < 2500) return true;
+    if (now - (state.lastEditAt || 0) < 1500) return true;
+    if (now - (state.lastScrollAt || 0) < 350) return true;
+    if (now - (state.lastTurnAt || 0) < 450) return true;
+    return false;
+  }
+  function refreshListsSoon(){
+    if (!handsBusy()){
+      clearTimeout(listsSoon.t); listsSoon.since = 0;
+      return refreshLists();
+    }
+    if (!listsSoon.since) listsSoon.since = Date.now();
+    clearTimeout(listsSoon.t);
+    listsSoon.t = setTimeout(function(){
+      if (handsBusy() && Date.now() - listsSoon.since < 20000){ refreshListsSoon(); return; }
+      listsSoon.since = 0;
+      refreshLists();
+    }, 420);
+    return Promise.resolve();
   }
 
   function say(msg){
@@ -7847,10 +8019,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       hydrateLegacy();
       loadNoteInk();
       renderMath($("body"));
-      hydrateImages();
+      hydrateImages({ keep: lightOn });
       hydrateFiles();
       loadAudio();
-      pushRecent(state.note.id);
+      /* A page you are scrolling THROUGH has not been opened in the sense these
+         two mean. Stamping every page a fling passes as "recently opened" and
+         "revised today" filled both lists with pages you never stopped on, and
+         cost a write to storage per page crossed. The page you come to rest on
+         is stamped once the scrolling stops (runAfterTurn). */
+      if (!lightOn) pushRecent(state.note.id);
       /* mid-recording page turns become part of the recording's page track,
          and a page opened during one gets its paragraphs stamped so tapping
          them can seek the audio later */
@@ -7867,7 +8044,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           pauseAudioFollow();
         }
       } catch (e) { /* audio is a nicety; opening the page is not */ }
-      C.markRevised(state.note.id);
+      if (!lightOn) C.markRevised(state.note.id);
       if (!$("outlinePane").hidden) paintOutline();
       /* The working sheet belongs to the page you were on, so it goes when
          that page does. The Strip does not: a short note covers several pages,
@@ -7888,7 +8065,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (state.noteId !== openingId) return;      /* moved on already */
           if (swapping()) return;
           if (place && place.noteId === openingId){
-            restoreScroll(place.top || 0, place.left || 0);
+            /* The place is kept in screen pixels at the zoom it was saved at.
+               That was harmless while a page always reopened at the same real
+               scale; now the scale follows the writing area, and a page left
+               with the lists folded reopens with them showing at half the
+               size — where the same number of pixels is twice as far down the
+               page, past its foot and into the next one, which then became the
+               page you were on. Scaled to the zoom it is being restored at. */
+            var pk = (place.zoom > 0 && state.zoom > 0) ? state.zoom / place.zoom : 1;
+            restoreScroll((place.top || 0) * pk, (place.left || 0) * pk);
           } else {
             /* A different page opens at its top — and it has to be SCROLLED
                there, not merely recorded as being there. Nothing else in the
@@ -7927,6 +8112,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof paintPrevPeek === "function") paintPrevPeek();
     if (typeof warmNeighbourInk === "function") warmNeighbourInk();
     if (typeof watchPad === "function") watchPad();
+    if (typeof watchPageBoxes === "function") watchPageBoxes();
+    /* and once this page has settled, where it has settled is noted (a page
+       opened and not yet scrolled has had no scroll of yours to note) */
+    if (typeof noteWhere === "function"){
+      clearTimeout(refit.nt);
+      refit.nt = setTimeout(function(){ noteWhere(); if (!refit.at) setTimeout(noteWhere, 500); }, 260);
+    }
     /* the swapped-to page is now really here, with its bands rebuilt */
     if (typeof finishHandover === "function") finishHandover();
     if (chipLand != null && state.note &&
@@ -8149,6 +8341,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       function finishRender(){
         if (mine !== renderSeq) return;      /* a newer page was asked for */
         if (changedNote){
+          if (typeof diag === "object" && diag) diag.fullTurns++;
           /* park BEFORE clearing the id. Clearing first made park see a
              blank page, so the page you left forgot its undo stack — and
              undo could never jump back to it. */
@@ -9283,14 +9476,82 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Measuring looks equivalent and is not: past 100% the sheet is wider than the
      scroller, and the rect that comes back is no use for working out where an
      unzoomed sheet would have sat. */
+  /* read once: this was a style lookup on every pen sample and every redraw */
+  var pageWKept = 0;
+  function pageW(){
+    if (!pageWKept){
+      pageWKept = parseFloat(getComputedStyle(document.documentElement)
+                    .getPropertyValue("--page-w")) || 794;
+    }
+    return pageWKept;
+  }
   function sheetInsetAtOne(scroller){
     if (!scroller) return 0;
     var wide = scroller.clientWidth;
-    var pageW = parseFloat(getComputedStyle(document.documentElement)
-                  .getPropertyValue("--page-w")) || 794;
-    return Math.max(0, (wide - Math.min(pageW, wide)) / 2);
+    var w = pageW();
+    return Math.max(0, (wide - Math.min(w, wide)) / 2);
   }
 
+  /* ---- how far page x = 0 sits to the LEFT of the paper's edge ----
+     A stroke is stored as "this far from page x = 0", and page x = 0 has never
+     been the edge of the paper: it is the inset above, the margin an unzoomed
+     sheet would have in the writing area AS IT IS RIGHT NOW. Which means the
+     same stroke is a different distance from the paper's edge in a different
+     writing area. Measured: a line drawn 99 units in from the edge with the
+     lists open sat 163 units OUTSIDE the paper once the window was wide, and
+     140 units further in once it was narrow. Fold the lists, turn the tablet,
+     open the page on the laptop — the handwriting slides across the typing.
+
+     Nothing stored can say which writing area each old stroke was drawn in, so
+     this cannot be put right by guessing. What can be done is to stop it
+     moving: once the inset is PINNED to one number (Settings, "Keep handwriting
+     fixed to the paper" — switched on while a handwritten page looks right),
+     that number is used in every layout, on every device, and the ink is part
+     of the paper from then on. Until it is pinned this returns exactly what it
+     always did, so no page draws differently because of this build. */
+  function inkInset(scroller){
+    if (scroller && scroller.id === "paper" && typeof ink === "object" && ink &&
+        typeof ink.pin === "number" && isFinite(ink.pin)) return ink.pin;
+    return sheetInsetAtOne(scroller);
+  }
+  /* The pin is a fact about the handwriting already stored, not a preference:
+     it says what "page x = 0" meant when those strokes were written. So it is
+     kept as its own record ("inkPin"), not inside the settings — where "Reset
+     all" would have quietly let every page's ink slide again — and it travels
+     to the other device with everything else, because the two must agree. */
+  function loadInkPin(){
+    return C.getMeta("inkPin", null).then(function(v){
+      var n = (typeof v === "number" && isFinite(v)) ? v : null;
+      if (n === ink.pin) return;
+      ink.pin = n;
+      if (typeof redrawAll === "function") redrawAll();
+      if (typeof repaintPeekInkIfStale === "function") repaintPeekInkIfStale(true);
+      if (typeof paintInkPin === "function") paintInkPin();
+    });
+  }
+  function setInkPin(v){
+    ink.pin = (typeof v === "number" && isFinite(v)) ? Math.round(v * 100) / 100 : null;
+    C.setMeta("inkPin", ink.pin);
+    if (typeof redrawAll === "function") redrawAll();
+    if (typeof repaintPeekInkIfStale === "function") repaintPeekInkIfStale(true);
+    if (typeof paintInkPin === "function") paintInkPin();
+    if (typeof scheduleSync === "function") scheduleSync(1500);
+  }
+  /* Where page x = 0 was the last time the pen actually wrote here: the one
+     moment at which what is on screen is, by definition, where the writer
+     wants it. That is the number the pin is given. */
+  function inkSeenNow(sc){
+    var v = Math.round(sheetInsetAtOne(sc) * 100) / 100;
+    if (ink.insetSeen === v) return;
+    ink.insetSeen = v;
+    C.setMeta("inkInsetSeen", v);
+  }
+
+  /* Where page x = 0 is on screen, measured from the scroller's left edge.
+     The sheet's own rectangle is used, so sideways scrolling is already in it:
+     nothing that calls this may subtract scrollLeft as well. (Two callers did.
+     It cost nothing while the page could not scroll sideways, and would have
+     moved the ink twice as far as the paper the moment it could.) */
   function sheetDrift(scroller){
     if (!scroller) return 0;
     var sheet = scroller.querySelector(".sheet");
@@ -9299,7 +9560,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var pr = scroller.getBoundingClientRect();
     var sr = sheet.getBoundingClientRect();
     var here = sr.left - pr.left;              /* where it is, on screen */
-    return here - sheetInsetAtOne(scroller) * z;   /* zero at 100% by construction */
+    return here - inkInset(scroller) * z;
   }
 
   function makeSurface(name, cfg){
@@ -9348,13 +9609,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        wrong place and then save it there. */
     function pad(){ return (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0; }
 
+    /* Screen x of page x = 0, from the scroller's left edge. The note's page
+       scrolls sideways when zoomed in and its sheet's rectangle already says
+       so; a working sheet never does, and keeps the sum it has always used. */
+    S.offX = function(){
+      var d = sheetDrift(S.scroller);
+      return (name === "note") ? d : d - S.scroller.scrollLeft;
+    };
+    /* the part of the page on screen, in page units — one answer for clearing,
+       culling and anything else that asks */
+    S.viewBox = function(){
+      var r = S.scroller.getBoundingClientRect();
+      var z = zoom() || 1;
+      var x0 = -S.offX() / z, y0 = (S.scroller.scrollTop - pad()) / z;
+      return { x0: x0, y0: y0, x1: x0 + r.width / z, y1: y0 + r.height / z, z: z };
+    };
+
     S.toPage = function(e){
       var r = S.scroller.getBoundingClientRect();
       var z = zoom() || 1;
       return {
         /* the same compensation the canvas uses, so a nib lands where the ink
            will be drawn rather than where the page used to be */
-        x: (e.clientX - r.left + S.scroller.scrollLeft - sheetDrift(S.scroller)) / z,
+        x: (e.clientX - r.left - S.offX()) / z,
         y: (e.clientY - r.top + S.scroller.scrollTop - pad()) / z
       };
     };
@@ -9364,23 +9641,45 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var dpr = window.devicePixelRatio || 1;
       var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
       if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+      /* The layer sits exactly over the scroller it draws for. It was stretched
+         over the whole pane, which is the same box only while nothing shares
+         the pane: with the outline open beside the page the bitmap (sized to
+         the scroller) was pulled across both, and every stroke with it. */
+      if (name === "note"){
+        var ol = S.scroller.offsetLeft, ot = S.scroller.offsetTop;
+        var ow = S.scroller.offsetWidth, oh = S.scroller.offsetHeight;
+        if (cv._l !== ol || cv._t !== ot || cv._w !== ow || cv._h !== oh){
+          cv._l = ol; cv._t = ot; cv._w = ow; cv._h = oh;
+          cv.style.inset = "auto";
+          cv.style.left = ol + "px"; cv.style.top = ot + "px";
+          cv.style.width = ow + "px"; cv.style.height = oh + "px";
+        }
+      }
       var ctx = cv.getContext("2d");
       if (!ctx) return null;
       var z = zoom() || 1;
       ctx.setTransform(dpr * z, 0, 0, dpr * z,
-                       (sheetDrift(S.scroller) - S.scroller.scrollLeft) * dpr,
+                       S.offX() * dpr,
                        (pad() - S.scroller.scrollTop) * dpr);
       return ctx;
     };
+    /* everything, whatever the transform: a rectangle worked out in page units
+       misses a strip whenever the sum behind it is a little off, and a strip
+       not cleared is a ghost of the last frame */
+    S.wipe = function(ctx){
+      ctx.save();
+      if (ctx.resetTransform) ctx.resetTransform(); else ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, S.canvas.width, S.canvas.height);
+      ctx.restore();
+    };
 
     S.redraw = function(){
+      /* mid-pinch the layer is a picture being scaled along with the page;
+         anything measured now would be measured through that transform */
+      if (name === "note" && typeof pinchLive === "object" && pinchLive && pinchLive.frozen) return;
       var ctx = S.ctx();
       if (!ctx) return;
-      var r = S.scroller.getBoundingClientRect();
-      var z = zoom() || 1;
-      ctx.clearRect(S.scroller.scrollLeft / z - 2,
-                    (S.scroller.scrollTop - pad()) / z - 2,
-                    r.width / z + 4, r.height / z + 4);
+      S.wipe(ctx);
       visibleStrokes(S).forEach(function(s){ drawStroke(ctx, s); });
       if (lasso.surface === S){
         if (lasso.poly) drawLasso(ctx, lasso.poly, lassoHas());
@@ -9389,7 +9688,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     };
     S.queueRedraw = function(){
       if (S.raf) return;
-      S.raf = requestAnimationFrame(function(){ S.raf = 0; S.redraw(); });
+      S.raf = requestAnimationFrame(function(){
+        S.raf = 0;
+        /* a coasting page draws itself, in step with its own scroll; drawing
+           it again here would only do the same work twice in one frame */
+        if (typeof glide === "object" && glide && glide.raf && glide.S === S) return;
+        S.redraw();
+      });
     };
 
     S.queueSave = function(){
@@ -9401,9 +9706,26 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     S.flush = function(){
       clearTimeout(S.saveTimer);
       if (!S.dirty) return Promise.resolve();
+      /* A page whose handwriting is still on its way from storage has nothing
+         of its own to save yet — S.strokes is the empty list it was given to
+         be going on with. Writing that out would replace the page's real
+         handwriting with nothing. The save waits until the page has arrived. */
+      if (S.loading){
+        S.saveTimer = setTimeout(S.flush, 250);
+        return Promise.resolve();
+      }
       S.dirty = false;
-      return S.save(S.strokes, S.removed || {}, S.restored || {}).then(function(){ markSaved(); paintFoot(); })
-              .catch(function(e){ say("Could not save the writing: " + e.message); });
+      /* Whose strokes these are is settled HERE, at the moment they are handed
+         over, not later when the write actually runs — by then the surface may
+         be showing a different page. */
+      return S.save(S.strokes, S.removed || {}, S.restored || {}, S.owner).then(function(){
+        /* Not markSaved(): this is the handwriting, and the lamp speaks for the
+           words as well. Saying "saved" here took the dirty flag down while a
+           sentence typed a moment earlier was still waiting for its own write,
+           which then never happened. The note's own save follows 100ms behind
+           this one and reports for both. */
+        paintFoot();
+      }).catch(function(e){ say("Could not save the writing: " + e.message); });
     };
 
     S.begin = function(e){
@@ -10012,6 +10334,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!mayDraw(e)) return;
       e.preventDefault();
       if (sc.setPointerCapture){ try { sc.setPointerCapture(e.pointerId); } catch (err) {} }
+      /* the page under the nib becomes the page being written on, first */
+      if (S.name === "note" && typeof turnToBandUnder === "function") turnToBandUnder(e);
+      if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
       document.body.classList.add("drawing");
       S.begin(e);
       if (typeof maybeAutoFull === "function") maybeAutoFull();
@@ -10147,7 +10472,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
            finger */
         sc.scrollTop = t0 - glide.vy * dt;
         sc.scrollLeft = l0 - glide.vx * dt;
-        glide.S.queueRedraw();      /* the ink canvas transform follows scroll */
+        /* The handwriting is drawn in THIS frame, with the scroll it belongs
+           to. It used to be queued, which put it on the next frame: for as
+           long as the page coasted, every stroke trailed its own words and
+           ruled lines by one frame of travel — sixteen pixels at a brisk
+           throw — and slid back onto them as the page slowed. */
+        glide.S.redraw();
         if (Math.sqrt(glide.vx*glide.vx + glide.vy*glide.vy) < 0.02 ||
             (sc.scrollTop === t0 && sc.scrollLeft === l0)){   /* clamped at an edge */
           stopGlide(); return;
@@ -10158,6 +10488,171 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   var gest = { pts: {}, base: null };
+  /* ---- a pinch scales a picture of the page; the page is laid out once ----
+     Each step of a pinch used to be a real change of zoom: every 5% the whole
+     page and both bands were laid out again and the handwriting redrawn, a
+     moment later, in a separate task. So the page stepped rather than followed
+     the fingers, the ink lagged the words by a frame at every step, and because
+     each step was anchored to the top of the screen instead of to the fingers
+     the page slid away underneath them — far enough, zoomed out, to carry a join
+     across the middle of the screen and turn the page two or three times in the
+     course of one pinch.
+
+     Now the fingers move a PICTURE: the scroller and the ink layer above it are
+     given one transform, which costs no layout and no redraw and follows the
+     fingers on every frame. The transform is not an approximation of the
+     result — it is worked out FROM the result (pinchPlan: the zoom and the
+     scroll position the page will have), so when the real layout replaces the
+     picture nothing moves. That replacement happens when the fingers lift, and
+     now and then during a long pinch so the picture never gets blurry or runs
+     out of page at its edges. No page is turned while it lasts. */
+  var pinchLive = { on: false };
+  function pinchStart(S, cx, cy, d, dRef){
+    var sc = S.scroller, r = sc.getBoundingClientRect();
+    stopGlide();
+    pinchLive = {
+      on: true, frozen: false, S: S, sc: sc,
+      left: r.left, top: r.top, W: sc.clientWidth, H: sc.clientHeight,
+      mx: cx - r.left, my: cy - r.top, d: d, raf: 0, last: nowMs(), plan: null,
+      zStart: state.zoom || 1,
+      /* how far apart the fingers were when they first came down: the pinch is
+         only recognised a little later, and "did it end where it began" has to
+         be asked of the whole gesture, not of the part after that */
+      dRef: (dRef > 0) ? dRef : d
+    };
+    pinchBase();
+    document.body.classList.add("pinching");
+  }
+  /* what the transform is measured against: the layout that exists right now */
+  function pinchBase(){
+    var P = pinchLive, sc = P.sc;
+    P.z0 = state.zoom || 1; P.d0 = P.d;
+    P.m0x = P.mx; P.m0y = P.my;
+    P.st0 = sc.scrollTop; P.sl0 = sc.scrollLeft;
+    P.pad0 = (typeof prevPad === "function") ? prevPad() : 0;
+    P.here0 = sheetLeftIn(sc); P.sh0 = sc.scrollHeight;
+    P.plan = null;
+  }
+  /* The zoom and scroll the page WILL have for these fingers, and the transform
+     that shows exactly that from the layout it has now. Everything in the
+     scroller is zoomed and the page's layout does not depend on the zoom, so
+     heights simply scale; sideways the sheet is centred until it is wider than
+     the screen and scrolls after that. */
+  function pinchPlan(mx, my, s, snap){
+    var P = pinchLive;
+    var z1 = clampZoom(P.z0 * s);
+    if (snap){
+      /* Two fingers scrolling together never keep exactly the same distance
+         apart. If, when they lift, the size has ended within a few percent of
+         where it began, it was a scroll and not a pinch: the size goes back to
+         exactly what it was, so pages do not creep bigger or smaller a little
+         at a time. */
+      if (P.zStart > 0 && P.dRef > 0 && Math.abs(P.d / P.dRef - 1) < 0.035) z1 = P.zStart;
+      /* let go within a whisker of "the page across the screen": that is what
+         was meant, and it is the one zoom with nothing to scroll sideways */
+      var b = baseScale() || 1;
+      if (Math.abs(z1 / b - 1) < 0.035) z1 = clampZoom(b);
+    }
+    s = z1 / P.z0;
+    var st1 = (P.st0 + P.m0y) * s - my;
+    st1 = Math.max(0, Math.min(Math.max(0, P.sh0 * s - P.H), st1));
+    var pw = pageW();
+    var here1 = Math.max(0, (P.W - pw * z1) / 2);
+    var ux = (P.sl0 + P.m0x - P.here0) / P.z0;
+    var room = Math.max(0, pw * z1 - P.W);
+    var sl1 = Math.max(0, Math.min(room, here1 + ux * z1 - mx));
+    return { z: z1, s: s, st: st1, sl: sl1,
+             tx: here1 - P.here0 * s + P.sl0 * s - sl1,
+             ty: P.st0 * s - st1 };
+  }
+  function pinchMove(cx, cy, d){
+    var P = pinchLive;
+    if (!P.on) return;
+    P.mx = cx - P.left; P.my = cy - P.top; P.d = d;
+    if (!P.raf) P.raf = requestAnimationFrame(pinchFrame);
+  }
+  function pinchFrame(){
+    var P = pinchLive;
+    P.raf = 0;
+    if (!P.on) return;
+    var pl = P.plan = pinchPlan(P.mx, P.my, P.d / (P.d0 || 1));
+    var t = "translate(" + pl.tx.toFixed(2) + "px," + pl.ty.toFixed(2) + "px) scale(" + pl.s.toFixed(5) + ")";
+    P.frozen = true;
+    P.sc.style.transformOrigin = "0 0"; P.S.canvas.style.transformOrigin = "0 0";
+    P.sc.style.transform = t; P.S.canvas.style.transform = t;
+    $("zoomLabel").textContent = zoomPct(pl.z) + "%";
+    if ($("zoomPopNow")) $("zoomPopNow").textContent = zoomPct(pl.z) + "%";
+    /* before the picture has been stretched far enough to look soft, or pulled
+       far enough to show its edge */
+    if (nowMs() - P.last > 130 &&
+        (pl.s < 0.88 || pl.s > 1.4 || Math.abs(pl.ty) > P.H * 0.28 || Math.abs(pl.tx) > P.W * 0.28)){
+      pinchCommit(true);
+    }
+  }
+  function pinchCommit(more, snap){
+    var P = pinchLive, sc = P.sc;
+    var pl = pinchPlan(P.mx, P.my, P.d / (P.d0 || 1), snap);
+    /* the point of the page under the fingers, read off the old layout */
+    var py = (P.st0 + P.m0y - P.pad0) / P.z0;
+    var ux = (P.sl0 + P.m0x - P.here0) / P.z0;
+    sc.style.transform = ""; P.S.canvas.style.transform = "";
+    P.frozen = false;
+    if (Math.abs(pl.z - P.z0) > 0.0004){
+      state.zoom = pl.z; state.zr = pl.z / (baseScale() || 1);
+      sc.style.setProperty("--z", pl.z);
+      if ($("pracPaper")) $("pracPaper").style.setProperty("--z", pl.z);
+    }
+    var pad1 = (typeof prevPad === "function") ? prevPad() : 0;
+    if (typeof padSeen === "function") padSeen();
+    sc.scrollTop = Math.max(0, Math.round(pad1 + py * pl.z - P.my));
+    var room = sc.scrollWidth - sc.clientWidth;
+    if (room > 1){
+      var here = sheetLeftIn(sc);            /* its left edge in the content, whatever the scroll */
+      sc.scrollLeft = Math.max(0, Math.min(room, Math.round(here + ux * pl.z - P.mx)));
+    } else if (sc.scrollLeft){ sc.scrollLeft = 0; }
+    P.S.redraw();
+    paintZoomLabel();
+    P.last = nowMs();
+    if (more) pinchBase();
+  }
+  function pinchEnd(){
+    var P = pinchLive;
+    if (!P.on) return;
+    if (P.raf){ cancelAnimationFrame(P.raf); P.raf = 0; }
+    pinchCommit(false, true);
+    P.on = false;
+    document.body.classList.remove("pinching");
+    C.setMeta("zr", state.zr);
+    if (typeof saveNoteZoom === "function") saveNoteZoom();
+    if (typeof redrawAll === "function") redrawAll();
+    /* a join that the pinch has left across the middle of the screen is dealt
+       with now, once, like any other scroll that stopped there */
+    if (typeof pageHandover === "function") setTimeout(pageHandover, 60);
+  }
+  /* Ctrl + wheel, which is also what a laptop touchpad sends for a pinch. The
+     same picture-then-layout as the fingers, about the cursor. */
+  var wheelZoomT = 0;
+  function wheelZoom(e){
+    if (ink.lock) return;
+    if (!pinchLive.on) pinchStart(noteSurface, e.clientX, e.clientY, 100);
+    var P = pinchLive;
+    P.wheel = true;
+    /* a wheel notch is about 100 and means a step; a touchpad pinch arrives as
+       a stream of small numbers and means exactly what the fingers did */
+    var dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+    var k = Math.abs(dy) >= 50 ? 0.0022 : 0.01;
+    P.d = Math.max(4, Math.min(2500, P.d * Math.exp(-dy * k)));
+    P.mx = e.clientX - P.left; P.my = e.clientY - P.top;
+    if (!P.raf) P.raf = requestAnimationFrame(pinchFrame);
+    clearTimeout(wheelZoomT);
+    wheelZoomT = setTimeout(function(){
+      if (pinchLive.on && pinchLive.wheel){
+        pinchEnd();
+        if (typeof showZoomPop === "function") showZoomPop(e.clientX, e.clientY);
+      }
+    }, 170);
+  }
+
   function touchGesture(S, e, phase){
     if (e.pointerType !== "touch") return false;
     if (phase === "down" && e.target && e.target.closest){
@@ -10175,15 +10670,39 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
 
     if (phase === "up"){
+      var two = Object.keys(gest.pts).length >= 2;
+      if (two && pinchLive.on && !pinchLive.wheel){
+        pinchEnd();
+        if (typeof showZoomPop === "function" && gest.base) showZoomPop(gest.base.cx, gest.base.cy);
+      }
       /* Fling on the FIRST finger of a real two-finger gesture leaving, so
          the second one lifting cannot throw the page a second time. The
          velocity has to be read here: gest.base is about to be discarded,
          and it was the only record of where the fingers had been — which is
          exactly why two-finger scrolling used to stop dead. */
-      if (Object.keys(gest.pts).length >= 2 && gest.base && gest.base.v && !gest.base.zoomed){
+      else if (two && gest.base && gest.base.v && !gest.base.zoomed &&
+               nowMs() - (gest.base.v.t || 0) <= 100){       /* came to rest first: no throw */
         startGlide(S, gest.base.v.vx || 0, gest.base.v.vy || 0);
       }
-      delete gest.pts[e.pointerId]; gest.base = null; return true;
+      delete gest.pts[e.pointerId]; gest.base = null;
+      /* The finger still down carries on from where the page is NOW. Its pan
+         was started before the second finger landed and still held the scroll
+         position from then, so the first movement after a pinch threw the page
+         back to where it had been. */
+      if (two && typeof pan === "object" && pan && pan.on){
+        var left = gest.pts[pan.id];
+        if (left && S.scroller){
+          pan.x = left.x; pan.y = left.y; pan.px = left.x; pan.py = left.y;
+          pan.top = S.scroller.scrollTop; pan.left = S.scroller.scrollLeft;
+          pan.vx = pan.vy = 0; pan.t = 0; pan.rail = null; pan.x0 = left.x; pan.y0 = left.y;
+        } else {
+          /* and if it is that first finger which has lifted, its pan is simply
+             over: the speed it remembers is from before the second finger came
+             down, and letting go must not throw the page with it */
+          pan.on = false; pan.id = null;
+        }
+      }
+      return true;
     }
 
     var ids = Object.keys(gest.pts);
@@ -10194,23 +10713,27 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
         var d = Math.hypot(a.x - b.x, a.y - b.y);
         if (!gest.base){ gest.base = { cx:cx, cy:cy, d:d, z:state.zoom, v:{}, zoomed:false }; }
-        else {
-          S.scroller.scrollLeft -= (cx - gest.base.cx);
-          S.scroller.scrollTop  -= (cy - gest.base.cy);
-          if (!ink.lock && cfg.pinchZoom && S.name === "note" && gest.base.d > 20){
-            var z = gest.base.z * (d / gest.base.d);
-            var before = state.zoom;
-            applyZoom(clampZoom(Math.round(z * 20) / 20));
-            /* a pinch that actually changed the zoom should not also throw
-               the page across the screen when the fingers come off */
-            if (state.zoom !== before) gest.base.zoomed = true;
-            /* the way back to 100%, right where the fingers are */
-            if (typeof showZoomPop === "function") showZoomPop(cx, cy);
-          }
-          trackVel(gest.base.v, cx, cy);
+        else if (pinchLive.on && !pinchLive.wheel){
+          pinchMove(cx, cy, d);
           gest.base.cx = cx; gest.base.cy = cy;
         }
-        S.queueRedraw();
+        else {
+          /* Two fingers travelling together scroll the page, exactly as before.
+             Spreading them or closing them, by more than a hand's tremor, is a
+             pinch — and from that moment the picture follows them. */
+          var canZoom = !ink.lock && cfg.pinchZoom && S.name === "note" && gest.base.d > 20 &&
+                        !(typeof swapping === "function" && swapping());
+          if (canZoom && Math.abs(d / gest.base.d - 1) > 0.045){
+            gest.base.zoomed = true;
+            pinchStart(S, cx, cy, d, gest.base.d);
+          } else {
+            S.scroller.scrollLeft -= (cx - gest.base.cx);
+            S.scroller.scrollTop  -= (cy - gest.base.cy);
+            trackVel(gest.base.v, cx, cy);
+            S.queueRedraw();
+          }
+          gest.base.cx = cx; gest.base.cy = cy;
+        }
       }
     }
     return true;    /* a finger never draws or scrolls natively while blocking */
@@ -10255,8 +10778,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- mounting the note's page layer ---- */
   var noteSurface = makeSurface("note", {
     scroller: $("paper"), canvas: $("inkLayer"),
-    save: function(strokes, removed, restored){
-      var nid = state.noteId;
+    save: function(strokes, removed, restored, owner){
+      /* The page these strokes were drawn on, named when they were handed over.
+         Reading state.noteId here instead meant a save that ran a moment after
+         a page turn wrote one page's handwriting into the next page's record. */
+      var nid = owner || state.noteId;
       if (!nid) return Promise.resolve();
       return C.getPageInk(nid, { create:true }).then(function(a){
         return C.saveAsset(a.id, { strokes: strokes, removed: removed || {}, restored: restored || {} });
@@ -10267,27 +10793,175 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   wireSurface(noteSurface);
 
+  /* ---- the pages either side are already in hand ----
+     Scrolling from one page into the next used to be a page LOAD: the app read
+     the handwriting back out of storage, read every picture again, and showed
+     an empty layer until they arrived. So at every join the ink blinked, the
+     pictures blinked, and whatever was half-drawn sat in the wrong place for a
+     few frames — however carefully the scroll position was put back afterwards.
+
+     The pages near you are kept here instead. A page that is on screen as a
+     band has its handwriting in memory already (it had to be fetched to draw
+     the band), and the page you are leaving has it too. Turning the page is
+     then just pointing the pen at a different list: nothing is read, nothing
+     is blank, and the swap can finish inside one frame.
+
+     What is here is the NEWEST copy of a page that is not being written on —
+     newer than storage while a save is still on its way. The page being
+     written on is never read from here; its truth is the live surface. And
+     anything that changes pages from outside this window (a sync pull, another
+     tab, an import) empties it, so it can never hand back something stale. */
+  var warm = { ink: {}, img: {} };
+  var lightOn = false;       /* true only while a page is being mounted from memory */
+  function warmInkNow(id){
+    var w = id && warm.ink[id];
+    return (w && w.strokes) ? w : null;
+  }
+  function warmInkPut(id, strokes, removed, restored){
+    if (!id) return null;
+    var w = { strokes: strokes || [], removed: removed || {}, restored: restored || {}, at: Date.now() };
+    warm.ink[id] = w;
+    return w;
+  }
+  function warmInkLoad(id){
+    var have = warmInkNow(id);
+    if (have) return Promise.resolve(have);
+    var slot = warm.ink[id];
+    if (slot && slot.p) return slot.p;
+    var p = C.getPageInk(id).then(function(a){
+      var cur = warm.ink[id];
+      /* something newer was put here while this was on its way */
+      if (cur && cur.strokes) return cur;
+      /* emptied while this was on its way: what it carries may predate
+         whatever emptied it, so it is handed back but not kept */
+      var fresh = { strokes: (a && a.strokes) || [], removed: (a && a.removed) || {},
+                    restored: (a && a.restored) || {}, at: Date.now() };
+      if (cur && cur.p === p) warm.ink[id] = fresh;
+      return fresh;
+    });
+    warm.ink[id] = { p: p };
+    p.catch(function(){ if (warm.ink[id] && warm.ink[id].p === p) delete warm.ink[id]; });
+    return p;
+  }
+  /* Something outside this window changed the pages: nothing kept is trusted. */
+  function warmDropAll(){
+    warm.ink = {};
+    var old = warm.img; warm.img = {};
+    setTimeout(function(){
+      Object.keys(old).forEach(function(k){ try { URL.revokeObjectURL(old[k].url); } catch (e) {} });
+    }, 5000);
+  }
+  /* Only the pages around you are kept. A page three away is a page you would
+     have to scroll through two others to reach, and each of those is a chance
+     to fetch it again. */
+  function warmTrim(list, at){
+    var keep = {};
+    for (var d = -3; d <= 3; d++){ if (list[at + d]) keep[list[at + d].id] = 1; }
+    Object.keys(warm.ink).forEach(function(id){ if (!keep[id]) delete warm.ink[id]; });
+  }
+  /* A picture's address, kept for as long as a page near you shows it. Making
+     a new address every time a page was drawn is what made every picture go
+     blank and come back at each join: the browser treats a new address as a
+     new picture, even when the bytes are the ones already on screen. */
+  function imgKept(id){
+    var k = id && warm.img[id];
+    if (!k) return null;
+    k.at = Date.now();
+    return k;
+  }
+  function imgKeep(id, a){
+    var old = warm.img[id];
+    var k = { url: URL.createObjectURL(a.blob), w: a.w, h: a.h, at: Date.now() };
+    warm.img[id] = k;
+    /* the address it replaces may still be loading into a picture somewhere */
+    if (old && old.url) setTimeout(function(){ try { URL.revokeObjectURL(old.url); } catch (e) {} }, 5000);
+    return k;
+  }
+  function imgTrim(){
+    var ids = Object.keys(warm.img);
+    if (ids.length < 60) return;
+    var shown = {};
+    Array.prototype.forEach.call(document.querySelectorAll("figure.imgblock[data-img]"), function(f){
+      shown[f.getAttribute("data-img")] = 1;
+    });
+    var now = Date.now();
+    ids.forEach(function(id){
+      if (shown[id] || now - warm.img[id].at < 60000) return;
+      try { URL.revokeObjectURL(warm.img[id].url); } catch (e) {}
+      delete warm.img[id];
+    });
+  }
+  /* the pictures of a page that is not on screen yet, fetched before it is */
+  function warmImagesOf(n){
+    var html = (n && n.html) || "";
+    if (html.indexOf("data-img") < 0) return;
+    var re = /data-img="([^"]+)"/g, m;
+    while ((m = re.exec(html))){
+      (function(id){
+        if (warm.img[id]) return;
+        C.getAsset(id).then(function(a){
+          if (a && typeof Blob !== "undefined" && a.blob instanceof Blob && a.blob.size && !warm.img[id]) imgKeep(id, a);
+        }).catch(function(){});
+      })(m[1]);
+    }
+  }
+
   var inkReady = Promise.resolve();
   function loadNoteInk(){
-    noteSurface.strokes = [];
-    noteSurface.removed = {};
-    noteSurface.restored = {};
-    if (!state.noteId){
+    /* The page being left, kept exactly as it was when you left it: it is about
+       to be the band above or below this one, and it may well be turned back
+       to. Its own unsaved strokes go out first, under its own name. */
+    if (noteSurface.owner && !noteSurface.loading){
+      if (noteSurface.dirty) noteSurface.flush();
+      warmInkPut(noteSurface.owner, noteSurface.strokes, noteSurface.removed, noteSurface.restored);
+    }
+    var nid = state.noteId;
+    if (!nid){
+      noteSurface.owner = null; noteSurface.loading = null;
+      noteSurface.strokes = []; noteSurface.removed = {}; noteSurface.restored = {};
       noteSurface.undo = []; noteSurface.redo = [];
       noteSurface.redraw();
       inkReady = Promise.resolve();
       return inkReady;
     }
-    var nid = state.noteId;
-    inkReady = C.getPageInk(nid).then(function(a){
-      if (state.noteId !== nid) return;
-      noteSurface.strokes = (a && a.strokes) || [];
-      noteSurface.removed = (a && a.removed) || {};
-      noteSurface.restored = (a && a.restored) || {};
+    var w = warmInkNow(nid);
+    if (w){
+      /* in hand already: the pen simply points at it */
+      noteSurface.owner = nid; noteSurface.loading = null;
+      noteSurface.strokes = w.strokes;
+      noteSurface.removed = w.removed || {};
+      noteSurface.restored = w.restored || {};
       restorePageUndo(nid);
       growForInk();
       noteSurface.redraw();
       paintInkTools();
+      inkReady = Promise.resolve();
+      return inkReady;
+    }
+    /* Not in hand: it has to come from storage, and until it does this page has
+       no handwriting of its own to show or to save. Anything drawn in that gap
+       is kept in a list of its own and added on the end when the page arrives —
+       it used to be drawn onto the empty stand-in and thrown away with it. */
+    var early = [];
+    noteSurface.owner = nid;
+    noteSurface.loading = nid;
+    noteSurface.strokes = early;
+    noteSurface.removed = {};
+    noteSurface.restored = {};
+    inkReady = warmInkLoad(nid).then(function(got){
+      if (state.noteId !== nid || noteSurface.owner !== nid) return;
+      noteSurface.strokes = early.length ? (got.strokes || []).concat(early) : (got.strokes || []);
+      noteSurface.removed = got.removed || {};
+      noteSurface.restored = got.restored || {};
+      noteSurface.loading = null;
+      restorePageUndo(nid);
+      growForInk();
+      noteSurface.redraw();
+      paintInkTools();
+      if (early.length) noteSurface.queueSave();
+    }, function(e){
+      if (noteSurface.loading === nid) noteSurface.loading = null;
+      throw e;
     });
     return inkReady;
   }
@@ -10491,11 +11165,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        gave a "natural width" that shrank as you zoomed in, so the fit came out
        equal to the current zoom, the label read 100% at every level, and each
        press changed the number underneath while nothing on screen moved. */
-    var pageW = parseFloat(getComputedStyle(document.documentElement)
-                  .getPropertyValue("--page-w")) || 794;
+    var w = pageW();
     var avail = paper.clientWidth;
-    if (!(avail > 0) || !(pageW > 0)) return 1;
-    return avail / pageW;
+    if (!(avail > 0) || !(w > 0)) return 1;
+    return avail / w;
   }
   /* The page is a fixed sheet, the way real paper is: zoom moves it nearer or
      further away, it never reflows it — the writing would slide about against
@@ -10596,29 +11269,146 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
      Read back after the style is set on purpose: the band is zoomed too, so its
      new height is not known until the browser has laid it out again. */
-  function applyZoom(z){
+  /* ---- the zoom is a ratio, and the ratio is the thing that is kept ----
+     state.zoom is the real scale (page units to screen pixels). state.zr is the
+     same thing as a share of the fit: 1 is the page exactly across the writing
+     area, whatever the writing area is. The share is what you chose, and it is
+     what is remembered; the real scale follows from it and from the screen.
+
+     Only the real scale used to be held. But the fit changes whenever the
+     writing area does — the lists fold away, the tablet turns, the working
+     sheet opens — and the real scale did not move with it, so the same number
+     quietly became a different share. Measured: a page opened with the lists
+     showing and written on with them folded came back at 91%, then 43%, then
+     the floor, one reopening after another. That is "it zooms by itself", and
+     it is why "100%" stopped being the width of the screen.
+
+     how.refit   the writing area changed, not the choice: keep the share
+     how.at      {x, y} on screen: the point that must not move (a pinch, the
+                 cursor). Without it, the middle of what you can see.
+     how.top     hold the top-left of what you can see instead (a refit) */
+  function applyZoom(z, how){
+    how = how || {};
+    var b = baseScale() || 1;
     z = clampZoom(z);
+    if (!how.refit || !(state.zr > 0)) state.zr = z / b;
     var sc = $("paper");
     var zOld = state.zoom || 1;
-    var anchor = null;
     /* Not while a page swap or a restore is placing the scroll itself - those
        are mid-flight and re-anchoring underneath them is how two things end up
        arguing over one scrollTop, which this app has been bitten by before. */
     var settled = sc && zOld > 0 &&
                   !(typeof swapping === "function" && swapping()) &&
                   !(typeof placeRestoring !== "undefined" && placeRestoring);
-    if (settled) anchor = (sc.scrollTop - ((typeof prevPad === "function") ? prevPad() : 0)) / zOld;
+    var hold = (settled && sc.clientWidth > 0) ? zoomHold(sc, zOld, how) : null;
     state.zoom = z;
     $("paper").style.setProperty("--z", z);
     if ($("pracPaper")) $("pracPaper").style.setProperty("--z", z);
-    if (settled && anchor != null){
-      var padNew = (typeof prevPad === "function") ? prevPad() : 0;
-      sc.scrollTop = Math.max(0, Math.round(padNew + anchor * z));
+    if (hold) zoomRelease(sc, z, hold);
+    paintZoomLabel();
+    /* now, not in a later task: for the frame in between the page was at the
+       new size with the handwriting still drawn at the old one */
+    if (typeof redrawAll === "function"){
+      try { redrawAll(); } catch (e) {}
     }
+  }
+  function paintZoomLabel(){
+    var z = state.zoom || 1;
     $("zoomLabel").textContent = zoomPct(z) + "%";
     $("zoomOut").disabled = z <= zoomFloor() + 0.001;
     $("zoomIn").disabled = z >= zoomCeil() - 0.001;
-    setTimeout(redrawAll, 0);
+  }
+  /* Where you are is not a scroll position, it is a point ON THE PAGE. It is
+     read off before the zoom changes and put back under the same spot on the
+     screen afterwards, on both axes. Everything in the scroller is zoomed — the
+     band above the page as well as the page — so how much sits above the top of
+     the screen changes with the zoom while scrollTop does not; and the sheet
+     re-centres, or starts to overflow, sideways. Read back after the style is
+     set on purpose: the new layout is not known until the browser has made it. */
+  function sheetLeftIn(sc){
+    var sh = sc.querySelector(".sheet");
+    if (!sh) return 0;
+    return sh.getBoundingClientRect().left - sc.getBoundingClientRect().left + sc.scrollLeft;
+  }
+  function zoomHold(sc, zOld, how){
+    var r = sc.getBoundingClientRect();
+    var v = (typeof usablePageViewport === "function") ? usablePageViewport() : { topInset: 0, height: r.height };
+    var ax, ay;
+    if (how.at){ ax = how.at.x - r.left; ay = how.at.y - r.top; }
+    else if (how.top || how.refit){ ax = 0; ay = v.topInset || 0; }
+    else { ax = r.width / 2; ay = (v.topInset || 0) + (v.height || r.height) / 2; }
+    /* a refit is handed the place you were last seen at (see refitZoom) */
+    if (how.keep) return { ax: ax, ay: ay, py: how.keep.py, ux: how.keep.ux };
+    var pad = (typeof prevPad === "function") ? prevPad() : 0;
+    return { ax: ax, ay: ay,
+             py: (sc.scrollTop + ay - pad) / zOld,
+             ux: (sc.scrollLeft + ax - sheetLeftIn(sc)) / zOld };
+  }
+  /* The band above the page has just changed height BECAUSE the zoom did, and
+     the scroll has already been put right for it here. watchPad exists to hold
+     the page still when that band changes height for any other reason — a
+     picture arriving in it — and it cannot tell the two apart: it saw the band
+     shrink by six hundred pixels and moved the scroll six hundred pixels as
+     well. So every zoom step was corrected twice, the page slid by the height
+     the band had changed, and zoomed out that was far enough to put the join
+     past the middle of the screen and turn the page. Telling it the new height
+     is the whole fix: there is then nothing left for it to correct. */
+  function padSeen(){
+    if (typeof padWatch === "object" && padWatch && typeof prevPad === "function") padWatch.last = prevPad();
+  }
+  function zoomRelease(sc, z, hold){
+    var pad = (typeof prevPad === "function") ? prevPad() : 0;
+    padSeen();
+    sc.scrollTop = Math.max(0, Math.round(pad + hold.py * z - hold.ay));
+    /* sideways only once there is anything to scroll: a page narrower than the
+       screen is centred and has nowhere to go */
+    var room = sc.scrollWidth - sc.clientWidth;
+    if (room > 1){
+      var here = sheetLeftIn(sc);            /* its left edge in the content, whatever the scroll */
+      sc.scrollLeft = Math.max(0, Math.min(room, Math.round(here + hold.ux * z - hold.ax)));
+    } else if (sc.scrollLeft){ sc.scrollLeft = 0; }
+  }
+  /* The writing area changed size. What you chose was a share of it, so the
+     page is put back to that share — which is how 100% stays "across the
+     screen" when the lists fold, the tablet turns or the window is dragged. */
+  var refit = { w: 0, t: 0, at: null };
+  /* Where the top-left of the screen is ON THE PAGE, noted at every scroll you
+     actually made. It is what a refit puts back — not the scroll position it
+     finds, because by the time it runs the browser may already have moved that:
+     when the bars fold away the writing area grows taller, and if the whole
+     page was shorter than the new height the browser pulls the scroll back to
+     fit. Holding THAT still, faithfully, kept half of the previous page on
+     screen, and the page then turned to it. */
+  function noteWhere(){
+    var sc = $("paper");
+    if (!sc || !state.noteId || !(state.zoom > 0)) return;
+    if ((typeof pinchLive === "object" && pinchLive && pinchLive.on) ||
+        (typeof swapping === "function" && swapping()) ||
+        (typeof placeRestoring !== "undefined" && placeRestoring)) return;
+    var v = (typeof usablePageViewport === "function") ? usablePageViewport() : { topInset: 0 };
+    refit.at = { note: state.noteId, z: state.zoom, w: sc.clientWidth, h: sc.clientHeight,
+                 py: (sc.scrollTop + (v.topInset || 0) - ((typeof prevPad === "function") ? prevPad() : 0)) / state.zoom,
+                 ux: (sc.scrollLeft - sheetLeftIn(sc)) / state.zoom };
+  }
+  function refitZoom(){
+    var sc = $("paper");
+    if (!sc || !(sc.clientWidth > 0)) return;
+    if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return;
+    /* Not while a page turn or a remembered place is still setting the scroll:
+       a zoom change then cannot hold the page still (it would be arguing with
+       them), and an unheld one leaves the scroll where it was while everything
+       above it grows — which, with the lists folding away just after a page
+       opens, put the middle of the PREVIOUS page on screen and turned to it. */
+    if ((typeof swapping === "function" && swapping()) ||
+        (typeof placeRestoring !== "undefined" && placeRestoring)){
+      clearTimeout(refit.t); refit.t = setTimeout(refitZoom, 120); return;
+    }
+    var want = clampZoom((state.zr > 0 ? state.zr : 1) * baseScale());
+    if (Math.abs(want - (state.zoom || 1)) < 0.0005){ paintZoomLabel(); return; }
+    var a = refit.at;
+    var keep = (a && a.note === state.noteId && Math.abs(a.z - (state.zoom || 1)) < 0.0005) ? { py: a.py, ux: a.ux } : null;
+    applyZoom(want, { refit: true, keep: keep });
+    noteWhere();
   }
   /* ---- the zoom control that comes to your fingers ----
      Placed at the pinch, kept clear of the screen edges, and left up for a
@@ -10627,7 +11417,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function showZoomPop(x, y){
     var el = $("zoomPop");
     if (!el) return;
-    $("zoomPopNow").textContent = Math.round((state.zoom || 1) * 100) + "%";
+    /* the same number the button shows. This one printed the raw scale, so the
+       two disagreed on every screen where the page across is not 794 pixels */
+    $("zoomPopNow").textContent = zoomPct(state.zoom || 1) + "%";
     el.hidden = false;
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
     var w = el.offsetWidth || 190, h = el.offsetHeight || 46;
@@ -10653,13 +11445,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* 100% is the page across the writing area, so this is the same thing the
        number itself does. It used to set a raw 1, which after the change of
        meaning was simply some other zoom. */
-    applyZoom(baseScale()); C.setMeta("zoom", 1); saveNoteZoom();
+    applyZoom(baseScale()); C.setMeta("zr", 1); saveNoteZoom();
     $("zoomPopNow").textContent = "100%";
     keepZoomPop();
   });
   $("zoomPopFit").addEventListener("click", function(){
     applyZoom(zoomFloor());
-    C.setMeta("zoom", state.zoom / (baseScale() || 1)); saveNoteZoom();
+    C.setMeta("zr", state.zr); saveNoteZoom();
     $("zoomPopNow").textContent = zoomPct(state.zoom) + "%";
     keepZoomPop();
   });
@@ -10669,7 +11461,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        the two is what made a step from "100%" land somewhere that did not read
        as a step at all. */
     var b = baseScale() || 1;
-    var cur = (state.zoom || b) / b, next = null;
+    var cur = (state.zr > 0) ? state.zr : (state.zoom || b) / b, next = null;
     var lo = zoomFloor() / b, hi = zoomCeil() / b;
     /* Only offer rungs inside the limits, and if the ladder has none left in
        that direction go to the limit itself rather than refusing to move. */
@@ -10682,7 +11474,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     if (next == null) return;
     applyZoom(next * b);
-    C.setMeta("zoom", next);        /* stored as a ratio, so it travels */
+    C.setMeta("zr", next);          /* stored as a ratio, so it travels */
   }
   function zoomBtnPop(btn){
     var r = btn.getBoundingClientRect();
@@ -10703,7 +11495,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        squared it. On a screen whose fit is 1.3 that is 169%, which is why
        tapping 100% and coming back to the page later left it larger than it
        had ever been. */
-    if (state.noteId) C.setMeta("zoom:" + state.noteId, 1);
+    if (state.noteId) C.setMeta("zr:" + state.noteId, 1);
+    C.setMeta("zr", 1);
   });
   $("drawBtn").addEventListener("click", function(){ setMode(ink.mode === "write" ? "auto" : "write"); });
 
@@ -11805,6 +12598,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     backupGap: 1,
     defaultZoom: 1,
     pageFlow: true,    /* scrolling past the end carries on to the next page */
+    fastTurn: true,    /* a page reached by scrolling is mounted from memory, not re-read */
     tapGrow: true,     /* double-tap near the foot to add half a sheet */
     lassoPopOff: null, /* {dx, dy} of the lasso bar from the catch */
     eraserSize: 22,    /* how wide the eraser bites, in page units */
@@ -11891,6 +12685,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         }, 900);
       }
     });
+  }
+  function paintInkPin(){
+    var on = typeof ink.pin === "number" && isFinite(ink.pin);
+    if ($("setInkPin")) $("setInkPin").checked = on;
+    if ($("inkPinRow")) $("inkPinRow").hidden = !on;
+    if ($("inkPinOut")) $("inkPinOut").textContent = on ? "(fixed at " + (Math.round(ink.pin * 10) / 10) + ")" : "";
   }
   function saveCfg(){
     ink.hideLists = cfg.collapseOnWrite;
@@ -12017,6 +12817,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("setTapGrow")) $("setTapGrow").checked = cfg.tapGrow !== false;
     $("setWake").checked = cfg.wakeLock;
     $("setPinch").checked = cfg.pinchZoom;
+    if (typeof paintInkPin === "function") paintInkPin();
     $("setPageFlow").checked = cfg.pageFlow !== false;
     $("setHints").checked = cfg.hints !== false;
     $("setFavBar").checked = cfg.favBar === true;
@@ -12305,6 +13106,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     })();
     function bindCheck(id, key){
       $(id).addEventListener("change", function(){ cfg[key] = this.checked; saveCfg(); });
+    }
+    if ($("setInkPin")){
+      $("setInkPin").addEventListener("change", function(){
+        if (this.checked){
+          /* where it was when the pen last wrote here; failing that, where it is now */
+          var v = (typeof ink.insetSeen === "number" && isFinite(ink.insetSeen))
+                    ? ink.insetSeen : sheetInsetAtOne($("paper"));
+          setInkPin(v);
+          hint("Handwriting is fixed to the paper.");
+        } else {
+          setInkPin(null);
+          hint("Handwriting follows the writing area again.");
+        }
+      });
+      /* a nudge is a deliberate, visible move of every stroke at once: the pin
+         is the distance from page x = 0 to the paper's edge, so raising it
+         carries the ink left and lowering it carries the ink right */
+      $("inkPinLeft").addEventListener("click", function(){ if (typeof ink.pin === "number") setInkPin(ink.pin + 4); });
+      $("inkPinRight").addEventListener("click", function(){ if (typeof ink.pin === "number") setInkPin(ink.pin - 4); });
     }
     bindCheck("setCollapseWrite", "collapseOnWrite");
     $("setCollapseWrite").addEventListener("change", function(){
@@ -13420,8 +14240,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var r = S.scroller.getBoundingClientRect();
     var z = zoomOf(S) || 1;
     var padv = (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0;
+    /* the same origin the ink uses. These two helpers measured from the
+       scroller's edge instead, which is the same place only at an unzoomed
+       100% — so a lasso drawn round a typed block missed it by the ink inset
+       whenever the page was across a wide screen. */
+    var ox = (S.name === "note" && S.offX) ? S.offX() : -S.scroller.scrollLeft;
     return {
-      clientX: x * z - S.scroller.scrollLeft + r.left,
+      clientX: x * z + ox + r.left,
       clientY: y * z - S.scroller.scrollTop + padv + r.top
     };
   }
@@ -13431,10 +14256,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var sr = S.scroller.getBoundingClientRect();
     var z = zoomOf(S) || 1;
     var padv = (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0;
+    var ox = (S.name === "note" && S.offX) ? S.offX() : -S.scroller.scrollLeft;
     return {
-      minX: (er.left - sr.left + S.scroller.scrollLeft) / z,
+      minX: (er.left - sr.left - ox) / z,
       minY: (er.top - sr.top + S.scroller.scrollTop - padv) / z,
-      maxX: (er.right - sr.left + S.scroller.scrollLeft) / z,
+      maxX: (er.right - sr.left - ox) / z,
       maxY: (er.bottom - sr.top + S.scroller.scrollTop - padv) / z
     };
   }
@@ -15300,7 +16126,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).catch(function(e){ say(e.message || String(e)); });
   }
 
-  var imgUrls = {};
   /* The shape of a picture, remembered on the figure itself as data-ar, so a
      page knows how tall it is before any of its pictures have loaded — on a
      reload, in a preview of a neighbouring page, anywhere. Written the first
@@ -15325,9 +16150,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       fig.parentNode.insertBefore(extra[i], fig.nextSibling);
     }
   }
-  function hydrateImages(){
-    Object.keys(imgUrls).forEach(function(k){ URL.revokeObjectURL(imgUrls[k]); });
-    imgUrls = {};
+  function hydrateImages(opts){
+    /* keep: this page arrived by scrolling, so a picture already on screen in
+       the band is used as it stands. Every other caller is asking for the
+       pictures to be read again — after a crop, an insert, a sync — and gets
+       exactly that; what is read replaces what was kept. */
+    var keep = !!(opts && opts.keep);
     var figs = Array.prototype.slice.call(document.querySelectorAll("#body figure.imgblock, #pracText figure.imgblock"));
     return Promise.all(figs.map(function(fig){
       var id = fig.getAttribute("data-img");
@@ -15346,20 +16174,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       applyImageAlign(fig);
       fig.classList.toggle("locked", fig.getAttribute("data-lock") === "1");
       var im = reserveBox(fig);
-      return C.reviveAsset(id).then(function(){ return C.getAsset(id); }).then(function(a){
-        if (!a || typeof Blob === "undefined" || !(a.blob instanceof Blob) || !a.blob.size){
-          fig.classList.add("missing");
-          var miss = document.createElement("span");
-          miss.className = "miss";
-          miss.textContent = "This picture is missing.";
-          fig.appendChild(miss);
-          return;
-        }
+      function pour(k){
         fig.classList.remove("missing");
-        var url = URL.createObjectURL(a.blob);
-        imgUrls[id] = url;
-        reserveBox(fig, a.w, a.h, im);
-        im.src = url;
+        reserveBox(fig, k.w, k.h, im);
+        im.src = k.url;
         /* No per-figure listener here. hydrateImages() runs again on every
            re-render, and addEventListener stacked a fresh copy each time: the
            first tap selected the picture, the second stacked handler saw it
@@ -15371,6 +16189,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           fc.textContent = cap;
           fig.appendChild(fc);
         }
+      }
+      var had = keep ? imgKept(id) : null;
+      if (had){ pour(had); return null; }
+      return C.reviveAsset(id).then(function(){ return C.getAsset(id); }).then(function(a){
+        if (!a || typeof Blob === "undefined" || !(a.blob instanceof Blob) || !a.blob.size){
+          fig.classList.add("missing");
+          var miss = document.createElement("span");
+          miss.className = "miss";
+          miss.textContent = "This picture is missing.";
+          fig.appendChild(miss);
+          return;
+        }
+        pour(imgKeep(id, a));
       });
     })).then(function(){
       /* Emptying the figure above takes the corner grips with it. A picture
@@ -16013,7 +16844,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         ["Describe it (alt text)", function(){ $("imgAlt").click(); }],
         ["Caption…", function(){ $("imgCaption").click(); }],
         ["Open full screen", function(){
-          var u = imgUrls[fig.getAttribute("data-img")];
+          var u = (imgKept(fig.getAttribute("data-img")) || {}).url;
           if (u) openViewer(u);
         }],
         ["Remove", function(){ $("imgRemove").click(); }]
@@ -16078,11 +16909,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("replayBtn").classList.add("on");
     var i = 0;
     var ctx = S.ctx();
-    if (ctx){
-      var r = S.scroller.getBoundingClientRect(), z = (S.name === "note" ? state.zoom : 1) || 1;
-      ctx.clearRect(S.scroller.scrollLeft / z - 2, S.scroller.scrollTop / z - 2,
-                    r.width / z + 4, r.height / z + 4);
-    }
+    if (ctx) S.wipe(ctx);
     (function step(){
       if (!replay.on) return;
       if (i >= order.length){ stopReplay(); return; }
@@ -17637,9 +18464,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     var ctx = noteSurface.ctx();
     if (ctx){
-      var r = $("paper").getBoundingClientRect(), z = state.zoom || 1;
-      ctx.clearRect($("paper").scrollLeft / z - 2, $("paper").scrollTop / z - 2,
-                    r.width / z + 4, r.height / z + 4);
+      noteSurface.wipe(ctx);
       noteSurface.strokes.forEach(function(s){
         ctx.save();
         if (s.t && s.t > nowMs) ctx.globalAlpha = 0.22;
@@ -18309,26 +19134,30 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        correctly, and a page you had once looked at while zoomed in snapped
        back to that. Every page you have ever opened has a stored zoom, so the
        half that was fixed was the half that almost never happens. */
+    /* Kept under "zr:" from b209. The old "zoom:" records are not read any
+       more: they are the ones that drifted (see applyZoom), and a drifted
+       record cannot be told from a deliberate one. Nothing is deleted; every
+       page simply starts from the zoom you are using now, and remembers
+       correctly from here on. */
     if (arrivedByScrolling()){
-      var keep = state && state.zoom;
-      if (keep){
-        C.setMeta("zoom:" + id, keep / (baseScale() || 1));
+      if (state && state.zr > 0){
+        C.setMeta("zr:" + id, state.zr);
         return Promise.resolve();
       }
     }
-    return C.getMeta("zoom:" + id, null).then(function(z){
+    return C.getMeta("zr:" + id, null).then(function(r){
       var b = baseScale() || 1;
-      if (z != null) return applyZoom(z * b);
+      if (r != null && r > 0) return applyZoom(r * b);
       /* A page you have never zoomed inherits the zoom you are already using,
          rather than falling back to 100%. */
-      applyZoom((state && state.zoom) || (cfg.defaultZoom || 1) * b);
+      applyZoom(((state && state.zr > 0) ? state.zr : (cfg.defaultZoom || 1)) * b);
     });
   }
   function saveNoteZoom(){
     /* Kept as a ratio of the fit rather than a raw scale. A raw one means
        something different on every screen, so a page zoomed on the tablet came
        back at some other size on the laptop. */
-    if (state.noteId) C.setMeta("zoom:" + state.noteId, state.zoom / (baseScale() || 1));
+    if (state.noteId && state.zr > 0) C.setMeta("zr:" + state.noteId, state.zr);
     savePlace();
   }
 
@@ -18372,7 +19201,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         noteId: state.noteId, top: top, left: left, zoom: state.zoom, at: Date.now()
       });
     }
-    C.setMeta("nplace:" + state.noteId, { top: top, left: left, at: Date.now() });
+    C.setMeta("nplace:" + state.noteId, { top: top, left: left, zoom: state.zoom, at: Date.now() });
   }
   function queueSavePlace(){
     clearTimeout(placeTimer);
@@ -18406,12 +19235,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (Math.abs(p.scrollTop - want) > 2 && tries < 12){
         setTimeout(attempt, 60);
       } else {
-        setTimeout(function(){ placeRestoring = false; }, 120);
+        setTimeout(function(){
+          placeRestoring = false;
+          /* the place just restored is a place you are at */
+          if (typeof noteWhere === "function") noteWhere();
+        }, 120);
         redrawAll();
       }
     })();
   }
   $("paper").addEventListener("scroll", queueSavePlace, { passive: true });
+  $("paper").addEventListener("scroll", function(){
+    /* a scroll the browser made for itself because the box changed size is not
+       somewhere you went: the refit that follows wants the place before it */
+    var sc = $("paper"), a = refit.at;
+    if (a && a.note === state.noteId && (a.w !== sc.clientWidth || a.h !== sc.clientHeight) &&
+        Math.abs(a.z - (state.zoom || 1)) < 0.0005 && Date.now() - (refit.sized || 0) < 400) return;
+    /* a few times a second is plenty, and the last one always lands */
+    var now = Date.now();
+    if (now - (refit.noted || 0) > 140){ refit.noted = now; noteWhere(); }
+    clearTimeout(refit.tail);
+    refit.tail = setTimeout(function(){ refit.noted = Date.now(); noteWhere(); }, 160);
+  }, { passive: true });
 
   /* ---- 20d. which page am I on, and what happens at the foot of it ----
      The page name rides alongside while you scroll and fades when you stop.
@@ -19327,10 +20172,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The pictures on a previewed page, loaded for real so the preview is the
      same shape and height as the page itself. Its own object URLs, revoked
      when the preview is rebuilt, so nothing leaks. */
-  var peekUrls = { prev: [], next: [] };
   function hydratePeekImages(which, host){
-    (peekUrls[which] || []).forEach(function(u){ URL.revokeObjectURL(u); });
-    peekUrls[which] = [];
     var figs = Array.prototype.slice.call(host.querySelectorAll("figure.imgblock"));
     figs.forEach(function(fig){
       /* the same width and placement the live page gives it, so nothing
@@ -19343,12 +20185,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          band that grows under you is a band that shoves the page about */
       fig.textContent = "";
       var im = reserveBox(fig);
+      /* The same address the page itself uses, so a picture that is already on
+         screen stays on screen when the band and the page change places. */
+      var had = imgKept(id);
+      if (had){
+        reserveBox(fig, had.w, had.h, im);
+        im.src = had.url;
+        return;
+      }
       C.getAsset(id).then(function(a){
         if (!a || !a.blob || !host.contains(fig)) return;
-        var url = URL.createObjectURL(a.blob);
-        peekUrls[which].push(url);
+        var k = imgKept(id) || imgKeep(id, a);
         reserveBox(fig, a.w, a.h, im);
-        im.src = url;
+        im.src = k.url;
         /* The page has its real height only now the picture is in it, so the
            handwriting canvas over it has to be re-sized and re-drawn — it was
            measured against a page that had a gap where this picture is. */
@@ -19433,7 +20282,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
            The inset is the whole answer, and it does not need the zoom at all:
            this canvas is already CSS-zoomed by the band around it. */
         var paper = $("paper");
-        var offX = paper ? sheetInsetAtOne(paper) : 0;
+        var offX = paper ? inkInset(paper) : 0;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.setTransform(dpr, 0, 0, dpr, -offX * dpr, 0);
@@ -19473,7 +20322,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       followPad();
       return;
     }
-    C.getPageInk(noteId).then(function(a){
+    /* In hand already — the page you have just left, or one fetched a moment
+       ago for this same band. Drawn now, in this same turn, so the band never
+       shows a page with its handwriting missing. Reading it back from storage
+       instead could also return the page as it was BEFORE its last strokes,
+       while their save was still on its way. */
+    var wk = (typeof warmInkNow === "function") ? warmInkNow(noteId) : null;
+    if (wk){
+      if (body && host.parentNode && !host.parentNode.classList.contains("thin")){
+        body.style.minHeight = Math.round(pageHeightOf(noteId)) + "px";
+        host.style.minHeight = "0px";
+      }
+      var cK = fit();
+      if (cK) wk.strokes.forEach(function(s){ drawStroke(cK, s); });
+      followPad();
+      return;
+    }
+    warmInkLoad(noteId).then(function(a){
       /* the page may have moved on while this was loading */
       if (cv.getAttribute("data-for") !== noteId) return;
       var strokes = (a && a.strokes) || [];
@@ -19579,23 +20444,30 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      grows a moment later — a small jump. Measuring both neighbours as soon
      as this page is open fills the cache before the finger gets there. */
   function warmNeighbourInk(){
-    [-1, 1].forEach(function(dir){
-      var n = neighbourPage(dir);
+    var list = pageOrder();
+    var here = (typeof currentPageId === "function") ? currentPageId() : state.noteId;
+    var at = -1;
+    list.forEach(function(n, k){ if (n.id === here) at = k; });
+    if (at < 0) return;
+    /* The page either side is on screen as a band, and painting the band has
+       already asked for its handwriting. The page BEYOND each of those is the
+       one that becomes a band the moment you cross a join — so it is fetched
+       now, while there is nothing else to do, and the next join finds it
+       already here. */
+    [-1, 1, -2, 2].forEach(function(d){
+      var n = list[at + d];
       if (!n) return;
       if (n.working || (n.id && String(n.id).indexOf("w:") === 0)){
-        if (dir < 0) paintPeekInk("prevPeekInk", n.id);
-        else paintPeekInk("nextPeekInk", n.id);
+        if (d === -1) paintPeekInk("prevPeekInk", n.id);
+        else if (d === 1) paintPeekInk("nextPeekInk", n.id);
         return;
       }
-      C.getPageInk(n.id).then(function(a){
-        if (!a || !n) return;
-        pageInkDepth[n.id] = C.inkDepth(a.strokes || []);
-        /* Only redraw the ink canvas. Rebuilding the whole peek band here
-           was a height flicker the moment the strokes arrived. */
-        if (dir < 0) paintPeekInk("prevPeekInk", n.id);
-        else paintPeekInk("nextPeekInk", n.id);
+      warmInkLoad(n.id).then(function(w){
+        pageInkDepth[n.id] = C.inkDepth((w && w.strokes) || []);
       }).catch(function(){});
+      if (d === 2 || d === -2) warmImagesOf(n);
     });
+    warmTrim(list, at);
   }
   /* There is no "open the next page" button any more: you simply scroll into
      it and it takes over. The buttons at the foot of the page still offer the
@@ -19626,6 +20498,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var handover = { busy: false, until: 0, pending: null };
   function pageHandover(){
     if (handover.busy || !cfg.pageFlow || !state.note || state.view !== "note") return;
+    /* a pinch moves a picture of the page, not the page; whatever is measured
+       through it is not where anything is */
+    if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return;
     /* A hovering pen used to freeze the join, so a finger-fling after
        writing never turned the page. Only an actual stroke should wait. */
     if (document.body.classList.contains("drawing")) return;
@@ -19678,10 +20553,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     if (!target) return;
 
+    /* Is the page being turned to already in hand? Then this is not a page
+       load: it is finished before this function returns, in the same frame,
+       with the scroll never having been wrong. Nothing below that exists to
+       cover the wait — stopping the glide, freezing the band, the cooldown —
+       is wanted, and each of them was itself something you could feel: the
+       throw dying at the join, the band going blank, the next join refusing
+       to turn for four tenths of a second. */
+    var light = (typeof lightOk === "function") && lightOk(target) &&
+                (typeof warmInkNow === "function") && !!warmInkNow(target.id);
+
     handover.busy = true;
     document.body.classList.add("swapping");
-    handover.until = Date.now() +
-      ((typeof pan === "object" && pan && pan.on) ? 160 : 400);
+    handover.until = Date.now() + (light ? 40 :
+      ((typeof pan === "object" && pan && pan.on) ? 160 : 400));
     /* Keep the speed, lose the old animation frame. Spending the leftover
        throw on the new page used to dump you at its heading, because the
        scroll had not been re-anchored yet. We stop the frame here, carry
@@ -19689,10 +20574,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        where you were looking — damped, so one flick does not fly through
        three pages. */
     var carry = null;
-    if (typeof glide === "object" && glide && glide.raf && glide.S){
-      carry = { S: glide.S, vx: glide.vx, vy: glide.vy };
+    if (!light){
+      if (typeof glide === "object" && glide && glide.raf && glide.S){
+        carry = { S: glide.S, vx: glide.vx, vy: glide.vy };
+      }
+      if (typeof stopGlide === "function") stopGlide();
     }
-    if (typeof stopGlide === "function") stopGlide();
     handover.glide = null;
     handover.glideCarry = carry;
     handover.fingerPanY = 0; handover.fingerPanX = 0;  /* finger travel banked while swapping */
@@ -19724,7 +20611,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        height changed as that happened, moving everything below it.
        Frozen and blank for a moment is honest; wrong content is not. */
     var band = $("prevPeek");
-    if (band && !band.hidden){
+    if (band && !band.hidden && !light){
       band.style.height = prevPad() + "px";
       band.style.overflow = "hidden";
       /* going forward the previous band is off the top — wipe it so the
@@ -19738,7 +20625,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        swapped yet and the band still measures the old one — which is the jump.
        paintDoc calls this back once the new page and its bands are really in
        place. */
-    handover.pending = { id: id, keepAt: keepAt, aIdx: aIdx, aOff: aOff, dir: dir };
+    handover.pending = { id: id, keepAt: keepAt, aIdx: aIdx, aOff: aOff, dir: dir, light: light };
     /* If the swap never lands — a failed read, a route that went elsewhere —
        the frozen band and the busy flag would stay for the rest of the
        session and continuous scrolling would simply stop. */
@@ -19759,9 +20646,61 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        and a list re-read had both completed, and every one of those
        milliseconds is time the fling spends carrying you past the join before
        the page underneath has changed, which is the lurch. */
-    try { flush(); } catch (e) {}
+    /* the light turn hands the leaving page to storage itself, once */
+    if (!light){ try { flush(); } catch (e) {} }
     if (typeof openPage === "function") openPage(target, true);
     else go({ nbId: nbId, noteId: id }, true);
+  }
+
+  /* The whole of a page turn when the page was already in hand: one pass, in
+     the same turn the page was mounted, before the browser has painted
+     anything. There is no settling to wait for, because nothing arrives late —
+     the words, the pictures and the handwriting were all here before the swap
+     began — so there is no loop to fight a finger or a glide that is still
+     moving the page. */
+  function settleLight(pend, p){
+    var band = $("prevPeek");
+    if (band){ band.style.height = ""; band.style.overflow = ""; }
+    clearTimeout(handover.guard);
+    if (p){
+      /* the block you were looking at goes back on the row it was on */
+      if (pend.aIdx >= 0){
+        var kid = $("body").children[pend.aIdx];
+        if (kid){
+          var d = (kid.getBoundingClientRect().top - usablePageViewport().top) - pend.aOff;
+          if (Math.abs(d) > 0.5 && Math.abs(d) < 400) p.scrollTop = Math.max(0, p.scrollTop + d);
+        }
+      }
+      /* a finger that never lifted carries on from where the page is now */
+      if (typeof pan === "object" && pan && pan.on){
+        pan.top = p.scrollTop; pan.left = p.scrollLeft;
+        if (pan.py != null) pan.y = pan.py;
+        if (pan.px != null) pan.x = pan.px;
+      }
+      /* and so does a held chip */
+      if (typeof chipDrag === "object" && chipDrag && chipDrag.prog != null){
+        var js = Number(chipDrag.peekSlope);
+        if (!(js > 0)) js = Math.max(1, listVirtual(chipDrag.list || []) * pageZoom());
+        chipDrag.join = {
+          id: visualNoteId() || pend.id, prog: chipDrag.prog,
+          scroll: p.scrollTop, slope: js, dir: pend.dir
+        };
+      }
+    }
+    handover.fingerPanY = 0; handover.fingerPanX = 0;
+    padWatch.last = prevPad(); padWatch.skip = false;
+    redrawAll();
+    document.body.classList.remove("swapping");
+    handover.busy = false;
+    handover.glide = null; handover.glideCarry = null;
+    if (handover.queued && handover.queued.id && handover.queued.id !== state.noteId){
+      var q = handover.queued; handover.queued = null;
+      chipLand = { id: q.id, frac: q.frac };
+      if (typeof openPage === "function") openPage(q.id, true);
+      else go({ nbId: state.nbId, noteId: q.id }, true);
+    } else {
+      handover.queued = null;
+    }
   }
 
   /* called from paintDoc once the swapped-to page is mounted and its bands
@@ -19818,6 +20757,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (p){
       p.scrollTop = Math.max(0, prevPad() - pend.keepAt);
     }
+    if (pend.light){ settleLight(pend, p); return; }
     requestAnimationFrame(function(){
       if (band){ band.style.height = ""; band.style.overflow = ""; }
       if (!p){ handover.busy = false; return; }
@@ -19997,12 +20937,79 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     padWatch.on = true;
   }
 
+  /* ---- handwriting is redrawn in the same frame its page changes size ----
+     Each canvas holds a drawing made for the size its page was at the time. A
+     band's canvas simply stretches to fit when the band changes size, and the
+     live layer is only redrawn when something remembers to ask — and the things
+     that resize the page mostly did not ask, or asked through a timer: the side
+     panels folding away as the pen comes down, the toolbars leaving for
+     Immerse, a picture finishing loading in the band, the tablet turning.
+
+     So for a few frames — or, for a band, until the next page turn — the
+     handwriting sat stretched and shifted against the words under it, and then
+     jumped into place. That is the ink in the next page "moving sideways" at
+     the moment that page takes over: it was never drawn for the width the page
+     now has. The browser reports the size change itself, after layout and
+     before anything is painted, so the redraw lands in the very same frame. */
+  var pageBoxes = { ro: null, w: 0, h: 0, inset: null };
+  /* The bands' own handwriting, when what was drawn no longer matches: the
+     band changed size, or page x = 0 moved (the ink inset follows the writing
+     area until it is pinned). */
+  function repaintPeekInkIfStale(force){
+    var p = $("paper");
+    if (!p) return;
+    var z = (state && state.zoom) || 1, dpr = window.devicePixelRatio || 1;
+    var inset = inkInset(p);
+    /* the first look only notes where page x = 0 is: both bands have just been
+       drawn with it, and drawing them again is not free (it also sets heights) */
+    var moved = force || (pageBoxes.inset != null && pageBoxes.inset !== inset);
+    pageBoxes.inset = inset;
+    ["prevPeekInk", "nextPeekInk"].forEach(function(id){
+      var cv = document.getElementById(id);
+      if (!cv || !cv.parentNode) return;
+      var r = cv.parentNode.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (moved || Math.abs(Math.round(r.width / z * dpr) - cv.width) > 1 ||
+          Math.abs(Math.round(r.height / z * dpr) - cv.height) > 1){
+        paintPeekInk(id, cv.getAttribute("data-for"));
+      }
+    });
+  }
+  function watchPageBoxes(){
+    if (pageBoxes.ro || typeof ResizeObserver !== "function") return;
+    var p = $("paper");
+    if (!p) return;
+    pageBoxes.ro = new ResizeObserver(function(){
+      /* nothing to do mid-pinch: the whole scene is being scaled as a picture
+         and is drawn properly once, when the fingers lift */
+      if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return;
+      var w = p.clientWidth, h = p.clientHeight;
+      var wide = w !== pageBoxes.w, tall = h !== pageBoxes.h;
+      pageBoxes.w = w; pageBoxes.h = h;
+      if (wide || tall) refit.sized = Date.now();
+      /* a different width is a different fit: the page goes back to the share
+         of the writing area it was given (this redraws the ink itself) */
+      if (wide && w > 0 && typeof refitZoom === "function") refitZoom();
+      /* only a canvas whose drawing no longer matches its box is redrawn: a
+         page turn rebuilds both bands and sizes their canvases as it goes, and
+         doing that work a second time here would be paid at every join */
+      repaintPeekInkIfStale(false);
+      if ((wide || tall) && typeof redrawAll === "function") redrawAll();
+    });
+    ["prevPeekPage", "nextPeekPage"].forEach(function(id){
+      var el = $(id);
+      if (el) pageBoxes.ro.observe(el);
+    });
+    pageBoxes.ro.observe(p);
+  }
+
   /* Every one of these measures the page, and a measurement inside a scroll
      handler forces the browser to lay the page out again before it can answer.
      Android fires scroll far faster than it paints, so doing that on each event
      is what the shivering was. Once per frame is all that can ever show. */
   var scrollTick = 0;
   $("paper").addEventListener("scroll", function(){
+    state.lastScrollAt = Date.now();
     if (scrollTick) return;
     scrollTick = requestAnimationFrame(function(){
       scrollTick = 0;
@@ -20066,7 +21073,210 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        hashchange. Waiting left the finger on a page that had already gone,
        which is the lurch at the boundary. replace also keeps one fling
        from stuffing the back-stack with every page it crossed. */
+    if (replace && lightOpen(n)) return;
     go({ nbId: state.nbId || n.notebookId, noteId: n.id }, !!replace);
+  }
+
+  /* ---- turning to a page of this notebook is not opening the app again ----
+     Every page turn used to go through render(): eleven questions to storage —
+     every notebook, every page of the library three times over, the trash,
+     every asset — then every list repainted, then the page. In a notebook with
+     six pages that is quick enough to pass for a page turn. In a library of a
+     few hundred pages it is a freeze at every join, and it gets longer with
+     every page you ever write, which is exactly how it has behaved.
+
+     None of it is needed to go from one page of a notebook to the next. The
+     notebook's pages are already in memory (they are what the two bands are
+     drawn from), and so is the handwriting. So a turn made by scrolling or by
+     a chip mounts the page from what is in hand and touches nothing else. The
+     lists catch up when the scrolling stops. Opening a page any OTHER way —
+     from the list, a link, the Back gesture — still goes through render() and
+     reads everything fresh, as it always has. */
+  function lightOk(n){
+    if (cfg.fastTurn === false) return false;
+    if (!n || !n.id || !state.note || state.view !== "note" || !state.nbId) return false;
+    if (n.notebookId && n.notebookId !== state.nbId) return false;
+    if (n.id === state.noteId && n.id === $("body").dataset.noteId) return false;
+    /* a sheet is up over the page: the full path knows how to close it */
+    if (typeof prac === "object" && prac && prac.open) return false;
+    if (n.working || String(n.id).indexOf("w:") === 0) return false;
+    if (!pageById(n.id)) return false;                 /* not in the reading order */
+    if (parseHash().view !== "note") return false;
+    return true;
+  }
+  var lightLeft = { seq: -1 };
+  /* Numbers a test, or a curious person, can read from the console as
+     MarginDiag. Nothing in the app depends on them. */
+  var diag = { lightTurns: 0, fullTurns: 0, lastTurnMs: 0, maxTurnMs: 0 };
+  /* read-only peepholes for the browser suites: what the app itself believes */
+  diag.inkInset = function(){ return inkInset($("paper")); };
+  diag.zoom = function(){ return { z: state.zoom, ratio: state.zr, fit: baseScale() }; };
+  try { window.MarginDiag = diag; } catch (e) {}
+  /* The page being left: its words go into the list in memory as they are
+     right now, so the band it is about to become shows what you just wrote,
+     and both its words and its handwriting are handed to storage. */
+  function lightLeave(){
+    var leaving = state.note;
+    if (!leaving) return;
+    var wasDirty = !!state.dirty && $("body").dataset.noteId === leaving.id;
+    try { flush(); } catch (e) {}
+    lightLeft.seq = state.dirtySeq || 0;
+    if (wasDirty){
+      var cap = state.lastCapture;
+      var lr = pageById(leaving.id);
+      if (lr && cap && cap.id === leaving.id){ lr.html = cap.html; lr.title = cap.title; }
+    }
+  }
+  function lightOpen(n){
+    if (!lightOk(n)) return false;
+    var rec = pageById(n.id);
+    var mine = ++renderSeq;             /* an older render still in the air gives way */
+    lightLeave();
+    state.noteId = rec.id;
+    state.workId = null;
+    var h = "#/nb/" + state.nbId + "/note/" + rec.id;
+    if (location.hash !== h) history.replaceState(null, "", h);
+    C.setMeta("lastHash", h);
+    if (warmInkNow(rec.id)){ lightMount(rec, mine); return true; }
+    /* Not in hand — a chip flung far past the bands, say. Its handwriting is
+       the one thing that has to be fetched, and it is fetched alone. */
+    warmInkLoad(rec.id).then(function(){
+      if (mine === renderSeq) lightMount(rec, mine);
+    }, function(){
+      if (mine === renderSeq) render();
+    });
+    return true;
+  }
+  function lightMount(rec, mine){
+    if (mine !== renderSeq) return;
+    /* typed something on the old page while the new one was on its way */
+    if (state.dirty && state.note && (state.dirtySeq || 0) !== lightLeft.seq &&
+        $("body").dataset.noteId === state.note.id) lightLeave();
+    if (typeof parkPageUndo === "function") parkPageUndo($("body").dataset.noteId);
+    $("body").dataset.noteId = "";
+    document.body.dataset.save = "idle";
+    $("saveWord").textContent = "ready";
+    state.dirty = false;
+    state.noteId = rec.id;
+    state.note = rec;
+    state.workId = null; state.workRec = null;
+    if (rec.sectionId) state.sectionId = rec.sectionId;
+    state.lastTurnAt = Date.now();
+    var ok = true, t0 = nowMs();
+    lightOn = true;
+    try { paintDoc(); }
+    catch (e) { ok = false; if (window.console) console.error("light page turn failed, opening the long way", e); }
+    finally { lightOn = false; }
+    if (!ok){
+      /* whatever went wrong, the long way still works */
+      if (typeof abandonHandover === "function") abandonHandover();
+      $("body").dataset.noteId = "";
+      render();
+      return;
+    }
+    document.body.dataset.pagekind =
+      C.isSummaryPage(rec) ? "summary" : (rec.worksFor ? "working" : "main");
+    paintCrumbs();
+    /* the ink was drawn while the page was still being put in place; this is
+       the frame the browser will actually paint */
+    redrawAll();
+    diag.lightTurns++;
+    diag.lastTurnMs = Math.round((nowMs() - t0) * 10) / 10;
+    if (diag.lastTurnMs > diag.maxTurnMs) diag.maxTurnMs = diag.lastTurnMs;
+    C.setMeta("lastRoute", location.hash);
+    afterTurnSoon();
+  }
+
+  /* Everything a page turn used to do that is not the page itself: the lists,
+     the trail, the badges. Done once, when the scrolling has stopped, for the
+     page you stopped on — not once per page flung past. */
+  var afterTurn = { t: 0, due: false };
+  function afterTurnSoon(){
+    afterTurn.due = true;
+    clearTimeout(afterTurn.t);
+    afterTurn.t = setTimeout(runAfterTurn, 260);
+  }
+  function runAfterTurn(){
+    if (!afterTurn.due) return;
+    if (handsBusy()){
+      clearTimeout(afterTurn.t);
+      afterTurn.t = setTimeout(runAfterTurn, 180);
+      return;
+    }
+    afterTurn.due = false;
+    if (!state.note || state.view !== "note") return;
+    var id = state.note.id;
+    pushRecent(id);
+    paintNotes(); paintSections(); paintRecent();
+    if (typeof paintCoverBand === "function") paintCoverBand();
+    if (typeof paintSrcBadge === "function") paintSrcBadge();
+    if (typeof paintShortStrip === "function") paintShortStrip();
+    if (typeof buildJumpBar === "function") buildJumpBar();
+    imgTrim();
+    /* The page was mounted from the list in memory. Storage has the last word:
+       if it holds something different — another window, another device — and
+       nothing has been typed here since, the page is put right. */
+    C.getNote(id).then(function(n){
+      if (!n || !state.note || state.note.id !== id) return;
+      if (state.dirty || state.saving) return;
+      if (n.deletedAt){ $("body").dataset.noteId = ""; render(); return; }
+      if ((n.html || "") !== (state.note.html || "")){
+        state.note = n; patchListRecord(n);
+        $("body").dataset.noteId = "";
+        render();
+        return;
+      }
+      C.markRevised(id);
+    }).catch(function(){});
+  }
+
+  /* ---- the pen writes on the page it lands on ----
+     Both neighbours are on screen at full size, and nothing stopped the pen
+     coming down on one of them. The stroke was then stored on the page you
+     had NOT written on — the live one — at a height past its own foot. It
+     looked right until that page stopped being the live one, and then it was
+     gone from where you wrote it; scroll back and it reappeared. That is the
+     handwriting that "became visible when the page number changed".
+
+     A page that is in hand can be turned to inside the same touch, without the
+     scroll moving at all. So the page under the nib becomes the page being
+     written on first, and the stroke goes where it was drawn. */
+  function turnToBandUnder(e){
+    if (cfg.pageFlow === false || !state.note || state.view !== "note") return false;
+    if (typeof swapping === "function" && swapping()) return false;
+    var t = e && e.target;
+    if (!t || !t.closest) return false;
+    var dir = t.closest("#nextPeekPage") ? 1 : (t.closest("#prevPeekPage") ? -1 : 0);
+    if (!dir) return false;
+    return turnNow(dir);
+  }
+  function turnNow(dir){
+    var target = neighbourPage(dir);
+    if (!target || !lightOk(target) || !warmInkNow(target.id)) return false;
+    var pageEl = $(dir > 0 ? "nextPeekPage" : "prevPeekPage");
+    var srcBody = $(dir > 0 ? "nextPeekBody" : "prevPeekBody");
+    var wrap = $(dir > 0 ? "nextPeek" : "prevPeek");
+    if (!pageEl || !wrap || wrap.hidden || wrap.classList.contains("thin")) return false;
+    var pr = usablePageViewport();
+    var rb = pageEl.getBoundingClientRect();
+    if (rb.height < 40) return false;
+    var aIdx = -1, aOff = 0, kids = srcBody ? srcBody.children : null;
+    for (var ki = 0; kids && ki < kids.length; ki++){
+      var kr = kids[ki].getBoundingClientRect();
+      if (kr.bottom > pr.top){ aIdx = ki; aOff = kr.top - pr.top; break; }
+    }
+    handover.busy = true;
+    document.body.classList.add("swapping");
+    handover.until = Date.now() + 40;
+    handover.glide = null; handover.glideCarry = null;
+    handover.fingerPanY = 0; handover.fingerPanX = 0;
+    handover.pending = { id: target.id, keepAt: rb.top - pr.top, aIdx: aIdx, aOff: aOff, dir: dir, light: true };
+    clearTimeout(handover.guard);
+    handover.guard = setTimeout(function(){
+      if (handover.pending) abandonHandover();
+    }, 2500);
+    openPage(target, true);
+    return true;
   }
   function currentPageId(){
     return state.noteId;
@@ -20195,9 +21405,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (flow.acc >= FLOW_PUSH) flowTo(dir);
   }
   $("paper").addEventListener("wheel", function(e){
+    if (e.ctrlKey || e.metaKey) return;        /* that is a zoom, below */
     if (e.deltaY > 0) pushFlow(1, e.deltaY);
     else if (e.deltaY < 0) pushFlow(-1, -e.deltaY);
   }, { passive: true });
+  /* Without this the BROWSER takes Ctrl+wheel and a touchpad pinch for itself
+     and zooms the whole app — toolbars, lists and all — instead of the page. */
+  $("paper").addEventListener("wheel", function(e){
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (state.view !== "note") return;
+    e.preventDefault();
+    if (typeof wheelZoom === "function") wheelZoom(e);
+  }, { passive: false });
   /* Touch: once the scroller is against an edge it stops firing scroll
      events, so the finger has to be measured directly. This sees one and two
      finger drags alike because it only watches the first pointer's travel. */
@@ -20237,8 +21456,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var z = (S.name === "note" ? state.zoom : 1) || 1;
     /* the same band the drawing code allows for, so culling agrees with it */
     var off = (S.name === "note") ? prevPad() : 0;
-    var x0 = S.scroller.scrollLeft / z - 40, y0 = (S.scroller.scrollTop - off) / z - 40;
-    var x1 = x0 + r.width / z + 80, y1 = y0 + r.height / z + 80;
+    /* from where page x = 0 actually is, not from the scroll offset: the two
+       differ by the ink inset, and by the centring margin when zoomed out */
+    var x0 = -(S.offX ? S.offX() : -S.scroller.scrollLeft) / z - 40, y0 = (S.scroller.scrollTop - off) / z - 40;
+    var x1 = x0 + S.scroller.getBoundingClientRect().width / z + 80, y1 = y0 + r.height / z + 80;
     return S.strokes.filter(function(s){
       var b = boundsOf(s);
       if (!b) return false;
@@ -20754,6 +21975,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   if (chan){
     chan.onmessage = function(ev){
       if (!ev.data || ev.data.t !== "changed") return;
+      /* another window has written something: the pages kept in hand here may
+         no longer be the newest copy of anything */
+      if (typeof warmDropAll === "function") warmDropAll();
+      if (typeof loadInkPin === "function") loadInkPin();
       if (state.dirty) return;                 /* never clobber unsaved work */
       refreshLists();
       hint("Updated from another window.");
@@ -21968,6 +23193,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pan.S = S;
     pan.vx = pan.vy = 0; pan.t = 0; pan.px = e.clientX; pan.py = e.clientY;
     pan.noGlide = false;     /* a fresh touch may throw again */
+    pan.rail = null; pan.x0 = e.clientX; pan.y0 = e.clientY;
     return true;
   }
   function fingerPanMove(S, e){
@@ -21993,8 +23219,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return true;
     }
     trackVel(pan, e.clientX, e.clientY);
-    S.scroller.scrollTop = pan.top - (e.clientY - pan.y);
-    S.scroller.scrollLeft = pan.left - (e.clientX - pan.x);
+    /* Zoomed in, the page scrolls both ways — and a thumb never travels
+       perfectly straight. The first few pixels decide what was meant: mostly
+       down is down, mostly across is across, and a clear diagonal is both. Until
+       that is known only the way down moves, which is the usual answer. */
+    if (pan.rail == null){
+      var rx = Math.abs(e.clientX - pan.x0), ry = Math.abs(e.clientY - pan.y0);
+      if (rx + ry > 10) pan.rail = (ry >= rx * 1.5) ? "y" : (rx >= ry * 1.5 ? "x" : "xy");
+    }
+    if (pan.rail !== "x") S.scroller.scrollTop = pan.top - (e.clientY - pan.y);
+    if (pan.rail === "x" || pan.rail === "xy") S.scroller.scrollLeft = pan.left - (e.clientX - pan.x);
     return true;
   }
   function fingerPanUp(e){
@@ -22009,7 +23243,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       handover.glideCarry = { S: pan.S, vx: pan.vx, vy: pan.vy };
       return true;
     }
-    startGlide(pan.S, pan.vx, pan.vy);
+    /* A finger that came to rest before lifting is not throwing anything. The
+       speed kept here is the speed of its last movement, however long ago that
+       was — a real finger usually jitters enough to wear it down, but one held
+       truly still, or a stylus-steady hand, let go of a page that then slid
+       away on a speed from a quarter of a second earlier. */
+    if (nowMs() - (pan.t || 0) > 100){ pan.vx = pan.vy = 0; }
+    startGlide(pan.S, pan.rail === "y" ? 0 : pan.vx, pan.rail === "x" ? 0 : pan.vy);
     return true;
   }
 
@@ -22354,6 +23594,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                            "“from…” next to their twin." : "") +
             (b.audioOmitted ? " Recordings were not in this file; any you already have on this device were kept." : "") +
             ".");
+        /* everything may have changed underneath: nothing kept in hand is trusted */
+        if (typeof warmDropAll === "function") warmDropAll();
         $("body").dataset.noteId = "";
         return render();
       }).catch(function(e){ say(e.message); });
@@ -22738,6 +23980,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           sync.since = maxAt;
           C.setMeta("syncPullSince", maxAt);
         }
+        /* the other device's pages have just been written into storage; the
+           copies kept in hand here are no longer the newest */
+        if (info && info.applied && typeof warmDropAll === "function") warmDropAll();
+        if (info && info.applied && typeof loadInkPin === "function") loadInkPin();
         return info;
       });
     }).then(function(info){
@@ -22846,7 +24092,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (mod && (k === "1" || k === "2" || k === "3")){ e.preventDefault(); $("fmtH" + k).click(); return; }
     if (mod && (k === "=" || k === "+")){ e.preventDefault(); stepZoom(1); setTimeout(saveNoteZoom, 10); return; }
     if (mod && k === "-"){ e.preventDefault(); stepZoom(-1); setTimeout(saveNoteZoom, 10); return; }
-    if (mod && k === "0"){ e.preventDefault(); applyZoom(baseScale()); saveNoteZoom(); return; }
+    if (mod && k === "0"){ e.preventDefault(); applyZoom(baseScale()); C.setMeta("zr", 1); saveNoteZoom(); return; }
     if (mod && k === ";"){ e.preventDefault(); insertDate(); return; }
 
     if (e.key === "Escape" && !document.querySelector("dialog[open]")){
@@ -22886,7 +24132,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }).then(function(sortMode){
     state.sort = sortMode;
     $("sortSel").value = sortMode;
-    return Promise.all([C.getMeta("zoom", 1), C.getMeta("inkInput", "penmouse"),
+    return Promise.all([C.getMeta("zr", 1), C.getMeta("inkInput", "penmouse"),
                         C.getMeta("inkMode", "auto"), C.getMeta("inkLock", false),
                         C.getMeta("hideLists", true)]);
   }).then(function(prefs){
@@ -22894,6 +24140,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        measurable yet, in which case baseScale falls back to 1 and this is
        exactly what it always was */
     applyZoom((prefs[0] || 1) * (baseScale() || 1));
+    if (typeof loadInkPin === "function") loadInkPin();
+    C.getMeta("inkInsetSeen", null).then(function(v){ if (typeof v === "number" && isFinite(v) && ink.insetSeen == null) ink.insetSeen = v; });
     ink.input = prefs[1] || "penmouse";
     ink.mode = prefs[2] || "auto";
     ink.lock = !!prefs[3];

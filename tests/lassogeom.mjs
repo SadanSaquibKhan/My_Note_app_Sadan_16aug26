@@ -154,7 +154,9 @@ eq("deleting typed blocks is recorded for Undo, before and after",
    (html.match(/if \(hitBody && typeof snapText === "function"\) snapText\(\);/g) || []).length === 2);
 eq("only the newest page load is allowed to finish",
    has(/var renderSeq = 0;/) && has(/var mine = \+\+renderSeq;/) &&
-   (html.match(/if \(mine !== renderSeq\) return;/g) || []).length === 2);
+   /* two in render() itself, and since b208 a third: a page mounted from
+      memory gives way to a newer request exactly as a full render does */
+   (html.match(/if \(mine !== renderSeq\) return;/g) || []).length === 3);
 
 process.exitCode = bad ? 1 : 0;
 if (bad) console.log("\n" + bad + " failed");
