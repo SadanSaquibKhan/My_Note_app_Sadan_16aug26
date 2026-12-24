@@ -21,8 +21,8 @@ invariants; `HANDOFF.md` holds the live state and who-did-what.
 
 **Margin** — a single-file, offline-first note-taking PWA built for a
 Samsung Galaxy Tab S10+ with S Pen, styled after Samsung Notes. Everything —
-markup, CSS, JavaScript — lives in one ~1.2MB `index.html` (currently ~13,300
-lines). There is no build step, no bundler, no framework, no server code.
+markup, CSS, JavaScript — lives in one ~1.8MB `index.html` (about 24,000
+lines at b209). There is no build step, no bundler, no framework, no server code.
 `sw.js` is a small cache-first service worker. That's the whole app.
 
 - **Deployed**: GitHub Pages, repo `SadanSaquibKhan/My_Note_app_Sadan_16aug26`,
@@ -99,6 +99,32 @@ compensates:
   out right. This caught real bugs that string-matching missed (e.g.
   confirming the scroll-preview band actually grows to match the live page's
   height, in pixels, with real ink data).
+- **Since b208 the browser run is one command: `node tests/browser-run.mjs`.**
+  It starts its own static server and a headless Chrome (found in the usual
+  places on Windows, macOS and Linux, or from the `CHROME` environment
+  variable), runs every `tests/*-browser.mjs` suite listed in it, and stops
+  both. Nothing to install beyond Node. `node tests/browser-run.mjs zoom` runs
+  only the suites whose name contains "zoom".
+  - `tests/_browser.mjs` is the shared kit: `makeFixture` (a notebook of
+    numbered pages written straight into IndexedDB, every paragraph tagged
+    `data-lm="<page>-<line>"`, known ink on every page), `makeBallast` (hundreds
+    of filler pages, because some costs only show in a big library), real input
+    (`touchDrag`, `pinch`, `penStroke`, `wheel` — through the browser's own
+    input pipeline, not synthetic events) and the **frame recorder**.
+  - The recorder samples the page after each frame's own callbacks have run,
+    so what it reads is what was painted. `analyse()` turns the frames into
+    faults: `rigid` (a line moved against the rest of the page), `twice` (a line
+    drawn in two places), `inkOff` (the ink layer has the page somewhere the
+    page is not), `inkGone` (a page's handwriting blinked out), `held` (how far
+    the page slid under a finger that was holding it), `mid` (frames painted
+    with a page turn still in the air).
+  - **Measure the previous build with the same suite before changing anything**
+    (`git worktree add ../prev <hash>`, copy the suite and `_browser.mjs`
+    across, run it there). A suite that passes on the old build proves nothing
+    about your fix; b208 and b209 were each written against a suite that had
+    first been seen to fail on b207 in the place the user described.
+  - Headless Chrome paints in software, so absolute frame *times* there mean
+    little; counts, positions and "which frame" are exact.
 - Before calling a build done: run all of the above, then ship.
 
 ## Build / release ritual
@@ -110,7 +136,8 @@ Every shipped change follows this exact sequence:
    `node tests/nest.js index.html`, and every relevant `tests/*.mjs` suite
    (including `tests/shapes3.mjs` as a general regression check — shape
    recognition is easy to break silently).
-3. Bump the build number: `python tests/bump.py <this-folder> <N>` sets
+3. Bump the build number: `python tests/bump.py . <N>` (run from the repo
+   root; it works on any OS since b209) sets
    `BUILD = "v12 · 2026-08-16 · bN"` inside `index.html` and
    `CACHE = "margin-2026-08-16-vN"` inside `sw.js`, and verifies the two
    match. **Never hand-edit these — they drifted out of sync repeatedly
@@ -127,8 +154,9 @@ Every shipped change follows this exact sequence:
    what they reported, and what to test next on the tablet (confirm the new
    build number in Settings first, since the service worker can lag).
 
-As of the last commit in this file's history, the build was **b130**
-(commit `19bffec`). Check `index.html`'s `BUILD` constant and `git log` for
+As of the last edit to this file the build was **b209** (commit `10c0b3b`,
+on the branch `claude/b208-light-page-turn` until the user approved it for
+`main`). Check `index.html`'s `BUILD` constant and `git log` for
 the real current state — don't trust this number once time has passed.
 
 **The test folder is shared ground.** Several `*.mjs` suites carry assertions
@@ -360,6 +388,153 @@ short page lands inside the *following* page's band and turns the page for you.
 synchronously, `state.note` asynchronously; without the guard an older render
 lands after a newer one and the app is split across two pages.
 
+### The light page turn (b208) — a scrolled-to page is mounted, not loaded
+
+Until b208 every join ran the whole of `render()`: eleven reads of storage
+(three of them `getAll("notes")`), a cursor over every asset, every list
+repainted, every picture revoked and re-read, the handwriting set to `[]` and
+read back. The cost grew with the **library**, not the page — measured with 500
+pages: 186–403ms with the screen mid-swap at every join and the ink up to
+2,797px off its page. No amount of care in re-anchoring the scroll afterwards
+could hide that, which is why so many earlier builds each fixed one symptom of
+it.
+
+- **`warm`** holds the pages near you: `warm.ink[id]` (strokes + erasures) and
+  `warm.img[assetId]` (an object URL, with its size). `warmNeighbourInk` fills
+  it for ±2 pages whenever a page settles; `warmTrim` keeps ±3.
+- **`openPage(n, true)` → `lightOpen(n)` → `lightMount(rec, mine)`**: the note
+  record comes from the list already in memory, the ink and pictures from
+  `warm`, and `paintDoc()` runs with `lightOn = true` (which keeps pictures by
+  address and skips the bookkeeping). It is **synchronous** when the ink is in
+  hand — no frame is painted between leaving one page and standing on the
+  next — and `finishHandover` finishes it in a single pass (`settleLight`).
+  Anything that throws falls back to `render()`.
+- The slow work still happens, **afterwards, when hands are off the page**:
+  `afterTurnSoon` / `runAfterTurn` (recents, lists, cover band, `markRevised`
+  after checking storage), `refreshListsSoon` (the re-read of the library after
+  a save), both gated by `handsBusy()`.
+- `warmDropAll()` must be called whenever storage changes underneath: a sync
+  pull that applied rows, another window's "changed" broadcast, an import.
+  **A new path that writes notes or ink from outside the open page must call
+  it too**, or a turn will mount a stale copy.
+- **`turnToBandUnder(e)`** runs on pen-down before the stroke begins: a nib that
+  lands on a neighbour's band makes that page the live one first. Without it
+  the stroke is stored on the page above, past its foot.
+- `MarginDiag` (`window.MarginDiag`) counts `lightTurns` / `fullTurns` and
+  times them; the browser suites read it. It is read-only — never make the app
+  depend on it.
+
+### Saving: what you wrote reaches storage, on its own page (b208)
+
+- **A save names its page.** `S.flush` hands `S.owner` to `noteSurface.save`;
+  nothing reads `state.noteId` at write time (a save that ran just after a page
+  turn used to write one page's ink into the next page's record).
+- **A page whose ink is still loading is not saved in that state** (`S.loading`);
+  strokes drawn in that gap are kept (`early`) and joined on when it arrives.
+- **`markSaved()` only if nothing was typed since the copy was taken**
+  (`state.dirtySeq`, compared in `writeNote`). The ink's save never calls
+  `markSaved` — it used to, and took the dirty flag down under unsaved typing.
+- **`flush()` always captures the words now.** If a write is already in the
+  air the capture waits its turn in `state.saveNext[id]` — one per page, newest
+  wins — and `writeNote` drains it. It used to stand down, and a page turn in
+  that moment lost the words for good.
+- Still open (not changed, noted honestly): `C.saveNote` / `C.bumpNote` /
+  `C.markRevised` are get-then-put and not atomic, so two writers of one record
+  can still lose an update to each other.
+
+### Zoom, the page's width and the pinch (b209)
+
+**The page is one size.** `.sheet` and `.peekpage` are `width:var(--page-w)`
+(794 units) with `padding:0 var(--page-pad)` (35.73 = 4.5% of the page). They
+were `max-width` and `clamp(14px,4.5%,44px)`, both measured in the sheet's own
+zoomed units against the *writing area* — so past 100% the sheet got narrower
+as it got nearer (635 units at 125%, 397 at 200%), the margin changed with the
+zoom and the window, the typing re-wrapped and the ink did not. **Never give
+the sheet a width that depends on the screen again.** Past 100% it is simply
+wider than `#paper`, which scrolls it sideways.
+
+**Two numbers.** `state.zoom` is the real scale (page units → CSS pixels, the
+`--z` on `#paper`). `state.zr` is the same thing as a share of the fit
+(`baseScale()` = writing-area width ÷ 794): 1 is "the page across the screen".
+**The share is what is chosen and what is kept**; the real scale follows from
+it and from the screen.
+- `applyZoom(z, how)` sets both, holds a point of the page still on both axes
+  (`zoomHold` → `zoomRelease`), then redraws the ink in the same turn.
+  `how.at` = the screen point to hold (pinch, cursor); default the middle of
+  what you can see; `how.refit` = the writing area changed, keep the share.
+- `refitZoom()` runs when `#paper` changes width (`watchPageBoxes`) and puts
+  the page back to its share, anchored to **where you last actually were**
+  (`noteWhere`, taken at real scrolls and when a page settles) — not to the
+  scroll position it finds, which the browser may already have clamped because
+  the box grew. It waits while `swapping()` or `placeRestoring`.
+- Per-page memory is `zr:<noteId>`, the global one `zr`; both stay on the
+  device (`localMetaKey`). **The old `zoom:<id>` records are never read**: they
+  drifted (the fit differed between save and load: 0.91 → 0.43 → the floor over
+  a few reopenings — "it zooms by itself") and a drifted record cannot be told
+  from a deliberate one. They are not deleted.
+- **`padSeen()` after every zoom-driven scroll write.** `watchPad` holds the
+  page still when the band above changes height, and a zoom changes that
+  height. Without `padSeen` it corrects the scroll a second time by the whole
+  difference — 608px a step in the test — which is what slid the page and
+  turned pages mid-zoom for many builds.
+- A remembered place (`place:<nb>`) is in pixels at the zoom it was saved at:
+  it is scaled by `state.zoom / place.zoom` when restored.
+
+**The pinch moves a picture.** `touchGesture` → two fingers travelling
+together scroll (unchanged); a spread that changes by more than 4.5% starts
+`pinchStart`. From then on each frame only sets **one transform on `#paper`
+and `#inkLayer`** (`pinchFrame`). The transform is worked out *from the result*:
+`pinchPlan` computes the zoom and scroll the page will have for those fingers,
+and the transform is whatever shows exactly that from the layout that exists
+now — so when `pinchCommit` swaps the picture for a real layout, nothing moves.
+Commit happens when the fingers lift (`pinchEnd`) and mid-gesture before the
+picture gets soft or shows its edge.
+- While `pinchLive.frozen`, `S.redraw` does nothing and nothing may measure the
+  page (every rectangle is read through the transform). `pageHandover`,
+  `watchPageBoxes`, `noteWhere` and `refitZoom` all stand down while
+  `pinchLive.on`.
+- At release: a gesture whose spread ended within 3.5% of where it began puts
+  the zoom back exactly (it was a scroll); within 3.5% of 100% it settles on
+  100%.
+- The finger left down after a pinch has its pan re-based to where the page is
+  now; if it is that first finger which lifts, its pan simply ends. A finger
+  that came to rest before lifting throws nothing (`pan.t` older than 100ms).
+- `wheelZoom` drives the same engine for Ctrl+wheel and a touchpad pinch.
+- One-finger pan has **rails** (`pan.rail`): mostly-vertical moves only
+  vertically, so a zoomed page does not wander sideways under a thumb.
+
+### Where page x = 0 is, and the ink pin (b209)
+
+A stroke's x is "this far from page x = 0", and page x = 0 has **never been
+the edge of the paper**: it is `sheetInsetAtOne()`, the centring margin an
+unzoomed sheet would have in the writing area *as it is right now*. So the same
+stroke is a different distance from the paper's edge in a different writing
+area — measured, 99 units inside the edge at one width and 163 units outside
+the paper at another. Fold the lists, turn the tablet, open the page on the
+laptop: the handwriting slides across the typing. Nothing stored says which
+writing area each old stroke was drawn in, so **this cannot be migrated by
+guessing**.
+
+- **`inkInset(scroller)` is the only thing that may answer "where is page
+  x = 0".** `sheetDrift`, `S.offX`, `paintPeekInk`, `elPageBox` and
+  `pageToClient` all go through it. Never compute it locally again; when two
+  places each worked it out, they disagreed (b207's "THE SHIFT", and the lasso
+  missing typed blocks on a wide screen until b209).
+- `S.offX()` is the screen x of page x = 0 from the scroller's left edge. It
+  comes from the sheet's own rectangle, so **sideways scroll is already in it —
+  do not subtract `scrollLeft` as well.**
+- **The pin**: `ink.pin`, a number, makes `inkInset` return that number in
+  every layout on every device. It is stored as its own synced meta record
+  **`inkPin`** — deliberately *not* in `cfg`, where "Reset all" would let every
+  page's ink slide again — and re-read by `loadInkPin()` at boot and whenever a
+  sync or another window delivers anything. The Settings switch gives it
+  `ink.insetSeen`: the inset at the last pen-down on that device (kept in the
+  device-local `inkInsetSeen`), i.e. the layout the user actually writes in.
+  Unpinned, `inkInset` returns exactly what it always did.
+- The ink layer's box is set from the scroller's own offset box in `S.ctx()`
+  (it was stretched over the whole `.pagewrap`, which is a different box as
+  soon as the outline pane is open beside the page).
+
 ### Images
 
 - Free placement: `data-free="1"` + `data-x`/`data-y` percentages, drawn via
@@ -445,6 +620,25 @@ built from scratch.**
 
 ## Known gotchas (don't reintroduce these)
 
+- **A width that depends on the screen, on anything inside the page.** The
+  sheet as `max-width`, a margin as a percentage: both made the page's layout a
+  function of the zoom and the window (b209).
+- **Two things correcting one scroll.** `applyZoom` + `watchPad` each put the
+  scroll right for the same change, for many builds. Whenever code sets the
+  scroll because a height changed, find out who else reacts to that height.
+- **Reading the page through a transform.** During a pinch `#paper` is scaled;
+  `getBoundingClientRect` on anything inside it returns scaled numbers.
+- **Holding still a place the browser already moved.** When a box grows, the
+  browser clamps its scroll before any observer runs. Anchor to where the
+  reader was (`noteWhere`), not to what you find.
+- **`CanvasRenderingContext2D.setTransform` is what the test recorder listens
+  to.** Clear with `resetTransform()` inside `save()`/`restore()` (`S.wipe`),
+  or the recorder takes the identity matrix for where the page was drawn.
+- **CDP touch input:** `touchStart`/`touchMove` list every finger that is down;
+  `touchEnd` lists the fingers that are *lifting*; an empty `touchEnd` lifts
+  the rest. A finger drag sent right after a pen stroke is ignored as a palm.
+- **`saveNote`, `bumpNote` and `markRevised` are not atomic** (get, then put).
+
 - `nbsp` (U+00A0) vs a regular space: Android's soft keyboard inserts nbsp
   as trailing whitespace, not U+0020. Markdown-expansion rules must accept
   both.
@@ -480,6 +674,27 @@ built from scratch.**
   library.
 
 ## Open items as of the last session
+
+- **(b209) Not yet seen on the real tablet.** b208/b209 were verified in
+  headless Chrome only. The first report from the tablet outranks anything in
+  this file; ask for the build number shown in Settings, the zoom on the
+  button, and whether the lists were open.
+- **(b209) The ink pin is off until the user switches it on.** If they report
+  handwriting sliding sideways when the lists fold or the tablet turns, that is
+  the unpinned behaviour, not a new bug: Settings → "Keep handwriting fixed to
+  the paper".
+- **(b209) Hardening found on the way and not done:** atomic read-modify-write
+  for `saveNote` / `bumpNote` / `markRevised` / `saveAsset`; the slow path of
+  `finishHandover` mixes `usablePageViewport().top` with
+  `p.getBoundingClientRect().top` (off by the Strip's inset); peek-band ink is
+  drawn at screen resolution and goes soft when zoomed far in; the native
+  mouse-wheel scroll is not JS-driven, so on a desktop the ink can trail the
+  page by a frame; printing still places the ink by the old scroller-edge sum.
+- **(b209) Samsung Notes parity** — the user wants "all the good things of
+  Samsung Notes". The gap list and its order are in the roadmap file they keep
+  (`Margin_SamsungNotes_Parity_<date>_vN.md`); the top of it: an eraser that
+  rubs out part of a stroke, a page sorter with thumbnails, more pens and pen
+  favourites, insert/remove space, reading mode, handwriting search.
 
 - **Selecting a picture must not raise the keyboard or jump the caret.**
   User report (do not ignore next time this file is touched): tapping a
@@ -528,6 +743,18 @@ built from scratch.**
   close open notebooks. Tab-strip `+` opens Home, it does not create a notebook.
 
 ## Working style expected of you (Claude Code, Grok, or otherwise)
+
+- **You are one of several workers who cannot see each other.** Claude Code,
+  Grok Build, Codex, and the Claude app from more than one account all build
+  this. The rules that keep them from losing each other's work are in
+  `HANDOFF.md`, Part 2 ("Several AIs, several accounts, one repo"): pull first,
+  one writer at a time, never leave with work only on your side, the log line
+  carries the real hash.
+- **Does this touch stored data? Is there a migration?** Ask it of every
+  change, out loud, in the build's log line. The user's notes exist only in
+  IndexedDB on their devices; a build that reads old records differently is a
+  build that can lose them. Prefer a new key beside the old one (b209's `zr:`
+  next to `zoom:`) over rewriting what is there.
 
 - **Small builds.** One shipped build is 1–3 *related* changes (same bug or
   same feature), then bump, commit, push. Then start the next cluster without
