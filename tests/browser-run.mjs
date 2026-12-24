@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
-const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
+const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const suites = SUITES.filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 

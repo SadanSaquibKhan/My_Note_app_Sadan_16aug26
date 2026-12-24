@@ -8068,9 +8068,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          were. */
       if (state.nbId && !swapping() && !undoReveal && !chipDrag && chipLand == null){
         var openingId = state.note.id;
+        if (typeof opening === "object" && opening){ opening.id = openingId; opening.until = Date.now() + 1500; }
         loadPlace(state.nbId).then(function(place){
-          if (state.noteId !== openingId) return;      /* moved on already */
-          if (swapping()) return;
+          if (state.noteId !== openingId || swapping()){
+            if (typeof opening === "object" && opening && opening.id === openingId) opening.id = null;
+            return;                                    /* moved on already */
+          }
           if (place && place.noteId === openingId){
             /* The place is kept in screen pixels at the zoom it was saved at.
                That was harmless while a page always reopened at the same real
@@ -8120,6 +8123,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof warmNeighbourInk === "function") warmNeighbourInk();
     if (typeof watchPad === "function") watchPad();
     if (typeof watchPageBoxes === "function") watchPageBoxes();
+    /* A page being opened starts at its own top in the very frame it appears
+       in. The remembered place follows a moment later (it has to be read from
+       storage); until b210 that moment was painted with whatever scroll the
+       page before had left — often the foot of the page above. */
+    if (typeof openingNow === "function" && openingNow() && state.note && opening.id === state.note.id &&
+        typeof prevPad === "function" && typeof usablePageViewport === "function"){
+      var pO = $("paper");
+      if (pO){
+        pO.scrollTop = Math.max(0, prevPad() - (usablePageViewport().topInset || 0));
+        if (typeof padSeen === "function") padSeen();
+      }
+    }
     /* and once this page has settled, where it has settled is noted (a page
        opened and not yet scrolled has had no scroll of yours to note) */
     if (typeof noteWhere === "function"){
@@ -10342,7 +10357,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       e.preventDefault();
       if (sc.setPointerCapture){ try { sc.setPointerCapture(e.pointerId); } catch (err) {} }
       /* the page under the nib becomes the page being written on, first */
-      if (S.name === "note" && typeof turnToBandUnder === "function") turnToBandUnder(e);
+      if (S.name === "note" && typeof turnToBandUnder === "function" && turnToBandUnder(e) < 0){
+        /* That page cannot be put in hand this instant — it is being opened
+           the long way. Nothing is drawn: a stroke begun now would be stored
+           on the page above or below the one it was written on, and would
+           show only while that other page was the one in hand. */
+        if (typeof hint === "function") hint("That page is still opening — write again.");
+        return;
+      }
       if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
       document.body.classList.add("drawing");
       S.begin(e);
@@ -10791,9 +10813,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          a page turn wrote one page's handwriting into the next page's record. */
       var nid = owner || state.noteId;
       if (!nid) return Promise.resolve();
-      return C.getPageInk(nid, { create:true }).then(function(a){
+      /* counted while it is in the air, so that nothing reads this page back
+         from storage in the gap and takes the older copy for the newest */
+      if (typeof inkWriteBegin === "function") inkWriteBegin();
+      var done = function(){ if (typeof inkWriteEnd === "function") inkWriteEnd(); };
+      var wr = C.getPageInk(nid, { create:true }).then(function(a){
         return C.saveAsset(a.id, { strokes: strokes, removed: removed || {}, restored: restored || {} });
-      }).then(function(){ return C.bumpNote(nid); }).then(function(n){
+      });
+      wr.then(done, done);
+      return wr.then(function(){ return C.bumpNote(nid); }).then(function(n){
         if (n && state.note && state.note.id === n.id) state.note = n;
       });
     }
@@ -10857,6 +10885,42 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     setTimeout(function(){
       Object.keys(old).forEach(function(k){ try { URL.revokeObjectURL(old[k].url); } catch (e) {} });
     }, 5000);
+    warmBackSoon();
+  }
+  /* ...and the pages either side come straight back (b210). Emptying was the
+     whole of it until now: the bands went on showing what they had shown, with
+     nothing in hand behind them, until the next page turn happened to fill it
+     again. They are read back once this window's own writes have landed —
+     read any sooner and the copy could be older than the one just dropped —
+     and the two bands' handwriting is drawn again from what came back. */
+  var inkWrites = { n: 0, waiting: [] };
+  function inkWriteBegin(){ inkWrites.n++; }
+  function inkWriteEnd(){
+    inkWrites.n = Math.max(0, inkWrites.n - 1);
+    if (inkWrites.n) return;
+    var w = inkWrites.waiting; inkWrites.waiting = [];
+    w.forEach(function(f){ try { f(); } catch (e) {} });
+  }
+  function whenInkWritten(){
+    if (!inkWrites.n) return Promise.resolve();
+    return new Promise(function(res){ inkWrites.waiting.push(res); });
+  }
+  var warmBackT = 0;
+  function warmBackSoon(){
+    clearTimeout(warmBackT);
+    warmBackT = setTimeout(function(){
+      whenInkWritten().then(function(){
+        if (!state.note || state.view !== "note") return;
+        if (typeof warmNeighbourInk === "function") warmNeighbourInk();
+        ["prevPeekInk", "nextPeekInk"].forEach(function(id){
+          var cv = $(id), forId = cv && cv.getAttribute("data-for");
+          var wrap = cv && cv.parentNode && cv.parentNode.parentNode;
+          if (!forId || !wrap || wrap.hidden) return;
+          if (typeof pageById === "function" && !pageById(forId)) return;
+          if (typeof paintPeekInk === "function") paintPeekInk(id, forId);
+        });
+      });
+    }, 0);
   }
   /* Only the pages around you are kept. A page three away is a page you would
      have to scroll through two others to reach, and each of those is a chance
@@ -19248,6 +19312,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       } else {
         setTimeout(function(){
           placeRestoring = false;
+          /* the page is where it opens: from here on, scrolling turns pages again */
+          if (typeof opening === "object" && opening) opening.id = null;
           /* the place just restored is a place you are at */
           if (typeof noteWhere === "function") noteWhere();
         }, 120);
@@ -20513,8 +20579,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the page would jump, because the band above the writing changes height
      from "the previous page" to "the page before that". */
   var handover = { busy: false, until: 0, pending: null };
+  /* b210 — a page that has just been OPENED (from the list, a link, a cold
+     start) has not been put in its place yet: the scroller is still wherever
+     the last page left it — at a cold start 0, the very top of the band above —
+     and the place to open at is still being read from storage. Anything that
+     moved the scroll in that gap found "the page above fills the screen" and
+     turned to it. The page's own remembered zoom being applied was enough:
+     open page 6 at a different zoom from the one in use, and you were on
+     page 5. Until restoreScroll has finished, scrolling turns nothing. It is a
+     clock as well as a flag, so it cannot be left standing. */
+  var opening = { id: null, until: 0 };
+  function openingNow(){
+    return !!(opening.id && opening.id === state.noteId && Date.now() < opening.until);
+  }
   function pageHandover(){
     if (handover.busy || !cfg.pageFlow || !state.note || state.view !== "note") return;
+    if (openingNow()) return;      /* just opened, not yet put in its place */
     /* a pinch moves a picture of the page, not the page; whatever is measured
        through it is not where anything is */
     if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return;
@@ -21128,6 +21208,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* read-only peepholes for the browser suites: what the app itself believes */
   diag.inkInset = function(){ return inkInset($("paper")); };
   diag.zoom = function(){ return { z: state.zoom, ratio: state.zr, fit: baseScale() }; };
+  /* whose handwriting the pen is pointing at, and which strokes that is */
+  diag.ink = function(){ return { owner: noteSurface.owner, loading: !!noteSurface.loading,
+                                  ids: (noteSurface.strokes || []).map(function(s){ return s.id; }),
+                                  inHand: Object.keys(warm.ink).filter(function(k){ return !!(warm.ink[k] && warm.ink[k].strokes); }) }; };
   try { window.MarginDiag = diag; } catch (e) {}
   /* The page being left: its words go into the list in memory as they are
      right now, so the band it is about to become shows what you just wrote,
@@ -21154,7 +21238,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var h = "#/nb/" + state.nbId + "/note/" + rec.id;
     if (location.hash !== h) history.replaceState(null, "", h);
     C.setMeta("lastHash", h);
-    if (warmInkNow(rec.id)){ lightMount(rec, mine); return true; }
+    /* In hand — or the pen is already coming down on it (lightForce), and the
+       page has to be the one written on before the stroke begins: its
+       handwriting then follows through loadNoteInk's own waiting path. */
+    if (warmInkNow(rec.id) || (typeof lightForce !== "undefined" && lightForce)){ lightMount(rec, mine); return true; }
     /* Not in hand — a chip flung far past the bands, say. Its handwriting is
        the one thing that has to be fetched, and it is fetched alone. */
     warmInkLoad(rec.id).then(function(){
@@ -21258,18 +21345,65 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      A page that is in hand can be turned to inside the same touch, without the
      scroll moving at all. So the page under the nib becomes the page being
      written on first, and the stroke goes where it was drawn. */
-  function turnToBandUnder(e){
-    if (cfg.pageFlow === false || !state.note || state.view !== "note") return false;
-    if (typeof swapping === "function" && swapping()) return false;
-    var t = e && e.target;
-    if (!t || !t.closest) return false;
-    var dir = t.closest("#nextPeekPage") ? 1 : (t.closest("#prevPeekPage") ? -1 : 0);
-    if (!dir) return false;
-    return turnNow(dir);
+  /* b210 — three ways that turn used to be refused without a word, and each of
+     them stored the stroke on the wrong page exactly as before:
+
+     1. The neighbour's handwriting was not in hand. Anything arriving from
+        another window or device empties what is kept in hand, and nothing put
+        it back until the next page turn — so with sync on, and the laptop
+        having touched anything in the last two minutes, the pen could not
+        turn to the page below for most of the time. The page is now turned to
+        regardless: its words and pictures are in hand, its handwriting follows
+        a moment later, and a stroke begun in that moment is kept and joined on
+        (the same path a page opened from the list has always used).
+     2. The nib came down on the strip between two pages, on its label, or on
+        the band's heading — not "inside the page" as the markup sees it. Which
+        page is under the nib is now asked of the screen, not of the element
+        that was hit. The strip is shared: the half nearer each page is that
+        page's.
+     3. A turn was already in the air. A light one is simply overtaken. A page
+        being opened the long way is half-built, and there the stroke is not
+        started at all (see the pen-down) rather than stored somewhere it was
+        not written. */
+  function pageUnder(y){
+    if (cfg.pageFlow === false || !state.note || state.view !== "note") return 0;
+    var b = $("body"), sheet = (b && b.closest) ? b.closest(".sheet") : null;
+    if (!sheet) return 0;
+    var live = sheet.getBoundingClientRect();
+    function band(wrapId, pageId){
+      var w = $(wrapId), pg = $(pageId);
+      if (!w || !pg || w.hidden || w.classList.contains("thin")) return null;
+      if (wrapId === "nextPeek" && $("pageEnd") && $("pageEnd").hidden) return null;
+      var r = pg.getBoundingClientRect();
+      return (r.height >= 40) ? r : null;
+    }
+    if (y > live.bottom){
+      var nx = band("nextPeek", "nextPeekPage");
+      if (nx && y >= (live.bottom + nx.top) / 2) return 1;
+    } else if (y < live.top){
+      var pv = band("prevPeek", "prevPeekPage");
+      if (pv && y <= (pv.bottom + live.top) / 2) return -1;
+    }
+    return 0;
   }
+  /* 0: the nib is on the page in hand. 1: it was on a neighbour, and that page
+     is now the one in hand. -1: it is on a neighbour that cannot be put in
+     hand this instant — the caller must not start a stroke. */
+  function turnToBandUnder(e){
+    var dir = e ? pageUnder(e.clientY) : 0;
+    if (!dir) return 0;
+    return turnNow(dir) ? 1 : -1;
+  }
+  var lightForce = false;    /* true only while the pen is turning a page that must be mounted now */
   function turnNow(dir){
-    var target = neighbourPage(dir);
-    if (!target || !lightOk(target) || !warmInkNow(target.id)) return false;
+    /* the page that band is actually showing — not "the neighbour of
+       state.noteId", which has already moved on while a turn is in the air */
+    var cvFor = $(dir > 0 ? "nextPeekInk" : "prevPeekInk");
+    var mounted = $("body").dataset.noteId;
+    var target = cvFor ? pageById(cvFor.getAttribute("data-for")) : null;
+    if (!target || !mounted || target.id === mounted) return false;
+    if (handover.pending && !handover.pending.light) return false;
+    if (!lightOk(target)) return false;
     var pageEl = $(dir > 0 ? "nextPeekPage" : "prevPeekPage");
     var srcBody = $(dir > 0 ? "nextPeekBody" : "prevPeekBody");
     var wrap = $(dir > 0 ? "nextPeek" : "prevPeek");
@@ -21292,8 +21426,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     handover.guard = setTimeout(function(){
       if (handover.pending) abandonHandover();
     }, 2500);
-    openPage(target, true);
-    return true;
+    lightForce = true;
+    try { openPage(target, true); } finally { lightForce = false; }
+    /* true only if that page really is the one in hand now */
+    return $("body").dataset.noteId === target.id;
   }
   function currentPageId(){
     return state.noteId;

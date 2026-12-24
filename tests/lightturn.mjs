@@ -40,8 +40,15 @@ console.log("\nthe page under the nib is the page written on:");
 /* Strokes drawn on a neighbour's band were stored on the page above, past its
    foot: which is handwriting that "appears and disappears as the page number
    changes". */
-eq("pen-down on a band turns to that page first", has(/if \(S\.name === "note" && typeof turnToBandUnder === "function"\) turnToBandUnder\(e\);/));
-eq("before the stroke begins", html.indexOf("turnToBandUnder(e);") < html.indexOf("S.begin(e);", html.indexOf("turnToBandUnder(e);")));
+eq("pen-down on a band turns to that page first — and where it cannot, no stroke is begun (b210)", has(/typeof turnToBandUnder === "function" && turnToBandUnder\(e\) < 0\)\{/));
+eq("before the stroke begins", html.indexOf("turnToBandUnder(e) < 0") > 0 && html.indexOf("turnToBandUnder(e) < 0") < html.indexOf("S.begin(e);", html.indexOf("turnToBandUnder(e) < 0")));
+/* b210: after anything arrived from another window or device the neighbour's
+   handwriting was no longer in hand, and the turn was silently refused — the
+   word went onto the page in hand, past its foot, again. */
+eq("which page is under the nib is asked of the screen, not of the element that was hit (b210)", has(/function pageUnder\(y\)\{/) && !has(/t\.closest\("#nextPeekPage"\) \? 1/));
+eq("the turn does not wait for the neighbour's handwriting to be in hand (b210)", has(/warmInkNow\(rec\.id\) \|\| \(typeof lightForce !== "undefined" && lightForce\)/) && !has(/!lightOk\(target\) \|\| !warmInkNow\(target\.id\)/));
+eq("what is kept in hand comes straight back after it is emptied (b210)", has(/function warmDropAll\(\)\{[\s\S]{0,400}warmBackSoon\(\);/));
+eq("and is read back only after this window's own writes have landed (b210)", has(/whenInkWritten\(\)\.then\(function\(\)\{[\s\S]{0,200}warmNeighbourInk\(\)/) && has(/inkWriteBegin\(\);[\s\S]{0,400}wr\.then\(done, done\);/));
 
 console.log("\nwhat you wrote reaches storage, on its own page:");
 eq("a save names the page its strokes were drawn on", has(/var nid = owner \|\| state\.noteId;/) && /S\.owner/.test(html));
