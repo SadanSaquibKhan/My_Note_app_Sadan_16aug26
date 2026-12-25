@@ -113,9 +113,9 @@ console.log("zoom stops undoing itself at every join:");
    whenever the writing area was a different width at the two moments. Kept
    under "zr:" so the worn-down "zoom:" records are simply never read again. */
 eq("a page you have never zoomed inherits the zoom you are using",
-   /applyZoom\(\(\(state && state\.zr > 0\) \? state\.zr : \(cfg\.defaultZoom \|\| 1\)\) \* b\);/.test(html));
+   /applyZoom\(\(\(state && state\.zr > 0\) \? state\.zr : \(cfg\.defaultZoom \|\| 1\)\) \* b, how\);/.test(html));
 eq("a page you did zoom deliberately still keeps its own",
-   /if \(r != null && r > 0\) return applyZoom\(r \* b\);/.test(html));
+   /if \(r != null && r > 0\) return applyZoom\(r \* b, how\);/.test(html));
 eq("and what is remembered is a ratio, so it means the same on any screen",
    /setMeta\("zr:" \+ state\.noteId, state\.zr\)/.test(html) &&
    !/setMeta\("zoom:" \+ state\.noteId, state\.zoom \/ \(baseScale\(\) \|\| 1\)\)/.test(html));

@@ -29,5 +29,26 @@ eq("only once you have left the app or stopped touching it", /visibilityState !=
 eq("the reload waits for that instead of firing at once", has(/if \(!reloadIsSafe\(\)\)\{ setTimeout\(waitToReload, 1500\); return; \}/));
 eq("and the Reload button will not throw a recording away either", has(/Stop the recording first — reloading now would lose it\./));
 
+console.log("\na recording is kept on disk as it goes (behaviour: recsafe-browser.mjs):");
+eq("the recorder hands over a piece every few seconds", has(/rec\.mr\.start\(REC_SLICE_MS\);/));
+eq("each piece is written at once, to a database of its own", has(/indexedDB\.open\("margin-rec", 1\)/) && has(/recStore\.put\("parts", \{ sid: sid, seq: seq, blob: e\.data/));
+eq("Stop clears the pieces only after the recording is saved", has(/C\.createAudio\(noteId, b2, startedAt, dur, pages\);\s*\}\)\.then\(function\(\)\{[\s\S]{0,160}recStore\.drop\(sid\)/));
+eq("a save that fails says so and keeps the pieces", has(/The recording could not be saved here/));
+eq("a cut-off recording is looked for at start-up", has(/setTimeout\(function\(\)\{ if \(typeof recoverRecordings === "function"\) recoverRecordings\(\); \}, 2500\);/));
+eq("pieces still arriving belong to a recording being made, and are left alone", has(/if \(Date\.now\(\) - lastAt < 15000\)\{ again = true; return; \}/));
+eq("the screen lock is asked for again after the system took it back", has(/w\.addEventListener\("release", function\(\)\{ if \(wakeRef === w\) wakeRef = null; \}\)/));
+
+console.log("\na working sheet's handwriting is not written out while it is still being read (behaviour: sheetink-browser.mjs):");
+eq("the ink goes out only when it is this sheet's own and has arrived", has(/if \(pracSurface && !pracSurface\.loading && pracSurface\.owner === id\)\{\s*what\.strokes = pracSurface\.strokes;/));
+eq("a failed read no longer opens the sheet with an empty list", !has(/a failed fetch must not leave the sheet permanently unwritable/));
+eq("a short note opens from its marker and its tab", has(/if \(!rec \|\| rec\.deletedAt \|\| \(!rec\.worksFor && !C\.isSummaryPage\(rec\)\)\)/) && has(/\(n\.worksFor \|\| C\.isSummaryPage\(n\)\)/));
+
+console.log("\nthe bars are icons, and still the same buttons:");
+for (const id of ["syncChip","fullScrBtn","topTabsBtn","themeBtn","captureBtn","switchBtn","setBtn","dataBtn","starBtn","markBtn","pracBtn","sumBtn","drawBtn","lockBtn","focusBtn","outlineBtn","recBtn","immerseBtn","simpleBarBtn","pinBtn"])
+  eq(id + " keeps its id and has a picture", has(new RegExp('id="' + id + '"')) && has(new RegExp("#" + id + "\\{--ico:url\\(")));
+eq("each bar is one row that slides sideways", has(/\.docbar\{ flex-wrap:nowrap; overflow-x:auto/) && has(/\.topright\{ flex-wrap:nowrap;/));
+eq("the hint waits while the nib stays above the same button, however it wanders", has(/if \(host && penHelp\.el === host\) return;/));
+eq("recording still shows its words", has(/#recBtn\.on, \.docbar #recBtn\.on\{\s*font-size:10\.5px/));
+
 console.log(bad ? "\n" + bad + " FAILED" : "\nall passed");
 process.exit(bad ? 1 : 0);

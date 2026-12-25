@@ -21,9 +21,12 @@ eq("dialog close buttons exist", /id="featX"/.test(html) && /id="featClose"/.tes
 eq("What can I do here? button is wired", /featGuideBtn"\)\.addEventListener\("click", openFeatGuide/.test(html));
 eq("applyFeatHelp runs at boot", /wireSettings\(\); applyFeatHelp\(\);/.test(html));
 
-eq("hover delay is a short hold (700ms)", /setTimeout\(function\(\)\{ showPenHelp\(found\); \}, 700\)/.test(html));
+/* b210: the wait used to restart whenever the nib wandered 14px, which a hovering
+   pen always does, so the hint rarely came; it now runs while the nib stays over
+   the same control. Shorter for the pen (550ms), a little longer for a mouse. */
+eq("hover delay is a short hold (550ms for the pen)", /\}, e\.pointerType === "pen" \? 550 : 800\);/.test(html));
 eq("hover uses the feature-guide index as fallback", /HELP_BY_ID\[el\.id\]/.test(html));
-eq("hover ignores a touching nib (buttons !== 0)", /pointerType !== "pen" \|\| e\.buttons/.test(html));
+eq("hover ignores a touching nib (buttons !== 0) and a finger", /if \(e\.pointerType === "touch"\) return;\s*if \(e\.buttons\)\{ hidePenHelp\(\); return; \}/.test(html));
 
 let guide = [];
 if (cat) {
