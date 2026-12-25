@@ -522,6 +522,9 @@ sideways scroll — never give them `flex-wrap:wrap` again; the order in the pag
 with `order`, not by moving markup. The hint (`#penTip`) appears when the pen or mouse stays
 over the same control (`helpHost`), whatever it wanders; the words come from `title`
 (moved to `data-help` on first show so the browser's own tooltip does not double it).
+A button inside `.segmented` is painted by one rule and is FILLED when `aria-pressed="true"`
+(or `.on`): that is the only thing that shows which tool or mode is on, so a new grouped
+button must set `aria-pressed`, not a class of its own.
 
 ### Saving: what you wrote reaches storage, on its own page (b208)
 

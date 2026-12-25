@@ -71,6 +71,11 @@ That's it. Everything it needs to catch up is in those two files.
      still in the markup and simply not painted (so every script that renames a button still
      works). Hold the pen over one, or rest the mouse on it, for its name. The page bar and the
      top bar slide sideways instead of wrapping. The build tag shows `b210` alone.
+     Measured at 779 x 1244 with the lists open: top bar 101 -> 55 px, page bar 175 -> 55 px,
+     the page's own height 448 -> 616 px. Also: the grouped buttons (`.segmented button`:
+     Auto/Write/Type, Pen/Pencil/Marker/Eraser/Lasso, B I U, H1 H2 Body) never had a style —
+     the browser's grey box, no sign of which one is on, unreadable in dark mode. They are
+     painted like the other buttons now and the pressed one is filled.
   The user asked for all of this in ONE build to test once (25 Dec 2026), which is why b210
   is larger than the 1–3 change rule; the three parts were built and tested separately first
   (branches `wip/claude-b210-wrong-page`, `wip/claude-b211-safety`, `wip/claude-b212-icons`,
@@ -79,9 +84,16 @@ That's it. Everything it needs to catch up is in those two files.
   is converted.** New: a separate database `margin-rec` that holds a recording's pieces only
   while it is being made, and one setting (`cfg.recKbps`). b209 reads everything b210 writes;
   it simply ignores `margin-rec`.
-- **Waiting on:** the user's try of b210 on the tablet. **The way back is one command:**
-  `git revert --no-edit e6ea833..HEAD` on `main` and push — the app is b209 again, label and all.
-  (Back to b207: `git revert --no-edit 513f895..HEAD`.)
+- **Waiting on:** the user's try of b210 on the tablet (his test card:
+  `Margin_TabletTestCard_b210_25dec26_v2.md`, in his coordinator folder). **The way back is
+  one command:** `git revert --no-edit e6ea833..HEAD` on `main` and push — the app is b209
+  again, label and all. (Back to b207: `git revert --no-edit 513f895..HEAD`.) A recording
+  made with b210 plays in b209; nothing else b210 writes is new to it.
+- **Decisions waiting on the user** (his `Margin_Reminders_<date>_vN.md`): (R9) whether to
+  move strokes that builds before b210 stored on the page ABOVE the one they sit on — a
+  repair of stored ink, so it needs his yes and a backup first; (R10) the order of the next
+  builds: two devices on one page -> handwriting feel and hold-to-tidy shapes -> playback
+  that follows the handwriting -> working area -> sound through R2.
 - **The audit (25 Dec 2026).** All 24 tabs of the user's prompts were read again and turned
   into 146 numbered items; each was checked against the code, and the stubborn ones were
   driven in a real browser. The user keeps the result as `Margin_ProblemAudit_<date>_vN.md`
@@ -473,6 +485,15 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b210** `9e38e35` `58dfe0b` `b8e20c2` `3f4dddc` `31861dd` (the wrong-page fixes, the reload guard, recordings and sheets, the icon bars, the grouped buttons; fast-forwarded onto `main` 25 Dec 2026) - **one build, at the user's request, of everything found after his first try of b209.** *Does this touch stored data? Is there a migration?* **No stored record changes shape and nothing is converted on opening.** New: a database of its own, `margin-rec`, that holds a recording's pieces only while it is being made (emptied at Stop, or after a cut-off recording has been put together); one setting, `cfg.recKbps`; new recordings are encoded at 32 kbit/s and carry their length in the header. b209 reads everything b210 writes. Not done: strokes that older builds stored on the page above stay there (a repair needs the user's yes).
+  - **The word that vanished.** `turnNow` needed the target page's ink in the `warm` cache; `warmDropAll()` (every sync pull that applied rows, every message from another window) emptied it and nothing refilled it until the next turn, so the turn was refused and the stroke went onto the page in hand, past its foot. Now: the cache is refilled at once (`warmBackSoon`), the turn does not need it (`lightForce`), the page under the nib is found by geometry (`pageUnder`), and a pen that cannot be given its page is refused with a message. `tests/bandink-browser.mjs`: 14 failures on b209, 0 on b210.
+  - **A cold start on a page with its own zoom opened the page before it** (the zoom was applied while the scroll was still at the top of the band above, and the scroll-driven turn took it). `opening` holds `pageHandover` off until the page has been put in its place. `tests/openpage-browser.mjs`: 4 failures on b209, 0 on b210.
+  - **No reload under the hands**: `controllerchange` waits for `reloadIsSafe()`; never during a recording.
+  - **Recordings**: `rec.mr.start(REC_SLICE_MS)`, pieces to `recStore`, `recoverRecordings()` at start-up, `webmWithDuration`, the wake lock asked for again. `tests/recsafe-browser.mjs` (16 checks; the old code cannot run it — there was nothing on disk to find).
+  - **Sheets**: `flushPractice` wrote an empty ink list over the real one if it ran before the sheet's ink had arrived (reproduced: 3 strokes -> 0); a short note's marker and tab were refused. `tests/sheetink-browser.mjs`: 5 failures before, 0 after.
+  - **Bars**: icons by stylesheet only (words still in the markup), one row each, the hint under a hovering pen; `.segmented button` given a look and a visible pressed state (it had the browser's default, the same for pressed and not, unreadable in dark mode). At 779 x 1244, lists open: top bar 101 -> 55 px, page bar 175 -> 55 px, page height 448 -> 616 px.
+  - Verified: all eight browser suites at three sizes (default, 779x1244@2.25, 1244x779@2.25): 645 checks, 0 failures. Every older static suite at its b209 count; `featguide`, `zoomdrift`, `zoomkeep` had pins restated for lines this build rewrote. Not verifiable here: the real pen, Samsung's microphone behaviour in the background, the look of the icons to the user's eye. - *Claude (Fable 5.2), Claude app cloud session, chat MG-01*
 
 - **b208 + b209** `10c0b3b` `76fb216` `d800b90` `0f2bea7` (app, docs, the Settings help text, the pen guard; fast-forwarded onto `main` 25 Dec 2026) - **the scroll and zoom rebuild.** *Does this touch stored data? Is there a migration?* **No and no:** no record changes shape and nothing is converted on opening; four small new records (`zr`, `zr:<page>`, `inkInsetSeen` on the device; `inkPin` synced); the old `zoom:<page>` records are left where they are and no longer read. b207 reads everything b209 writes. The user asked for scrolling, zooming and "the weird things" to be made flawless after many builds had each fixed one symptom. Everything below was **measured in a real browser on b207 first**, then fixed, then measured again with the same suite (`node tests/browser-run.mjs`: 116 checks, passing at the default size and at about the tablet's - 1244x779 and 779x1244 at 2.25; the same suites fail on b207 exactly where described).
   - **b208 - a page reached by scrolling is not loaded, it is mounted.** Each join ran all of `render()`: 11 storage reads (3 of them the whole notes store), a cursor over every asset, every list repainted, pictures and handwriting read again. Cost grew with the LIBRARY, not the page: with 500 pages, 186-403ms mid-swap per join and ink up to 2,797px off its page. Now: neighbours' ink and picture addresses are kept (`warm`), the turn is synchronous (`lightOpen`/`lightMount`/`settleLight`), lists catch up when hands are off (`afterTurnSoon`, `refreshListsSoon`, `handsBusy`). ~6ms a turn at any library size; 0 frames mid-swap, 0 with ink off its page. A pen landing on a neighbour's band turns to it first (`turnToBandUnder`) - strokes were being stored past the foot of the page above. **Save safety:** a stroke drawn while a page's ink was loading was lost; the ink's save marked the WORDS saved; words typed during a save were marked saved and not written; turning the page then dropped them for good. All four closed (`S.loading`/`early`, `dirtySeq`, `writeNote`, one waiting capture per page).
