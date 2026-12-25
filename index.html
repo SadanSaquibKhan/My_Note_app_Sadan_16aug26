@@ -2621,6 +2621,15 @@
           <label class="check" data-adv="1"><input type="checkbox" id="setHints"> Show the small passing messages (&ldquo;Zoom unlocked&rdquo;, &ldquo;Undo&rdquo;&hellip;)</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setKeepFoot"> Keep the note footer on screen while writing</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setWake"> Keep the screen awake</label>
+          <label for="setRecKbps" style="display:block;margin-top:10px">Recording size</label>
+          <select id="setRecKbps">
+            <option value="24">Smallest &mdash; about 11 MB an hour</option>
+            <option value="32">Small and clear &mdash; about 14 MB an hour</option>
+            <option value="64">Fuller sound &mdash; about 29 MB an hour</option>
+            <option value="0">As the browser chooses (largest)</option>
+          </select>
+          <p class="hint">For recordings made from now on. A voice stays clear at the
+          small sizes; recordings already made are not touched.</p>
           <label class="check" data-adv="1"><input type="checkbox" id="setTapType"> A single tap on blank page starts typing there</label>
         <label class="check"><input type="checkbox" id="setDblType"> Two taps with a finger open the keyboard</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setSpell"> Check spelling as I type</label>
@@ -11768,7 +11777,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return Promise.all(raw.map(function(t){
         if (!t || !t.id) return null;
         return C.getNote(t.id).then(function(n){
-          return (n && !n.deletedAt && n.worksFor) ? t : null;
+          /* a short note has no worksFor and is a sheet all the same (b211) */
+          return (n && !n.deletedAt && (n.worksFor || C.isSummaryPage(n))) ? t : null;
         }).catch(function(){ return null; });
       })).then(function(checked){
         prac.tabs = checked.filter(Boolean);
@@ -11917,10 +11927,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (pracSurface){ clearTimeout(pracSurface.saveTimer); pracSurface.dirty = false; }
     if (!prac.rec) return Promise.resolve();
     var id = prac.rec.id;
-    return C.savePractice(id, { html: serializeHost($("pracText")),
-                                strokes: pracSurface.strokes,
-                                removed: pracSurface.removed || {},
-                                restored: pracSurface.restored || {} })
+    var what = { html: serializeHost($("pracText")) };
+    /* b211 — handwriting is written out only when it is known to be this
+       sheet's own, and all of it. A sheet opens with an empty list and its
+       real handwriting arrives a moment later; a save in that moment (closing
+       the sheet at once, turning its page, the sync that runs every 45 s)
+       wrote the empty list over the real one, and the sheet's handwriting was
+       gone. The page had this protection from b208; the sheet did not. The
+       words are still saved; the ink is left exactly as storage has it. */
+    if (pracSurface && !pracSurface.loading && pracSurface.owner === id){
+      what.strokes = pracSurface.strokes;
+      what.removed = pracSurface.removed || {};
+      what.restored = pracSurface.restored || {};
+    }
+    return C.savePractice(id, what)
              .then(function(r){
                if (prac.rec && prac.rec.id === id) prac.rec = r;
                /* and back into the run, which is what the band below the page
@@ -12085,10 +12105,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       pracSurface.removed = k.removed;
       pracSurface.restored = k.restored;
       pracSurface.loading = false;
+      loadPracInk.tries = 0;
       pracSurface.redraw();
     }).catch(function(){
-      /* a failed fetch must not leave the sheet permanently unwritable */
-      if (pracSurface.owner === id) pracSurface.loading = false;
+      /* b211 — a fetch that failed used to open the sheet for writing with an
+         EMPTY list, and the next save then made the loss permanent. It is
+         tried again; if the handwriting still cannot be read the pen stays
+         refused on this sheet (nothing is written over what storage holds)
+         and the sheet says so. Closing and reopening tries afresh. */
+      if (seq !== pracSeq || !prac.rec || prac.rec.id !== id) return;
+      var tries = (loadPracInk.tries = (loadPracInk.tries || 0) + 1);
+      if (tries <= 3){
+        setTimeout(function(){
+          if (seq !== pracSeq || !prac.rec || prac.rec.id !== id) return;
+          loadPracInk(id, seq);
+        }, 250 * tries);
+        return;
+      }
+      loadPracInk.tries = 0;
+      if (typeof say === "function") say("This sheet's handwriting could not be read just now. Close the sheet and open it again — nothing has been changed.");
     });
   }
 
@@ -12649,6 +12684,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     hoverDot: true,
     autoScroll: true,
     wakeLock: false,
+    /* kbit/s asked of the recorder; 0 leaves it to the browser (b211) */
+    recKbps: 32,
     pinchZoom: true,
     /* A single tap used to put the caret down and raise the keyboard, which
        meant the keyboard appeared every time a hand brushed the page. Two
@@ -12891,6 +12928,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setAutoScroll").checked = cfg.autoScroll;
     if ($("setTapGrow")) $("setTapGrow").checked = cfg.tapGrow !== false;
     $("setWake").checked = cfg.wakeLock;
+    if ($("setRecKbps")) $("setRecKbps").value = String(cfg.recKbps == null ? 32 : cfg.recKbps);
     $("setPinch").checked = cfg.pinchZoom;
     if (typeof paintInkPin === "function") paintInkPin();
     $("setPageFlow").checked = cfg.pageFlow !== false;
@@ -13306,6 +13344,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       cfg.wakeLock = this.checked; saveCfg();
       if (!cfg.wakeLock) releaseWake();
     });
+    if ($("setRecKbps")) $("setRecKbps").addEventListener("change", function(){
+      cfg.recKbps = Number(this.value) || 0; saveCfg();
+    });
     $("setPenAway").addEventListener("input", function(){
       cfg.penAway = Number(this.value);
       $("penAwayOut").textContent = (cfg.penAway / 1000).toFixed(1) + "s";
@@ -13432,8 +13473,27 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var wakeRef = null;
   function requestWake(){
     if (!navigator.wakeLock || wakeRef) return;
-    navigator.wakeLock.request("screen").then(function(w){ wakeRef = w; }).catch(function(){});
+    navigator.wakeLock.request("screen").then(function(w){
+      wakeRef = w;
+      /* The system takes the lock back whenever the app is hidden. Until b211
+         nothing noticed, so it was never asked for again: the screen could
+         sleep in the middle of a lecture after one glance at another app. */
+      try { w.addEventListener("release", function(){ if (wakeRef === w) wakeRef = null; }); } catch (e) {}
+    }).catch(function(){});
   }
+  document.addEventListener("visibilitychange", function(){
+    var recording = (typeof rec === "object" && rec && rec.mr);
+    if (document.visibilityState === "visible"){
+      if (recording || cfg.wakeLock) requestWake();
+      if (recording && rec.hidAt){
+        var gone = Date.now() - rec.hidAt; rec.hidAt = 0;
+        if (gone > 4000 && typeof say === "function" && typeof fmtTime === "function")
+          say("Margin was in the background for " + fmtTime(gone / 1000) + ". The recording kept running, but the tablet may not have passed it any sound for that stretch.");
+      }
+    } else if (recording && !rec.hidAt){
+      rec.hidAt = Date.now();
+    }
+  });
   function releaseWake(){ if (wakeRef){ try { wakeRef.release(); } catch (e) {} wakeRef = null; } }
 
   /* ---- pen presets: four one-tap pens ---- */
@@ -17707,10 +17767,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        page's first sheet instead. You would then write into the wrong working
        page believing it was the one you asked for. */
     return C.getNote(id).then(function(rec){
-      if (!rec || rec.deletedAt || !rec.worksFor){
+      if (!rec || rec.deletedAt || (!rec.worksFor && !C.isSummaryPage(rec))){
         forgetDockTab(id);
         say("That working page is no longer there.");
         return;
+      }
+      /* b211 — a short note is not "a working page with no owner". It hangs
+         off no single page (it covers a run of them), so it has no worksFor —
+         and this refused every one of them: tapping a short note's marker on
+         the page, or its tab at the foot of the screen, said it was "no longer
+         there" and threw the tab away. It opens as the sheet it is. */
+      if (!rec.worksFor){
+        captureSheetPlace();
+        return flushPractice().then(function(){
+          if (state.note && state.note.notebookId === rec.notebookId) return null;
+          var first = rec.covers && rec.covers[0] && rec.covers[0].noteId;
+          if (!first) return null;
+          go({ nbId: rec.notebookId, noteId: first });
+          return new Promise(function(res){ setTimeout(res, 420); });
+        }).then(function(){ return openSummaryAt(rec.id); });
       }
       /* Save the sheet being replaced, and keep where you were on it, BEFORE
          the record underneath it changes. The tab path skipped both, so a
@@ -18376,7 +18451,200 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* `pages` is the track of which page was open at which moment during the
      recording. It is what lets playback follow you across page turns, and
      what lets every page the recording covers show it. */
-  var rec = { mr: null, chunks: [], startedAt: 0, asset: null, noteId: null, pages: [] };
+  var rec = { mr: null, chunks: [], startedAt: 0, asset: null, noteId: null, pages: [],
+              sid: null, seq: 0, kept: true, hidAt: 0 };
+
+  /* ---- a recording in progress is kept on disk as it goes (b211) ----
+     Until now a recording existed only in memory until Stop was pressed. The
+     tablet closing the app, a reload, a new build arriving, a full disk at the
+     moment of saving: each of them threw the whole lecture away, and nothing
+     said so. The recorder now hands over a piece every few seconds and each
+     piece is written at once — into a small database of its own, so nothing
+     about the notes' own storage changes and an older build simply does not
+     see it. Stop still saves the recording exactly as before and then clears
+     the pieces; a recording that never reached Stop is put together from its
+     pieces the next time the app opens (recoverRecordings). */
+  var REC_SLICE_MS = 4000;
+  var recStore = {
+    db: null,
+    open: function(){
+      if (recStore.db) return Promise.resolve(recStore.db);
+      return new Promise(function(res, rej){
+        var rq;
+        try { rq = indexedDB.open("margin-rec", 1); } catch (e) { rej(e); return; }
+        rq.onupgradeneeded = function(){
+          var d = rq.result;
+          if (!d.objectStoreNames.contains("sessions")) d.createObjectStore("sessions", { keyPath: "sid" });
+          if (!d.objectStoreNames.contains("parts")) d.createObjectStore("parts", { keyPath: ["sid", "seq"] });
+        };
+        rq.onsuccess = function(){
+          recStore.db = rq.result;
+          recStore.db.onversionchange = function(){ try { recStore.db.close(); } catch (e) {} recStore.db = null; };
+          res(recStore.db);
+        };
+        rq.onerror = function(){ rej(rq.error); };
+        rq.onblocked = function(){ rej(new Error("blocked")); };
+      });
+    },
+    tx: function(stores, mode, work){
+      return recStore.open().then(function(d){
+        return new Promise(function(res, rej){
+          var out, t = d.transaction(stores, mode);
+          t.oncomplete = function(){ res(out); };
+          t.onerror = t.onabort = function(){ rej(t.error || new Error("aborted")); };
+          work(t, function(v){ out = v; });
+        });
+      });
+    },
+    put: function(store, row){
+      return recStore.tx([store], "readwrite", function(t){ t.objectStore(store).put(row); });
+    },
+    sessions: function(){
+      return recStore.tx(["sessions"], "readonly", function(t, give){
+        var rq = t.objectStore("sessions").getAll();
+        rq.onsuccess = function(){ give(rq.result || []); };
+      });
+    },
+    parts: function(sid){
+      return recStore.tx(["parts"], "readonly", function(t, give){
+        var rq = t.objectStore("parts").getAll(IDBKeyRange.bound([sid, 0], [sid, 9e15]));
+        rq.onsuccess = function(){ give((rq.result || []).sort(function(a, b){ return a.seq - b.seq; })); };
+      });
+    },
+    drop: function(sid){
+      return recStore.tx(["sessions", "parts"], "readwrite", function(t){
+        t.objectStore("sessions").delete(sid);
+        t.objectStore("parts").delete(IDBKeyRange.bound([sid, 0], [sid, 9e15]));
+      });
+    }
+  };
+  function recSession(){
+    if (!rec.sid) return Promise.resolve();
+    return recStore.put("sessions", { sid: rec.sid, noteId: rec.noteId, startedAt: rec.startedAt,
+                                      mime: (rec.mr && rec.mr.mimeType) || "audio/webm",
+                                      pages: rec.pages.slice() }).catch(function(){});
+  }
+
+  /* MediaRecorder writes a recording as it goes, so the file never says how
+     long it is — and a player that is not told the length shows no length and
+     seeks badly. The length is written into the file's header here, once it is
+     known. Only the layout Chrome's recorder writes is touched (a WebM whose
+     body has no stated size); anything else, or anything unexpected: the file
+     is handed back exactly as it was. */
+  function webmWithDuration(blob, ms){
+    if (!blob || !blob.size || !(ms > 0) || !/webm/i.test(blob.type || "")) return Promise.resolve(blob);
+    if (typeof blob.arrayBuffer !== "function") return Promise.resolve(blob);
+    return blob.slice(0, Math.min(blob.size, 4096)).arrayBuffer().then(function(buf){
+      var b = new Uint8Array(buf), p = 0;
+      function vlen(x){ var n = 1, m = 0x80; while (n <= 8 && !(x & m)){ n++; m >>= 1; } return n; }
+      function readId(){
+        var n = vlen(b[p]); if (n > 4 || p + n > b.length) throw 0;
+        var v = 0; for (var i = 0; i < n; i++) v = v * 256 + b[p + i];
+        p += n; return v;
+      }
+      function readSize(){
+        var n = vlen(b[p]); if (n > 8 || p + n > b.length) throw 0;
+        var first = b[p] & (0xFF >> n), v = first, open = (first === (0xFF >> n));
+        for (var i = 1; i < n; i++){ if (b[p + i] !== 0xFF) open = false; v = v * 256 + b[p + i]; }
+        p += n; return open ? -1 : v;
+      }
+      if (readId() !== 0x1A45DFA3) throw 0;                  /* the EBML header */
+      var hs = readSize(); if (hs < 0) throw 0; p += hs;
+      if (readId() !== 0x18538067) throw 0;                  /* the Segment... */
+      if (readSize() !== -1) throw 0;                        /* ...written live: no stated size, so nothing points into it */
+      for (var guard = 0; guard < 12; guard++){
+        var idAt = p, id = readId(), sz = readSize(), bodyAt = p;
+        if (sz < 0) throw 0;
+        if (id !== 0x1549A966){ p = bodyAt + sz; if (p >= b.length) throw 0; continue; }
+        /* Info: keep everything in it except a length already there; read the time unit */
+        var end = bodyAt + sz; if (end > b.length) throw 0;
+        var kids = [], scale = 1000000, q = bodyAt;
+        while (q < end){
+          p = q; var kAt = p, kid = readId(), ksz = readSize();
+          if (ksz < 0 || p + ksz > end) throw 0;
+          var kEnd = p + ksz;
+          if (kid === 0x2AD7B1){ var sv = 0; for (var j = p; j < kEnd; j++) sv = sv * 256 + b[j]; if (sv > 0) scale = sv; }
+          if (kid !== 0x4489) kids.push(b.slice(kAt, kEnd));
+          q = kEnd;
+        }
+        var durEl = new Uint8Array(11); durEl[0] = 0x44; durEl[1] = 0x89; durEl[2] = 0x88;
+        new DataView(durEl.buffer).setFloat64(3, ms * 1000000 / scale, false);
+        var bodyLen = 11; kids.forEach(function(k){ bodyLen += k.length; });
+        var head = new Uint8Array(12); head[0] = 0x15; head[1] = 0x49; head[2] = 0xA9; head[3] = 0x66; head[4] = 0x01;
+        var L = bodyLen; for (var t = 11; t >= 5; t--){ head[t] = L % 256; L = Math.floor(L / 256); }
+        return new Blob([b.slice(0, idAt), head].concat(kids).concat([durEl, blob.slice(end)]), { type: blob.type });
+      }
+      throw 0;
+    }).catch(function(){ return blob; });
+  }
+
+  /* What the recorder is asked for. Speech does not need what music needs:
+     at the browser's own default an hour is some 45-60 MB; at 32 kbit/s, one
+     voice, it is about 14 MB and still clear. The setting is in Settings. */
+  function recOptions(){
+    var o = {};
+    try {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))
+        o.mimeType = "audio/webm;codecs=opus";
+    } catch (e) {}
+    var k = Number(cfg.recKbps);
+    if (k > 0) o.audioBitsPerSecond = Math.round(k * 1000);
+    return o;
+  }
+
+  /* A recording that never reached Stop — the app was closed, reloaded or
+     updated under it, or there was no room to save it — is put together from
+     its pieces and saved the ordinary way. Runs at start-up, never while a
+     recording is being made. */
+  function recoverRecordings(){
+    if (rec.mr) return Promise.resolve(0);
+    var made = 0, again = false;
+    return recStore.sessions().then(function(list){
+      return list.reduce(function(chain, s){
+        return chain.then(function(){
+          if (rec.mr || !s || s.sid === rec.sid) return;
+          return recStore.parts(s.sid).then(function(parts){
+            if (!parts.length){
+              /* a session with no piece yet may be one another window has just begun */
+              return (Date.now() - (s.startedAt || 0) > 60000) ? recStore.drop(s.sid) : undefined;
+            }
+            var lastAt = parts[parts.length - 1].at || s.startedAt;
+            /* Pieces still arriving: this is a recording being made right now in
+               another window of the app, not one that was cut off. Look again later. */
+            if (Date.now() - lastAt < 15000){ again = true; return; }
+            var dur = Math.max(1, (lastAt - s.startedAt) / 1000);
+            var ids = [s.noteId].concat((s.pages || []).map(function(pg){ return pg && pg.noteId; }));
+            /* the page it belongs to — or, if that is gone, the first page it covered that is still here */
+            return ids.reduce(function(pick, id){
+              return pick.then(function(found){
+                if (found || !id) return found;
+                return C.getNote(id).then(function(n){ return (n && !n.deletedAt) ? n.id : null; }, function(){ return null; });
+              });
+            }, Promise.resolve(null)).then(function(noteId){
+              if (!noteId) return;                     /* nowhere to file it: the pieces stay where they are */
+              return C.audioFor(noteId).then(function(have){
+                /* Stop did save it and only the clearing-up was cut short */
+                if ((have || []).some(function(a){ return a.startedAt === s.startedAt; })) return recStore.drop(s.sid);
+                var blob = new Blob(parts.map(function(pt){ return pt.blob; }), { type: s.mime || "audio/webm" });
+                return webmWithDuration(blob, dur * 1000).then(function(b2){
+                  return C.createAudio(noteId, b2, s.startedAt, dur, s.pages || []);
+                }).then(function(){ made++; return recStore.drop(s.sid); });
+              });
+            });
+          });
+        }).catch(function(){});
+      }, Promise.resolve());
+    }).then(function(){
+      if (made){
+        say(made === 1 ? "A recording that was cut off before Stop has been recovered and saved on its page."
+                       : made + " recordings that were cut off before Stop have been recovered and saved on their pages.");
+        if (state.note && typeof loadAudio === "function") loadAudio();
+      }
+      if (again) setTimeout(recoverRecordings, 20000);
+      return made;
+    }).catch(function(){ return 0; });
+  }
+  try { window.MarginRec = { recover: recoverRecordings, withDuration: webmWithDuration, store: recStore }; } catch (e) {}
 
   /* called whenever the open page changes; a no-op unless recording */
   function noteRecordingPage(noteId){
@@ -18384,6 +18652,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var last = rec.pages[rec.pages.length - 1];
     if (last && last.noteId === noteId) return;
     rec.pages.push({ at: Date.now(), noteId: noteId });
+    recSession();                 /* the page list is part of what a recovery needs */
   }
   var play = { audio: null, asset: null, raf: 0 };
 
@@ -18392,7 +18661,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!navigator.mediaDevices || !window.MediaRecorder){
       return say("This browser cannot record audio.");
     }
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 } } }).catch(function(){
+      return navigator.mediaDevices.getUserMedia({ audio: true });
+    }).then(function(stream){
       rec.chunks = [];
       rec.startedAt = Date.now();
       /* Whose recording this is, decided at the start. It used to be read at
@@ -18400,24 +18671,47 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          page 4 alone and pages 1-3 showed no recording at all. */
       rec.noteId = state.note && state.note.id;
       rec.pages = rec.noteId ? [{ at: rec.startedAt, noteId: rec.noteId }] : [];
-      rec.mr = new MediaRecorder(stream);
-      rec.mr.ondataavailable = function(e){ if (e.data && e.data.size) rec.chunks.push(e.data); };
+      try { rec.mr = new MediaRecorder(stream, recOptions()); }
+      catch (e) { rec.mr = new MediaRecorder(stream); }
+      /* b211: every piece goes to disk as it arrives (see recStore) */
+      rec.sid = "r" + rec.startedAt; rec.seq = 0; rec.kept = true; rec.hidAt = 0;
+      recSession();
+      rec.mr.ondataavailable = function(e){
+        if (!e.data || !e.data.size) return;
+        rec.chunks.push(e.data);
+        var sid = rec.sid, seq = rec.seq++;
+        recStore.put("parts", { sid: sid, seq: seq, blob: e.data, at: Date.now() }).catch(function(){
+          if (!rec.kept) return;
+          rec.kept = false;
+          say("This recording cannot be kept safe on disk as it goes — storage may be full. It will still be saved when you press Stop; do not close Margin before then.");
+        });
+      };
       rec.mr.onstop = function(){
         stream.getTracks().forEach(function(t){ t.stop(); });
         var blob = new Blob(rec.chunks, { type: rec.mr.mimeType || "audio/webm" });
-        var dur = (Date.now() - rec.startedAt) / 1000;
+        var startedAt = rec.startedAt, sid = rec.sid;
+        var dur = (Date.now() - startedAt) / 1000;
         var noteId = rec.noteId || (state.note && state.note.id);
         var pages = rec.pages.slice();
-        rec.mr = null;
+        rec.mr = null; rec.sid = null; rec.chunks = [];
         document.body.classList.remove("recording");
         clearInterval(recTick);
         if (!cfg.wakeLock) releaseWake();
         $("recBtn").classList.remove("on");
         $("recBtn").textContent = "Record";
-        if (!noteId) return;
-        C.createAudio(noteId, blob, rec.startedAt, dur, pages).then(function(){ loadAudio(); });
+        if (!noteId){ say("The recording is kept, but no page was open to file it under. Open a page and it will be offered again the next time Margin starts."); return; }
+        webmWithDuration(blob, dur * 1000).then(function(b2){
+          return C.createAudio(noteId, b2, startedAt, dur, pages);
+        }).then(function(){
+          /* saved the ordinary way: the pieces have done their job */
+          recStore.drop(sid).catch(function(){});
+          loadAudio();
+        }).catch(function(){
+          /* b211: this had no catch at all — a full disk here lost the recording without a word */
+          say("The recording could not be saved here — storage may be full. Its pieces are kept, and it will be saved the next time Margin opens with room to spare. Free some space first (Data shows what is used).");
+        });
       };
-      rec.mr.start();
+      rec.mr.start(REC_SLICE_MS);
       requestWake();
       startRecTimer();
       document.body.classList.add("recording");
@@ -19261,10 +19555,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     return C.getMeta("zr:" + id, null).then(function(r){
       var b = baseScale() || 1;
-      if (r != null && r > 0) return applyZoom(r * b);
+      /* b211 — while a page is being opened it is held by its HEAD, not by the
+         middle of the screen. Held by the middle, a page whose own zoom differs
+         from the one in use slid some tens of pixels off its head for a frame
+         or two before restoreScroll put it right (measured on an upright
+         tablet: 75px). */
+      var how;
+      if (typeof openingNow === "function" && openingNow() && typeof usablePageViewport === "function"){
+        var pz = $("paper");
+        if (pz){
+          var rz = pz.getBoundingClientRect();
+          how = { at: { x: rz.left + rz.width / 2, y: rz.top + (usablePageViewport().topInset || 0) } };
+        }
+      }
+      if (r != null && r > 0) return applyZoom(r * b, how);
       /* A page you have never zoomed inherits the zoom you are already using,
          rather than falling back to 100%. */
-      applyZoom(((state && state.zr > 0) ? state.zr : (cfg.defaultZoom || 1)) * b);
+      applyZoom(((state && state.zr > 0) ? state.zr : (cfg.defaultZoom || 1)) * b, how);
     });
   }
   function saveNoteZoom(){
@@ -24401,6 +24708,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }).then(function(){
     paintRecent();
     setTimeout(function(){ backupCheck(); storageCheck(); }, 900);
+    setTimeout(function(){ if (typeof recoverRecordings === "function") recoverRecordings(); }, 2500);
     setTimeout(checkViewport, 2600);
     return loadSyncCreds().then(function(){ scheduleSync(8000); });
   }).catch(function(e){

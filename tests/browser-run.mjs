@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
-const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
+const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "recsafe-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const suites = SUITES.filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
@@ -49,7 +49,9 @@ if (!suites.length){ console.error("No suite matches."); process.exit(2); }
 await new Promise(r => server.listen(PORT, "127.0.0.1", r));
 const profile = mkdtempSync(join(tmpdir(), "margin-chrome-"));
 const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=" + DBG, "--user-data-dir=" + profile,
-  "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+  "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+  /* a pretend microphone, so the recording suites can make real recordings */
+  "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
 let up = false;
 for (let i = 0; i < 60 && !up; i++){ try { await fetch(`http://127.0.0.1:${DBG}/json/version`); up = true; } catch (e) { await sleep(250); } }
 let bad = 0;
