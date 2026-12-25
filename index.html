@@ -3117,7 +3117,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b209";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b210";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -18653,10 +18653,41 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        (there was already a controller) — not the first install of this session,
        and guarded by a one-shot flag so it cannot loop. */
     var hadController = !!navigator.serviceWorker.controller;
+    /* b210 — not under your hands, and never during a recording. The reload
+       used to fire the moment the new build took over: in the middle of a
+       sentence, and — because a recording lives in memory until Stop — at the
+       cost of the whole recording if one was running. It now waits until
+       nothing is being recorded, played, written or saved, and you have either
+       left the app or not touched it for twenty seconds. The notice with its
+       Reload button is still there for anyone who does not want to wait. */
+    var lastTouchAt = Date.now();
+    ["pointerdown", "keydown", "wheel"].forEach(function(t){
+      window.addEventListener(t, function(){ lastTouchAt = Date.now(); }, { capture: true, passive: true });
+    });
+    function reloadIsSafe(){
+      try {
+        if (typeof rec === "object" && rec && rec.mr) return false;
+        if (state.dirty || state.saving) return false;
+        if (typeof ink === "object" && ink && ink.surfaces){
+          for (var k in ink.surfaces){
+            var Sk = ink.surfaces[k];
+            if (Sk && (Sk.dirty || Sk.drawing || Sk.loading)) return false;
+          }
+        }
+        if (typeof play === "object" && play && play.audio && !play.audio.paused) return false;
+        if (typeof pan === "object" && pan && pan.on) return false;
+      } catch (e) { return false; }
+      return document.visibilityState !== "visible" || (Date.now() - lastTouchAt) > 20000;
+    }
+    try { window.MarginReloadSafe = reloadIsSafe; } catch (e) {}
     navigator.serviceWorker.addEventListener("controllerchange", function(){
       if (!hadController || window.__swReloaded) return;
-      window.__swReloaded = true;
-      location.reload();
+      (function waitToReload(){
+        if (window.__swReloaded) return;
+        if (!reloadIsSafe()){ setTimeout(waitToReload, 1500); return; }
+        window.__swReloaded = true;
+        location.reload();
+      })();
     });
     navigator.serviceWorker.getRegistration().then(function(reg){
       if (!reg) return;
@@ -18676,7 +18707,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             $("noticeText").textContent = "A newer version of Margin is ready.";
             $("noticeOk").textContent = "Reload";
             $("notice").hidden = false;
-            $("noticeOk").onclick = function(){ location.reload(); };
+            $("noticeOk").onclick = function(){
+              /* a recording is in memory until Stop: reloading now would lose it */
+              if (typeof rec === "object" && rec && rec.mr){
+                say("Stop the recording first — reloading now would lose it.");
+                return;
+              }
+              var go = function(){ location.reload(); };
+              try { Promise.all([flush(), flushInk()]).then(go, go); } catch (e) { go(); }
+            };
           }
         });
       });
