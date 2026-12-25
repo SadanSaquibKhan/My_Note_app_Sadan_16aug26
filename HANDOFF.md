@@ -34,19 +34,56 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b209 — LIVE on `main` since 25 Dec 2026** (the user said "push").
-  Written 24 Dec 2026 by Claude, in a cloud session of the Claude app — the first
-  build made from an account that had never seen this project, using only this
-  file, `AGENTS.md` and the code. It waited on the branch
-  `claude/b208-light-page-turn` until approved; that branch is now merged and is
-  kept only as a record (the user decides when a branch is deleted).
-- **Waiting on:** the user's first try on the real tablet. b208 + b209 were verified
-  in a test browser only. **If the report is bad, the way back is one command:**
-  `git revert --no-edit 513f895..HEAD` on `main` (everything after b207) and push —
-  the app is b207 again, label and all (`sw.js` changes with it, so devices update). Nothing stored was changed in shape, so b207 reads everything
-  b209 wrote; the only new records are `zr`, `zr:<page>`, `inkInsetSeen` and
-  `inkPin`, which b207 ignores.
-- **The PC folder is behind until someone pulls.** b209 was built in the cloud. The
+- Current build: **b210 — LIVE on `main` since 25 Dec 2026.** Claude, cloud session of
+  the Claude app (chat "MG-01"). b209 went live the same day when the user said "push".
+- **The first report from the tablet (b209):** scrolling and zoom are better. One fault:
+  a word written on the first line of the page below, while that page was only partly on
+  screen, vanished when that page took over and came back on scrolling back. He also asked
+  for every problem in his prompts to be checked against the app (see "The audit" below).
+- **What b210 is, in plain words** (three related faults, all "the wrong page" or "lost under you"):
+  1. **A stroke is stored on the page the nib came down on — always.** b208 turned to the
+     page under the nib first, but only while that page's handwriting was in memory; anything
+     arriving from another window or device emptied that memory and nothing refilled it until
+     the next page turn. With sync on, the turn was refused most of the time and the word went
+     onto the page in hand, past its foot. The memory is now refilled at once, the turn no
+     longer needs it, and the strip between two pages belongs to the nearer page.
+     Measured (`tests/bandink-browser.mjs`): 14 failures on b209, 0 on b210, at three screen sizes.
+  2. **A page that is opened is the page you are on.** A cold start on a page whose own zoom
+     differed from the one in use landed on the page BEFORE it (the scroll was still at 0 —
+     the top of the band above — when the zoom was applied, and the scroll-driven turn took
+     it). Measured (`tests/openpage-browser.mjs`): opened page 6, was on page 5, on b209.
+  3. **The app no longer reloads itself under your hands.** A new build taking over used to
+     reload the page at once — mid-sentence, and at the cost of a whole recording, which lives
+     in memory until Stop. It now waits until nothing is being recorded, played, written or
+     saved, and you have left the app or not touched it for 20 seconds.
+  **Does it touch stored data? No. Is there a migration? No.** Nothing stored changes shape;
+  b209 reads everything b210 writes.
+- **Waiting on:** the user's try of b210 on the tablet. **The way back is one command:**
+  `git revert --no-edit e6ea833..HEAD` on `main` and push — the app is b209 again, label and all.
+  (Back to b207: `git revert --no-edit 513f895..HEAD`.)
+- **The audit (25 Dec 2026).** All 24 tabs of the user's prompts were read again and turned
+  into 146 numbered items; each was checked against the code, and the stubborn ones were
+  driven in a real browser. The user keeps the result as `Margin_ProblemAudit_<date>_vN.md`
+  in his coordinator folder (not in this repo). **Faults it found that are NOT fixed yet —
+  read these before touching the area:**
+  - *Working sheets:* closing a sheet before its handwriting has finished arriving writes an
+    EMPTY ink list over the real one (`flushPractice` does not check `pracSurface.loading`).
+    Reproduced in a browser. A short note's marker and tab say "That working page is no longer
+    there" (`openPracticeById` refuses pages without `worksFor`). Both are fixed in b211 if
+    that build is on `main` when you read this — check the build log.
+  - *Recording:* the sound exists only in memory until Stop (no timeslice); a closed app, a
+    reload or a full disk loses it; `createAudio` has no error path. Also b211.
+  - *Sync:* a page open on BOTH devices is not refreshed after a pull and its next edit saves
+    over the other device's typing (`paintDoc` skips a page that is already mounted); two
+    devices that each draw first on the same page make two `kind:"page"` ink rows and only one
+    is shown; the pull re-fetches the last 120 s for ever; the server is D1 only (500 MB per
+    database on the free plan), pictures travel as base64 rows, sound does not travel at all.
+  - *Import:* "Keep both (safest)" skips the file's newer handwriting and pictures.
+  - *Backup files* contain the sync password in plain text (`allMeta`).
+  - *Lasso:* undo of pasted handwriting throws (`revertOp` reads `op.s.id`, paste records `ss`).
+  - *Settings:* the "N settings changed" count is dead from the top-bar button; `cfg.fullLock`
+    is not in the defaults, so the full-screen lock is forgotten on reload.
+- **The PC folder is behind until someone pulls.** b209 and b210 were built in the cloud. The
   first PC worker after this must run `git pull --ff-only origin main` (it will
   also bring `GET-LATEST-FROM-GITHUB.bat`, the double-click way to do it next
   time).
@@ -245,7 +282,10 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- *(none)*
+- *- **25 Dec 2026, Claude (cloud), paused by the user mid-job. Three branches, in order:**
+  1. `wip/claude-b210-wrong-page` — b210, finished and labelled. Verified: static suites at b209's counts; all six browser suites pass upright and on its side (tablet sizes) and five of six at the default size; `bandink` at the default size was being re-run (its first run was disturbed by a second browser) — run `node tests/browser-run.mjs bandink`, then fast-forward `main` to this branch.
+  2. `wip/claude-b211-safety` — on top of b210, NOT bumped: a recording is written to disk as it goes and recovered if cut off (own database `margin-rec`), 32 kbit/s setting, working-sheet ink no longer wiped by a save during loading, short-note marker opens the short note, opened page held by its head. New suites `recsafe` (16/16) and `sheetink` (11/11; 5 fail on b210) pass; the full regression at three sizes is still to run. Then `python tests/bump.py . 211`.
+  3. `wip/claude-b212-icons` — on top of b211, NOT bumped: the bars as icons in one row each, hover hint for pen and mouse. Looked at in screenshots only; no suite run yet.*
 
 
 1. **On arrival:** read this file top to bottom, then read `AGENTS.md`

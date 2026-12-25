@@ -161,9 +161,8 @@ Every shipped change follows this exact sequence:
    what they reported, and what to test next on the tablet (confirm the new
    build number in Settings first, since the service worker can lag).
 
-As of the last edit to this file the build was **b209** (the commits from
-`10c0b3b` on, on the branch `claude/b208-light-page-turn` until the user
-approved it for `main`). Check `index.html`'s `BUILD` constant and `git log` for
+As of the last edit to this file the build was **b210** (b208/b209 are the
+commits from `10c0b3b` on; b210 is the next commits on `main`). Check `index.html`'s `BUILD` constant and `git log` for
 the real current state — don't trust this number once time has passed.
 
 **The test folder is shared ground.** Several `*.mjs` suites carry assertions
@@ -426,10 +425,68 @@ it.
   it too**, or a turn will mount a stale copy.
 - **`turnToBandUnder(e)`** runs on pen-down before the stroke begins: a nib that
   lands on a neighbour's band makes that page the live one first. Without it
-  the stroke is stored on the page above, past its foot.
+  the stroke is stored on the page above, past its foot — it shows while that
+  page is in hand, vanishes when the other page takes over, and comes back on
+  scrolling back (the user's exact report, twice). **b210 made it unconditional**,
+  because b208's version was refused without a word in three cases:
+  - *The neighbour's ink was not in `warm`.* `warmDropAll()` runs on every sync
+    pull that applied a row and every "changed" message from another window, and
+    nothing refilled the cache until the next page turn — so with sync on, the
+    turn was refused most of the time. Now `warmDropAll()` → `warmBackSoon()`
+    reads ±2 pages back (after `whenInkWritten()`: this window's own ink writes
+    are counted by `inkWriteBegin/End`, because reading a page back before its
+    write lands would install the older copy) and repaints both bands' ink; and
+    `turnNow` mounts the page **even when its ink is not in hand** (`lightForce`
+    → `lightOpen` → `lightMount`; the ink follows through `loadNoteInk`'s
+    waiting path, and a stroke begun meanwhile is kept as `early`).
+  - *The nib hit the strip between pages, its label, or the band's heading.*
+    Which page is under the nib is asked of the screen (`pageUnder(y)`), never of
+    `e.target`. The strip is shared: the half nearer each page is that page's.
+  - *A turn was in the air.* A light one is overtaken (`renderSeq`). A page being
+    opened the long way is half-built: `turnToBandUnder` returns **-1** and the
+    pen-down **starts no stroke** (and says so) rather than storing it somewhere
+    it was not written. Keep that: a refused stroke is rewritten in a second; a
+    misplaced one is found weeks later.
+  - The target page is the one the band is *showing* (`data-for` on the band's
+    ink canvas), not "the neighbour of `state.noteId`" — the latter has already
+    moved on while a turn is waiting for its ink.
+  `tests/bandink-browser.mjs` writes on the neighbour in every one of those ways
+  and reads storage. Its `outsideChange()` (a BroadcastChannel message) is the
+  cheap way to reproduce "something arrived from sync" in any suite.
 - `MarginDiag` (`window.MarginDiag`) counts `lightTurns` / `fullTurns` and
   times them; the browser suites read it. It is read-only — never make the app
   depend on it.
+
+### A page that has just been opened is put in its place first (b210)
+
+Opening a page (from the list, a link, a cold start — not by scrolling) has to
+read two things from storage before the page can be put where it opens: its own
+zoom (`zr:<id>`) and the place it was left at. Until b210 nothing protected that
+gap: the scroller was still wherever the last page had left it (at a cold start:
+0, the very top of the band above), and anything that moved the scroll in it —
+the page's own zoom being applied was enough — found "the page above fills the
+screen" and `pageHandover` turned to it. **You opened page 6 and were on page 5.**
+- `opening = { id, until }` is raised where `paintDoc` starts the opening
+  placement and lowered when `restoreScroll` has finished (or the opening is
+  overtaken). `pageHandover` returns at once while `openingNow()`. It is a
+  **clock as well as a flag** (1.5 s), so it can never be left standing — see the
+  gotcha about latches.
+- In the same `paintDoc`, once the band above has been painted, the scroll is
+  set to the page's own head (`prevPad() - topInset`), so the first frame of an
+  opened page shows that page. The remembered place follows a moment later.
+- `tests/openpage-browser.mjs`. Left as found: on a narrow screen the head can
+  sit some tens of pixels off for a frame or two while the page's zoom lands.
+
+### The app does not reload itself under your hands (b210)
+
+`controllerchange` (a new build's service worker taking over) used to call
+`location.reload()` at once: mid-sentence, and at the cost of a whole recording,
+which lives in memory until Stop. `reloadIsSafe()` now gates it: nothing being
+recorded or played, nothing dirty, saving, loading or being drawn, no finger
+panning — and the app hidden, or untouched for 20 seconds. The notice's own
+Reload button refuses during a recording and flushes first otherwise.
+**Any new kind of work that lives only in memory must be added to
+`reloadIsSafe()`.**
 
 ### Saving: what you wrote reaches storage, on its own page (b208)
 
@@ -647,6 +704,22 @@ built from scratch.**
   `touchEnd` lists the fingers that are *lifting*; an empty `touchEnd` lifts
   the rest. A finger drag sent right after a pen stroke is ignored as a palm.
 - **`saveNote`, `bumpNote` and `markRevised` are not atomic** (get, then put).
+- **A cache that is emptied and not refilled.** `warmDropAll()` was correct and
+  the app still broke: everything that *depended* on the cache being warm (the
+  pen-down turn) silently stopped working until something else happened to fill
+  it. When you invalidate, say who refills, and make the dependants work cold.
+- **Two browsers on one port.** The browser suites share one Chrome (9222) and one
+  origin's storage. A second run started meanwhile — a helper agent running
+  `chipseam-matrix.mjs`, which launches a browser — navigates the same tabs and
+  writes the same database; the first run then fails in ways that look like app
+  faults (strokes "not stored": the page under test was no longer on screen).
+  One browser run at a time; a debugging rig needs its own ports and profile
+  (`MARGIN_CDP`, `MARGIN_PORT`).
+- **A pen that never approaches.** On the tablet the pen hovers before it
+  touches, and that hover is when the lists fold and the pen's tools appear
+  (`penDetected`). A test that stabs the glass with no approach writes on a page
+  that is being laid out under the nib. Hover first (`approach()` in
+  `bandink-browser.mjs`).
 
 - `nbsp` (U+00A0) vs a regular space: Android's soft keyboard inserts nbsp
   as trailing whitespace, not U+0020. Markdown-expansion rules must accept
