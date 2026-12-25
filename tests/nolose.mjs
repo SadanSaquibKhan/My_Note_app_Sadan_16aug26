@@ -48,6 +48,7 @@ for (const id of ["syncChip","fullScrBtn","topTabsBtn","themeBtn","captureBtn","
   eq(id + " keeps its id and has a picture", has(new RegExp('id="' + id + '"')) && has(new RegExp("#" + id + "\\{--ico:url\\(")));
 eq("each bar is one row that slides sideways", has(/\.docbar\{ flex-wrap:nowrap; overflow-x:auto/) && has(/\.topright\{ flex-wrap:nowrap;/));
 eq("the hint waits while the nib stays above the same button, however it wanders", has(/if \(host && penHelp\.el === host\) return;/));
+eq("the grouped buttons show which one is on, and can be read in dark mode", has(/\.segmented button\[aria-pressed="true"\], \.segmented button\.on\{ background:var\(--ink\); color:var\(--panel\)/) && has(/\.segmented button\{ background:transparent; color:var\(--ink\)/));
 eq("recording still shows its words", has(/#recBtn\.on, \.docbar #recBtn\.on\{\s*font-size:10\.5px/));
 
 console.log(bad ? "\n" + bad + " FAILED" : "\nall passed");

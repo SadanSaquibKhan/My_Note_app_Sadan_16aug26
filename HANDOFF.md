@@ -56,8 +56,29 @@ That's it. Everything it needs to catch up is in those two files.
      reload the page at once — mid-sentence, and at the cost of a whole recording, which lives
      in memory until Stop. It now waits until nothing is being recorded, played, written or
      saved, and you have left the app or not touched it for 20 seconds.
-  **Does it touch stored data? No. Is there a migration? No.** Nothing stored changes shape;
-  b209 reads everything b210 writes.
+  4. **A recording is kept on disk as it goes.** It used to exist only in memory until Stop:
+     a closed app, a reload or a full disk lost the lecture. The recorder now hands over a
+     piece every 4 seconds and each is written at once to a database of its own (`margin-rec`);
+     Stop saves as before and clears the pieces; a recording that never reached Stop is put
+     together at the next start-up. New recordings ask for 32 kbit/s (Settings → Recording
+     size): about 14 MB an hour instead of about 54. The file's length is written into its
+     header so the player can show and seek it. (`tests/recsafe-browser.mjs`, 16 checks.)
+  5. **A working sheet's handwriting can no longer be wiped by a save that arrives while it is
+     still loading**, and **a short note's marker and tab open the short note** (they said
+     "That working page is no longer there"). (`tests/sheetink-browser.mjs`: 5 failures on the
+     earlier code, 0 now.)
+  6. **The bars are icons, one row each.** Same buttons, same ids, same handlers — the words are
+     still in the markup and simply not painted (so every script that renames a button still
+     works). Hold the pen over one, or rest the mouse on it, for its name. The page bar and the
+     top bar slide sideways instead of wrapping. The build tag shows `b210` alone.
+  The user asked for all of this in ONE build to test once (25 Dec 2026), which is why b210
+  is larger than the 1–3 change rule; the three parts were built and tested separately first
+  (branches `wip/claude-b210-wrong-page`, `wip/claude-b211-safety`, `wip/claude-b212-icons`,
+  kept as records).
+  **Does it touch stored data? Is there a migration? No stored record changes shape and nothing
+  is converted.** New: a separate database `margin-rec` that holds a recording's pieces only
+  while it is being made, and one setting (`cfg.recKbps`). b209 reads everything b210 writes;
+  it simply ignores `margin-rec`.
 - **Waiting on:** the user's try of b210 on the tablet. **The way back is one command:**
   `git revert --no-edit e6ea833..HEAD` on `main` and push — the app is b209 again, label and all.
   (Back to b207: `git revert --no-edit 513f895..HEAD`.)
@@ -69,10 +90,12 @@ That's it. Everything it needs to catch up is in those two files.
   - *Working sheets:* closing a sheet before its handwriting has finished arriving writes an
     EMPTY ink list over the real one (`flushPractice` does not check `pracSurface.loading`).
     Reproduced in a browser. A short note's marker and tab say "That working page is no longer
-    there" (`openPracticeById` refuses pages without `worksFor`). Both are fixed in b211 if
-    that build is on `main` when you read this — check the build log.
-  - *Recording:* the sound exists only in memory until Stop (no timeslice); a closed app, a
-    reload or a full disk loses it; `createAudio` has no error path. Also b211.
+    there" (`openPracticeById` refuses pages without `worksFor`). **Both fixed in b210.**
+    Still open in sheets: no scrolling back up to the previous sheet page; B/I/U and headings
+    act on the main page; pictures drag by the main page's measurements; `.sheet.prac` still
+    has the pre-b209 width that depends on the zoom.
+  - *Recording:* fixed in b210 as far as losing it goes. Still open: playback never scrolls to
+    HANDWRITING (only typed blocks); tapping writing seeks only while playing; sound does not sync.
   - *Sync:* a page open on BOTH devices is not refreshed after a pull and its next edit saves
     over the other device's typing (`paintDoc` skips a page that is already mounted); two
     devices that each draw first on the same page make two `kind:"page"` ink rows and only one
@@ -282,10 +305,7 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- *- **25 Dec 2026, Claude (cloud), paused by the user mid-job. Three branches, in order:**
-  1. `wip/claude-b210-wrong-page` — b210, finished and labelled. Verified: static suites at b209's counts; all six browser suites pass upright and on its side (tablet sizes) and five of six at the default size; `bandink` at the default size was being re-run (its first run was disturbed by a second browser) — run `node tests/browser-run.mjs bandink`, then fast-forward `main` to this branch.
-  2. `wip/claude-b211-safety` — on top of b210, NOT bumped: a recording is written to disk as it goes and recovered if cut off (own database `margin-rec`), 32 kbit/s setting, working-sheet ink no longer wiped by a save during loading, short-note marker opens the short note, opened page held by its head. New suites `recsafe` (16/16) and `sheetink` (11/11; 5 fail on b210) pass; the full regression at three sizes is still to run. Then `python tests/bump.py . 211`.
-  3. `wip/claude-b212-icons` — on top of b211, NOT bumped: the bars as icons in one row each, hover hint for pen and mouse. Looked at in screenshots only; no suite run yet.*
+- *(none)*
 
 
 1. **On arrival:** read this file top to bottom, then read `AGENTS.md`

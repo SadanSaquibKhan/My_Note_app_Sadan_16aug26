@@ -1979,7 +1979,7 @@
   #dataBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 6.2c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.300-8-3z%22/%3E%3Cpath d=%22M4 6.2v5.800c0 1.700 3.600 3 8 3s8-1.300 8-3V6.2%22/%3E%3Cpath d=%22M4 12v5.800c0 1.700 3.600 3 8 3s8-1.300 8-3V12%22/%3E%3C/svg%3E")}
   #starBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9z%22/%3E%3C/svg%3E")}
   #markBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6.500 3.500h11v17l-5.500-4.200-5.500 4.200z%22/%3E%3C/svg%3E")}
-  #pracBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20.500h16%22/%3E%3Cpath d=%22M6 16.500l1-4.200 9.200-9.200a1.800 1.800 0 0 1 2.600 0l.600.600a1.800 1.800 0 0 1 0 2.600L10.200 15.500z%22/%3E%3Cpath d=%22M14.500 4.800l3.200 3.200%22/%3E%3C/svg%3E")}
+  #pracBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z%22/%3E%3Cpath d=%22M7.4 13.6c1.1-4.2 2.3-4.2 3.1 0s2 4.200 3.100 0 2-4.200 3.100 0%22/%3E%3C/svg%3E")}
   #sumBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 3.500h9.500l3 3V20a.500.500 0 0 1-.500.500H6a.500.500 0 0 1-.500-.500V4a.500.500 0 0 1 .500-.500z%22/%3E%3Cpath d=%22M8.800 10h6.400%22/%3E%3Cpath d=%22M8.800 13.500h6.400%22/%3E%3Cpath d=%22M8.800 17h3.600%22/%3E%3C/svg%3E")}
   #drawBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20l1.300-5.200L16.800 3.300a2 2 0 0 1 2.800 0l1.100 1.100a2 2 0 0 1 0 2.800L9.200 18.700z%22/%3E%3Cpath d=%22M14.500 5.600l3.900 3.900%22/%3E%3Cpath d=%22M4 20l5.200-1.300%22/%3E%3C/svg%3E")}
   #lockBtn{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6.500 11h11a1 1 0 0 1 1 1v7.500a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1z%22/%3E%3Cpath d=%22M8.500 11V8a3.500 3.500 0 0 1 7 0v3%22/%3E%3C/svg%3E")}
@@ -2035,6 +2035,14 @@
   .docbar > #starBtn, .docbar > #markBtn{ order:7 }
   .docbar > #pracBtn, .docbar > #sumBtn{ order:8 }
   .docbar .segmented.modes button{ padding-left:8px; padding-right:8px }
+
+  /* b210: the grouped buttons (Auto / Write / Type, Pen / Pencil / Marker / Eraser / Lasso,
+     B I U, H1 H2 Body …) never had a look of their own: the browser's grey box with a black
+     edge, nothing to show WHICH ONE IS ON, and in dark mode light words on that light box.
+     They are painted like every other button, and the one that is on is filled. */
+  .segmented button{ background:transparent; color:var(--ink); border:1px solid var(--rule); border-radius:3px }
+  .segmented button[aria-pressed="true"], .segmented button.on{ background:var(--ink); color:var(--panel); border-color:var(--ink) }
+  .segmented button:disabled{ color:var(--ink-2); opacity:.6 }
   /* the build number is what gets read out when something goes wrong: short and legible */
   #buildTag{ font-size:10.5px; letter-spacing:.06em; color:var(--ink); cursor:default }
   /* keyboard shortcuts are for a keyboard */

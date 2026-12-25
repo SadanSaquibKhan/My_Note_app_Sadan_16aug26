@@ -488,6 +488,41 @@ Reload button refuses during a recording and flushes first otherwise.
 **Any new kind of work that lives only in memory must be added to
 `reloadIsSafe()`.**
 
+### Recordings and working sheets: nothing lives only in memory (b210)
+
+- **A recording is on disk within 4 seconds of being spoken.** `rec.mr.start(REC_SLICE_MS)`;
+  every piece goes to `recStore` — a database of its own, `margin-rec` (`sessions`, `parts`),
+  deliberately outside the notes' database so that sync, backup and older builds never see
+  it. Stop builds the file from memory as before, saves it (`C.createAudio`), and only then
+  drops the pieces. `recoverRecordings()` runs 2.5 s after start-up: any session left behind
+  is assembled and saved the ordinary way — unless its last piece is younger than 15 s (a
+  recording being made in another window), or the same `startedAt` is already saved.
+- **`webmWithDuration`** writes the length into the WebM header (a recorder that writes in
+  pieces never does). It only touches the layout Chrome writes — a Segment with no stated
+  size — and hands anything else back untouched. Do not "simplify" it to always patch.
+- `cfg.recKbps` (32) is what the recorder is asked for; Chrome honours it (measured: 23 at
+  the 24 setting, ~121 when left alone). Old recordings are not touched.
+- **`flushPractice` writes a sheet's ink only when `!pracSurface.loading` and
+  `pracSurface.owner === id`.** A sheet opens with an empty list and its ink arrives a moment
+  later; the save used to write that empty list over the real one. A failed read is retried
+  and then leaves the pen refused — never an open sheet with an empty list.
+- A short note has `covers`, not `worksFor`: anything that asks "is this a sheet page" must
+  accept `C.isSummaryPage(rec)` too (`openPracticeById`, `loadDockTabs`).
+
+### The bars are icons (b210)
+
+The buttons were not rebuilt. Each still holds its word as text (scripts write
+"Stop 12:40", "Panels", "Light" into them and tests read them); the stylesheet block
+"b212: the bars are icons" sets `font-size:0` on a fixed list of ids and paints
+`::before` with a mask (`--ico`). So: **to add an icon button, add its id to that block;
+to change a label, change the text as before.** A state that used to be a different word
+is a different picture keyed on `aria-pressed`, `.on`, `body.dark` or `data-state`
+(`paintSync` sets `data-state` on `#syncChip`). `.topright` and `.docbar` are one row with
+sideways scroll — never give them `flex-wrap:wrap` again; the order in the page bar is set
+with `order`, not by moving markup. The hint (`#penTip`) appears when the pen or mouse stays
+over the same control (`helpHost`), whatever it wanders; the words come from `title`
+(moved to `data-help` on first show so the browser's own tooltip does not double it).
+
 ### Saving: what you wrote reaches storage, on its own page (b208)
 
 - **A save names its page.** `S.flush` hands `S.owner` to `noteSurface.save`;
