@@ -1,0 +1,24 @@
+/* The device goes off after the n-th thing written, for every n, in either of the two databases, while it takes in and sends. */
+import { FakeIDB } from "../tests/_idb.mjs"; import { server, makeDevice, S, strokes, draw, type, ink, settle, NEW, OLD } from "./_kit.mjs";
+const real = globalThis.fetch; let dead = null; globalThis.fetch = async (u, o) => { if (dead && o && o.dev === dead) throw new Error("Failed to fetch"); return real(u, o); };
+function copy(idb) { const c = new FakeIDB(); for (const [n, d] of Object.entries(idb.dbs)) { const e = c.dbs[n] = { name: n, version: d.version, stores: {}, line: [] }; for (const [s, t] of Object.entries(d.stores)) e.stores[s] = { name: s, keyPath: t.keyPath, map: new Map([...t.map].map(([k, v]) => [k, structuredClone(v)])), ix: structuredClone(t.ix), sorted: null }; } return c; }
+const words = h => (String(h).match(/\b(?:base|tab|lap)\d+\b/g) || []).sort().join(" ");
+let runs = 0, bad = []; const only = Number(process.argv[2]) || 0;
+for (const [nm, w] of [["new", NEW], ["old", OLD]]) for (const r2 of [false, true]) { if (r2 && w === OLD) continue;
+  for (let n = 1; n < 400; n++) { if (only && n !== only) continue;
+    const srv = await server(w, { r2 }), T = await makeDevice("tablet", srv), L = await makeDevice("laptop", srv), nb = await T.C.createNotebook("Physics", "slate"), p = await T.C.createNote(nb.id, "S1P1", null), q = await T.C.createNote(nb.id, "S1P2", null), x = await T.C.createNote(nb.id, "S1P3", null);
+    await type(T, p.id, "<p>base1 is here</p><p>base2 too</p>"); await draw(T, p.id, strokes("base", 4)); await draw(T, x.id, strokes("x", 2)); const mk = k => new Blob([Uint8Array.from({ length: 90000 }, (_, i) => (i * k) % 251)], { type: "image/jpeg" }), im = await T.C.createImage(p.id, mk(3), 400, 300); await T.C.setMeta("cfg", { a: 1, b: 1 }); await settle([T, L], 2);
+    T.offline = true; await type(T, p.id, "<p>base1 is here</p><p>tab1 new</p><p>base2 too</p>"); await draw(T, p.id, strokes("tab", 3), ["base1"]); await T.C.setMeta("cfg", { a: 2, b: 1 }); await type(T, q.id, "<p>tab2</p>"); await type(T, x.id, "<p>tab3</p>");
+    await type(L, p.id, "<p>base1 is here</p><p>lap1 other</p><p>base2 too lap2</p>"); await draw(L, p.id, strokes("lap", 3), ["base2"]); await L.C.setMeta("cfg", { a: 1, b: 2 }); await L.C.saveAsset(im.id, { orig: mk(3), blob: mk(7), w: 200, h: 100 }); await L.C.deleteNote(x.id); await L.sync(); T.offline = false;
+    /* count committed writes on the tablet; at the n-th, everything it has is copied and the old one is cut from the net */
+    let k = 0, snap = null; const tick = () => { if (++k === n && !snap) { snap = copy(T.idb); T.offline = true; } };
+    for (const d of Object.values(T.idb.dbs)) { const push = Array.prototype.push; d.line.push = function (t) { const run = t.run.bind(t); if (t.mode === "readwrite") t.run = async () => { const oc = t.oncomplete; Object.defineProperty(t, "oncomplete", { configurable: true, get: () => () => { tick(); if (t._oc) t._oc({ target: t }); }, set: f => { t._oc = f; } }); t._oc = oc; return run(); }; return push.call(this, t); }; }
+    await T.sync({ hand: 1 }).catch(() => {}); if (!snap) { [T, L].forEach(d => d.E.close()); await srv.close(); break; }
+    const R = await makeDevice("tablet", srv); R.E.close(); R.C.close(); R.idb = snap; await R.start(); await settle([R, L], 4); runs++;
+    const why = [], a = await R.all(), b = await L.all(); for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) { const s = key.split("/")[0]; if (S.print(s, a[key]) !== S.print(s, b[key])) why.push("differs: " + key); }
+    const t = await R.C.getNote(p.id), want = "base1 base2 lap1 lap2 tab1"; if (words(t.html) !== want) why.push("words: " + words(t.html)); const got = (await ink(R, p.id)).sort().join(); if (got !== "base0,base3,lap0,lap1,lap2,tab0,tab1,tab2") why.push("ink: " + got);
+    if (words((await R.C.getNote(q.id)).html) !== "tab2") why.push("page 2 lost"); const xx = await R.C.getNote(x.id); if (!xx || xx.deletedAt) why.push("page 3 (typed on, deleted there) is gone"); else if ((await ink(R, x.id)).length !== 2) why.push("page 3 lost its handwriting");
+    const c = await R.C.getMeta("cfg"); if (c.a !== 2 || c.b !== 2) why.push("settings " + JSON.stringify(c)); const ia = await R.C.getAsset(im.id), ib = await L.C.getAsset(im.id); for (const s of ["blob", "orig"]) { const h = async z => z ? S.hash(Buffer.from(await z.arrayBuffer()).toString("latin1")) : null; if (await h(ia[s]) !== await h(ib[s]) || !ia[s]) why.push("picture " + s); }
+    if (R.E.state.waiting || L.E.state.waiting) why.push("still waiting"); if (why.length) bad.push(`${nm}${r2 ? "+files" : ""} server, cut after write ${n}: ${why.join("; ")}`);
+    [R, T, L].forEach(d => d.E.close()); await srv.close(); } }
+console.log(`${runs} power cuts, ${bad.length} left something wrong`); bad.forEach(b => console.log("  " + b.slice(0, 260)));
