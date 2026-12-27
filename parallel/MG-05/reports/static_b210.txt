@@ -1,0 +1,110 @@
+b44.mjs exit=1 ok=31 fail=8 | 
+backup.mjs exit=1 ok=31 fail=1 | 1 failed
+bardot.mjs exit=0 ok=6 fail=0 | all bar-dot checks passed
+barrel.mjs exit=0 ok=28 fail=0 | all S Pen press-toggle checks passed
+bars.mjs exit=1 ok=28 fail=1 | 
+batch90.mjs exit=1 ok=20 fail=3 | 3 failed
+bringin.mjs exit=1 ok=12 fail=18 | 
+chipfade.mjs exit=0 ok=10 fail=0 | 10 passed, 0 failed
+chips.mjs exit=1 ok=51 fail=1 | 1 failed
+chipsingleflight.mjs exit=0 ok=7 fail=0 | all chip single-flight checks passed
+chipstuck.mjs exit=0 ok=13 fail=0 | 13 passed, 0 failed
+chrometabs.mjs exit=0 ok=21 fail=0 | 
+chunkcopy.mjs exit=0 ok=11 fail=0 | 11 passed, 0 failed
+chunklist.mjs exit=0 ok=24 fail=0 | 24 passed, 0 failed
+chunkoffer.mjs exit=0 ok=22 fail=0 | 22 passed, 0 failed
+chunks.mjs exit=0 ok=13 fail=0 | 
+coords.mjs exit=0 ok=10 fail=0 | 
+covers.mjs exit=0 ok=22 fail=0 | 
+crop.mjs exit=0 ok=36 fail=0 | 
+cropsync.mjs exit=0 ok=5 fail=0 | all crop-sync checks passed
+drawers.mjs exit=0 ok=19 fail=0 | 
+edgearrows.mjs exit=0 ok=3 fail=0 | all edge-arrow checks passed
+edgelock.mjs exit=0 ok=12 fail=0 | all edge-lock checks passed
+eraser.mjs exit=1 ok=44 fail=2 | 
+favlock.mjs exit=0 ok=9 fail=0 | 
+featguide.mjs exit=0 ok=85 fail=0 | 
+fingerbank.mjs exit=0 ok=7 fail=0 | all finger-bank checks passed
+fingerjoin.mjs exit=0 ok=20 fail=0 | all finger-join checks passed
+fullscreen.mjs exit=0 ok=5 fail=0 | all full-screen checks passed
+handover.mjs exit=0 ok=13 fail=0 | 
+handwriting.mjs exit=0 ok=14 fail=0 | 
+homeui.mjs exit=0 ok=10 fail=0 | 
+imgin.mjs exit=0 ok=2 fail=0 | all write-on-image checks passed
+imgscroll.mjs exit=0 ok=3 fail=0 | all image-scroll checks passed
+imgundo.mjs exit=0 ok=14 fail=0 | 
+inkfollowspad.mjs exit=0 ok=12 fail=0 | 12 passed, 0 failed
+joinflaw.mjs exit=0 ok=55 fail=0 | 55 join checks, 0 failed
+joinorigin.mjs exit=0 ok=13 fail=0 | 13 passed, 0 failed
+jumpnb.mjs exit=0 ok=21 fail=0 | 
+lassoflaw.mjs exit=0 ok=63 fail=0 | 63 lasso checks, 0 failed
+lassogeom.mjs exit=0 ok=22 fail=0 | all lasso geometry checks passed
+lassopointer.mjs exit=0 ok=18 fail=0 | all lasso pointer checks passed
+lassopop.mjs exit=0 ok=49 fail=0 | all lasso checks passed
+layoutmath.mjs exit=0 ok=18 fail=0 | 
+lightturn.mjs exit=0 ok=32 fail=0 | 
+nolose.mjs exit=0 ok=44 fail=0 | all passed
+origsync.mjs exit=0 ok=25 fail=0 | all orig-sync checks passed
+pagechunks.mjs exit=0 ok=33 fail=0 | 33 passed, 0 failed
+pageheight.mjs exit=0 ok=31 fail=0 | 
+pagetag.mjs exit=0 ok=3 fail=0 | all page-tag drag checks passed
+panew.mjs exit=0 ok=13 fail=0 | all pane-width checks passed
+pass3sim.mjs exit=0 ok=26 fail=19 | 45 checks, 19 failed (failed = live code still has the bug, which is the point)
+peek.mjs exit=0 ok=0 fail=0 | 
+peekinkscale.mjs exit=0 ok=12 fail=0 | 12 passed, 0 failed
+penbutton.mjs exit=0 ok=34 fail=0 | all pen-button checks passed
+penfold.mjs exit=0 ok=3 fail=0 | all pen-fold checks passed
+penscroll.mjs exit=0 ok=12 fail=0 | 
+pressure.mjs exit=0 ok=21 fail=0 | 
+scrollcost.mjs exit=0 ok=16 fail=0 | 16 passed, 0 failed
+scrollfreeze-sim.mjs exit=0 ok=17 fail=0 | scroll-freeze mechanism proof finished (0 failed)
+scrollsim.mjs exit=0 ok=107 fail=0 | 
+scrollstones.mjs exit=0 ok=26 fail=0 | 26 stones, 0 failed
+searchdrawers.mjs exit=0 ok=30 fail=0 | 30 passed, 0 failed
+secnums.mjs exit=0 ok=10 fail=0 | all section-name checks passed
+secpage.mjs exit=0 ok=9 fail=0 | 
+sections.mjs exit=1 ok=25 fail=2 | 
+settings.mjs exit=0 ok=15 fail=0 | 
+shapes2.mjs exit=0 ok=0 fail=0 | 
+shapes3.mjs exit=0 ok=0 fail=0 | 
+sheetfiles.mjs exit=0 ok=21 fail=0 | 21 passed, 0 failed
+sheetfind.mjs exit=0 ok=12 fail=0 | 12 passed, 0 failed
+sheetgeom.mjs exit=0 ok=13 fail=0 | 
+sheetrender.mjs exit=0 ok=8 fail=0 | 8 passed, 0 failed
+sheetshorthand.mjs exit=0 ok=9 fail=0 | 9 passed, 0 failed
+sheetstates.mjs exit=0 ok=46 fail=0 | 
+sheetturn.mjs exit=0 ok=29 fail=0 | 29 passed, 0 failed
+simple.mjs exit=0 ok=19 fail=0 | 
+strip.mjs exit=0 ok=29 fail=0 | 
+swshell.mjs exit=0 ok=10 fail=0 | all service-worker shell checks passed
+synclive.mjs exit=0 ok=0 fail=0 | 
+syncpics.mjs exit=0 ok=17 fail=0 | 
+syncwire.mjs exit=1 ok=40 fail=1 | 1 failed
+taptype.mjs exit=0 ok=8 fail=0 | 
+toolparity.mjs exit=0 ok=23 fail=0 | 
+topbar.mjs exit=1 ok=4 fail=1 | 1 failed
+undojump.mjs exit=1 ok=38 fail=2 | 2 failed
+unifiedsheet.mjs exit=1 ok=26 fail=1 | 
+viewport.mjs exit=0 ok=51 fail=0 | 
+visib.mjs exit=0 ok=47 fail=0 | 
+working.mjs exit=1 ok=27 fail=1 | 
+workpages.mjs exit=1 ok=68 fail=2 | 
+zoomdrift.mjs exit=0 ok=36 fail=0 | 
+zoomfit.mjs exit=0 ok=52 fail=0 | 
+zoomkeep.mjs exit=0 ok=14 fail=0 | 14 passed, 0 failed
+audio.js exit=0 ok=11 fail=0 | 
+check.js exit=0 ok=0 fail=0 | 
+glide.js exit=0 ok=9 fail=0 | 
+groups.js exit=0 ok=10 fail=0 | 
+ids.js exit=0 ok=3 fail=0 | 
+logic.js exit=0 ok=0 fail=0 | 
+merge.js exit=0 ok=13 fail=0 | 
+nest.js exit=0 ok=1 fail=0 | 
+pages.js exit=0 ok=6 fail=0 | 
+peek.js exit=1 ok=0 fail=0 | 
+pick.js exit=0 ok=0 fail=0 | 
+series.js exit=0 ok=15 fail=0 | 
+shapes.js exit=1 ok=0 fail=0 | 
+smooth.js exit=0 ok=0 fail=0 | 
+sync.js exit=0 ok=32 fail=0 | all sync-merge checks passed
+syncpix.js exit=0 ok=8 fail=0 | all picture-sync checks passed

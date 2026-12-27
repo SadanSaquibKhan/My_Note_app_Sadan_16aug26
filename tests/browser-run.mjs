@@ -18,11 +18,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 /* the pen (MG-02), on a line of their own: two chats adding suites to one list at
    the same time can then be merged without a word */
 const PEN = ["penline-browser.mjs", "pentidy-browser.mjs", "pencut-browser.mjs", "penlasso-browser.mjs"];
+const LOOK = ["look-browser.mjs"];            /* the interface (MG-05), a line of its own for the same reason */
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };
