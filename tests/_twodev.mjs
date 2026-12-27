@@ -10,7 +10,7 @@
    page, the keyboard, the pen) or through MarginCore, never through a private
    variable — so the same suite can be run on an older build to see what a
    change bought. */
-import { CDP, Cdp, APP, ev, call, waitFor, sleep } from "./_browser.mjs";
+import { CDP, Cdp, APP, ev, call, waitFor, sleep, penStroke } from "./_browser.mjs";
 
 let browserWs = null;
 async function browser(){
@@ -53,6 +53,7 @@ export async function openDevice(name, { width = 876, height = 1300, dpr = 1, sk
     const s = await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: skewScript(dev.skew) });
     const win = { cdp, id: targetId, skewId: s.identifier };
     dev.tabs.push(win);
+    if (dev.isOff) await dev.offline(true);
     return win;
   };
   const first = await dev.openWindow();
@@ -73,7 +74,9 @@ export async function openDevice(name, { width = 876, height = 1300, dpr = 1, sk
   /* the tab goes away without a word: no pagehide work can be waited for */
   dev.kill = async () => { try { await fetch(`${CDP}/json/close/${dev.tabs[0].id}`); } catch (e) {} dev.tabs.shift();
     const w = await dev.openWindow(); dev.cdp = w.cdp; };
-  dev.offline = async on => { for (const w of dev.tabs) await w.cdp.send("Network.emulateNetworkConditions", { offline: !!on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); };
+  /* aeroplane mode, as far as the sync server is concerned: the app itself still
+     opens (on the tablet its service worker does that) */
+  dev.offline = async on => { dev.isOff = !!on; for (const w of dev.tabs) await w.cdp.send("Network.setBlockedURLs", { urls: on ? ["*://127.0.0.1:*/pull*", "*://127.0.0.1:*/push*", "*://127.0.0.1:*/changes*", "*://127.0.0.1:*/hello*", "*://127.0.0.1:*/rows*", "*://127.0.0.1:*/index?*", "*://127.0.0.1:*/files/*"] : [] }); };
   dev.setSkew = async ms => { dev.skew = ms;
     for (const w of dev.tabs){ await w.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: w.skewId });
       w.skewId = (await w.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: skewScript(ms) })).identifier;
@@ -129,6 +132,11 @@ export async function openDevice(name, { width = 876, height = 1300, dpr = 1, sk
     return null;
   }, blockText, after);
   dev.type = async (text, gap = 12) => { for (const ch of text){ await dev.cdp.send("Input.insertText", { text: ch }); if (gap) await sleep(gap); } };
+  dev.key = async (key, code, vk, mods = 0) => {
+    const text = key === "Enter" ? "\r" : undefined;
+    await dev.cdp.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, windowsVirtualKeyCode: vk, modifiers: mods, text });
+    await dev.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers: mods }); };
+  dev.enter = () => dev.key("Enter", "Enter", 13);
   /* where the caret is: the words before and after it in its own text node */
   dev.where = () => dev.call(function(){
     var s = getSelection(); if (!s || !s.rangeCount) return null;
@@ -144,7 +152,27 @@ export async function openDevice(name, { width = 876, height = 1300, dpr = 1, sk
     return hit ? { top: Math.round(hit.getBoundingClientRect().top * 10) / 10, scroll: Math.round(p.scrollTop) } : { top: null, scroll: Math.round(p.scrollTop) };
   }, text);
 
+  /* every record, of any kind, on this device that holds these words */
+  dev.find = text => dev.call(async function(text){
+    var db = await new Promise(function(res, rej){ var r = indexedDB.open("margin"); r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; });
+    var out = [];
+    for (var store of Array.from(db.objectStoreNames)){
+      var rows = await new Promise(function(res, rej){ var q = db.transaction([store]).objectStore(store).getAll(); q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; });
+      rows.forEach(function(r){ var j = ""; try { j = JSON.stringify(r); } catch (e) {} if (j.indexOf(text) >= 0) out.push(store + "/" + (r.id || r.k)); });
+    }
+    db.close(); return out;
+  }, text);
+
   /* ---- handwriting ---- */
+  /* the real pen: it hovers before it lands, as his does */
+  dev.approach = async () => { const p = await dev.call(function(){ var r = document.getElementById("paper").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await dev.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y, pointerType: "pen" }); await sleep(120);
+    await dev.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x + 3, y: p.y + 2, pointerType: "pen" }); await sleep(600); };
+  dev.pen = pts => penStroke(dev.cdp, pts);
+  /* is there ink on the glass at this point of the screen? */
+  dev.inkOn = (x, y) => dev.call(function(x, y){ var cv = document.getElementById("inkLayer"), r = cv.getBoundingClientRect();
+    var px = Math.round((x - r.left) * cv.width / r.width), py = Math.round((y - r.top) * cv.height / r.height);
+    var d = cv.getContext("2d").getImageData(px - 4, py - 4, 9, 9).data; for (var i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; }, x, y);
   dev.addStrokes = (noteId, tags) => dev.call(async function(noteId, tags){
     var C = MarginCore; var a = await C.getPageInk(noteId, { create: true });
     var out = tags.map(function(tag, i){ var s = C.newStroke("pen", "ink", 3); s.tag = tag;
