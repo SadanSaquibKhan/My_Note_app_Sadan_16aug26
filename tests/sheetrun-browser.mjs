@@ -202,6 +202,51 @@ try {
   g = await look(); u2 = under && g.seen.find(o => o.k === under.k);
   T.eq("and back", !!u2 && Math.abs(u2.h - under.h) < 1.5, [under && under.h, u2 && u2.h]);
 
+  T.head("the lasso and a picture, measured by the sheet's page and not by the page above:");
+  await click("pracClose"); await sleep(700);
+  await openNote(cdp, fx, 6);
+  await click("sumBtn"); await sleep(1300);
+  await bring("N2", -1); await sleep(400); s = await look();
+  const spot = async () => { const q = await look(); return q.seen.find(o => /^N2-/.test(o.k) && o.y > 30 && o.y < q.h * 0.45); };
+  let o1 = await spot(); const z0 = s.w / 794 > 1 ? 1 : s.w / 794;
+  const L0 = (await stored(S.sums[1].id)).strokes;
+  await penStroke(cdp, line(s.l + 500, s.t + o1.y + 20, s.l + 550, s.t + o1.y + 40, 8)); await sleep(900);
+  const mine = (await stored(S.sums[1].id)).strokes.find(a => !L0.some(b => b.id === a.id));
+  await click("tool_lasso"); await sleep(150);
+  await penStroke(cdp, [[s.l + 475, s.t + o1.y - 4], [s.l + 520, s.t + o1.y + 30], [s.l + 575, s.t + o1.y + 62], [s.l + 580, s.t + o1.y + 66]]); await sleep(500);
+  await penStroke(cdp, line(s.l + 526, s.t + o1.y + 30, s.l + 446, s.t + o1.y + 90, 12)); await sleep(1100);
+  const L2 = (await stored(S.sums[1].id)).strokes.filter(a => !L0.some(b => b.id === a.id));
+  T.eq("a lassoed stroke goes exactly as far as the pen drags it", !!mine && L2.length === 1 && Math.abs(L2[0].x - (mine.x - 80 / z0)) < 3 && Math.abs(L2[0].y - (mine.y + 60 / z0)) < 3, [mine, L2]);
+  await click("tool_pen"); await sleep(2300);
+  await call(cdp, async function(){ const c = document.createElement("canvas"); c.width = 400; c.height = 200; c.getContext("2d").fillRect(0, 0, 400, 200);
+    const blob = await new Promise(r => c.toBlob(r, "image/png")); const dt = new DataTransfer(); dt.items.add(new File([blob], "x.png", { type: "image/png" }));
+    document.getElementById("pracText").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }); await sleep(1500);
+  const fig = () => call(cdp, function(){ const f = document.querySelector("#pracText figure.imgblock"); if (!f) return null; const r = f.getBoundingClientRect(); return { t: r.top, l: r.left, w: r.width, h: r.height, n: document.querySelectorAll("#body figure").length }; });
+  await call(cdp, function(){ const f = document.querySelector("#pracText figure.imgblock"), p = document.getElementById("pracPaper"); if (f) p.scrollTop += f.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight * 0.35; }); await sleep(600);
+  let f1 = await fig();
+  T.eq("a pasted picture lands on the sheet, not on the page above", !!f1 && f1.n === 0, f1);
+  if (f1){ const cx = f1.l + f1.w / 2, cy = f1.t + Math.min(f1.h / 2, 60); await tapAt(cx, cy); await sleep(500);
+    await touchDrag(cdp, { x: cx, x1: cx + 50, y0: cy, y1: cy + 40, steps: 16, stepMs: 12, hold: 80 }); await sleep(900);
+    const f2 = await fig(); T.eq("and goes with the finger", !!f2 && Math.abs(f2.l - f1.l - 50) < 4 && Math.abs(f2.t - f1.t - 40) < 4, [f1, f2]); }
+
+  T.head("the sheet itself:");
+  const grip = () => call(cdp, function(){ const r = document.getElementById("pracGrip").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const bar = () => ev(cdp, `document.getElementById("pracClose").getBoundingClientRect().height > 0`);
+  let gp = await grip(); await tapAt(gp.x, gp.y); await sleep(500); const b1 = await bar(); gp = await grip(); await tapAt(gp.x, gp.y); await sleep(500);
+  T.eq("a tap on its top line folds its bar away, another brings it back", !b1 && await bar(), [b1, await bar()]);
+  s = await look(); gp = await grip(); await touchDrag(cdp, { x: gp.x, y0: gp.y, y1: gp.y - 120, steps: 14, stepMs: 14 }); await sleep(600); g = await look();
+  T.eq("pulled up, it is that much taller", Math.abs(g.h - s.h - 120) < 4, [s.h, g.h]);
+  const overlap = await call(cdp, function(){ const h = document.getElementById("pracClose").getBoundingClientRect(); const e = document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2); return !!(e && e.closest("#pracClose")); });
+  T.eq("nothing lies over its Close button", overlap);
+  await call(cdp, async function(id){ await MarginCore.addPracticePage(id); }, P[3].id);
+  await click("pracKindWork"); await sleep(1100); s = await look();
+  T.eq("a working page with nothing on it is passed over (it stays in the notebook)", s.kind === "working" && /\/3$/.test(s.count.trim()) && (await call(cdp, async function(nb){ return (await MarginCore.workingRun(nb)).length; }, fx.nbId)) === 4, [s.kind, s.count]);
+  await click("pracKindSum"); await sleep(1000);
+  await openNote(cdp, fx, 8); await click("sumBtn"); await sleep(1200);
+  await call(cdp, function(){ const p = document.getElementById("paper"); p.scrollTop = p.scrollHeight; }); await sleep(500);
+  const foot = await call(cdp, function(){ return { page: document.getElementById("body").closest(".sheet").getBoundingClientRect().bottom, sheet: document.getElementById("pracSheet").getBoundingClientRect().top }; });
+  T.eq("the foot of the last page can be scrolled clear of the sheet", foot.page <= foot.sheet + 1, foot);
+
   T.head("something arrives from another window while the sheet is open:");
   s = await look(); const tagNow = s.live, recNow = S.sums.find(r => r.tag === tagNow) || S.sums[2];
   await call(cdp, async function(id){ const C = MarginCore, k = await C.workInk(id); const st = C.newStroke("pen", "green", 5); st.pts = [100, 900, .7, 300, 900, .7]; st.id = "s_from_elsewhere";
