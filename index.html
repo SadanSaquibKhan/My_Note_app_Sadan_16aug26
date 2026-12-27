@@ -22499,7 +22499,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paintNavChips(){
     var secEl = $("secChip"), bookEl = $("bookChip");
     if (!secEl || !bookEl) return;
-    var on = !!(state.note && state.view === "note");
+    /* A sheet pulled up to full leaves a strip of the notes too low for the
+       chips' track, and they came to lie on the sheet's own bar, on its Close
+       button. There they step aside until there is room for them again. */
+    var on = !!(state.note && state.view === "note") && !(prac.open && usablePageViewport().height < 124);
     secEl.hidden = !on; bookEl.hidden = !on;
     if (!on){
       chipDock.armed = false;

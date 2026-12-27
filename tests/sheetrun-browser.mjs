@@ -254,6 +254,14 @@ try {
   const foot = await call(cdp, function(){ return { page: document.getElementById("body").closest(".sheet").getBoundingClientRect().bottom, sheet: document.getElementById("pracSheet").getBoundingClientRect().top }; });
   T.eq("the foot of the last page can be scrolled clear of the sheet", foot.page <= foot.sheet + 1, foot);
 
+  T.head("nothing lies on the sheet's own buttons:");
+  const lying = () => ev(cdp, `[...document.querySelectorAll("#pracHead button")].filter(b => b.offsetWidth).map(b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b === e || b.contains(e) ? "" : b.id + " under " + (e && (e.id || e.className)); }).filter(Boolean).join()`);
+  await openNote(cdp, fx, 6, { immerse: false }); await call(cdp, function(){ document.getElementById("backupText").textContent = "Save one now?"; document.getElementById("backupBar").hidden = false; });
+  await click("foldPanels"); await sleep(400); await click("sumBtn"); await sleep(1200);      /* the lists folded, every bar up, and the daily backup notice: little is left of the page */
+  g = [await lying()]; await click("snap_full"); await sleep(1000); g.push(await lying()); await click("snap_half"); await sleep(1000); g.push(await lying());
+  T.eq("at half, at full and back at half (the page chips lay on Close)", g.join("") === "", g);
+  await openNote(cdp, fx, 8); await click("sumBtn"); await sleep(1200);
+
   T.head("what a page can do, a page of the sheet can do too:");
   s = await look();
   const has = q => ev(cdp, `document.querySelectorAll("#pracText ${q}").length`), above = () => ev(cdp, `document.getElementById("body").innerHTML.length`);
