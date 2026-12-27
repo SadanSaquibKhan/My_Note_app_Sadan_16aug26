@@ -271,11 +271,15 @@
      a picture's box was reserved at, the words a button label was given on load. */
   function norm(t) {
     if (t.charAt(0) === "<") {
-      return t.replace(/ (?:data-ar|title|data-name)="[^"]*"/g, "").replace(/ (?:class|style)=""/g, "").replace(/\s+>$/, ">");
+      return t.replace(/ (?:data-ar|title|data-name)="[^"]*"/g, "").replace(/ class="([^"]*)"/, function (m, c) { c = c.split(/\s+/).filter(function (x) { return x && x !== "missing" && x !== "on" && x !== "lit"; }).join(" "); return c ? ' class="' + c + '"' : ""; })
+        .replace(/ style=""/g, "").replace(/\s+>$/, ">");
     }
     return t.replace(/&nbsp;|\u00a0/g, " ").replace(/\u200b/g, "").replace(/\s+/g, " ");
   }
-  function normBlock(b) { return tokens(b).map(norm).join("").replace(/ +/g, " "); }
+  /* the words on a file's or a working sheet's label are put there when the page is
+     shown ("missing file" on a device that does not have it): not something written */
+  var LABEL = /(<span\b[^>]*\bclass="[^"]*\b(?:filechip|pracpin)\b[^"]*"[^>]*>)[^<]*(<\/span>)/g;
+  function normBlock(b) { return tokens(b.replace(LABEL, "$1$2")).map(norm).join("").replace(/ +/g, " "); }
   function normHtml(h) { return splitBlocks(h).map(normBlock).join("\n"); }
 
   /* longest common subsequence: for each item of `a`, where it is in `b`, or -1 */
@@ -865,7 +869,7 @@
         marks[m.k] = m; out.push(m);
       });
       if (!out.length) return Promise.resolve();
-      count();
+      count(); if (o.wake && !going) o.wake();
       return sput("dirty", out).catch(function () { lateMarks = (lateMarks || []).concat(out); });
     }
     function loud(m) { return !(m.k.indexOf("meta/") === 0 && QUIET_META[m.k.slice(5)]); }
@@ -1327,6 +1331,7 @@
     var moving = null, sendQ = {}, soon = 0;
     function later(a, f) {
       if (!f || !f.is || f.want) return; f.up2 = f.up2 || {};
+      if (a.kind === "audio" && o.soundFrom && num(a.createdAt) < o.soundFrom()) return;
       if (["blob", "orig"].some(function (s) { return f.is[s] && hasBytes(a[s]) && !f.up2[f.is[s].h]; })) sendQ[a.id] = 1;
     }
     function files() {
@@ -1342,7 +1347,11 @@
     function gather() {
       var ids = [];
       return C.eachRecord("assets", function (a) { if (carriesBytes(a) && !a.deletedAt && hasBytes(a.blob) && (a.kind !== "audio" || !o.soundFrom || num(a.createdAt) >= o.soundFrom())) ids.push(a.id); }).then(function () {
-        return each(ids, function (id) { return C.getAsset(id).then(function (a) { return facts(a).then(function () { return sget("files", id); }).then(function (f) { later(a, f); }); }); });
+        return each(ids, function (id) { return C.getAsset(id).then(function (a) { return facts(a).then(function () { return Promise.all([sget("files", id), sget("entries", "assets/" + id)]); }).then(function (g) {
+          later(a, g[0]);
+          /* its record went out before files had names: the other device could not ask for it */
+          if (g[1] && !marks["assets/" + id] && (!g[1].b || g[1].b._f === undefined)) return mark("assets", [a]);
+        }); }); });
       });
     }
     function up() {
@@ -1404,6 +1413,7 @@
 
     return {
       state: st, sync: sync, mark: mark, files: files, fetchBytes: fetchBytes, wantOf: wantOf,
+      resend: function () { soon = 0; },
       start: function () { st.on = true; stopped = false; helloAt = 0; return sdb().then(loadMarks).then(function () { return sall("kv"); }).then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = num(K.sent); if (K.server) st.files = !!K.server.files; changed(); }).catch(function (e) { st.err = e && e.message || String(e); changed(); }); },
       stop: function () { st.on = false; stopped = true; changed(); },
       /* a new address or password: nothing is known of what is on that server */

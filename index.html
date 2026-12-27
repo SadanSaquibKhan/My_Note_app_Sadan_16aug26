@@ -2974,9 +2974,10 @@
           <label>Sync between this tablet and the computer</label>
           <p class="hint">Off until you paste the password (the server address
           can stay as it is). They stay on this device only &mdash; never in
-          the public app. Notes, handwriting and structure copy across. Class
-          recordings stay on the device that made them. A <b>Sync</b> button
-          appears at the top once it is on.</p>
+          the public app. Notes, handwriting, pictures and structure copy across
+          by themselves, within seconds while both are open. The words beside the
+          <b>Sync</b> button at the top say how it stands: &ldquo;all saved on
+          both&rdquo;, or how many changes are waiting.</p>
           <label for="syncUrl">Server address</label>
           <input type="url" id="syncUrl" autocomplete="off" spellcheck="false"
                  placeholder="https://margin-sync.khanssk89.workers.dev">
@@ -2987,6 +2988,13 @@
             <button type="button" class="btn" id="syncNow">Sync now</button>
           </div>
           <p class="hint" id="syncStat">Sync is off.</p>
+          <label for="setSoundSync" style="margin-top:8px;display:block">Recordings</label>
+          <select id="setSoundSync">
+            <option value="new">Copy the ones I make from now on</option>
+            <option value="all">Copy all of them, old ones too</option>
+            <option value="off">Leave them on the device that made them</option>
+          </select>
+          <p class="hint" id="soundStat"></p>
         </div>
         <div class="field">
           <label for="setHold">How long a press opens the spot menu <b id="holdOut"></b></label>
@@ -3169,12 +3177,25 @@
         edited on both devices, yours stays exactly as it is and the other
         device's copy arrives beside it, marked &ldquo;from&hellip;&rdquo; and
         sitting next to its twin in the page order so it is easy to compare
-        the two and merge them by hand. The other three settings pick one copy
+        the two and merge them by hand. Handwriting on the same page is put
+        together from both. The other three settings pick one copy
         and discard the other. Opening a notes-only file never throws away
-        recordings already on this device.</p>
+        recordings already on this device. The sync password is never in a
+        backup file.</p>
         <p class="hint">To copy notes to the computer automatically, open
         Settings &rarr; Backups and menus, paste the server address and
         password, then Save and test. Sync stays off until you do that.</p>
+      </div>
+      <div class="field">
+        <label>A backup every day by itself</label>
+        <p class="hint" id="folderStat"></p>
+        <div class="stack"><button type="button" class="btn" id="folderBtn">Choose a folder&hellip;</button></div>
+      </div>
+      <div class="field">
+        <label>Safety copies on this device</label>
+        <div class="hint" id="safeList"></div>
+        <p class="hint">All words and handwriting as they were, once a day and before anything big. To go back:
+        save one as a file, then open it above with &ldquo;Keep both&rdquo;.</p>
       </div>
       <div class="field">
         <label>Versions kept beside a page</label>
@@ -18996,6 +19017,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return Promise.all(chips.map(function(chip){
       var id = chip.getAttribute("data-file");
       return C.reviveAsset(id).then(function(){ return C.getAsset(id); }).then(function(a){
+        if (a && !a.blob && farAway(a)){
+          chip.classList.remove("missing"); chip.textContent = a.name + " \u2193"; chip.title = "Not on this device yet. Tap to fetch it.";
+          chip.onclick = function(){ bringBytes(a, function(){ hydrateFiles(); }); };
+          return;
+        }
         if (!a || !a.blob){ chip.classList.add("missing"); chip.textContent = "missing file"; return; }
         chip.textContent = a.name;
         chip.title = a.mime + " \u00B7 " + Math.round((a.size || 0) / 1024) + " KB";
@@ -19321,7 +19347,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var b = document.createElement("button");
         b.type = "button"; b.className = "ghost";
         b.textContent = (a.blob ? "\u25B6 " : "") + (i + 1) + " \u00B7 " + Math.round(a.dur) + "s" +
-          (a.blob ? "" : " (not on this device)");
+          (a.blob ? "" : farAway(a) || " (not on this device)");
         b.addEventListener("click", function(){ playAudio(a, 0); });
         $("audioList").appendChild(b);
       });
@@ -19329,6 +19355,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   function playAudio(asset, at){
+    if (asset && !asset.blob && bringBytes(asset, function(a){ playAudio(a, at); loadAudio(); })) return;     /* MG-04 */
     if (!asset || !asset.blob){
       say("This recording is not on this device. The notes backup does not include class audio.");
       return;
@@ -24615,13 +24642,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       $("storeStat").textContent = "This browser does not report storage usage.";
     }
     $("dataDlg").showModal();
-    paintVerList();
+    paintVerList(); paintSafety(); paintFolder();
   });
   $("dataClose").addEventListener("click", function(){ $("dataDlg").close(); });
 
   $("exportBtn").addEventListener("click", function(){
-    flush().then(function(){ return C.exportBundle({ skipAudio: true }); }).then(function(b){
-      download(C.bundleToFileBlob(b), "margin-notes_" + C.stamp() + "_v" + C.FORMAT + ".json");
+    flush().then(function(){ return C.exportFile({ bytes: "pictures" }, backupStep("Saving")); }).then(function(b){
+      download(b, "margin-notes_" + C.stamp() + "_v" + C.FORMAT + ".json");
       return C.setMeta("lastBackup", Date.now());
     }).then(function(){
       $("dataStat").textContent = "Last notes backup just now. Recordings were left out on purpose.";
@@ -24629,8 +24656,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
 
   $("exportFullBtn").addEventListener("click", function(){
-    flush().then(function(){ return C.exportBundle({ skipAudio: false }); }).then(function(b){
-      download(C.bundleToFileBlob(b), "margin-backup_" + C.stamp() + "_v" + C.FORMAT + ".json");
+    flush().then(function(){ return C.exportFile({ bytes: "all" }, backupStep("Saving")); }).then(function(b){
+      download(b, "margin-backup_" + C.stamp() + "_v" + C.FORMAT + ".json");
       return C.setMeta("lastBackup", Date.now());
     }).then(function(){
       $("dataStat").textContent = "Last full backup just now (includes recordings).";
@@ -24641,35 +24668,161 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("importFile").addEventListener("change", function(){
     var f = this.files && this.files[0];
     if (!f) return;
-    var fr = new FileReader();
-    fr.onload = function(){
-      var b;
-      try { b = JSON.parse(fr.result); }
-      catch(e){ say("That file is not readable JSON."); return; }
-      C.previewImport(b).then(function(p){
-        if (p.older > 0 && $("importMode").value === "newest"){
-          say(p.older + " item(s) in that file are older than what is here and will be left alone. " +
-              "Change the choice above if you want the file to win.");
-        }
-        return C.importBundle(b, { mode: $("importMode").value });
-      }).then(function(r){
-        $("dataDlg").close();
-        say("Merged: " + r.added + " new, " + r.updated + " updated, " +
-            r.skipped + " already current" +
-            (r.conflicts ? ", and " + r.conflicts + " page" + (r.conflicts === 1 ? "" : "s") +
-                           " kept as both copies — look for the ones marked " +
-                           "“from…” next to their twin." : "") +
-            (b.audioOmitted ? " Recordings were not in this file; any you already have on this device were kept." : "") +
-            ".");
-        /* everything may have changed underneath: nothing kept in hand is trusted */
-        if (typeof warmDropAll === "function") warmDropAll();
-        $("body").dataset.noteId = "";
-        return render();
-      }).catch(function(e){ say(e.message); });
-    };
-    fr.readAsText(f);
+    /* Read in stretches, so that a file larger than the memory opens too, and only
+       after a safety copy of what is here now: whatever the file does can be undone. */
+    var mode = $("importMode").value;
+    flush().then(function(){ return safetyCopy("before opening " + f.name, true); }).then(function(){
+      return C.importFile(f, { mode: mode }, backupStep("Reading"));
+    }).then(function(r){
+      $("dataDlg").close();
+      say(importReport(r));
+      /* everything may have changed underneath: nothing kept in hand is trusted */
+      if (typeof warmDropAll === "function") warmDropAll();
+      loadInkPin(); loadCfg();
+      $("body").dataset.noteId = "";
+      return render();
+    }).catch(function(e){ say("Nothing more was read: " + (e && e.message || e) + " What was here is untouched, and there is a safety copy from a moment ago in this window."); });
     this.value = "";
   });
+
+  /* MG-04 ---------------- backup: the report, the safety copies, the folder ---------------- */
+  function backupStep(word){
+    return function(at, of){ if ($("dataStat")) $("dataStat").textContent = word + "\u2026 " + Math.round(100 * at / Math.max(1, of)) + "%"; };
+  }
+  function some(n, one, many){ return n === 1 ? "1 " + one : n + " " + (many || one + "s"); }
+  function importReport(r){
+    var l = [];
+    if (r.added) l.push(some(r.added, "new item"));
+    if (r.updated) l.push(some(r.updated, "item") + " brought up to date");
+    if (r.joined) l.push("handwriting of " + some(r.joined, "page") + " put together from both");
+    if (r.bytes) l.push(some(r.bytes, "missing picture, file or recording", "missing pictures, files or recordings") + " filled in");
+    if (r.conflicts) l.push(some(r.conflicts, "page") + " kept as both copies \u2014 the other one is marked \u201cfrom\u2026\u201d and lies next to its twin");
+    var out = l.length ? "From the file: " + l.join(", ") + "." : "Everything in the file is already here.";
+    if (r.binned) out += " " + some(r.binned, "page") + " of the file " + (r.binned === 1 ? "is" : "are") + " in your trash here and stay" + (r.binned === 1 ? "s" : "") + " there; put " + (r.binned === 1 ? "it" : "them") + " back from the trash if you want " + (r.binned === 1 ? "it" : "them") + ".";
+    if (r.settings) out += " Your settings came along too.";
+    if (r.picturesOmitted) out += " Pictures and recordings are not in this small daily file; open the one \u201cwith pictures\u201d as well.";
+    else if (r.audioOmitted) out += " Recordings were not in this file; any you already have on this device were kept.";
+    return out;
+  }
+
+  /* A copy of all words and handwriting on this device itself, once a day and before
+     anything big (opening a backup file, the first round of a new sync). Not against
+     losing the device; against a mistake, mine or the program's. In a small database
+     of its own; the last five days stay, and the last one made before something big. */
+  var safe = {
+    db: null,
+    open: function(){
+      if (safe.db) return Promise.resolve(safe.db);
+      return new Promise(function(res, rej){
+        var r = indexedDB.open("margin-safety", 1);
+        r.onupgradeneeded = function(){ r.result.createObjectStore("copies", { keyPath: "at" }); r.result.createObjectStore("kv", { keyPath: "k" }); };
+        r.onsuccess = function(){ safe.db = r.result; safe.db.onversionchange = function(){ safe.db.close(); safe.db = null; }; res(safe.db); };
+        r.onerror = function(){ rej(r.error); };
+      });
+    },
+    tx: function(store, mode, fn){
+      return safe.open().then(function(db){ return new Promise(function(res, rej){
+        var t = db.transaction([store], mode), q = fn(t.objectStore(store));
+        t.oncomplete = function(){ res(q && q.result); }; t.onabort = t.onerror = function(){ rej(t.error || new Error("no room")); };
+      }); });
+    },
+    get: function(k){ return safe.tx("kv", "readonly", function(s){ return s.get(k); }).then(function(r){ return r ? r.v : null; }); },
+    set: function(k, v){ return safe.tx("kv", "readwrite", function(s){ return s.put({ k: k, v: v }); }); },
+    list: function(){ return safe.tx("copies", "readonly", function(s){ return s.getAll(); }).then(function(l){ return (l || []).sort(function(a, b){ return b.at - a.at; }); }); }
+  };
+  function squeeze(blob){
+    if (typeof CompressionStream === "undefined" || !blob.stream) return Promise.resolve(blob);
+    return new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  }
+  function unsqueeze(c){
+    if (!c.gz) return Promise.resolve(c.data);
+    return new Response(c.data.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+  }
+  var copying = null;
+  function safetyCopy(why, big){
+    if (copying) return copying;
+    copying = safe.list().then(function(l){
+      if (!big && l[0] && Date.now() - l[0].at < 20 * 3600000) return null;
+      return (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve({})).then(function(e){
+        var room = (e.quota || 0) - (e.usage || 0);
+        if (e.quota && room < Math.max(200000000, 4 * ((l[0] && l[0].data.size) || 0))) return null;       /* no room: the notes need it more */
+        var pages = 0;
+        return C.allNotes().then(function(n){ pages = n.length; return pages ? C.exportFile({ bytes: "none" }) : null; }).then(function(b){
+          return b ? squeeze(b).then(function(z){ return safe.tx("copies", "readwrite", function(s){ return s.put({ at: Date.now(), why: why || "", big: !!big, pages: pages, gz: z !== b, data: z }); }); }) : null;
+        });
+      }).then(safe.list).then(function(l){
+        var day = 0, big = 0, drop = l.filter(function(c){ return c.big ? ++big > 2 : ++day > 5; });
+        return drop.length ? safe.tx("copies", "readwrite", function(s){ drop.forEach(function(c){ s["delete"](c.at); }); }) : null;
+      });
+    }).catch(function(e){ if (window.console) console.warn("no safety copy was made", e); }).then(function(){ copying = null; });
+    return copying;
+  }
+  function paintSafety(){
+    var box = $("safeList"); if (!box) return;
+    safe.list().then(function(l){
+      box.textContent = l.length ? "" : "None yet. One is made every day by itself.";
+      l.forEach(function(c){
+        var r = document.createElement("div"), t = document.createElement("span"), b = document.createElement("button");
+        r.className = "verrow"; t.className = "grow";
+        t.textContent = clockWord(c.at) + " \u00b7 " + some(c.pages, "page") + " \u00b7 " + Math.max(1, Math.round(c.data.size / 1048576 * 10) / 10) + " MB" + (c.why ? " \u00b7 " + c.why : "");
+        b.type = "button"; b.className = "btn"; b.textContent = "Save as a file";
+        b.onclick = function(){ unsqueeze(c).then(function(f){ download(f, "margin-safety-copy_" + new Date(c.at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "_") + ".json"); }); };
+        r.appendChild(t); r.appendChild(b); box.appendChild(r);
+      });
+    }).catch(function(){ box.textContent = ""; });
+  }
+
+  /* A backup every day by itself, into a folder chosen once. On the laptop that can be
+     a folder of Google Drive, and then a copy leaves the house too. Seven small daily
+     files, one per weekday, written over in turn; two large ones with the pictures,
+     every seventh day in turn. Never more than these nine. */
+  var DAYS = ["7_Sun","1_Mon","2_Tue","3_Wed","4_Thu","5_Fri","6_Sat"];
+  function paintFolder(){
+    var el = $("folderStat"), b = $("folderBtn"); if (!el) return;
+    if (!window.showDirectoryPicker){ el.textContent = "This browser cannot write into a folder by itself. On the laptop, Chrome can."; if (b) b.disabled = true; return; }
+    Promise.all([safe.get("folder"), safe.get("folderAt"), safe.get("folderErr")]).then(function(r){
+      el.textContent = !r[0] ? "Off. Choose a folder once (in Google Drive, if you have it on this computer); from then on the app writes a backup into it every day."
+        : r[2] ? "The folder \u201c" + r[0].name + "\u201d needs your yes again: press the button." : "On: into \u201c" + r[0].name + "\u201d. " + (r[1] ? "Last written " + C.relTime(r[1]) + "." : "The first one is on its way.");
+      if (b) b.textContent = !r[0] ? "Choose a folder\u2026" : r[2] ? "Allow it again" : "Choose another folder\u2026";
+    }).catch(function(){});
+  }
+  function folderWrite(dir, name, blob){
+    return dir.getFileHandle(name, { create: true }).then(function(f){ return f.createWritable(); }).then(function(w){
+      return w.write(blob).then(function(){ return w.close(); });
+    });
+  }
+  function folderBackup(hand){
+    return Promise.all([safe.get("folder"), safe.get("folderAt"), safe.get("folderBigAt"), safe.get("folderTurn")]).then(function(r){
+      var dir = r[0]; if (!dir || !dir.queryPermission) return null;
+      if (!hand && r[1] && Date.now() - r[1] < 20 * 3600000) return null;
+      return Promise.resolve(hand && dir.requestPermission ? dir.requestPermission({ mode: "readwrite" }) : dir.queryPermission({ mode: "readwrite" })).then(function(p){
+        if (p !== "granted") return safe.set("folderErr", 1).then(function(){ return "ask"; });
+        return C.exportFile({ bytes: "none" }).then(function(b){ return folderWrite(dir, "Margin_daily_" + DAYS[new Date().getDay()] + ".json", b); }).then(function(){
+          if (r[2] && Date.now() - r[2] < 6.5 * 86400000) return null;
+          var turn = r[3] === "A" ? "B" : "A";
+          return C.exportFile({ bytes: "pictures" }).then(function(b){ return folderWrite(dir, "Margin_with_pictures_" + turn + ".json", b); }).then(function(){ return safe.set("folderBigAt", Date.now()); }).then(function(){ return safe.set("folderTurn", turn); });
+        }).then(function(){ return safe.set("folderErr", 0); }).then(function(){ return safe.set("folderAt", Date.now()); }).then(function(){ return C.setMeta("lastBackup", Date.now()); });
+      });
+    }).then(function(r){
+      paintFolder();
+      if (r === "ask" && !hand){ $("backupBar").hidden = false; $("backupText").textContent = "The daily backup into your folder needs your yes again: open Data and press \u201cAllow it again\u201d."; }
+      return r;
+    }).catch(function(e){ paintFolder(); if (hand) say("The folder could not be written: " + (e && e.message || e)); });
+  }
+  if ($("folderBtn")) $("folderBtn").addEventListener("click", function(){
+    safe.get("folder").then(function(dir){
+      return safe.get("folderErr").then(function(err){
+        if (dir && err) return folderBackup(true);
+        return window.showDirectoryPicker({ id: "margin-backup", mode: "readwrite" }).then(function(d){
+          return safe.set("folder", d).then(function(){ return safe.set("folderErr", 0); }).then(function(){ $("folderStat").textContent = "Writing the first backup\u2026"; return folderBackup(true); });
+        });
+      });
+    }).catch(function(e){ if (!e || e.name !== "AbortError") say("No folder was chosen: " + (e && e.message || e)); });
+  });
+  /* once the app has been open for a minute, and then whenever a day has passed */
+  function dailyCopies(){ if (document.visibilityState !== "visible" || handsBusy()) return; safetyCopy("").then(function(){ return folderBackup(false); }); }
+  setTimeout(dailyCopies, 60000);
+  setInterval(dailyCopies, 1800000);
 
   /* MG-04 ================ sync, and the page that is open ================
      Off until the user pastes a server address and password into Settings.
@@ -24753,11 +24906,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       C: C, indexedDB: window.indexedDB, crypto: (window.crypto && window.crypto.subtle) ? window.crypto : null, Blob: window.Blob,
       range: function(a, b){ return IDBKeyRange.bound(a, b); },
       locks: navigator.locks || null, name: deviceName(), fetch: syncFetch,
-      applied: function(info){ return syncApplied(info, false); }, state: paintSync,
+      applied: function(info){ return syncApplied(info, false); }, state: paintSync, wake: function(){ scheduleSync(1500); },
       metered: function(){ var c = navigator.connection; return !!(c && (c.saveData || c.type === "cellular")); },
       soundFrom: function(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : (sync.filesAt || Date.now()); }
     });
-    C.onWrote(function(store, recs){ if (!syncReady()) return; sync.eng.mark(store, recs); scheduleSync(1500); });
+    C.onWrote(function(store, recs){ if (syncReady()) sync.eng.mark(store, recs); });
   }
 
   /* ---- how it is doing, in plain words ---- */
@@ -24802,6 +24955,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       chip.setAttribute("data-state", busy ? "busy" : w.state === "wait" ? "ok" : w.state);
       chip.setAttribute("aria-label", chip.textContent);
     }
+    paintSound();
     if (!word) return;
     /* "saved" is said at once; "waiting" only if it is still so a moment later */
     function put(){ word.textContent = w.short; word.setAttribute("data-state", w.state); word.title = w.long; sync.shown = w.state; }
@@ -24821,7 +24975,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       makeSync();
       if (!sync.eng || !sync.url || !sync.key){ fillSyncFields(); return; }
       sync.eng.state.lastOk = Number(r[2]) || 0;
-      return sync.eng.start().then(fillSyncFields);
+      return sync.eng.kv("seeded").catch(function(){ return 1; }).then(function(done){
+        return done ? null : safetyCopy("before the first round of the new sync", true);
+      }).then(function(){ return sync.eng.start(); }).then(fillSyncFields);
     });
   }
   function saveSyncCreds(){
@@ -24867,6 +25023,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (info && info.elsewhere) scheduleSync(3000); else scheduleSync();
       return info;
     });
+  }
+
+  /* ---- sound and files that are on the other device ----
+     Only their description copies by itself; the megabytes come when they are first
+     wanted, a piece at a time, and a break costs one piece. */
+  function canFetch(){ return !!(sync.eng && syncReady() && sync.eng.state.files); }
+  function farAway(a){ return canFetch() ? " \u2193 tap to fetch" + (a.size ? " (" + Math.max(1, Math.round(a.size / 1048576)) + " MB)" : "") : ""; }
+  function bringBytes(a, then){
+    if (!canFetch()) return false;
+    var what = a.kind === "audio" ? "the recording" : a.name || "the file";
+    hint("Fetching " + what + "\u2026");
+    sync.eng.fetchBytes(a.id, function(i, n){ hint("Fetching " + what + ": " + Math.round(100 * (i + 1) / n) + "%"); }).then(function(ok){
+      if (!ok) return say("It is not on the server yet. It goes there by itself while the device that made it is open and on Wi-Fi.");
+      return C.getAsset(a.id).then(then);
+    }).catch(function(e){ say("It could not be fetched just now: " + (e && e.message || e) + ". What has arrived is kept; tap again to go on."); });
+    return true;
   }
 
   /* ---- something arrived, and is in storage ----
@@ -25221,6 +25393,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (g) g.open = true;
     if ($("syncKey")) setTimeout(function(){ $("syncKey").focus(); }, 80);
   }
+  function paintSound(){
+    var sel = $("setSoundSync"), el = $("soundStat"); if (!sel || !el) return;
+    sel.value = cfg.soundSync || "new";
+    var st = sync.eng && sync.eng.state;
+    if (!syncReady() || !st || !st.lastOk) el.textContent = "";
+    else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
+    else el.textContent = "File store: " + (st.used ? (Math.round(st.used / 107374182.4) / 10) + " of " : "up to ") + Math.round(st.limit / 1073741824) + " GB" + (st.used ? " used" : "") + ". It stops by itself before the free part is full. Recordings go out on Wi-Fi only, and are fetched when you first play them.";
+  }
+  if ($("setSoundSync")) $("setSoundSync").addEventListener("change", function(){ cfg.soundSync = this.value; saveCfg(); if (sync.eng) sync.eng.resend(); scheduleSync(300); });
   if ($("syncSave")) $("syncSave").addEventListener("click", function(){ saveSyncCreds(); });
   if ($("syncNow")) $("syncNow").addEventListener("click", function(){
     if (!syncReady()) return say(sync.url && sync.key ? syncWords().long : "Paste the server address and password first, then Save and test.");
