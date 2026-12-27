@@ -139,7 +139,7 @@ try {
   T.eq("scrolled past slowly, every page's ink is on the screen where its page is", pages.size === 3 && bad === 0, { asked, bad, pages: [...pages], kinds: [...kinds] });
 
   T.head("typing, bold and undo act on the sheet:");
-  await bring("N2", -1); await sleep(500);
+  await bring("N2", -1, 60); await sleep(500);
   s = await look();
   const tapAt = async (x, y) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] }); await sleep(30); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
   await sleep(2300);                                         /* the pen is long gone */
