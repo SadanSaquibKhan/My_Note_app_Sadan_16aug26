@@ -587,6 +587,24 @@ when I scroll, then automatically the main notes should also jump".
 - Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
   `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
+### The pen (b212, by MG-02)
+
+The geometry is one block of pure functions, `Pen`, between "MG-02 pen geometry: begin" and "end";
+what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pengeo.mjs` runs the first on its own.
+- **A stroke never changes once it is written.** Cutting, tidying, moving, resizing, recolouring make new strokes with
+  new ids and mark the old ids as erased (`cutAt`, `putShape`, `lassoRename`): the sync joins pages by id and takes one id
+  to be one stroke. Never write into a stroke that is in `S.strokes`; copy it (`changedStroke`).
+- **The stroke in hand is on a layer of its own** (`S.live`, canvas `noteLive`), drawn whole and in its final look at every
+  move. Lifting adds that one stroke to the page's layer; nothing else is redrawn. `S.redraw` leaves the stroke in hand out.
+- **The ink layers lie on whole screen pixels** (`S.ctx`, `paintPeekInk`). Never size them in CSS pixels again.
+- `Pen.settle` takes out what is finer than the nib; `C.simplify` then drops only points the eye would not miss (0.26 of a
+  screen pixel). The old 0.6 units was more than a pixel and is why small letters looked angular.
+- Outlines are kept beside the stroke in a WeakMap (`strokePath`), keyed on the points array itself: give a changed stroke
+  a new `pts` array. The neighbours' are worked out in the quiet (`outlineAhead`).
+- Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
+  glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
+- A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).
+
 ### The bars are icons (b210)
 
 The buttons were not rebuilt. Each still holds its word as text (scripts write

@@ -34,7 +34,17 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b211 — LIVE on `main` since 27 Dec 2026** (chat "MG-01", Claude app).
+- Current build: **b212** (chats MG-01 and MG-02, Claude app). If `main` still shows b211, it waits on the
+  branch `claude/mg01-pen-sheets` for the user's word "push". Two things, asked for on 27 Dec:
+  1. **Short notes and working pages scroll like a notebook, and the main notes follow.** Every short note of the
+     notebook lies on one sheet, one under the other (working pages too). Come to rest on the short note for pages
+     6 to 8 and the main notes turn to page 6. What a page can do, a sheet page can do. See "Sheets" in `AGENTS.md`.
+  2. **The pen (MG-02):** a line that stays where the pen went, drawn on whole screen pixels; shapes that turn clean
+     when you rest at the end; an eraser that cuts part of a stroke; lasso undo that works. See "The pen" there.
+  *Stored data: no migration, no record changes shape;* b211 and b210 read everything it writes. "Steady my hand"
+  goes from 30 (the old default) to 0 once. **The way back:** `git revert --no-edit dfb2a3f..HEAD` and push.
+  Not verifiable here: the real tablet and the real pen. The test card: `Margin_TabletTestCard_b212_27dec26_v1.md`.
+- The build before it: **b211 — live since 27 Dec 2026.**
   One change, asked for on 27 Dec: **the S Pen's side button erases for as long as it is
   held**, and lets go of the eraser when you let go of it, as in Samsung Notes. It used to
   count presses, so every second hold wrote instead of erasing. The old way is one setting
@@ -329,11 +339,6 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- **`claude/mg01-pen-sheets` = b212, READY, waits for the user's word "push"** (MG-01): short notes and
-  working pages as one long scroll with the main notes following (`claude/mg01-sheets-eraser`), joined with
-  MG-02's pen (`claude/mg02-pen` @ `792411e`: feel, hold-to-tidy shapes, part-eraser, lasso undo). It rebuilds
-  the sheet's scrolling and the pen's core, so it is not released without him. No migration. To release:
-  fast-forward `main` to it. **Start new work on the app from this branch, not from `main`.**
 - The other four chats are paused, app unchanged except MG-04. **One at a time, in this order:**
   MG-04, MG-05, MG-03, MG-06.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
@@ -512,6 +517,8 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b212** `@@HASH@@` (the sheets and the pen, joined; branch `claude/mg01-pen-sheets`) - **short notes and working pages are one long scroll each and the main notes follow ("when I scroll, then automatically the main notes should also jump"); the pen of MG-02.** *Does this touch stored data? Is there a migration?* **No migration; no record changes shape.** New settings only: `cfg.sheetFollow`, `cfg.cutSize`, `cfg.penAhead`, `cfg.penRev`. A stroke that is cut, tidied, moved, resized or recoloured becomes a new stroke and the old id is marked as erased, as the eraser always did. Looking at a sheet no longer writes anything (b210 re-saved its ink at every close). Also: the held-finger menu, quotes, callouts and maths go into the sheet you are on (they went into the page above); a sheet page can be deleted; Enter in a box of Settings no longer moves the handwriting. Tests: `sheetrun-browser.mjs` new, 51 / 0 (b210: 4 passed, 13 failed, did not reach the end); `penline`, `pentidy`, `pencut`, `penlasso` new. @@TESTS@@ — *Claude, MG-01 with MG-02*
 
 - **b211** `ddfd0e6` `57e1409` `9f81184` `dbd8ef8` (the button; the label; two repairs to its test; fast-forwarded onto `main` 27 Dec 2026) - **the S Pen's side button erases while it is held** ("I press the button, I can erase it something, and then I release the button, then the eraser is disabled"). *Does this touch stored data? Is there a migration?* **No and no:** one new setting, `cfg.penBtnMode`, which b210 ignores. The button was counted as presses; on this tablet the first the page hears of it is the nib landing as `pointerType:"eraser"`, so each hold-and-rub was one more press and every second one wrote with the pen. Now the touch takes the tool the button says at `pointerdown` and keeps it until the nib lifts (`followButton`, `btnHold`); the tool in hand comes back when the button is let go. `tests/penhold-browser.mjs`: 9 passed / 12 failed on b210, 21 / 0 now, at three screen sizes. Verified: nine browser suites at three sizes, 708 checks, 0 failures; suites without a browser at their b210 counts (`barrel`, `pageheight`, `sections` had pins restated for lines this build rewrote). Not verifiable here: the real pen. - *Claude (Opus 5.6), Claude app cloud session, chat MG-01*
 
