@@ -2748,8 +2748,8 @@
           handwriting ends up to one side, these move all of it back:
           <span id="inkPinOut"></span></p>
           <div class="pinrow" id="inkPinRow" hidden>
-            <button class="ghost" id="inkPinLeft" title="Move all handwriting left">&larr; Left</button>
-            <button class="ghost" id="inkPinRight" title="Move all handwriting right">Right &rarr;</button>
+            <button type="button" class="ghost" id="inkPinLeft" title="Move all handwriting left">&larr; Left</button>
+            <button type="button" class="ghost" id="inkPinRight" title="Move all handwriting right">Right &rarr;</button>
           </div>
           <label class="check" data-adv="1"><input type="checkbox" id="setPinch"> Pinch with two fingers to zoom</label>
           <label class="check"><input type="checkbox" id="setPageFlow"> Keep scrolling past the end to reach the next page</label>
@@ -3235,6 +3235,7 @@
 <div class="holdmenu pracmenu" id="pracMenu" hidden>
   <button type="button" class="holditem" id="pracFollow">Main notes follow <span id="pracFollowIs"></span></button>
   <button type="button" class="holditem" id="pracDup">Copy this page</button>
+  <button type="button" class="holditem danger" id="pracDel">Delete this page&hellip;</button>
   <button type="button" class="holditem" id="snap_strip">Make the sheet a thin strip</button>
   <button type="button" class="holditem" id="pracFold">Fold this bar away</button>
 </div>
@@ -7913,7 +7914,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         /* a sheet page is not in the reading order, so it cannot be gone to as
            a page: it is opened as the sheet it lives in, at itself */
         if (h.where === "practice" || h.where === "summary"){ openSheetPage(h.note.id); return; }
-        go({ nbId:h.note.notebookId, noteId:h.note.id });
+        goNote(h.note);
       });
       host.appendChild(b);
     });
@@ -7944,7 +7945,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       s.textContent = (nbName[n.notebookId] || "") + " \u00B7 " + C.relTime(n.lastEdited);
       m.appendChild(t); m.appendChild(s);
       b.appendChild(m);
-      b.addEventListener("click", function(){ flush(); go({ nbId:n.notebookId, noteId:n.id }); });
+      b.addEventListener("click", function(){ flush(); goNote(n); });
       host.appendChild(b);
     });
   }
@@ -7992,7 +7993,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       m.appendChild(t); m.appendChild(s);
       b.appendChild(m);
       b.addEventListener("click", function(){
-        flush(); go({ nbId:n.notebookId, noteId:n.id });
+        flush(); goNote(n);
       });
       host.appendChild(b);
     });
@@ -10591,7 +10592,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       stopGlide();
       if (e.target && e.target.closest && e.target.closest("span.pracpin")) return;
       if (isPenType(e)){ penDetected(e); applyPenButton(e); armPenHold(S, e); }
-      else { handOverToTyping(e); if (S.name === "note") armHold(e); }
+      else { handOverToTyping(e); armHold(e, S); }
       if (touchGesture(S, e, "down")) return;
       if (fingerPanDown(S, e)){
         try { sc.setPointerCapture(e.pointerId); } catch (err) {}
@@ -13218,15 +13219,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         /* a page came, went, or changed its place: the run is laid out again,
            around the page you are on */
         var id = prac.rec && prac.rec.id, y = prac.rec ? ($("pracPaper").scrollTop - sheetPad()) / sheetZoom() : 0;
-        sheetPutDown();
-        prac.pages = list; prac.idx = 0; prac.ink = {};
-        buildRun();
         var at = -1;
         list.forEach(function(r, i){ if (r.id === id) at = i; });
-        if (list.length) sheetGoTo(Math.max(0, at), at < 0 ? 0 : y);
-        paintPracHead(); paintPracEnd();
+        sheetRelay(list, Math.max(0, at), at < 0 ? 0 : y);
       }).catch(function(){});
     }, 700);
+  }
+  /* the run laid out again from a new list, standing at page `at` */
+  function sheetRelay(list, at, y){
+    sheetPutDown();
+    prac.pages = list; prac.idx = 0; prac.ink = {};
+    buildRun();
+    if (list.length) sheetGoTo(at, y);
+    paintPracHead(); paintPracEnd();
   }
   function sheetBusy(){
     return !!(pracSurface.drawing || pracSurface.dirty || pracSurface.loading || pan.on || prac.pinching ||
@@ -13631,7 +13636,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             if (anchor) scrollToAnchor(anchor);
             return;
           }
-          go({ nbId: n.notebookId, noteId: n.id });
+          goNote(n);
           if (anchor) scrollToAnchor(anchor);
         });
       }
@@ -16336,29 +16341,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("mathBlock").addEventListener("change", previewMath);
   $("mathBtn").addEventListener("click", function(){
     var sel = window.getSelection();
-    mathSel = (sel && sel.rangeCount && $("body").contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
+    mathSel = (sel && sel.rangeCount && activeTextHost().contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
     openMath(null);
   });
   var mathSel = null;
   $("mathSave").addEventListener("click", function(){
     var tex = $("mathTex").value;
     var block = $("mathBlock").checked;
+    /* the page the sum is on, or the page you are on for a new one */
+    var host = mathTarget ? ($("pracText").contains(mathTarget) ? $("pracText") : $("body")) : activeTextHost();
     if (mathTarget){
       mathTarget.setAttribute("data-tex", tex);
       mathTarget.classList.toggle("block", block);
-      renderMath(mathTarget.parentNode || $("body"));
+      renderMath(mathTarget.parentNode || host);
     } else {
       var span = document.createElement("span");
       span.className = "math" + (block ? " block" : "");
       span.setAttribute("data-tex", tex);
       span.setAttribute("contenteditable", "false");
-      $("body").focus();
+      host.focus();
       if (mathSel){ mathSel.deleteContents(); mathSel.insertNode(span); }
-      else $("body").appendChild(span);
-      renderMath($("body"));
+      else host.appendChild(span);
+      renderMath(host);
     }
     $("mathDlg").close();
-    markDirty(); flush();
+    saveHost(host);
   });
   $("mathCancel").addEventListener("click", function(){ $("mathDlg").close(); });
   onEditHost("dblclick", function(e){
@@ -16386,11 +16393,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var body = document.createElement("div"); body.className = "cobody";
     body.appendChild(document.createElement("br"));
     d.appendChild(h); d.appendChild(body);
-    var sel = window.getSelection();
-    if (sel && sel.rangeCount && $("body").contains(sel.anchorNode)){
-      var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(d);
-    } else $("body").appendChild(d);
-    markDirty(); flush();
+    insertBlock(d);
   }
   $("calloutBtn").addEventListener("click", function(){ buildCallouts(); $("calloutDlg").showModal(); });
   $("calloutCancel").addEventListener("click", function(){ $("calloutDlg").close(); });
@@ -16521,7 +16524,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var b = document.createElement("button");
         b.type = "button"; b.className = "outrow";
         b.textContent = C.displayTitle(n);
-        b.addEventListener("click", function(){ flush(); go({ nbId:n.notebookId, noteId:n.id }); });
+        b.addEventListener("click", function(){ flush(); goNote(n); });
         bl.appendChild(b);
       });
     });
@@ -16559,7 +16562,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           b.type = "button"; b.className = "btn";
           b.textContent = C.displayTitle(n) + "   \u00B7 " + (nbName[n.notebookId] || "");
           b.addEventListener("click", function(){
-            $("qsDlg").close(); flush(); go({ nbId:n.notebookId, noteId:n.id });
+            $("qsDlg").close(); flush(); goNote(n);
           });
           host.appendChild(b);
         });
@@ -17335,6 +17338,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (ink.active === "practice" && prac.open && prac.rec) return prac.rec.id;
     return state.note ? state.note.id : null;
   }
+  /* The sheet's one text element moves from page to page. Something that took a
+     moment to prepare takes its own page in hand again before it goes in. */
+  function backOnPage(host, id){
+    if (!host || host.id !== "pracText" || !prac.open || (prac.rec && prac.rec.id === id)) return;
+    for (var i = 0; i < prac.pages.length; i++) if (prac.pages[i].id === id){ sheetTakeUp(i); return; }
+  }
   function insertImageFile(file){
     if (!state.note) return Promise.resolve();
     var noteId = activeNoteId();
@@ -17344,6 +17353,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return shrink(file).then(function(r){
       return C.createImage(noteId, r.blob, r.w, r.h);
     }).then(function(asset){
+      backOnPage(host, noteId);
       var fig = document.createElement("figure");
       fig.className = "imgblock";
       fig.setAttribute("contenteditable", "false");
@@ -18160,7 +18170,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     clearTimeout(replay.timer);
     replay.on = false;
     $("replayBtn").classList.remove("on");
-    noteSurface.redraw();
+    noteSurface.redraw(); if (prac.open) pracSurface.redraw();
   }
   $("replayBtn").addEventListener("click", function(){
     if (replay.on) return stopReplay();
@@ -18263,11 +18273,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- quote, rule, collapsible ---- */
   function insertBlock(el){
-    var sel = window.getSelection();
-    if (sel && sel.rangeCount && $("body").contains(sel.anchorNode)){
+    var sel = window.getSelection(), host = activeTextHost();
+    if (sel && sel.rangeCount && host.contains(sel.anchorNode)){
       var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(el);
-    } else $("body").appendChild(el);
-    markDirty(); flush();
+    } else host.appendChild(el);
+    saveHost(host);
   }
   $("quoteBtn").addEventListener("click", function(){
     var q = document.createElement("blockquote");
@@ -18348,7 +18358,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         (n.revisedAt ? "last opened " + C.relTime(n.revisedAt) : "never opened since flagging");
       m.appendChild(t); m.appendChild(s);
       b.appendChild(m);
-      b.addEventListener("click", function(){ flush(); go({ nbId:n.notebookId, noteId:n.id }); });
+      b.addEventListener("click", function(){ flush(); goNote(n); });
       host.appendChild(b);
     });
   }
@@ -18555,7 +18565,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return penDown && (Date.now() - penDown) > 250;
   }
 
-  $("paper").addEventListener("contextmenu", function(e){
+  /* on a sheet as on the page: there a held nib or finger still raised Chrome's menu */
+  $("paper").addEventListener("contextmenu", ownMenu);
+  $("pracPaper").addEventListener("contextmenu", ownMenu);
+  function ownMenu(e){
     if (lastPointerKind === "pen"){
       /* Chrome maps a stylus barrel-button press to a right-click rather than
          to pointer `buttons`, and on Android that is often the ONLY trace of
@@ -18594,7 +18607,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (lastPointerKind === "touch"){ e.preventDefault(); return; }
     /* a mouse right-click while our own menu is up: ours wins */
     if (!$("holdMenu").hidden || ($("imgMenu") && !$("imgMenu").hidden)) e.preventDefault();
-  });
+  }
 
   /* ---- the eraser, the way it is actually reached ----
      Two gestures, because erasing is two different jobs.
@@ -18767,15 +18780,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* Android also raises a long-press "callout" over images and links that is
      separate from contextmenu, and it cannot be cancelled from script. */
-  $("paper").style.webkitTouchCallout = "none";
+  $("paper").style.webkitTouchCallout = $("pracPaper").style.webkitTouchCallout = "none";
 
-  function armHold(e){
+  function armHold(e, S){
     clearTimeout(hold.timer);
+    hold.S = S || null;
     hold.x = e.clientX; hold.y = e.clientY; hold.moved = false;
     var ms = cfg.holdMs || 700;
     hold.timer = setTimeout(function(){
       if (hold.moved) return;
-      openHoldMenu(hold.x, hold.y);
+      openHoldMenu(hold.x, hold.y, hold.S);
     }, ms);
   }
   function moveHold(e){
@@ -18786,8 +18800,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function cancelHold(){ clearTimeout(hold.timer); }
 
-  function openHoldMenu(x, y){
+  function openHoldMenu(x, y, S){
     if (!state.note) return;
+    /* what you choose happens on the page you are holding */
+    var inSheet = !!(S && S.name === "practice" && prac.open);
+    if (inSheet){
+      if (S.drawing || prac.pinching || sheetTurnUnder({ clientY: y }) < 0) return;
+      ink.active = "practice";
+    } else if (S) ink.active = "note";
     var m = $("holdMenu");
     m.innerHTML = "";
     var canLassoPaste = (typeof inkClip !== "undefined" && inkClip.length) ||
@@ -18796,17 +18816,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (canLassoPaste){
       items.push(["Paste", function(){ pasteInkHere(x, y); }]);
     }
-    items = items.concat([
+    items = items.concat(inSheet ? [["Copy a link to this page", copySheetLink]] : [
       ["Mark this spot", markSpot],
       ["Work this out here…", pracHere],
-      ["Copy a link to this spot", copySpotLink],
+      ["Copy a link to this spot", copySpotLink]
+    ], [
       ["Paste the last link here", pasteLink],
       ["Link to another note\u2026", function(){ $("linkBtn").click(); }],
       ["Paste from the keyboard", pasteClipboard],
       ["Insert a picture", function(){ $("imgFile").click(); }],
       ["Take a photo", function(){ $("camFile").click(); }],
-      ["Attach a PDF or file", function(){ $("anyFile").click(); }],
-      ["Bring a PDF in as pages…", function(){ $("pdfFile").click(); }],
+      ["Attach a PDF or file", function(){ $("anyFile").click(); }]
+    ], inSheet ? [] : [
+      ["Bring a PDF in as pages…", function(){ $("pdfFile").click(); }]
+    ], [
       ["Start a recording", function(){ $("recBtn").click(); }]
     ]);
     items.forEach(function(it){
@@ -18833,7 +18856,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }, true);
 
   /* ---- anchors: a link can point at a place, not just a note ---- */
-  function caretAtPoint(x, y){
+  function caretAtPoint(x, y, host){
+    host = host || $("body");
     setTypingEnabled(true);
     var r = null;
     if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
@@ -18841,8 +18865,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var cp = document.caretPositionFromPoint(x, y);
       if (cp){ r = document.createRange(); r.setStart(cp.offsetNode, cp.offset); r.collapse(true); }
     }
-    if (!r || !$("body").contains(r.startContainer)){
-      r = document.createRange(); r.selectNodeContents($("body")); r.collapse(false);
+    if (!r || !host.contains(r.startContainer)){
+      r = document.createRange(); r.selectNodeContents(host); r.collapse(false);
     }
     return r;
   }
@@ -19068,15 +19092,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     a.setAttribute("data-to", state.lastLink.to);
     a.setAttribute("href", state.lastLink.href);
     a.textContent = state.lastLink.label;
-    var r = caretAtPoint(x, y);
+    var host = activeTextHost(), r = caretAtPoint(x, y, host);
     r.insertNode(a);
+    if (host.id === "pracText"){ saveHost(host); return; }
     var here = anchorHere(state.lastLink.label);
     markDirty(); flush();
     offerReturnLink(state.lastLink, here.ref, here.href);
   }
 
+  function copySheetLink(){
+    if (!prac.rec) return;
+    var r = prac.rec, name = sheetName(r);
+    state.lastLink = { to: "nt:" + r.id, href: "#/nb/" + r.notebookId + "/note/" + r.id, label: name };
+    say("Link to " + name + " copied. Hold anywhere and choose \u201CPaste the last link here\u201D.");
+  }
   async function pasteClipboard(x, y){
-    var r = caretAtPoint(x, y);
+    var host = activeTextHost(), r = caretAtPoint(x, y, host);
     var sel = window.getSelection();
     if (sel){ sel.removeAllRanges(); sel.addRange(r); }
     try {
@@ -19095,7 +19126,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (navigator.clipboard && navigator.clipboard.readText){
         var txt = await navigator.clipboard.readText();
         if (txt) document.execCommand("insertText", false, txt);
-        markDirty(); flush();
+        saveHost(host);
         return;
       }
       say("Paste with Ctrl+V \u2014 this browser will not hand the clipboard over on its own.");
@@ -19369,6 +19400,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the page that matched, so landing on the page it hangs off shows you
      everything except the words you searched for. */
   function openSheetPage(id){ return openPracticeById(id); }
+  /* a page from a list, a link or a search: a sheet page opens as its sheet */
+  function goNote(n){
+    if (n.worksFor || C.isSummaryPage(n)) return openPracticeById(n.id);
+    go({ nbId: n.notebookId, noteId: n.id });
+  }
 
   function openSummaryAt(noteId){ return openSheet("summary", noteId); }
 
@@ -19543,6 +19579,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        went with it while the chip stayed behind, pointing at nothing. */
     var host = activeTextHost();
     return C.createFile(owner, file, file.name, file.type).then(function(a){
+      backOnPage(host, owner);
       var chip = document.createElement("span");
       chip.className = "filechip";
       chip.setAttribute("contenteditable", "false");
@@ -20443,7 +20480,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       t.textContent = C.displayTitle(n);
       m.appendChild(t);
       b.appendChild(m);
-      b.addEventListener("click", function(){ flush(); go({ nbId:n.notebookId, noteId:n.id }); });
+      b.addEventListener("click", function(){ flush(); goNote(n); });
       host.appendChild(b);
     });
   }
@@ -23186,7 +23223,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("pracMenu").hidden || (e.target.closest && e.target.closest("#pracMenu, #pracMore"))) return;
     closePracMenu();
   }, true);
-  ["pracDup", "snap_strip", "pracFold"].forEach(function(id){ $(id).addEventListener("click", closePracMenu); });
+  ["pracDup", "pracDel", "snap_strip", "pracFold"].forEach(function(id){ $(id).addEventListener("click", closePracMenu); });
   $("pracFollow").addEventListener("click", function(){
     closePracMenu();
     cfg.sheetFollow = cfg.sheetFollow === false;
@@ -23970,6 +24007,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("trashFind").addEventListener("input", function(){ paintNotes(); });
 
   /* ---- 27. copying a practice page ---- */
+  /* to Recently deleted, as a page of the notebook goes there; the sheet stays
+     up, on the page that took its place */
+  $("pracDel").addEventListener("click", function(){
+    var rec = prac.rec, at = prac.idx, kind = prac.kind, nbId = prac.nbId;
+    if (!rec) return;
+    if (!confirm("Move \u201C" + sheetName(rec) + "\u201D to Recently deleted? You can restore it for " + C.TRASH_DAYS + " days.")) return;
+    flushPractice().then(function(){ return C.deleteNote(rec.id); }).then(function(){
+      forgetDockTab(rec.id);
+      return Promise.all([sheetPages(kind, nbId, null), refreshLists()]);
+    }).then(function(r){
+      if (!prac.open || prac.kind !== kind || prac.nbId !== nbId) return;
+      sheetRelay(r[0], Math.min(at, r[0].length - 1), 0);
+      hint("Moved to Recently deleted.");
+    }).catch(dbFail("Could not delete that page"));
+  });
   $("pracDup").addEventListener("click", function(){
     if (!prac.rec || !state.note) return;
     var src = prac.rec;

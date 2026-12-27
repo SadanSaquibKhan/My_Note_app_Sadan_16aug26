@@ -251,6 +251,30 @@ try {
   const foot = await call(cdp, function(){ return { page: document.getElementById("body").closest(".sheet").getBoundingClientRect().bottom, sheet: document.getElementById("pracSheet").getBoundingClientRect().top }; });
   T.eq("the foot of the last page can be scrolled clear of the sheet", foot.page <= foot.sheet + 1, foot);
 
+  T.head("what a page can do, a page of the sheet can do too:");
+  s = await look();
+  const has = q => ev(cdp, `document.querySelectorAll("#pracText ${q}").length`), above = () => ev(cdp, `document.getElementById("body").innerHTML.length`);
+  const hx = s.l + 420, hy = s.t + s.h * 0.6, above0 = await above();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hx, y: hy, id: 1 }] }); await sleep(950);
+  const menu = await ev(cdp, `document.getElementById("holdMenu").hidden ? "" : document.getElementById("holdMenu").textContent`);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(200);
+  T.eq("a held finger opens the app's own menu, for the page it is on", /Copy a link to this page/.test(menu) && !/Work this out here/.test(menu), menu.slice(0, 80));
+  T.eq("and the browser's own menu stays away", await call(cdp, function(){ const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true }); document.getElementById("pracPaper").dispatchEvent(e); return e.defaultPrevented; }));
+  await call(cdp, function(){ const m = document.getElementById("holdMenu"); m.hidden = true; document.getElementById("quoteBtn").click(); document.getElementById("calloutBtn").click(); const c = document.querySelector("#calloutMenu button"); if (c) c.click();
+    document.getElementById("mathBtn").click(); document.getElementById("mathTex").value = "a^2"; document.getElementById("mathSave").click(); }); await sleep(1400);
+  g = [await has("blockquote"), await has(".callout"), await has("span.math"), await above() - above0];
+  T.eq("a quote, a callout and a sum go into the sheet, not into the page above", g.join() === "1,1,1,0", g);
+  s = await look(); const recHere = S.sums.find(r => r.tag === s.live);
+  T.eq("and are stored there", !!recHere && /blockquote/.test((await stored(recHere.id)).html) && /data-tex="a\^2"/.test((await stored(recHere.id)).html), s.live);
+  await click("pracClose"); await sleep(600);
+  await call(cdp, function(id){ const a = document.createElement("a"); a.className = "ilink"; a.setAttribute("data-to", "nt:" + id); a.textContent = "x"; const b = document.getElementById("body"); b.appendChild(a); a.click(); a.remove(); }, S.sums[1].id); await sleep(2200); s = await look();
+  T.eq("a link to a short note opens the sheet at that note", s.open && s.live === S.sums[1].tag, [s.open, s.live, S.sums[1].tag]);
+  const extra = await call(cdp, async function(id){ return (await MarginCore.createSummaryFor(id, null)).id; }, P[8].id);
+  await call(cdp, async function(id){ await MarginCore.savePractice(id, { html: "<p>to be deleted</p>" }); window.confirm = () => true; }, extra);
+  await click("pracClose"); await sleep(400); await call(cdp, function(id){ const a = document.createElement("a"); a.className = "ilink"; a.setAttribute("data-to", "nt:" + id); const b = document.getElementById("body"); b.appendChild(a); a.click(); a.remove(); }, extra); await sleep(2000);
+  const c1 = (await look()).count; await click("pracDel"); await sleep(1500); s = await look();
+  T.eq("a page of the sheet can be deleted: it goes to Recently deleted and the sheet stays up", s.open && Number(c1.split("/")[1]) - Number(s.count.split("/")[1]) === 1 && !!(await call(cdp, async function(id){ return (await MarginCore.getNote(id)).deletedAt; }, extra)), [c1, s.count]);
+
   T.head("something arrives from another window while the sheet is open:");
   s = await look(); const tagNow = s.live, recNow = S.sums.find(r => r.tag === tagNow) || S.sums[2];
   await call(cdp, async function(id){ const C = MarginCore, k = await C.workInk(id); const st = C.newStroke("pen", "green", 5); st.pts = [100, 900, .7, 300, 900, .7]; st.id = "s_from_elsewhere";
