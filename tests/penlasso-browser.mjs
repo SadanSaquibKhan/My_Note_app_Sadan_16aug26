@@ -90,7 +90,10 @@ try {
      in sight. b210: the word was "still selected", but the pen wrote over it. */
   T.head("copy, turn the page, hold a finger there and paste, with the pen in hand:");
   await open(1); await box(); await click("lassoCopy"); await click("lassoDone");
-  await openNote(cdp, fx, 7, { immerse: false }); await approach(); await click("tool_pen");
+  await openNote(cdp, fx, 7, { immerse: false }); await approach();
+  /* only if it is not in hand yet: a second tap opens the pen's own window, and since b216 that is
+     big enough to lie over the spot the finger is going to be held on */
+  if (!await ev(cdp, `document.getElementById("tool_pen").getAttribute("aria-pressed") === "true"`)) await click("tool_pen");
   await sleep(2200);                                    /* the pen has gone away */
   const [hx, hy] = await scr(160, 520);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hx, y: hy, id: 1 }] }); await sleep(1100);
