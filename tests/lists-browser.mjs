@@ -1,8 +1,8 @@
 /* The lists and home (b217): a page is found by how it looks.
 
-   Measured on b216 with this same suite: no picture anywhere, the first page of the list 175 px below
-   the top of its pane, a day written as 2026-12-16, page 10 listed before page 2 when sorted by name,
-   home an empty grey field beside its folders.
+   Measured on b216 with this same suite: no picture anywhere, the first page of the list 168 px below
+   the top of its pane (now 100), a day written as "1d ago", page 10 in the middle of the list, home an
+   empty grey field beside its folders: 5 passed, 17 failed, then it could not go on.
 
    Everything is asked of the screen or of storage, so the same questions can be put to an older build.
    Run: node tests/browser-run.mjs lists */

@@ -86,7 +86,8 @@ try {
   await open(1); await box(290, 310, 510, 480); await click("lassoDelete"); k = await page(P[1]);
   T.eq("takes the writing", k.strokes.length === 0, k.strokes.length);
   T.eq("and leaves the page of the PDF where it is", k.figs.length === 1 && k.figs[0].img === pdf, k.figs);
-  await click("gUndo"); T.eq("Undo brings the writing back", (await page(P[1])).strokes.length === 1);
+  await click("gUndo"); k = await page(P[1]); T.eq("Undo brings the writing back", k.strokes.length === 1);
+  T.eq("and the page of the PDF is there as well", k.figs.length === 1, k.figs);
   await box(100, 200, 300, 300); b = await bar();
   T.eq("a frame with no writing in it can still be copied, not deleted", b.on && await ev(cdp, `document.getElementById("lassoDelete").disabled && !document.getElementById("lassoCopy").disabled`), b);
 
@@ -105,7 +106,7 @@ try {
   T.eq("and belongs to the page it is on: erasing the other page for good cannot take it along", a === P[4] && k.figs[0].img !== loose, [a === P[2] ? "it belongs to the page it was copied from" : a]);
 
   T.head("at 150 %, a picture goes where the pen takes it:");
-  await open(2); await call(cdp, function(){ for (let i = 0; i < 30 && (parseFloat(document.getElementById("paper").style.getPropertyValue("--z")) || 1) < 1.45; i++) document.getElementById("zoomIn").click(); }); await sleep(900); await call(cdp, function(){ document.getElementById("paper").scrollTop += 220; }); await sleep(400);
+  await open(2); await call(cdp, function(){ for (let i = 0; i < 30 && (parseFloat(document.getElementById("paper").style.getPropertyValue("--z")) || 1) < 1.45; i++) document.getElementById("zoomIn").click(); }); await sleep(900); await call(cdp, function(y){ const p = document.getElementById("paper"); p.scrollTop += y - p.getBoundingClientRect().top - 120; }, (await scr(0, 290))[1]); await sleep(400);        /* the picture in sight, either way up */
   const z = (await origin()).z, f0 = (await read(P[2])).figs[0]; await box(170, 310, 380, 440); await drag(270, 370, 370, 420); k = await page(P[2]);
   const wide = await call(cdp, function(){ const b = document.getElementById("body"), p = document.getElementById("paper"); return b.getBoundingClientRect().width / (parseFloat(p.style.getPropertyValue("--z")) || 1); });
   T.eq("100 to the right and 50 down, as the pen", z > 1.4 && close((k.figs[0].x - f0.x) / 100 * wide, 100, 6) && close(k.figs[0].y - f0.y, 50, 6), { z, right: (k.figs[0].x - f0.x) / 100 * wide, down: k.figs[0].y - f0.y });
@@ -156,6 +157,11 @@ try {
   await click("lassoPromote", 1600); k = await page(P[7]);
   T.eq("a copy is on the main page, where it can be seen", k.strokes.length === before + 1 && await call(cdp, function(){ const r = document.getElementById("lassoBar").getBoundingClientRect(), s = document.getElementById("pracSheet").getBoundingClientRect(); return !document.getElementById("lassoBar").hidden && r.top >= 0 && r.top < s.top + 60; }), k.strokes.map(x => [Math.round(x.x0), Math.round(x.y0)]));
   T.eq("and it stayed on the working page", work[0] && (await read(work[0])).strokes.length === 1);
+
+  T.head("the page a picture was copied from is erased for good:");
+  await openNote(cdp, fx, 0, { immerse: false }); await call(cdp, async function(id){ await MarginCore.deleteNote(id); await MarginCore.purgeItem("note", id); }, P[2]); k = await read(P[4]);
+  a = k.figs[0] && await call(cdp, async function(id){ const a = await MarginCore.getAsset(id); return !!(a && a.blob && a.blob.size); }, k.figs[0].img);
+  T.eq("the copy on the other page still has its picture", a === true, a);
 
   T.head("storage:");
   T.eq("no stroke was ever stored undefined or with a point that is not a number", broken === 0, broken);
