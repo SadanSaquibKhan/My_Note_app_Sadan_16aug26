@@ -876,7 +876,7 @@ function pageLine(n, env, more){
 /* ==================== what Claude can ask for ==================== */
 async function listNotebooks(env){
   const DB = env.DB, books = await notebooks(DB);
-  if (!books.length) return "There are no notebooks on the server yet. In Margin: Settings, Backups and menus: type the sync address and the password, then press Sync once.";
+  if (!books.length) return "There are no notebooks on the server yet. In Margin: Settings, Sync and backup, Address and password; then press Sync once.";
   const r = await DB.batch([
     DB.prepare(`SELECT ${J("notebookId", "nb")}, ${J("sectionId", "sec")}, SUM(json_extract(b, '$.worksFor') IS NULL AND json_extract(b, '$.covers') IS NULL) AS n, COUNT(*) AS c, MAX(json_extract(b, '$.lastEdited')) AS edited FROM ${LIVE("notes")} GROUP BY 1, 2`),
     DB.prepare("SELECT MAX(updated_at) AS at FROM records"),
@@ -1388,7 +1388,7 @@ async function authorize(req, env, url){
   return html(`<h1>Let ${who === "Claude" ? "Claude" : who} use your Margin notes?</h1><p>It will be able to <b>read all your notes</b>. It can never change or delete anything.</p>
 <form method="post" action="/authorize">${FIELDS.map(k => `<input type="hidden" name="${k}" value="${safe(f[k])}">`).join("")}
 <div class="c"><input type="checkbox" id="add" name="add" value="1" ${say && !q.get("add") ? "" : "checked"}><label for="add" style="margin:0">It may also <b>add new pages</b></label></div>
-<label for="p">Your Margin password <small>(the sync password: in Margin it stands in Settings, Backups and menus)</small></label><input type="password" id="p" name="password" autocomplete="current-password" autofocus required>
+<label for="p">Your Margin password <small>(the sync password: in Margin it stands in Settings, Sync and backup, Address and password)</small></label><input type="password" id="p" name="password" autocomplete="current-password" autofocus required>
 ${say ? `<p class="bad">${safe(say)}</p>` : ""}<button>Allow</button></form><p><small>This page is your own server. The password stays here; ${who === "Claude" ? "Claude" : "the program"} never sees it. Afterwards you go back to <b>${safe(new URL(f.redirect_uri).host)}</b>.</small></p>`, say ? 401 : 200);
 }
 const DAY = 86400000;

@@ -628,8 +628,8 @@ what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pe
 ### The writing screen: two rows (b214, by MG-05)
 
 Two blocks in `index.html`, both marked `MG-05`: one at the end of the main `<style>`, one just before "boot" in the main
-script. While MG-05 still works (HANDOFF, "Parked work"), change them in `parallel/MG-05/src/mg05.css` and `mg05.js` and put
-them in with `build.py` (its note says how); after that the blocks in `index.html` are the truth.
+script. **From b215 on those two blocks are the truth: change them where they stand.** (`parallel/MG-05/src/` is how they were
+first made; do not run its `build.py` again, it would put the old blocks back.)
 - **No markup was moved in the file.** `m5Start()` runs while the script loads, before the first paint: it makes `.m5top`
   (row 1) and `#m5Tools` (row 2) and moves `#chromeTabs`, `header.top`, `.docbar`, `#fmtBar` and `#inkTools` into them. If it
   throws, the class `m5` comes off and the old bars are what is left. So the old bars must go on working.
@@ -644,6 +644,21 @@ them in with `build.py` (its note says how); after that the blocks in `index.htm
 - **`#paper::after` always leaves room below the last page.** Without it a last page that is shorter than the screen (drawn small
   beside the lists) cannot come to the top, the page above is taken for the one in hand, and what is written goes there.
 - Tests: `look-browser.mjs` (three sizes; b212 passes 22 of the first 60).
+
+### Settings: a short first page (b215)
+
+The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
+a page of a few rows; every row says how it stands now; a tap opens that row's own page; choices are shown, not described.
+- **`SX_FRONT` is the first page, `SX` every page** (name, icon, `up`, `now()`, `rows`). Row types: `sw` switch, `sl` slider,
+  `ch` one of a few, `pic` pictures, `go` a deeper page, `do` a button, `put` something the app builds itself, `field`, `line`,
+  `say`, `note`. A plain text starts a new card; `"more"` folds the rest under "Rarely needed". `SX_WORDS` = more search words.
+- **A new setting: make its control in the old Settings markup as before (id, wiring), then add one row to `SX`.** No control was
+  made anew: the script moves the old ones at start-up. If anything throws, every control goes back and the old list is what is
+  left, so the old markup must go on working.
+- **`openSettings(page)` is the only way in** (`openSettings("sync")` = "Backup and data"). It fills the controls first and takes
+  the snapshot for Undo after that. `cfgFrom()` copies: Undo and Reset must never hand out the defaults themselves.
+- Two panes from 900 px of width. Escape and Android's Back go one page back, then close.
+- Test: `settings-browser.mjs` (b214 passes 2 of its first 12).
 
 ### The bars are icons (b210)
 

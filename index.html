@@ -2374,6 +2374,131 @@
   body.m5[data-immerse="1"] .m5top{ display:none } body.m5.m5tabs[data-immerse="1"] .m5top{ display:flex } body.m5[data-immerse="1"] .m5top > .m5btn{ display:none }
   @media print{ .m5top, .m5tools, .m5menu{ display:none !important } }
   /* MG-05 ==== the interface layer: end ==== */
+  /* Settings ==== a short first page: begin (b215) ====
+     One page of a few rows, each saying how it stands now; a tap opens that row's own
+     page (learnt from Samsung Notes). The old list of eight screens is still in the
+     markup, as the home of every control and as what is left if the script fails. */
+  :root{
+    --i-chevron-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+    --i-hand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2'/%3E%3Cpath d='M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2'/%3E%3Cpath d='M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8'/%3E%3Cpath d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/%3E%3C/svg%3E");
+    --i-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+  }
+  #setDlg.sx{
+    --sx-bg:#eceeeb; --sx-card:#ffffff; --sx-line:color-mix(in srgb, var(--ink) 9%, transparent);
+    --sx-soft:color-mix(in srgb, var(--ink) 7%, transparent); --sx-soft2:color-mix(in srgb, var(--ink) 13%, transparent);
+    width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; inset:0; border:0; border-radius:0; box-shadow:none;
+    background:var(--sx-bg); font-size:15.5px; overflow:hidden;
+  }
+  body.dark #setDlg.sx{ --sx-bg:#101413; --sx-card:#1d2220 }
+  #setDlg.sx > form{ flex:1 1 auto; height:100%; width:100% }
+  #setDlg.sx > form > .dlg-head, #setDlg.sx > form > .dlg-body, #setDlg.sx > form > .dlg-foot{ display:none }
+  .sxhead{ flex:none; display:flex; align-items:center; gap:4px; min-height:62px; padding:env(safe-area-inset-top) max(16px, calc((100vw - 700px) / 2)) 0 max(8px, calc((100vw - 716px) / 2)) }
+  .sxhead h2{ flex:1 1 auto; min-width:0; margin:0 0 0 8px; font-size:21px; font-weight:650; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .sxback{ flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--ink); display:inline-flex; align-items:center; justify-content:center }
+  .sxback[hidden]{ display:none } .sxback:active{ background:var(--sx-soft2) }
+  .sxico{ flex:none; width:23px; height:23px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
+  .sxcols{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column }
+  .sxfront, .sxview{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 16px calc(28px + env(safe-area-inset-bottom)) }
+  .sxfront[hidden], .sxview[hidden], .sxpage[hidden]{ display:none }
+  .sxfront > *, .sxpage{ max-width:700px; margin-left:auto; margin-right:auto }
+  .sxhd{ margin:0 auto 7px; padding:0 18px; font-size:13px; font-weight:600; color:var(--ink-2) }
+  .sxcard{ margin:0 auto 18px; border-radius:20px; background:var(--sx-card); overflow:hidden }
+  .sxrow{
+    position:relative; display:flex; align-items:center; gap:16px; width:100%; min-height:62px; margin:0; padding:10px 18px;
+    border:0; border-radius:0; background:none; color:var(--ink); font:inherit; text-align:left; touch-action:pan-y;
+  }
+  .sxrow[hidden]{ display:none }
+  .sxrow + .sxrow::before{ content:""; position:absolute; left:18px; right:18px; top:0; height:1px; background:var(--sx-line) }
+  .sxgroup .sxrow + .sxrow::before{ left:57px }
+  button.sxrow, label.sxrow{ cursor:pointer; -webkit-user-select:none; user-select:none }
+  button.sxrow:active, label.sxrow:active{ background:var(--sx-soft) }
+  .sxrow[aria-current="true"]{ background:var(--live-soft) }
+  .sxtxt{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px }
+  .sxname{ font-size:16px; line-height:1.3; font-weight:500 }
+  .sxhelp, .sxnow{ font-size:13.5px; line-height:1.4; color:var(--ink-2) }
+  .sxpage .sxnow{ color:var(--live) }
+  .sxchev{ flex:none; width:18px; height:18px; color:var(--ink-2); opacity:.7 }
+  .sxnote{ margin:0; padding:11px 18px 13px; font-size:13.5px; line-height:1.45; color:var(--ink-2); position:relative }
+  .sxrow + .sxnote::before, .sxput + .sxrow::before, .sxnote + .sxrow::before{ content:""; position:absolute; left:18px; right:18px; top:0; height:1px; background:var(--sx-line) }
+
+  /* the switch: the same tick box, drawn as a switch */
+  input.sxsw{ -webkit-appearance:none; appearance:none; position:relative; flex:none; width:48px; height:27px; margin:0; border-radius:14px; cursor:pointer;
+    background:color-mix(in srgb, var(--ink) 26%, transparent); transition:background .15s ease }
+  input.sxsw::before{ content:""; position:absolute; left:3px; top:3px; width:21px; height:21px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.32); transition:transform .15s ease }
+  input.sxsw:checked{ background:var(--live) } input.sxsw:checked::before{ transform:translateX(21px) }
+
+  /* a slider: its value beside the name, a small step on either side */
+  .sxslide{ flex-direction:column; align-items:stretch; gap:4px; padding-bottom:8px }
+  .sxslide > .sxline{ display:flex; align-items:baseline; gap:12px } .sxslide .sxtxt{ flex:1 1 auto }
+  .sxval{ flex:none; font-size:15px; font-weight:600; color:var(--live); font-variant-numeric:tabular-nums }
+  .sxbar{ display:flex; align-items:center; gap:8px }
+  .sxbar input[type=range]{ flex:1 1 auto; min-width:0; height:40px; margin:0; accent-color:var(--live); touch-action:pan-y }
+  .sxstep{ flex:none; width:42px; height:42px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--ink); display:inline-flex; align-items:center; justify-content:center }
+  .sxstep:active{ background:var(--sx-soft2) } .sxstep .sxico{ width:19px; height:19px }
+
+  /* one of a few: side by side when the words are short, under each other when they are long, as pictures when a picture says it */
+  .sxpick{ flex-direction:column; align-items:stretch; gap:9px; padding-top:13px; padding-bottom:14px }
+  .sxseg{ display:flex; gap:3px; padding:4px; border-radius:14px; background:var(--sx-soft) }
+  .sxseg button{ flex:1 1 0; min-width:0; min-height:42px; padding:4px 8px; border:0; border-radius:11px; background:transparent; color:var(--ink); font:inherit; font-size:14.5px; line-height:1.2 }
+  .sxseg button[aria-pressed="true"]{ background:var(--sx-card); font-weight:650; box-shadow:0 1px 4px var(--shadow) }
+  body.dark .sxseg button[aria-pressed="true"]{ background:#39423e }
+  .sxseg button:disabled{ opacity:.4 }
+  .sxlist{ display:flex; flex-direction:column; margin:0 -18px }
+  .sxlist button{ display:flex; align-items:center; gap:14px; width:100%; min-height:48px; padding:6px 18px; border:0; background:none; color:var(--ink); font:inherit; font-size:15.5px; text-align:left }
+  .sxlist button::before{ content:""; flex:none; width:21px; height:21px; border-radius:50%; border:2px solid var(--ink-2); background:transparent; box-sizing:border-box }
+  .sxlist button[aria-pressed="true"]::before{ border-color:var(--live); background:radial-gradient(circle, var(--live) 0 45%, transparent 50%) }
+  .sxpics{ display:flex; flex-wrap:wrap; gap:8px 10px }
+  .sxpics button{ display:flex; flex-direction:column; align-items:center; gap:7px; width:86px; padding:6px 2px 7px; border:0; border-radius:14px; background:transparent; color:var(--ink); font:inherit; font-size:13.5px }
+  .sxpics button[aria-pressed="true"]{ color:var(--live); font-weight:650 }
+  .sxpic{ display:block; width:66px; height:92px; border-radius:9px; background-color:var(--field); box-shadow:0 0 0 1px var(--rule) }
+  .sxpics button[aria-pressed="true"] .sxpic{ box-shadow:0 0 0 2.5px var(--live) }
+  .sxpic[data-p]{ --l:color-mix(in srgb, var(--ink) 24%, transparent) }
+  .sxpic[data-p="lined"]{ background-image:linear-gradient(var(--l) 1px, transparent 1px); background-size:100% 9px }
+  .sxpic[data-p="grid"]{ background-image:linear-gradient(var(--l) 1px, transparent 1px), linear-gradient(90deg, var(--l) 1px, transparent 1px); background-size:100% 11px, 11px 100% }
+  .sxpic[data-p="dot"]{ background-image:radial-gradient(color-mix(in srgb, var(--ink) 42%, transparent) 1px, transparent 1.4px); background-size:9px 9px }
+  .sxpic[data-p="graph"]{ background-image:linear-gradient(var(--l) 1px, transparent 1px), linear-gradient(90deg, var(--l) 1px, transparent 1px), linear-gradient(var(--sx-line) 1px, transparent 1px), linear-gradient(90deg, var(--sx-line) 1px, transparent 1px); background-size:100% 23px, 23px 100%, 100% 4.6px, 4.6px 100% }
+  .sxpic[data-p="cornell"]{ background-image:linear-gradient(90deg, transparent 21px, var(--ink-2) 21px 22px, transparent 22px), linear-gradient(var(--l) 1px, transparent 1px); background-size:100% 100%, 100% 9px }
+  .sxpic[data-p="iso"]{ background-image:repeating-linear-gradient(30deg, var(--l) 0 1px, transparent 1px 10px), repeating-linear-gradient(-30deg, var(--l) 0 1px, transparent 1px 10px) }
+  .sxpic[data-p="light"]{ background:linear-gradient(#121614 0 0) 10px 14px/34px 3px, linear-gradient(#9aa39e 0 0) 10px 24px/46px 3px, linear-gradient(#9aa39e 0 0) 10px 33px/40px 3px, #fff; background-repeat:no-repeat }
+  .sxpic[data-p="dark"]{ background:linear-gradient(#e7ebe8 0 0) 10px 14px/34px 3px, linear-gradient(#66706b 0 0) 10px 24px/46px 3px, linear-gradient(#66706b 0 0) 10px 33px/40px 3px, #141817; background-repeat:no-repeat }
+  .sxpic[data-p="system"]{ background:linear-gradient(115deg, #fff 0 50%, #141817 50.5%) }
+
+  .sxbtn{ flex:none; min-height:42px; padding:0 18px; border:0; border-radius:21px; background:var(--sx-soft2); color:var(--ink); font:inherit; font-size:14.5px; font-weight:600 }
+  .sxbtn.main{ background:var(--live); color:#fff } body.dark .sxbtn.main{ color:#0d1220 }
+  .sxbtn:active{ filter:brightness(.93) } .sxbtn:disabled{ opacity:.4 }
+  .sxput{ padding:4px 18px 13px } .sxcard > .sxput:first-child{ padding-top:14px } .sxput .hint{ margin:0 } .sxput .pinrow{ margin:2px 0 4px } .sxput > .btnhide{ margin:0 }
+  .sxput .check{ display:flex; align-items:center; gap:12px; min-height:46px; font-size:15px; touch-action:pan-y } .sxput .check input{ width:20px; height:20px; accent-color:var(--live) }
+  .sxput .ghost{ min-height:42px }
+  .sxfield{ flex-direction:column; align-items:stretch; gap:8px; padding-top:13px; padding-bottom:15px }
+  .sxfield input{ width:100%; min-height:46px; padding:10px 14px; border:1px solid var(--sx-soft2); border-radius:12px; background:var(--sx-bg); color:var(--ink); font:inherit }
+  .sxstat{ align-items:center; gap:13px } .sxstat .hint{ margin:0; font-size:15px; color:var(--ink); line-height:1.4 }
+  .sxdot{ flex:none; width:11px; height:11px; border-radius:50%; background:var(--ink-2) } .sxdot[data-state="ok"]{ background:#1f9d63 } .sxdot[data-state="err"]{ background:#d2452f } .sxdot[data-state="busy"]{ background:var(--live) }
+  .sxmore{ margin:0 auto 18px } .sxmore > summary{ display:flex; align-items:center; gap:7px; min-height:46px; padding:0 18px; font-size:14.5px; font-weight:600; color:var(--ink-2); list-style:none; cursor:pointer }
+  .sxmore > summary::-webkit-details-marker{ display:none } .sxmore > summary::after{ content:""; width:17px; height:17px; background:currentColor; -webkit-mask:var(--i-chevron-down) center/contain no-repeat; mask:var(--i-chevron-down) center/contain no-repeat; transition:transform .15s ease }
+  .sxmore[open] > summary::after{ transform:rotate(180deg) }
+
+  /* find a setting by a word */
+  .sxfind{ display:flex; align-items:center; gap:10px; height:48px; margin:2px auto 18px; padding:0 16px; border-radius:24px; background:var(--sx-card); color:var(--ink-2) }
+  .sxfind .sxico{ width:19px; height:19px } .sxfind input{ flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none; background:none; color:var(--ink); font:inherit }
+  .sxfind input::-webkit-search-cancel-button{ -webkit-appearance:none }
+  .sxfront.finding > .sxgroup{ display:none } .sxhits:empty{ display:none }
+  @keyframes sxflash{ 0%, 60%{ background:var(--live-soft) } 100%{ background:transparent } }
+  .sxflash{ animation:sxflash 1.8s ease-out }
+
+  /* only there when something was changed */
+  .sxfoot{ flex:none; display:none; align-items:center; gap:12px; padding:9px 18px calc(9px + env(safe-area-inset-bottom)); background:var(--sx-card); border-top:1px solid var(--sx-line) }
+  #setDlg.sx.sxchanged .sxfoot{ display:flex } .sxfoot .setcount{ flex:1 1 auto; font-size:14.5px }
+
+  /* wide enough: the rows stay on the left, the page opens beside them */
+  @media (min-width:900px){
+    #setDlg.sx{ width:min(1060px, calc(100vw - 56px)); height:min(880px, calc(100dvh - 40px)); margin:auto; border-radius:24px; box-shadow:0 18px 60px var(--shadow) }
+    .sxcols{ display:grid; grid-template-columns:322px minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) }
+    .sxfront{ padding-right:8px } .sxview{ padding-left:10px } .sxhead{ padding:0 18px 0 12px }
+  }
+  @media (prefers-reduced-motion:no-preference){
+    @keyframes sxin{ from{ opacity:0; transform:translateX(14px) } } .sxpage.sxin{ animation:sxin .16s ease-out }
+  }
+  /* Settings ==== a short first page: end ==== */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
      so that a table looks the same on the page, in the pages above and below, on the
@@ -3603,7 +3728,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b214";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b215";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -16364,13 +16489,33 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* every control writes through saveCfg, so the count can be kept there */
   function noteCfgTouched(){ if ($("setDlg").open) paintCfgCount(); }
-  function openSettings(){
+  /* The one way in. The top bar used to open the window by itself, so the count
+     ("3 settings changed") and Undo never knew where they had started (b215). */
+  function openSettings(page){
+    buildSettings();
     cfgOpened = JSON.parse(JSON.stringify(cfg));
     cfgBeforeReset = null;
     $("setReset").textContent = "Reset all";
     paintCfgCount();
     if (typeof fillSyncFields === "function") fillSyncFields();
+    if (typeof fillDataStats === "function") fillDataStats();
     $("setDlg").showModal();
+    if (sx.on) sxShown(page);
+  }
+  /* What a saved set of settings needs beyond saveCfg to be seen at once: undo and
+     reset used to leave the paper dark, or the screen awake, until the next start. */
+  function settleCfg(){
+    if (typeof applyThemePref === "function") applyThemePref();
+    if (typeof applyBtnHide === "function") applyBtnHide();
+    if (typeof paintNib === "function") paintNib();
+    if (!cfg.wakeLock) releaseWake();
+    ink.hideLists = cfg.collapseOnWrite;
+    applyZoom(state.zoom);
+    setTimeout(redrawAll, 40);
+  }
+  /* always a copy: a list handed over as it is would go on changing the one it came from */
+  function cfgFrom(src){
+    CFG_KEYS.forEach(function(k){ if (k !== "cfgRev") cfg[k] = src[k] === undefined ? src[k] : JSON.parse(JSON.stringify(src[k])); });
   }
 
   function buildSettings(){
@@ -16584,9 +16729,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ]},
     { group: "Settings and data", items: [
       { id: "simpleBarBtn", name: "Simple / All toolbars", brief: "Short toolbars, or every button.",
-        more: "Simple keeps the frequent tools. All shows everything. In Settings, All \u2192 What is in Simple lets you choose which buttons stay on the short bars." },
+        more: "The short rows keep the tools you use most. In Settings, Bars and buttons, \u201cShort rows or every tool\u201d you choose which ones those are." },
       { id: "setBtn", name: "Settings", brief: "Every switch for writing, bars, and the tablet.",
-        more: "Simple is the short list. All is every setting. Changes apply at once. Undo changes at the foot puts back what you had when you opened Settings." },
+        more: "A short first page; each row says how it stands now and opens its own page. Type a word at the top to find a setting. Changes apply at once; Undo at the foot takes back what you changed since you opened Settings." },
       { id: "featGuideBtn", name: "What can I do here?", brief: "This list. Tap any row for more.",
         more: "Kept in step with the app. When a tool is added or a gesture changes, the matching row here is updated too." },
       { id: "dataBtn", name: "Data", brief: "Backup, restore, and export.",
@@ -16910,7 +17055,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setInput").addEventListener("change", function(){
       ink.input = this.value; C.setMeta("inkInput", ink.input); paintInkTools();
     });
-    $("setBtn").addEventListener("click", function(){ buildSettings(); $("setDlg").showModal(); });
+    $("setBtn").addEventListener("click", function(){ openSettings(); });
     $("setClose").addEventListener("click", function(){ $("setDlg").close(); });
     $("setX").addEventListener("click", function(){ $("setDlg").close(); });
     if ($("setSimple")) $("setSimple").addEventListener("click", function(){
@@ -16930,16 +17075,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setUndo").addEventListener("click", function(){
       if (!cfgOpened) return;
       var n = countCfgChanges();
-      CFG_KEYS.forEach(function(k){ cfg[k] = cfgOpened[k]; });
-      saveCfg(); buildSettings(); paintCfgCount();
+      cfgFrom(cfgOpened);
+      saveCfg(); buildSettings(); settleCfg(); paintCfgCount();
       hint(n + (n === 1 ? " setting put back." : " settings put back."));
     });
     $("setReset").addEventListener("click", function(){
       if (cfgBeforeReset){
         /* second press: put back exactly what the reset swept away */
-        CFG_KEYS.forEach(function(k){ cfg[k] = cfgBeforeReset[k]; });
+        cfgFrom(cfgBeforeReset);
         cfgBeforeReset = null;
-        saveCfg(); buildSettings(); paintCfgCount();
+        saveCfg(); buildSettings(); settleCfg(); paintCfgCount();
         $("setReset").textContent = "Reset all";
         hint("Your settings are back.");
         return;
@@ -16947,10 +17092,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!confirm("Put every setting back to how it arrived?")) return;
       /* kept so the reset itself can be undone */
       cfgBeforeReset = JSON.parse(JSON.stringify(cfg));
-      CFG_KEYS.forEach(function(k){
-        if (k !== "cfgRev") cfg[k] = CFG_DEFAULTS[k];
-      });
-      saveCfg(); buildSettings(); paintCfgCount();
+      cfgFrom(CFG_DEFAULTS);
+      saveCfg(); buildSettings(); settleCfg(); paintCfgCount();
       $("setReset").textContent = "Undo reset";
       say("Every setting is back to how it arrived. The same button now undoes that.");
     });
@@ -17557,7 +17700,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   $("favEdit").addEventListener("click", function(e){
     e.preventDefault(); e.stopPropagation();
-    /* straight to the group that holds the tick boxes, already open */
+    /* straight to the page that holds the tick boxes */
+    if (sx.on) return openSettings("favtools");
     buildSettings();
     var hit = null;
     Array.prototype.forEach.call(document.querySelectorAll("#setDlg .setgroup"), function(g){
@@ -23176,7 +23320,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.key !== "Escape") return;
     if (!$("holdMenu").hidden){ closeHoldMenu(); e.preventDefault(); return; }
     var open = document.querySelector("dialog[open]");
-    if (open){ open.close(); e.preventDefault(); return; }
+    if (open){ if (!(open === $("setDlg") && sx.on && sxBack())) open.close(); e.preventDefault(); return; }
     if (document.body.dataset.immerse === "1"){ setImmerse(false); e.preventDefault(); return; }
     if ($("viewer") && !$("viewer").hidden){
       $("viewer").hidden = true;
@@ -27861,7 +28005,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 400);
   }
 
+  /* "Backup and data" is a page of Settings now (b215); its old window is what is
+     left if that page could not be made. */
   $("dataBtn").addEventListener("click", function(){
+    if (sx.on) return openSettings("sync");
+    fillDataStats();
+    $("dataDlg").showModal();
+  });
+  function fillDataStats(){
     C.getMeta("lastBackup", 0).then(function(ts){
       $("dataStat").textContent = ts
         ? "Last backup " + C.relTime(ts) + "."
@@ -27879,8 +28030,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     } else {
       $("storeStat").textContent = "This browser does not report storage usage.";
     }
-    $("dataDlg").showModal();
-  });
+  }
   $("dataClose").addEventListener("click", function(){ $("dataDlg").close(); });
 
   $("exportBtn").addEventListener("click", function(){
@@ -27917,7 +28067,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         }
         return C.importBundle(b, { mode: $("importMode").value });
       }).then(function(r){
-        $("dataDlg").close();
+        $("dataDlg").close(); $("setDlg").close();
         say("Merged: " + r.added + " new, " + r.updated + " updated, " +
             r.skipped + " already current" +
             (r.conflicts ? ", and " + r.conflicts + " page" + (r.conflicts === 1 ? "" : "s") +
@@ -27978,7 +28128,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       chip.hidden = false;
       if (!syncReady()){
         chip.textContent = "Sync";
-        chip.title = "Turn on copy: paste the password in Settings.";
+        chip.title = "Turn on copy: paste the password in Settings, Sync and backup.";
         chip.classList.remove("on");
       } else {
         chip.textContent = sync.busy ? "Sync\u2026" : (sync.lastErr ? "Retry" : "Sync");
@@ -28367,7 +28517,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   function openSyncSettings(){
-    if (typeof openSettings === "function") openSettings();
+    if (typeof openSettings === "function") openSettings("syncpw");
     var g = document.querySelector('.setgroup[data-group="backup"]');
     if (g) g.open = true;
     if ($("syncKey")) setTimeout(function(){ $("syncKey").focus(); }, 80);
@@ -29106,6 +29256,429 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   try { m5Start(); } catch (e) { document.body.classList.remove("m5"); console.error("MG-05: the old look stays", e); }
   /* ================= MG-05: the interface layer, end ================= */
+
+  /* ================= Settings: a short first page, begin (b215) =================
+     Learnt from Samsung Notes: Settings is a page of a few rows, every row says how it
+     stands now, a tap opens that row's own page, and choices are shown instead of
+     described. What stood here was one list eight screens long.
+     No control was made anew. Each keeps its id, its wiring and its place in the file;
+     this moves it into the new page while the app loads and writes the words round it.
+     If anything in here fails, every control goes back and the old list is what is left.
+     It touches no stored note, and it adds no setting. */
+  var sx = { on: false, page: "front", last: "writing", home: [], hits: [], paint: [], backup: 0, front: 0, soon: 0 };
+  /* the first page: a grey heading and the rows under it */
+  var SX_FRONT = [
+    ["Your notes", ["sync"]],
+    ["Writing", ["writing", "penbtn", "fingers", "pages", "typing"]],
+    ["The app", ["look", "bars", "rec"]],
+    ["Help", ["guide", "about"]]
+  ];
+  /* Every page: its name, its icon, where its arrow leads, how it stands now, and its rows.
+     A plain text starts a new card with that heading ("" = no heading; "more" = folded away).
+       sw = switch · sl = slider (with where its value is written) · ch = one of a few (seg, list)
+       pic = one of a few, as pictures · go = opens another page · do = a button · put = something
+       the app builds by itself · line = the state of the copying · field = something to type · note */
+  var SX = {
+    sync: { name: "Sync and backup", icon: "refresh-cw", now: function(){ return sxSyncNow() + " \u00b7 " + (sx.backup ? "file saved " + C.relTime(sx.backup) : "no file saved yet"); }, rows: [
+      "Copy between tablet and laptop",
+      ["line", "syncStat"],
+      ["do", "syncNow", "Copy now", "It also copies by itself while the app is open.", "Copy"],
+      ["go", "syncpw"],
+      ["note", "Class recordings stay on the device that made them."],
+      "Save your notes to a file",
+      ["do", "exportBtn", "Save notes", "Writing, handwriting and pictures, without the recordings. Do this every day.", "Save", 1],
+      ["put", "dataStat"],
+      ["do", "exportNbBtn", "Save only this notebook", "", "Save"],
+      ["do", "exportFullBtn", "Save everything with recordings", "Only for a small library. With many hours of sound it can fail.", "Save"],
+      ["sl", "setBackupGap", "backupGapOut", "Remind me to save", "Asked when the app opens."],
+      "Open a saved file",
+      ["ch", "importMode", "If a page is here and in the file", "Keeping both never loses writing: the two stand next to each other.", [["both", "Keep both, side by side (safest)"], ["newest", "Keep the one edited last"], ["mine", "Keep the one on this device"], ["theirs", "Take the one from the file"]], "list"],
+      ["do", "importBtn", "Open a backup file", "Recordings already on this device are kept.", "Open"],
+      "Room on this device",
+      ["put", "storeStat"]
+    ] },
+    syncpw: { name: "Address and password", up: "sync", now: function(){ return syncReady() ? "Set on this device" : "Not set yet"; }, rows: [
+      "",
+      ["field", "syncUrl", "Server address", "Leave it as it is, unless you made a new server."],
+      ["field", "syncKey", "Password", "It stays on this device only, never in the public app."],
+      ["do", "syncSave", "Try the connection", "", "Save and test", 1],
+      ["say", function(){ return $("syncStat").textContent; }]
+    ] },
+    writing: { name: "Writing", icon: "pen", now: function(){ return (cfg.smooth ? "Smoothing " + cfg.smooth + "%" : "No smoothing") + " \u00b7 " + ({ hold: "shapes tidy when the nib rests", always: "shapes always tidy", off: "shapes stay as drawn" })[shapeMode()]; }, rows: [
+      "How your writing looks",
+      ["note", "Leave these as they are, unless something bothers you."],
+      ["sl", "setSmooth", "smoothOut", "Smoothing", "For a wobbly line: 5 more at a time. Up to 20 small letters keep their shape. New writing only."],
+      ["sl", "setCurve", "curveOut", "Round joins", "For joins that look pointed. Old writing too; what is stored stays as it is."],
+      ["sl", "setStabilise", "stabiliseOut", "Steady my hand", "For a strong tremor. The line follows behind the nib, and small letters lose their corners."],
+      ["sw", "setPenAhead", "Draw a little ahead of the nib", "The line seems to lag less. Off, if its tip ever flickers."],
+      "Thickness",
+      ["sw", "setEvenWidth", "Always the same thickness", "However hard you press."],
+      ["ch", "setPressure", "Pressing harder makes it thicker", "", [["light", "A little"], ["normal", "Normal"], ["firm", "A lot"]], "seg"],
+      "Shapes",
+      ["ch", "setShapeMode", "Tidy up lines and shapes", "Draw a line, arrow, circle, box, triangle or star and rest the nib at the end: it turns clean. Undo gives you your own drawing back.", [["hold", "When I rest the nib"], ["always", "Always"], ["off", "Never"]], "seg"],
+      "While I write",
+      ["go", "lists"],
+      ["sw", "setHover", "Show where the nib will land", "A small dot under the pen."],
+      ["sw", "setAutoScroll", "Scroll on near the bottom", ""],
+      ["sw", "setTapGrow", "Double-tap near the bottom for more paper", "Half a page more each time."],
+      ["sw", "setInkPin", "Keep handwriting fixed to the paper", "Switch it on once, on the tablet. Then writing never slides sideways when the lists fold or the tablet turns."],
+      ["put", "inkPinRow", "If older handwriting stands to one side, move all of it:"],
+      "more",
+      ["ch", "setLassoContain", "Lasso: something only half inside", "", [["partial", "Take it"], ["full", "Leave it"]], "seg"]
+    ] },
+    lists: { name: "Side lists", up: "writing", now: function(){ return !cfg.collapseOnWrite ? "Stay open while I write" : (cfg.lockList || cfg.lockSec || cfg.lockRail) ? "Some stay open while I write" : "Fold away when I write"; }, rows: [
+      "",
+      ["sw", "setCollapseWrite", "Fold them away when the pen starts", ""],
+      ["sw", "setLockList", "But keep the page list open", ""],
+      ["sw", "setLockSec", "But keep the section list open", ""],
+      ["sw", "setLockRail", "But keep the notebook list open", ""],
+      ["sw", "setCollapseType", "Fold them away when I type, too", ""]
+    ] },
+    penbtn: { name: "Pen button and eraser", icon: "eraser", now: function(){ return cfg.penButtonErase === false ? "The pen\u2019s button does nothing" : cfg.penBtnMode === "toggle" ? "Button: press on, press off" : "The button erases while you hold it"; }, rows: [
+      "The button on the pen",
+      ["sw", "setPenBtnErase", "The button is the eraser", ""],
+      ["ch", "setPenBtnMode", "How it works", "", [["hold", "While I hold it"], ["toggle", "Press on, press off"]], "seg"],
+      ["note", "If the button never reacts: tablet Settings, Advanced features, S Pen, turn Air actions off."],
+      "The eraser without the button",
+      ["sw", "setHoldErase", "Rest the nib on the page", "Hold it still and it becomes the eraser."],
+      ["sl", "setHoldEraseMs", "holdEraseOut", "How long to rest it", ""],
+      ["sw", "setSpringErase", "Lift the pen and it writes again", "Off: the eraser stays until you rest the nib again."],
+      ["sw", "setTapErase", "Double-tap with the pen", "Eraser on, eraser off."],
+      "Size of the eraser",
+      ["sl", "setEraser", "eraserOut", "For whole strokes", "Bigger, if it seems to miss your writing."],
+      ["sl", "setCut", "cutOut", "For part of a stroke", "It takes exactly what its ring covers."],
+      ["note", "Which kind it is, you choose at the eraser itself: tap it twice."],
+      "Test",
+      ["do", "pressBtn", "What my pen reports", "Shows the pressure and the button as they arrive.", "Test"],
+      ["put", "pressBox"]
+    ] },
+    fingers: { name: "Fingers and scrolling", icon: "hand", now: function(){ return ({ pen: "Only the pen draws", penmouse: "Pen and mouse draw", any: "Fingers draw too" })[ink.input] + (cfg.pinchZoom === false ? " \u00b7 no pinching" : ""); }, rows: [
+      "Fingers",
+      ["ch", "setInput", "What may draw", "", [["pen", "Pen only"], ["penmouse", "Pen and mouse"], ["any", "Finger too"]], "seg"],
+      ["sw", "setDblType", "Two taps open the keyboard", ""],
+      ["sw", "setTapType", "One tap on empty paper starts typing", ""],
+      ["sl", "setPenAway", "penAwayOut", "Ignore fingers after the pen lifts", "So that your hand does not move the page."],
+      ["sl", "setHold", "holdOut", "Long press", "How long until the menu opens at that spot."],
+      "Scrolling",
+      ["sw", "setPageFlow", "Scroll on into the next page", ""],
+      ["sl", "setGlide", "glideOut", "Glide on after a push", "At 0 the page stops when your finger lifts."],
+      ["sl", "setGlideStop", "glideStopOut", "How it comes to a stop", ""],
+      "Zoom",
+      ["sw", "setPinch", "Pinch with two fingers", ""],
+      ["sl", "setZoomMin", "zoomMinOut", "Smallest", ""],
+      ["sl", "setZoomMax", "zoomMaxOut", "Largest", ""]
+    ] },
+    pages: { name: "Paper and text", icon: "file-text", now: function(){ return (TEMPLATE_LABEL[cfg.template] || "Lined") + " paper \u00b7 typed words " + cfg.fontSize; }, rows: [
+      "Paper",
+      ["pic", "setTemplate", "", "", [["blank", "Blank"], ["lined", "Lined"], ["grid", "Grid"], ["dot", "Dots"], ["graph", "Graph"], ["cornell", "Cornell"], ["iso", "Isometric"]]],
+      ["note", "The same paper under every page."],
+      "Typed words",
+      ["sl", "setFontSize", "fontSizeOut", "Size of the words", ""],
+      ["sl", "setLineHeight", "lineHeightOut", "Space between the lines", "The ruled lines follow it."],
+      "Between two pages",
+      ["sl", "setJoinGap", "joinGapOut", "Line between two pages", "In the main notes, the working pages and the short notes."]
+    ] },
+    typing: { name: "Typing", icon: "keyboard", now: function(){ return cfg.spellcheck !== false ? "Spelling is checked" : "Spelling is not checked"; }, rows: [
+      "",
+      ["sw", "setSpell", "Check spelling", "Underlines words that look wrong."],
+      ["sw", "setSymbols", "Short forms become signs", "-> becomes an arrow."],
+      ["sw", "setMarkdown", "Stars make words bold", "**word** becomes bold, *word* slanted, `word` code."],
+      ["sw", "setSmart", "Curly quotation marks", ""]
+    ] },
+    look: { name: "Light, size and screen", icon: "sun", now: function(){ return ({ light: "Always light", dark: "Always dark" })[cfg.theme] || "Light or dark as the tablet"; }, rows: [
+      "Light or dark",
+      ["pic", "setTheme", "", "", [["system", "As the tablet"], ["light", "Light"], ["dark", "Dark"]]],
+      "Size",
+      ["sl", "setUIScale", "uiScaleOut", "Buttons and words", ""],
+      "Screen",
+      ["sw", "setWake", "Keep the screen on", ""],
+      ["sw", "setLeft", "Left-handed", "The bars move to the other side."],
+      ["sw", "setHints", "Small messages", "Such as \u201cUndo\u201d or \u201cCopied\u201d."],
+      ["sw", "setPenHelp", "Names of the buttons", "Rest the pen over a button for two seconds."],
+      ["sw", "setKeepFoot", "Keep the strip under the page", "When it was edited, words and tags, also while you write."]
+    ] },
+    bars: { name: "Bars and buttons", icon: "panel-top", now: function(){ return cfg.jumpBar !== false && cfg.favBar ? "Shortcuts and favourites are up" : cfg.jumpBar !== false ? "The shortcuts bar is up" : cfg.favBar ? "The favourites bar is up" : "No floating bar"; }, rows: [
+      "Floating bars",
+      ["sw", "setJumpBar", "Shortcuts bar", "Home, open notebooks, places, full screen. Drag it anywhere."],
+      ["sw", "setFavBar", "Favourites bar", "Your own choice of tools. Drag it anywhere."],
+      ["go", "favtools"],
+      ["sl", "setFavSize", "favSizeOut", "Size of the favourites bar", ""],
+      "The rows at the top",
+      ["sw", "setInkBar", "Pen tools", ""],
+      ["sw", "setFmtBar", "Typing tools", ""],
+      ["sw", "setDocBar", "Buttons for the page", "Star, working sheet, short notes, zoom."],
+      ["sw", "setTagRow", "Tags", ""],
+      ["go", "barbtns"],
+      ["go", "simplebar"]
+    ] },
+    favtools: { name: "Tools on the favourites bar", up: "bars", now: function(){ var n = (cfg.favTools || []).length; return n + (n === 1 ? " tool" : " tools"); }, rows: [
+      "",
+      ["note", "Tick what the bar carries. The arrows set the order."],
+      ["put", "favPick"]
+    ] },
+    barbtns: { name: "Which buttons are shown", up: "bars", now: function(){ var n = Object.keys(cfg.hideBtns || {}).length; return n ? n + " hidden" : "All of them"; }, rows: [
+      "",
+      ["note", "Untick a button you never use and it is gone, also from the menu."],
+      ["put", "btnHideList"]
+    ] },
+    simplebar: { name: "Short rows or every tool", up: "bars", now: function(){ return cfg.simpleSet !== false ? "Short rows" : "Every tool"; }, rows: [
+      "",
+      ["two", "setSimple", "Short rows", "setAll", "Every tool", "The tool rows show", function(){ return cfg.simpleSet !== false; }],
+      ["note", "What the short rows keep:"],
+      ["put", "simpleBarPick"]
+    ] },
+    rec: { name: "Recording", icon: "mic", now: function(){ return ({ 24: "Smallest \u00b7 11 MB an hour", 32: "Small and clear \u00b7 14 MB an hour", 64: "Fuller sound \u00b7 29 MB an hour", 0: "As the browser chooses" })[cfg.recKbps == null ? 32 : cfg.recKbps] || ""; }, rows: [
+      "",
+      ["ch", "setRecKbps", "Size of a recording", "For recordings from now on. Old ones stay as they are.", [["32", "Small and clear, about 14 MB an hour"], ["24", "Smallest, about 11 MB an hour"], ["64", "Fuller sound, about 29 MB an hour"], ["0", "As the browser chooses (largest)"]], "list"]
+    ] },
+    guide: { name: "What can I do here?", icon: "circle-question-mark", press: "featGuideBtn", now: function(){ return "Every tool and gesture, one line each"; } },
+    about: { name: "About Margin", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [
+      "",
+      ["say", function(){ return "Margin, build " + String(C.BUILD || "").split("\u00b7").pop().trim().replace(/^b/, ""); }],
+      ["note", "Your notes are on this device and, if copying is on, on your own server. Nowhere else. If this browser\u2019s data is cleared, notes that were not copied or saved to a file are gone."],
+      ["do", "screenBtn", "Check the screen", "Shows whether the app has the whole screen.", "Check"],
+      ["put", "screenBox"],
+      ["do", "setReset", "Put every setting back", "To how the app arrived. The same button undoes it.", ""],
+      "Made with",
+      ["note", "KaTeX (formulas, MIT licence) \u00b7 pdf.js (PDF pages, Apache licence 2.0) \u00b7 Lucide (icons, ISC licence)"]
+    ] }
+  };
+  /* other words he may look for */
+  var SX_WORDS = { setStabilise: "shaky tremble stabiliser straight neat handwriting", setSmooth: "neat handwriting beautiful", setCurve: "curve corner", setTheme: "night black white mode appearance colour", setTemplate: "background template ruled lines squares page style",
+    setJoinGap: "page gap separator thickness", setInput: "finger draw touch palm", setPenAway: "palm rejection hand", setPenBtnErase: "s pen side button barrel air actions", setGlide: "momentum speed scroll", setWake: "sleep awake lock", setUIScale: "bigger smaller interface zoom",
+    exportBtn: "backup data export json", importBtn: "restore import data", syncNow: "cloud server laptop", setRecKbps: "audio mic sound class lecture", setHints: "pop-up toast notification", setReset: "reset default", setLeft: "left hand mirror", setLassoContain: "select partly selection",
+    setPenHelp: "hover help tooltip hint", setKeepFoot: "footer details", setTagRow: "labels", setInkPin: "shift slide pin", setHoldErase: "long press eraser", setShapeMode: "straight line circle square auto fix", setMarkdown: "bold italic code", setDblType: "keyboard text type", btnHideList: "remove hide button" };
+
+  function sxSyncNow(){
+    if (!syncReady()) return "Copying is off";
+    if (sync.busy) return "Copying now";
+    if (sync.lastErr) return "Last copy failed";
+    return sync.lastOk ? "Copied " + C.relTime(sync.lastOk) : "Copying is on";
+  }
+  function sxWide(){ return !!(window.matchMedia && window.matchMedia("(min-width:900px)").matches); }
+  function sxEl(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === "button") e.type = "button"; return e; }
+  function sxIco(name, cls){ var i = sxEl("i", cls || "sxico"); i.className = "sxico" + (cls ? " " + cls : ""); i.style.setProperty("--ico", "var(--i-" + name + ")"); i.setAttribute("aria-hidden", "true"); return i; }
+  /* take a control out of the old list, remembering where it stood */
+  function sxTake(id){
+    var n = $(id); if (!n) throw new Error("no " + id);
+    sx.home.push([n, n.parentNode, n.nextSibling, n.className, n.textContent, n.getAttribute("data-adv")]);
+    n.removeAttribute("data-adv");
+    return n;
+  }
+  function sxText(name, help){
+    var t = sxEl("span", "sxtxt");
+    if (name) t.appendChild(sxEl("span", "sxname", name));
+    if (help) t.appendChild(sxEl("span", "sxhelp", help));
+    return t;
+  }
+  function sxFire(n, what){ n.dispatchEvent(new Event(what, { bubbles: true })); }
+  /* one row of a page */
+  function sxRow(r, key){
+    var k = r[0], id = r[1], n, e;
+    if (k === "note"){ e = sxEl("p", "sxnote", id); return [e]; }
+    if (k === "say"){ e = sxEl("p", "sxnote"); sx.paint.push(function(){ e.textContent = id(); }); return [e]; }
+    if (k === "sw"){
+      e = sxEl("label", "sxrow"); n = sxTake(id); n.classList.add("sxsw"); n.setAttribute("role", "switch");
+      e.appendChild(sxText(r[2], r[3])); e.appendChild(n); return [e, r[2], r[3], id];
+    }
+    if (k === "sl"){
+      e = sxEl("div", "sxrow sxslide"); n = sxTake(id);
+      var line = sxEl("div", "sxline"), out = sxTake(r[2]), bar = sxEl("div", "sxbar");
+      out.classList.add("sxval"); line.appendChild(sxText(r[3], r[4])); line.appendChild(out);
+      n.setAttribute("aria-label", r[3]);
+      [["minus", "Less", -1], ["plus", "More", 1]].forEach(function(s, i){
+        var b = sxEl("button", "sxstep"); b.setAttribute("aria-label", s[1] + ": " + r[3]); b.appendChild(sxIco(s[0]));
+        b.addEventListener("click", function(){ if (s[2] < 0) n.stepDown(); else n.stepUp(); sxFire(n, "input"); sxFire(n, "change"); });
+        if (i) bar.appendChild(n); bar.appendChild(b);
+      });
+      e.appendChild(line); e.appendChild(bar); return [e, r[3], r[4], id];
+    }
+    if (k === "ch" || k === "pic"){
+      e = sxEl("div", "sxrow sxpick"); n = sxTake(id); n.hidden = true;
+      if (r[2] || r[3]) e.appendChild(sxText(r[2], r[3]));
+      var host = sxEl("div", k === "pic" ? "sxpics" : r[5] === "list" ? "sxlist" : "sxseg");
+      host.setAttribute("role", "group"); host.setAttribute("aria-label", r[2] || SX[key].name);
+      r[4].forEach(function(o){
+        var b = sxEl("button");
+        if (k === "pic"){ var p = sxEl("i", "sxpic"); p.dataset.p = o[0]; b.appendChild(p); b.appendChild(sxEl("span", "", o[1])); } else b.textContent = o[1];
+        b.addEventListener("click", function(){ if (n.value === o[0]) return; n.value = o[0]; sxFire(n, "change"); sxPaint(); });
+        sx.paint.push(function(){ b.setAttribute("aria-pressed", String(n.value) === o[0] ? "true" : "false"); });
+        host.appendChild(b);
+      });
+      e.appendChild(host); e.appendChild(n);
+      return [e, r[2] || (id === "setTheme" ? "Light or dark" : "Paper"), (r[3] || "") + " " + r[4].map(function(o){ return o[1]; }).join(" "), id];
+    }
+    if (k === "go"){
+      e = sxEl("button", "sxrow"); var t = sxText(SX[id].name), s = sxEl("span", "sxnow");
+      t.appendChild(s); e.appendChild(t); e.appendChild(sxIco("chevron-right", "sxchev"));
+      e.addEventListener("click", function(){ sxGo(id); });
+      sx.paint.push(function(){ s.textContent = SX[id].now(); });
+      return [e];
+    }
+    if (k === "do"){
+      e = sxEl("div", "sxrow"); n = sxTake(id); n.className = "sxbtn" + (r[5] ? " main" : ""); if (r[4]) n.textContent = r[4];
+      e.appendChild(sxText(r[2], r[3])); e.appendChild(n); return [e, r[2], r[3], id];
+    }
+    if (k === "two"){
+      e = sxEl("div", "sxrow sxpick"); e.appendChild(sxText(r[5]));
+      var seg = sxEl("div", "sxseg"); [[id, r[2]], [r[3], r[4]]].forEach(function(p, i){
+        var b = sxTake(p[0]); b.className = ""; b.textContent = p[1]; seg.appendChild(b);
+        sx.paint.push(function(){ b.setAttribute("aria-pressed", (r[6]() === !i) ? "true" : "false"); });
+      });
+      e.appendChild(seg); return [e, r[5], r[2] + " " + r[4], id];
+    }
+    if (k === "line"){
+      e = sxEl("div", "sxrow sxstat"); var d = sxEl("i", "sxdot"); e.appendChild(d); e.appendChild(sxTake(id));
+      sx.paint.push(function(){ d.dataset.state = ($("syncChip") && $("syncChip").getAttribute("data-state")) || "off"; }); return [e];
+    }
+    if (k === "field"){
+      e = sxEl("label", "sxrow sxfield"); e.appendChild(sxText(r[2], r[3])); e.appendChild(sxTake(id)); return [e, r[2], r[3], id];
+    }
+    /* put: what the app builds or fills by itself */
+    e = sxEl("div", "sxput"); if (r[2]) { var lab = sxEl("p", "hint", r[2]); e.appendChild(lab); }
+    n = sxTake(id); e.appendChild(n);
+    if (n.hidden || r[2]) sx.paint.push(function(){ e.hidden = n.hidden; e.style.display = n.hidden ? "none" : ""; });
+    return [e];
+  }
+  function sxBuild(key){
+    var page = sxEl("section", "sxpage"), host = page, card = null, head = "";
+    page.dataset.page = key; page.hidden = true;
+    SX[key].rows.forEach(function(r){
+      if (typeof r === "string"){
+        host = page;
+        if (r === "more"){ host = sxEl("details", "sxmore"); host.appendChild(sxEl("summary", "", "Rarely needed")); page.appendChild(host); }
+        else if (r) page.appendChild(sxEl("h3", "sxhd", r));
+        head = r === "more" ? "" : r; card = sxEl("div", "sxcard"); host.appendChild(card); return;
+      }
+      var got = sxRow(r, key); card.appendChild(got[0]);
+      if (got[1]) sx.hits.push({ page: key, el: got[0], name: got[1], near: (got[1] + " " + head).toLowerCase(), text: (got[1] + " " + head + " " + (got[2] || "") + " " + (SX_WORDS[got[3]] || "") + " " + SX[key].name).toLowerCase() });
+    });
+    return page;
+  }
+  /* the way to a page, in words: "Writing > Side lists" */
+  function sxPath(key){ var p = SX[key]; return (p.up ? sxPath(p.up) + " \u203a " : "") + p.name; }
+  function sxGo(key, quiet){
+    var dlg = $("setDlg"), wide = sxWide(), was = sx.page;
+    if (key !== "front" && !(SX[key] && SX[key].rows)) key = "front";
+    if (was === "front" && key !== "front") sx.front = sx.elFront.scrollTop;
+    if (key === "front" && wide) key = sx.last;               /* beside the rows there is always a page */
+    if (key !== "front"){ var top = key; while (SX[top].up) top = SX[top].up; sx.last = top; }
+    sx.page = key; dlg.dataset.sx = key;
+    sx.elFront.hidden = !wide && key !== "front";
+    sx.elView.hidden = key === "front";
+    Array.prototype.forEach.call(sx.elView.children, function(p){
+      var on = p.dataset.page === key; p.hidden = !on; p.classList.toggle("sxin", on && !quiet && was !== key);
+    });
+    sx.elTitle.textContent = key === "front" || (wide && !SX[key].up) ? "Settings" : SX[key].name;
+    sx.elBack.hidden = key === "front" || (wide && !SX[key].up);
+    Array.prototype.forEach.call(sx.elFront.querySelectorAll("[data-go]"), function(b){
+      if (wide && b.dataset.go === sx.last) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    });
+    if (key === "front") sx.elFront.scrollTop = sx.front; else if (was !== key) sx.elView.scrollTop = 0;
+    sxPaint();
+  }
+  /* one step up; false when there is nowhere to go but out */
+  function sxBack(){
+    if (sx.elFind.value && !sx.elFront.hidden){ sx.elFind.value = ""; sxFind(); return true; }
+    if (sx.page === "front" || (sxWide() && !SX[sx.page].up)) return false;
+    sxGo(SX[sx.page].up || "front"); return true;
+  }
+  function sxFind(){
+    var words = sx.elFind.value.toLowerCase().split(/\s+/).filter(Boolean), list = sx.elHits;
+    sx.elFront.classList.toggle("finding", !!words.length); list.textContent = "";
+    if (!words.length) return;
+    var hits = sx.hits.filter(function(h){ return words.every(function(w){ return h.text.indexOf(w) >= 0; }); })
+      .sort(function(a, b){ return (b.near.indexOf(words[0]) >= 0) - (a.near.indexOf(words[0]) >= 0); }).slice(0, 14);
+    if (!hits.length){ list.appendChild(sxEl("p", "sxnote", "Nothing has that word. Try another one, or \u201cWhat can I do here?\u201d.")); return; }
+    hits.forEach(function(h){
+      var b = sxEl("button", "sxrow"), t = sxText(h.name); t.appendChild(sxEl("span", "sxhelp", sxPath(h.page)));
+      b.appendChild(t); b.appendChild(sxIco("chevron-right", "sxchev"));
+      b.addEventListener("click", function(){
+        sxGo(h.page, true);
+        var fold = h.el.closest("details"); if (fold) fold.open = true;
+        h.el.scrollIntoView({ block: "center" });
+        h.el.classList.remove("sxflash"); void h.el.offsetWidth; h.el.classList.add("sxflash");
+      });
+      list.appendChild(b);
+    });
+  }
+  function sxPaint(){
+    if (!sx.on || !$("setDlg").open) return;
+    sx.paint.forEach(function(f){ try { f(); } catch (e) { console.warn("Settings:", e); } });
+    /* "a lot, normal, a little" means nothing while the thickness is always the same */
+    var even = evenWidthOn();
+    Array.prototype.forEach.call($("setPressure").parentNode.querySelectorAll("button"), function(b){ b.disabled = even; });
+    $("setDlg").classList.toggle("sxchanged", countCfgChanges() > 0);
+  }
+  function sxPaintSoon(){ if (!sx.on || sx.soon) return; sx.soon = requestAnimationFrame(function(){ sx.soon = 0; sxPaint(); }); }
+  function sxBackupNow(){ C.getMeta("lastBackup", 0).then(function(ts){ sx.backup = Number(ts) || 0; sxPaint(); }).catch(function(){}); }
+  /* called by openSettings once the window is up */
+  function sxShown(page){
+    sx.elFind.value = ""; sxFind(); sx.front = 0; sx.page = "front";
+    sxBackupNow(); sxGo(page || "front", true);
+  }
+  function sxStart(){
+    var dlg = $("setDlg"), form = dlg.querySelector("form");
+    var head = sxEl("div", "sxhead"), cols = sxEl("div", "sxcols"), foot = sxEl("div", "sxfoot");
+    sx.elBack = sxEl("button", "sxback"); sx.elBack.setAttribute("aria-label", "Back"); sx.elBack.appendChild(sxIco("arrow-left"));
+    sx.elTitle = sxEl("h2", "sxtitle", "Settings");
+    sx.elFront = sxEl("div", "sxfront"); sx.elView = sxEl("div", "sxview");
+    try {
+      /* the pages first: they take the controls; the first page only points at them */
+      Object.keys(SX).forEach(function(k){ if (SX[k].rows) sx.elView.appendChild(sxBuild(k)); });
+      var find = sxEl("label", "sxfind"); sx.elFind = sxEl("input"); sx.elFind.type = "search"; sx.elFind.id = "sxFind"; sx.elFind.placeholder = "Find a setting"; sx.elFind.autocomplete = "off"; sx.elFind.setAttribute("aria-label", "Find a setting");
+      find.appendChild(sxIco("search")); find.appendChild(sx.elFind); sx.elFront.appendChild(find);
+      sx.elHits = sxEl("div", "sxcard sxhits"); sx.elFront.appendChild(sx.elHits);
+      SX_FRONT.forEach(function(g){
+        var box = sxEl("div", "sxgroup"), card = sxEl("div", "sxcard");
+        box.appendChild(sxEl("h3", "sxhd", g[0])); box.appendChild(card); sx.elFront.appendChild(box);
+        g[1].forEach(function(k){
+          var p = SX[k], b = sxEl("button", "sxrow"), t = sxText(p.name), s = sxEl("span", "sxnow");
+          b.dataset.go = k; b.appendChild(sxIco(p.icon)); t.appendChild(s); b.appendChild(t); b.appendChild(sxIco("chevron-right", "sxchev"));
+          b.addEventListener("click", function(){ if (p.press) $(p.press).click(); else sxGo(k); });
+          sx.paint.push(function(){ s.textContent = p.now(); });
+          card.appendChild(b);
+        });
+      });
+      foot.appendChild(sxTake("setCount")); var un = sxTake("setUndo"); un.className = "sxbtn"; foot.appendChild(un);
+      var ok = sxTake("setClose"); ok.className = "sxbtn main";
+      head.appendChild(sx.elBack); head.appendChild(sx.elTitle); head.appendChild(ok);
+    } catch (e) {
+      /* put every control back where it stood: the old list is whole again */
+      sx.home.reverse().forEach(function(h){
+        h[0].className = h[3]; if (h[4] !== h[0].textContent && !h[0].children.length) h[0].textContent = h[4];
+        if (h[5] != null) h[0].setAttribute("data-adv", h[5]); if (h[0].tagName === "SELECT") h[0].hidden = false;
+        h[1].insertBefore(h[0], h[2]);
+      });
+      throw e;
+    }
+    cols.appendChild(sx.elFront); cols.appendChild(sx.elView);
+    form.insertBefore(foot, form.firstChild); form.insertBefore(cols, foot); form.insertBefore(head, cols);
+    dlg.classList.add("sx"); sx.on = true;
+
+    sx.elBack.addEventListener("click", function(){ sxBack(); });
+    sx.elFind.addEventListener("input", sxFind);
+    /* Enter in a window's text field presses its first button; here it does nothing */
+    dlg.addEventListener("keydown", function(e){
+      if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "checkbox"){ e.preventDefault(); if (e.target === sx.elFind) e.target.blur(); }
+    });
+    /* the tablet's own Back: one page up, and out only from the first page (Escape
+       comes through the app's own handler and does the same) */
+    dlg.addEventListener("cancel", function(e){ if (e.target === dlg && sxBack()) e.preventDefault(); });
+    dlg.addEventListener("change", sxPaintSoon); dlg.addEventListener("input", sxPaintSoon);
+    dlg.addEventListener("click", function(){ setTimeout(sxPaintSoon, 0); });
+    if (window.matchMedia){
+      var mq = window.matchMedia("(min-width:900px)"), turned = function(){ if (dlg.open) sxGo(sxWide() || sx.page !== sx.last ? sx.page : sx.last, true); };
+      if (mq.addEventListener) mq.addEventListener("change", turned);
+    }
+    /* the copying and the saving report by themselves, in words */
+    if (window.MutationObserver) new MutationObserver(function(){ if (dlg.open) sxBackupNow(); }).observe(sx.elView.querySelector('[data-page="sync"]'), { childList: true, characterData: true, subtree: true });
+    var touched = noteCfgTouched, build = buildSettings;
+    noteCfgTouched = function(){ touched(); sxPaintSoon(); };
+    buildSettings = function(){ build(); sxPaintSoon(); };
+  }
+  try { sxStart(); } catch (e) { sx.on = false; console.error("Settings: the old list stays", e); }
+  /* ================= Settings: a short first page, end ================= */
 
   /* ---------------- boot ---------------- */
   C.open().then(function(){

@@ -34,7 +34,15 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
+- Current build: **b215 — live since 28 Dec 2026** (chat MG-01). **Settings is a short first page.** It was one list, eight
+  screens long, 170 controls; now it is twelve rows, each says how it stands ("Lines, 28 px"), and a tap opens its own page. A
+  search field finds any setting. "Backup and data" is the first row, *Sync and backup*. No setting was lost, none added. Learnt
+  from his 39 pictures of Samsung Notes and 73 of StarNote (28 Dec, 02:06 to 02:46: "learn everything from those images ... the
+  proper organization of those settings"). *Stored data: not touched, no migration.* **The way back to b214:**
+  `git checkout f4eacd9 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- **More of the same is on its way in chat MG-01** (it works alone in the night of 28 Dec): pens of one's own, then the side lists
+  and home. One small build each.
+- The build before it: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
   user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
   page starts at 95 px (it was 351) and has 92 % of the screen (72 %). Row 1: lists, home, the notebooks' tabs, the page's name,
@@ -42,7 +50,7 @@ That's it. Everything it needs to catch up is in those two files.
   use; it can be carried to another place or folded. Repaired on the way: opening the LAST page of a notebook upright could
   leave the page above in hand, and what was written went there. *Stored data: not touched, no migration.* **The way back to
   b213:** `git checkout 1040509 -- index.html sw.js`, `python tests/bump.py . 215`, commit those two files, push.
-  Side lists, home and Settings still look as before: parts B, C and D of `parallel/MG-05.md`.
+  Side lists and home still look as before: parts B and C of `parallel/MG-05.md`.
 - **b213 — went live together with b214** (chat MG-01, Claude app). Small things he asked for on 27 Dec, 22:05: the line between two pages is
   thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
   the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
@@ -356,13 +364,14 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- **MG-07 is the one chat that builds now** (28 Dec, 01:40; the user has spare usage): Claude reads and writes the notes directly,
+- **Two chats build now** (28 Dec, 02:30; the user has spare usage). **MG-01**: everything on the screen that is learnt from
+  Samsung Notes and StarNote. It has taken over MG-05's parts B to E ("you can do all the building work and all in this chat
+  itself"). **MG-07**: Claude reads and writes the notes directly,
   "really important". Branch `claude/mg07-claude-link`, note `parallel/MG-07.md`; it only reads and adds.
 - The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
   a time, in this order after MG-07:** **MG-04, which must be finished before his main notes go into the
-  app** ("I have not started putting all the main notes"), then **MG-05 again** (its part A, the writing screen, is b214; parts B
-  to E, the side lists, home, Settings and the rest, are not started), then MG-03, MG-06. Each merges the newest `main` into
-  its branch before it builds.
+  app** ("I have not started putting all the main notes"), then MG-03, MG-06. Each merges the newest `main` into
+  its branch before it builds. MG-05 is closed: part A is b214, the rest is MG-01's.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
@@ -540,6 +549,8 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b215** `1ac82d7` - **Settings: a short first page, every row says how it stands and opens its own page.** The old list with everything open: 8,440 px (eight screens), 170 controls, 1,593 words; now twelve rows on one screen, sixteen pages behind them, a search field. The old controls are moved, not rebuilt; if that fails the old list is what is left (tried). Repaired on the way: the count and the Undo at the foot had been dead (the snapshot was taken before the controls were filled); Undo and Reset could change the shipped defaults themselves. *Does this touch stored data? Is there a migration?* **No and no.** Tests: `settings-browser.mjs` new, 86 / 0 (b214: 2 passed, 10 failed, then it could not go on). In a real browser: 766 checks, 0 failed (17 suites upright at the tablet's size, 6 sideways; `sheetrun` sideways ran out of time once beside other work and passed alone). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
 - **b214** `ff73c64` - **the writing screen: two slim rows instead of seven (MG-05, part A).** Page starts at 95 px (b212: 351), 92 % of the screen is page (72 %), 31 controls in the two rows, none under 40 px. The rows are made from the old bars while the script loads; if that fails the old bars are what is left. Repaired: the last page of a notebook, opened upright with the lists up, stays the page in hand. *Does this touch stored data? Is there a migration?* **No and no** (where the tools stand is kept in the browser, per device). Tests: `look-browser.mjs` new, 64 / 0 (b212: 22 of the first 60). Joined with b213, in a real browser: 953 checks, 0 failed (16 suites upright at the tablet's size 495, 7 sideways 232, 4 at laptop size 226); one check failed on the way (sideways the favourites bar touched the wider arrows by 6 px) and led to a better first place for that bar (above the arrows, else below, else beside). Looked at with twelve other settings (dark, left hand, bars hidden, a locked list ...): no error, the page free, the stroke on its page. MG-05 ran all suites at laptop size too, on b212. Suites without a browser: same results as b213. Not checked, only he can: the real tablet and pen. — *Claude, MG-05 and MG-01*
 
