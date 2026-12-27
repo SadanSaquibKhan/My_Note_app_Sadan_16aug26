@@ -471,6 +471,7 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
    the page (794 across). There is no canvas here, so the lines are drawn by hand into
    a picture of two bits a dot (one ink) or four (several inks, highlighter). The paper
    is colour 0, so only the dots under a line are ever touched. */
+const enc = new TextEncoder(), dec = new TextDecoder();
 const INKS = ["ink", "blue", "red", "green", "amber", "violet"];
 const RGB = [0x1a1d1b, 0x1b3fe0, 0xb32218, 0x0e7a5f, 0xa8770b, 0x6b3fa0];
 function inkNo(c){
@@ -482,13 +483,41 @@ function inkNo(c){
   RGB.forEach((q, k) => { const a = (q >> 16) - (v >> 16), b = ((q >> 8) & 255) - ((v >> 8) & 255), e = (q & 255) - (v & 255), d = a * a + b * b + e * e; if (d < bd){ bd = d; best = k; } });
   return best;
 }
-/* One stroke: thick, soft-edged pieces from point to point. two = two bits a dot.
-   L and F are the numbers of its pale and its full colour; the higher number stays. */
-function drawInk(g, row, W, H, two, pts, s, ox, oy, r, L, F){
-  const n = pts.length, W1 = W - 1, H1 = H - 1, cap = r * .5;
-  let x0 = (pts[0] - ox) * s - .5, y0 = (pts[1] - oy) * s - .5, way = 0;
-  for (let i = 3; i < n; i += 3){
-    const x1 = (pts[i] - ox) * s - .5, y1 = (pts[i + 1] - oy) * s - .5, dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+/* The strokes come from the database as one long text, a line for each:
+     tool colour width[x,y,press,x,y,press,…]
+   Taking a page apart with JSON.parse costs more than drawing it, so the numbers are
+   read here, all into one list; each stroke remembers where its own begin and end. */
+let endAt = 0;                       /* where readNumbers stopped */
+function readNumbers(u, i, n, V, v){
+  let x = 0, d = 0, neg = false, any = false;
+  for (; i < n; i++){
+    const c = u[i];
+    if (c > 47 && c < 58){ x = x * 10 + (c - 48); d *= 10; any = true; }
+    else if (c === 46) d = 1;
+    else if (c === 45) neg = true;
+    else if (c === 101){ while (i < n && u[i] !== 44 && u[i] !== 93) i++; x = 0; i--; }        /* 1e-7: nothing */
+    else { if (any){ V[v++] = (neg ? -x : x) / (d || 1); any = false; } x = 0; d = 0; neg = false; if (c === 93) break; }
+  }
+  endAt = i + 1;
+  return v;
+}
+function readInk(text){
+  const u = enc.encode(text), n = u.length, V = new Float64Array((n >> 1) + 4), out = []; let i = 0, v = 0;
+  while (i < n){
+    const h = i; i = u.indexOf(91, i); if (i < 0) break;
+    const m = dec.decode(u.subarray(h, i)).trim().split(" "), a = v;
+    v = readNumbers(u, i + 1, n, V, v); i = endAt;
+    if (v - a >= 2) out.push({ tool: m[0], colour: m[1] || "ink", width: Number(m[2]) || 2.2, a, b: v });
+  }
+  return { V, out };
+}
+/* One stroke: thick, soft-edged pieces from point to point (V from a to b). two = two
+   bits a dot. L and F are the numbers of its pale and its full colour; the higher stays. */
+function drawInk(g, row, W, H, two, V, a0, b0, s, ox, oy, r, L, F){
+  const W1 = W - 1, H1 = H - 1, cap = r * .5;
+  let x0 = (V[a0] - ox) * s - .5, y0 = (V[a0 + 1] - oy) * s - .5, way = 0;
+  for (let i = a0 + 3; i + 1 < b0; i += 3){
+    const x1 = (V[i] - ox) * s - .5, y1 = (V[i + 1] - oy) * s - .5, dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
     if (!(ax + ay > .05)) continue;
     const flat = ax >= ay, big = flat ? ax : ay, m = flat ? dy / dx : dx / dy, t = r * Math.sqrt(dx * dx + dy * dy) / big;
     const p0 = flat ? x0 : y0, q0 = flat ? y0 : x0, p1 = flat ? x1 : y1, pm = flat ? W1 : H1, qm = flat ? H1 : W1;
@@ -510,19 +539,19 @@ function drawInk(g, row, W, H, two, pts, s, ox, oy, r, L, F){
   }
   return way;
 }
-/* strokes: [tool, colour, width, points]; box: the part of the page to show */
-function drawAll(strokes, box, s){
-  const W = Math.max(8, Math.round(box.w * s)), H = Math.max(8, Math.round(box.h * s)), used = [], marks = [];
-  for (const k of strokes){ const c = k[1], l = k[0] === "marker" ? marks : used; if (l.indexOf(c) < 0) l.push(c); }
+/* ink: what readInk gives; box: the part of the page to show; s: dots to a unit */
+function drawAll(ink, box, s){
+  const W = Math.max(8, Math.round(box.w * s)), H = Math.max(8, Math.round(box.h * s)), used = [], marks = [], V = ink.V, dot = new Float64Array(6);
+  for (const k of ink.out){ const l = k.tool === "marker" ? marks : used; if (l.indexOf(k.colour) < 0) l.push(k.colour); }
   const two = used.length < 2 && !marks.length, row = 1 + Math.ceil(W * (two ? 2 : 4) / 8), g = new Uint8Array(row * H);
   const markNo = c => c === "amber" ? 1 : (c === "green" ? 2 : 3);
-  for (let round = 0; round < 2; round++) for (let i = 0; i < strokes.length; i++){
-    const k = strokes[i], p = k[3], pen = k[0] !== "marker"; if (pen !== (round === 1) || !p || p.length < 2) continue;
-    if (!pen){ const q = markNo(k[1]); drawInk(g, row, W, H, false, p, s, box.x, box.y, k[2] * 2 * s, q, q); continue; }
-    const c = two ? 0 : inkNo(k[1]), L = two ? 1 : 4 + c, F = two ? 3 : 10 + c, r = Math.max(.95, k[2] * .3 * s);
-    if (drawInk(g, row, W, H, two, p, s, box.x, box.y, r, L, F) < 1.5){
-      const e = Math.max(.8, k[2] * .16);               /* a full stop, the dot of an i */
-      drawInk(g, row, W, H, two, [p[0] - e, p[1], .5, p[0] + e, p[1], .5], s, box.x, box.y, Math.max(1.3, k[2] * .34 * s), L, F);
+  for (let round = 0; round < 2; round++) for (const k of ink.out){
+    const pen = k.tool !== "marker"; if (pen !== (round === 1)) continue;
+    if (!pen){ const q = markNo(k.colour); drawInk(g, row, W, H, false, V, k.a, k.b, s, box.x, box.y, k.width * 2 * s, q, q); continue; }
+    const c = two ? 0 : inkNo(k.colour), L = two ? 1 : 4 + c, F = two ? 3 : 10 + c;
+    if (drawInk(g, row, W, H, two, V, k.a, k.b, s, box.x, box.y, Math.max(.95, k.width * .3 * s), L, F) < 1.5){
+      const e = Math.max(.8, k.width * .16); dot[0] = V[k.a] - e; dot[3] = V[k.a] + e; dot[1] = dot[4] = V[k.a + 1];      /* a full stop, the dot of an i */
+      drawInk(g, row, W, H, two, dot, 0, 6, s, box.x, box.y, Math.max(1.3, k.width * .34 * s), L, F);
     }
   }
   const pale = (v, f) => { const m = x => Math.round(255 - (255 - x) * f); return (m(v >> 16) << 16) | (m((v >> 8) & 255) << 8) | m(v & 255); };
@@ -538,11 +567,13 @@ function crc32(u, a, b){
   return (c ^ -1) >>> 0;
 }
 /* Squeezed with the runtime's own zlib if the flag nodejs_compat is set (three times
-   as fast), otherwise with the squeezer every browser has. */
-let zlib;
+   as fast), otherwise with the squeezer every browser has. It is fetched while the
+   Worker starts: on the clock of a request that alone would cost several milliseconds. */
+let zlib = null;
+const zlibHere = import("node:zlib").then(z => { z = z.deflateSync ? z : z.default; z.deflateSync(new Uint8Array(4000), { level: 1, strategy: 3 }); zlib = z; }).catch(() => {});
 async function squeeze(raw){
-  if (zlib === undefined){ try { const z = await import("node:zlib"); zlib = z.deflateSync ? z : z.default; } catch (e) { zlib = null; } }
-  if (zlib && zlib.deflateSync){ try { return zlib.deflateSync(raw, { level: 1, strategy: 3 }); } catch (e) { zlib = null; } }
+  await zlibHere;
+  if (zlib) return zlib.deflateSync(raw, { level: 1, strategy: 3 });
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
 }
 function pngFile(z, W, H, bits, pal, clear){
@@ -568,12 +599,23 @@ function unb64(t){
 /* A program runs slowly the first times. These rounds happen while the Worker starts
    (allowed: a second; needed: some hundredths), not on the clock of a request. */
 function warmUp(rounds){
-  const l = []; for (let k = 0; k < 40; k++){ const p = []; for (let i = 0; i < 24; i++) p.push(60.13 + k * 15 + Math.sin(i * .4 + k) * 6.3, 80.4 + k * 9 + Math.cos(i * .5) * 7.7, .41); l.push(["pen", k % 3 ? "ink" : "blue", 2.2, p]); }
-  const one = l.filter(x => x[1] === "ink"); let n = 0;
-  for (let i = 0; i < rounds; i++){ const d = drawAll(i & 1 ? one : l, { x: 0, y: 0, w: 794, h: 420 }, 1.26); n += crc32(d.g, 0, 3000) & 1; }
+  /* Giving a buffer away changes how the engine treats all buffers from then on, and
+     every request does it. Done here first, or the first request pays for it. */
+  try { new ArrayBuffer(8).transfer(); } catch (e) {}
+  let l = [], m = []; for (let k = 0; k < 40; k++){ const p = []; for (let i = 0; i < 24; i++) p.push((60 + k * 15 + Math.sin(i * .4 + k) * 6.3).toFixed(2), (80 + k * 9 + Math.cos(i * .5) * 7.7).toFixed(2), "0.41"); l.push(`pen ${k % 3 ? "ink" : "blue"} 2.2[${p}]`); if (k % 3) m.push(l[k]); }
+  l = l.concat("pen ink 2.2[300.5,90.25,0.4]").join("\n"); m = m.join("\n"); let n = 0, d;
+  for (let i = 0; i < rounds; i++){ d = drawAll(readInk(i & 1 ? m : l), { x: 12, y: 30, w: 794, h: 420 }, 1000 / 794); n += crc32(d.g, 0, 3000) & 1; }
+  /* and once or twice through everything else a question goes through */
+  const page = '<h1>A &amp; b</h1><p>One <b>two</b> <i>x</i><br>three <span class="math" data-tex="a"></span></p><ul><li>a</li><li class="todo">b</li></ul><table><tbody><tr><td>1</td></tr></tbody></table><figure class="imgblock" data-img="i"></figure><pre>x</pre>';
+  const book = { id: "b", name: "B", sections: [{ id: "s", name: "Sec1", def: 1 }, { id: "w", name: "Working", kind: "working" }] }, env = {};
+  for (let i = 0; i < 3; i++){
+    n += Md.fromHtml(page, { ids: true, figure: () => "[p]" }).length + b64(pngFile(d.g.subarray(0, 4000), 100, 40, d.bits, d.pal)).length;
+    const L = layOut([{ id: "n1", title: "S1P2", sec: "s", made: 2 }, { id: "n2", title: "S1P1", sec: "s", made: 1 }, { id: "n3", covers: [{ noteId: "n1" }], made: 3 }, { id: "n4", works: "n2" }].map(x => fix(Object.assign(x, { nb: "b", head: page, edited: 1.7e12, ink: 900, pics: 0 }))), book.sections);
+    L.main.concat(L.short, L.work).forEach(x => { n += pageLine(x, env).length + place(x, [book]).length; });
+    n += byName(L.main, "S1P2", x => x.title).length;
+  }
   return n;
 }
-warmUp(70);
 
 /* ==================== the order of things, as the app has it ====================
    Taken over from index.html (splitSeries, sortPages, sectionsIn, notesBySection,
@@ -697,7 +739,7 @@ function pickNotebook(books, name){
 const visible = b => b.sections.filter(s => !DRAWER[s.kind]);
 function pickSection(book, name){
   const l = visible(book), id = l.find(s => s.id === name); if (id) return id;
-  const m = /^(?:s|sec|section)\s*(\d+)$/i.exec(String(name).trim());
+  const m = /^(?:s|sec|section)?\s*(\d+)$/i.exec(String(name).trim());
   let hit = m ? l.filter((s, i) => sectionNo(s, i) === +m[1]) : [];
   if (!hit.length) hit = byName(l, name, s => sectionName(s, l.indexOf(s)));
   if (hit.length === 1) return hit[0];
@@ -764,17 +806,18 @@ function place(n, books){
   const v = visible(b), s = v.find(x => x.id === n.sec);
   return b.name + (s ? " › " + sectionName(s, v.indexOf(s)) : (n.works ? " › working page" : (n.covers ? " › short note" : "")));
 }
-async function newest(env, count, bookId, blank){
+async function newest(env, count, books, book){
   await mapAssets(env.DB);
   const r = await env.DB.prepare(`SELECT id, ${PAGE}, substr(json_extract(b, '$.html'), 1, 260) AS head,
       (SELECT COALESCE(SUM(octet_length(a.body)), 0) FROM claude_map m JOIN records a ON a.store = 'assets' AND a.id = m.id AND a.deleted = 0 WHERE m.note = x.id AND m.kind = 'page') AS ink,
       (SELECT COUNT(*) FROM claude_map m WHERE m.note = x.id AND m.kind = 'image') AS pics
-    FROM ${LIVE("notes")} x WHERE (?1 IS NULL OR json_extract(b, '$.notebookId') = ?1) ORDER BY json_extract(b, '$.lastEdited') DESC LIMIT ?2`).bind(bookId || null, count * 2 + 10).all();
-  return rows(r).map(fix).filter(n => blank || !empty(n)).slice(0, count);
+    FROM ${LIVE("notes")} x WHERE json_extract(b, '$.notebookId') IN (SELECT value FROM json_each(?1)) ORDER BY json_extract(b, '$.lastEdited') DESC LIMIT ?2`)
+    .bind(JSON.stringify(book ? [book.id] : books.map(b => b.id)), count * 2 + 10).all();
+  return rows(r).map(fix).filter(n => !empty(n)).slice(0, count);
 }
 async function recentPages(env, a){
   const books = await notebooks(env.DB), book = a.notebook ? pickNotebook(books, a.notebook) : null, n = Math.max(1, Math.min(30, (a.count | 0) || 10));
-  const l = (await newest(env, n, book && book.id)).filter(p => books.some(b => b.id === p.nb));
+  const l = await newest(env, n, books, book);
   if (!l.length) return "No written pages yet" + (book ? " in " + book.name : "") + ".";
   return `The pages changed last${book ? " in " + book.name : ""}, newest first ("my last page" is number 1):\n\n` + l.map((p, i) => `${i + 1}. ${pageLine(p, env)} · in ${place(p, books)}`).join("\n");
 }
@@ -808,7 +851,7 @@ async function whichPage(env, what, nbName){
   if (!q) throw new Say("Say which page: its id, its name (S2P3), its number in the notebook, or \"last\".");
   if (/^(nt|pr|sm)_/.test(q)) return { id: q, books };
   if (/^(my )?(last|latest|newest|most recent)( page)?$/i.test(q)){
-    const l = await newest(env, 1, book && book.id); if (!l.length) throw new Say("There is no written page yet."); return { id: l[0].id, books };
+    const l = await newest(env, 1, books, book); if (!l.length) throw new Say("There is no written page yet."); return { id: l[0].id, books };
   }
   const num = /^(?:page\s*)?(\d+)(?:\s*\/\s*\d+)?$/i.exec(q);
   if (book){
@@ -853,9 +896,9 @@ async function inkPlan(DB, ids){
   return out;
 }
 async function inkPicture(DB, t){
-  const r = await DB.prepare(`${STROKES} SELECT json_group_array(json_array(json_extract(v, '$.tool'), json_extract(v, '$.colour'), json_extract(v, '$.width'), json_extract(v, '$.pts'))) AS j
+  const r = await DB.prepare(`${STROKES} SELECT group_concat(COALESCE(json_extract(v, '$.tool'), 'pen') || ' ' || replace(COALESCE(json_extract(v, '$.colour'), 'ink'), ' ', '') || ' ' || COALESCE(json_extract(v, '$.width'), 2.2) || json_extract(v, '$.pts'), char(10)) AS j
     FROM (SELECT v FROM u WHERE lo >= ?2 AND lo < ?3 ORDER BY rr, k)`).bind(JSON.stringify(t.ids), t.a, t.b).all();
-  const l = JSON.parse(rows(r)[0].j), pad = 18, x = Math.floor(t.xl - pad), y = Math.floor(t.lo - pad), w = Math.max(360, Math.ceil(t.xh + pad) - x), h = Math.min(TILE_H + 240, Math.max(60, Math.ceil(t.hi + pad) - y));
+  const l = readInk(rows(r)[0].j || ""), pad = 18, x = Math.floor(t.xl - pad), y = Math.floor(t.lo - pad), w = Math.max(360, Math.ceil(t.xh + pad) - x), h = Math.min(TILE_H + 240, Math.max(60, Math.ceil(t.hi + pad) - y));
   const d = drawAll(l, { x, y, w, h }, Math.max(1, Math.min(1.6, 1000 / w)));
   return b64(pngFile(await squeeze(d.g), d.W, d.H, d.bits, d.pal));
 }
@@ -1068,7 +1111,6 @@ async function mcp(req, env, url){
    renewed each time). The signature is made from the password and a secret number
    kept in the database. "Switch off everywhere" makes a new number: every slip
    given out before is then worthless. */
-const enc = new TextEncoder(), dec = new TextDecoder();
 const u64 = u => b64(u).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const un64 = t => unb64(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4));
 const sha = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)));
@@ -1220,3 +1262,4 @@ export default {
     }
   },
 };
+warmUp(70);
