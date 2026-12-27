@@ -27,7 +27,7 @@ const look = cdp => call(cdp, function(){
   const pop = [...document.querySelectorAll("#favPop, .m5menu")].find(e => !e.hidden && e.offsetWidth);
   const pr = pop && pop.getBoundingClientRect();
   return { page: $("noteTitle").value, top: Math.round(p.top), share: Math.round(100 * p.width * p.height / innerWidth / innerHeight), n: seen.length, small: small.map(e => e.id || e.className).slice(0, 8), nsmall: small.length,
-    pop: pop ? { n: pop.querySelectorAll("button").length, inside: pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight, dots: pop.querySelectorAll(".swatchbtn").length, nibs: pop.querySelectorAll(".widthbtn").length } : null,
+    pop: pop ? { n: pop.querySelectorAll("button").length, inside: pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight, dots: pop.querySelectorAll(".swatchbtn").length, nibs: pop.querySelectorAll(".widthbtn").length, slide: pop.querySelectorAll('input[type="range"]').length } : null,
     ids: seen.map(e => e.id).filter(Boolean), tool: (document.querySelector('[id^="tool_"][aria-pressed="true"]') || {}).id, colour: (document.querySelector('#inkColours [aria-pressed="true"]') || { dataset: {} }).dataset.colour };
 });
 const inkN = (cdp, id) => call(cdp, async function(id){ const a = await MarginCore.getPageInk(id); return a ? (a.strokes || []).length : 0; }, id);
@@ -62,7 +62,7 @@ try {
     T.head("a second tap on the tool in hand opens its settings:");
     await tap(cdp, "#tool_pen"); if (!(await look(cdp)).pop) await tap(cdp, "#tool_pen");
     s = await look(cdp);
-    T.eq("six colours and six thicknesses, all on the screen", !!s.pop && s.pop.dots === 6 && s.pop.nibs === 6 && s.pop.inside, s.pop);
+    T.eq("six colours, seven of one's own and a thickness slider, all on the screen (b216; it was six colours and six thicknesses)", !!s.pop && s.pop.dots === 13 && s.pop.slide === 1 && s.pop.inside, s.pop);
     await tap(cdp, "#favPop .swatchbtn:nth-child(3)"); s = await look(cdp);
     T.eq("a colour is taken up at once, and the settings stay open", s.colour === "red" && !!s.pop, [s.colour, !!s.pop]);
     await tap(cdp, "#tool_pen"); s = await look(cdp);
