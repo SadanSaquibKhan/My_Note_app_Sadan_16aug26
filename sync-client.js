@@ -634,59 +634,78 @@
 
   /* One row from the server against what is here. Pure: the engine does the
      reading and writing around it.
-       entry: what sync knows about this record { at, dev, clk, h, b, v, m, cb, cv, sd }
-       mine:  the record here, bytes left out (or null)
-     Returns { act: "skip" | "same" | "put", rec, entry, other, kept, dirty } */
+       entry: what sync knows about this record:
+         at, dev  the row on the server: its stamp and who wrote it
+         clk, h   the clock and the print of what is here when the two were equal
+         b, v     what that row said, and its version
+         m        the highest version seen from every device
+         cb, cv   the row my own last sending was built on
+         pe       a sending whose answer never came (it may or may not be there)
+         sd       1: taken over from an old build, not known for certain
+       mine:  the record here (or null)
+       files: which bytes belong to it here { blob, orig } (or undefined: not known)
+     Returns { act: "skip" | "same" | "put", rec, entry, other, quiet, kept, files, dirty } */
   function reconcile(o) {
     var store = o.store, E = o.entry || null, mine = o.mine || null, row = o.row, now = o.now, me = o.me;
     if (E && E.at === Number(row.updated_at) && (E.dev || null) === (row.device || null) && !o.again) return { act: "skip" };
     var body = readBody(row), s = body._s, theirs = clean(body);
-    var tv = (s && s.v) || {};
-    var th = print(store, theirs);
-    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: essence(store, theirs), v: tv, m: most(E && E.m, tv), cb: null, cv: null };
-    if (body._f && body._f.c === clock(theirs)) next.b._f = body._f.is;
-    if (!mine) { next.clk = clock(theirs); return { act: "put", rec: theirs, entry: next, fresh: true }; }
-    var mh = print(store, mine);
-    if (mh === th) { next.clk = clock(mine); return { act: "same", entry: next }; }
-    var knows = E ? covers(tv, E.v) : false;
-    var untouched = !!E && mh === E.h;
-    if (E && knows && untouched) {
+    var tv = (s && s.v) || {}, old = !s || s.c !== clock(theirs);       /* written, or written over, by an old build */
+    /* a sending of mine that was cut off did arrive after all */
+    if (E && E.pe && num(tv[me]) >= num(E.pe.v && E.pe.v[me])) E = E.pe;
+    var tf = body._f && body._f.c === clock(theirs) ? body._f.is : undefined, mf = o.files;
+    var th = print(store, theirs), bt = essence(store, theirs);
+    if (tf !== undefined) bt._f = tf; else if (E && E.b && E.b._f !== undefined) bt._f = E.b._f;
+    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: bt, v: tv, m: most(E && E.m, tv), cb: null, cv: null };
+    if (!mine) { next.clk = clock(theirs); return { act: "put", rec: theirs, entry: next, fresh: true, files: tf }; }
+    var mh = print(store, mine), knows = E ? covers(tv, E.v) : false;
+    /* the bytes of a picture or a recording: a field of their own, decided the same way */
+    var files = mf, bytesMine = false;
+    if (tf !== undefined && mf !== undefined && !same(tf, mf)) {
+      if (knows && same(mf, E.b && E.b._f)) files = tf;
+      else if (knows && same(tf, E.b && E.b._f)) bytesMine = true;
+      else if (clock(mine) > clock(theirs) || (clock(mine) === clock(theirs) && canon(mf) > canon(tf))) bytesMine = true;
+      else files = tf;
+    } else if (mf === undefined) files = tf;
+    if (mh === th && !bytesMine) { next.clk = clock(mine); return { act: "same", entry: next, files: files }; }
+    if (E && knows && mh === E.h && !bytesMine) {
       next.clk = clock(theirs);
-      var res = { act: "put", rec: theirs, entry: next };
-      /* The first look after an old build. That build may have sent its page into
-         a clash and lost it without knowing, so if words written HERE are not in
-         what is about to replace them, a copy is kept without a fuss. */
-      if (E.sd && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, theirs.html)) { res.other = mine; res.quiet = true; }
+      var res = { act: "put", rec: theirs, entry: next, files: files };
+      /* An old build may have sent its page into a clash and lost it without
+         knowing. If words written HERE are not in what is about to replace them,
+         a copy is kept without a fuss. */
+      if ((old || E.sd) && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, theirs.html)) { res.other = mine; res.quiet = true; }
       return res;
     }
     var base = null;
     if (E && knows) base = E.b;
     else if (E && E.cb && covers(tv, E.cv)) base = E.cb;
-    var m = merge3(store, base, mine, theirs);
-    var rec = m.rec;
-    if (print(store, rec) === th) {
+    var m = merge3(store, base, mine, theirs), rec = m.rec, other = m.other, quiet = !E || !!E.sd;
+    if (files !== undefined && tf !== undefined && !same(tf, mf)) { var from = bytesMine ? mine : theirs; if (from.w !== undefined) { rec.w = from.w; rec.h = from.h; } }
+    if (!other && (old || (E && E.sd)) && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, rec.html)) { other = mine; quiet = true; }
+    if (print(store, rec) === th && !bytesMine) {
       next.clk = clock(theirs);
-      return { act: "put", rec: theirs, entry: next, other: m.other, kept: m.kept };
+      return { act: "put", rec: theirs, entry: next, other: other, quiet: quiet, kept: m.kept, files: files };
     }
     rec.lastEdited = Math.max(now, clock(mine) + 1, clock(theirs) + 1);
     if (rec.deletedAt) rec.deletedAt = Math.min(rec.deletedAt, rec.lastEdited);
     rec.editedOn = me;
     next.clk = -1;                       /* what is here now is newer than the server: to be sent */
-    return { act: "put", rec: rec, entry: next, other: m.other, kept: m.kept, dirty: true };
+    return { act: "put", rec: rec, entry: next, other: other, quiet: quiet, kept: m.kept, files: files, dirty: true };
   }
 
   /* The row this device sends for a record, and what it will know once the
      server has it. */
   function outgoing(o) {
     var E = o.entry || null, rec = clean(lightBody(o.rec)), c = clock(rec);
-    var v = most(E && E.m, E && E.v); v[o.me] = num(v[o.me]) + 1;
-    if (o.store === "meta") rec = { id: rec.k || rec.id, k: rec.k || rec.id, v: rec.v, lastEdited: rec.lastEdited, editedOn: rec.editedOn };
-    rec._s = { v: v, c: c };
-    if (o.files) rec._f = { c: c, is: o.files };
+    var v = most(most(E && E.m, E && E.v), E && E.pe && E.pe.v); v[o.me] = num(v[o.me]) + 1;
+    if (o.store === "meta") rec = { id: rec.k || rec.id, k: rec.k || rec.id, v: rec.v, lastEdited: c || 1, editedOn: rec.editedOn || o.me };
+    rec._s = { v: v, c: clock(rec) };
+    if (o.files !== undefined) rec._f = { c: clock(rec), is: o.files };
     var at = Math.max(Math.round(o.now), E ? num(E.at) + 1 : 0);
+    var mineLast = E && E.dev === o.me;
     var entry = { at: at, dev: o.me, clk: c, h: print(o.store, rec), b: essence(o.store, rec), v: v, m: v,
-      cb: E ? (E.dev !== o.me ? E.b : E.cb) || null : null, cv: E ? (E.dev !== o.me ? E.v : E.cv) || null : null };
-    if (o.files) entry.b._f = o.files;
+      cb: E ? (mineLast ? E.cb : E.b) || null : null, cv: E ? (mineLast ? E.cv : E.v) || null : null };
+    if (o.files !== undefined) entry.b._f = o.files; else if (E && E.b && E.b._f !== undefined) entry.b._f = E.b._f;
     return { row: { store: o.store, id: o.id, updated_at: at, deleted: rec.deletedAt ? 1 : 0, device: o.me, body: rec }, entry: entry, was: E ? num(E.at) : 0 };
   }
 
@@ -734,6 +753,601 @@
     o.body = body; return o;
   }
 
+  /* =====================================================================
+     MG-04, part 2: the engine
+     =====================================================================
+     What it is given (o):
+       C          MarginCore: the notes' own storage
+       indexedDB  for a small database of its own, "margin-sync": what the two
+                  sides last agreed on, what is waiting, how far it has read.
+                  Losing it loses no note: everything is then compared again.
+       fetch(path, { method, body, raw, type }) -> answer; throws { status }
+       locks      navigator.locks, so that two windows do not sync at once
+       now()      this device's clock
+       name       "tablet", "laptop": how the other one will call this device
+       applied(info)   something arrived and has been written
+       state(st)       something to show has changed
+       metered()       true when the connection is paid by the megabyte */
+  var ORDER = { notebooks: 0, groups: 1, sections: 2, chunks: 3, notes: 4, assets: 6, meta: 7, imgdata: 8 };
+  /* settings that change with every tap: they go along with the next thing sent */
+  var QUIET_META = { recent: 1, recentSearch: 1, dockTabs: 1, clips: 1, inkClip: 1, elClip: 1, toolMem: 1, inkMode: 1, eraseMode: 1, lassoShape: 1 };
+  var PIECE = 1048576;
+  var SEEN = "syncSeen:";               /* old builds take a "sync..." setting for private and leave it alone */
+
+  function makeEngine(o) {
+    var C = o.C, now = o.now || function () { return Date.now(); };
+    var me = "", ahead = 0;             /* the server's clock minus this one */
+    var st = { on: false, busy: false, err: "", errAt: 0, failN: 0, lastOk: 0, waiting: 0, pages: {}, peers: {}, sent: 0, v: 0, files: false, stuck: {}, first: true, moving: null, near: 0 };
+    var K = {};                         /* the kv table, read at the start of every pass */
+    var scanned = false, helloAt = 0, lookAt = 0, dayAt = 0, stopped = false;
+
+    function changed() { if (o.state) try { o.state(st); } catch (e) {} }
+    function each(list, fn) { return list.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }); }, Promise.resolve()); }
+
+    /* ---- its own small database ---- */
+    var dbp = null;
+    function sdb() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res, rej) {
+        var r = o.indexedDB.open("margin-sync", 1);
+        r.onupgradeneeded = function () { ["entries", "dirty", "kv", "parts", "files"].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: "k" }); }); };
+        r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); dbp = null; }; d.onclose = function () { dbp = null; }; res(d); };
+        r.onerror = function () { dbp = null; rej(r.error); };
+        r.onblocked = function () { dbp = null; rej(new Error("another window is holding the sync list")); };
+      });
+      return dbp;
+    }
+    function tx(names, mode, fn) {
+      return sdb().then(function (d) {
+        return new Promise(function (res, rej) {
+          var t = d.transaction(names, mode), out = {};
+          t.oncomplete = function () { res(out.v); };
+          t.onabort = t.onerror = function () { rej(t.error || new Error("sync list could not be written")); };
+          fn(t, out);
+        });
+      });
+    }
+    function sget(n, k) { return tx([n], "readonly", function (t, out) { var g = t.objectStore(n).get(k); g.onsuccess = function () { out.v = g.result || null; }; }); }
+    function sall(n, from, to) { return tx([n], "readonly", function (t, out) { var g = t.objectStore(n).getAll(from ? o.range(from, to || from + "\uffff") : undefined); g.onsuccess = function () { out.v = g.result || []; }; }); }
+    function sput(n, list) { return list.length ? tx([n], "readwrite", function (t) { var s = t.objectStore(n); list.forEach(function (v) { s.put(v); }); }) : Promise.resolve(); }
+    function sdel(n, keys) { return keys.length ? tx([n], "readwrite", function (t) { var s = t.objectStore(n); keys.forEach(function (k) { s["delete"](k); }); }) : Promise.resolve(); }
+    function setkv(k, v) { K[k] = v; return sput("kv", [{ k: k, v: v }]); }
+
+    /* ---- what is waiting ----
+       Every write this window makes to a note, a page's handwriting, a picture or
+       a setting puts a mark here. A mark is only taken off by the very write it
+       stands for: `n` changes with each one. */
+    var marks = {}, lateMarks = null;
+    function pageOf(store, r) { return store === "notes" ? r.id : store === "assets" ? r.noteId || r.id : store + "/" + (r.k || r.id); }
+    function mark(store, recs) {
+      var out = [];
+      recs.forEach(function (r) {
+        var id = store === "meta" ? r && r.k : r && r.id;
+        if (!id || (store === "meta" && C.localMetaKey(id)) || (store !== "meta" && C.SYNC_STORES.indexOf(store) < 0)) return;
+        var m = { k: store + "/" + id, n: now() + "." + Math.random().toString(36).slice(2, 8), p: pageOf(store, r) };
+        marks[m.k] = m; out.push(m);
+      });
+      if (!out.length) return Promise.resolve();
+      count();
+      return sput("dirty", out).catch(function () { lateMarks = (lateMarks || []).concat(out); });
+    }
+    function loud(m) { return !(m.k.indexOf("meta/") === 0 && QUIET_META[m.k.slice(5)]); }
+    function count() {
+      var p = {}, n = 0;
+      Object.keys(marks).forEach(function (k) { if (loud(marks[k]) && !p[marks[k].p]) { p[marks[k].p] = 1; n++; } });
+      st.pages = p; if (st.waiting !== n) { st.waiting = n; changed(); } else st.waiting = n;
+    }
+    function loadMarks() {
+      var late = lateMarks; lateMarks = null;
+      return sput("dirty", late || []).then(function () { return sall("dirty"); }).then(function (l) { marks = {}; l.forEach(function (m) { marks[m.k] = m; }); count(); });
+    }
+    function unmark(list) {
+      return tx(["dirty"], "readwrite", function (t) {
+        var s = t.objectStore("dirty");
+        list.forEach(function (m) { var g = s.get(m.k); g.onsuccess = function () { if (g.result && g.result.n === m.n) s["delete"](m.k); }; });
+      }).then(function () { list.forEach(function (m) { if (marks[m.k] && marks[m.k].n === m.n) delete marks[m.k]; }); count(); });
+    }
+
+    /* Once per start: every record here against what sync knows of it. This is what
+       finds a page written while sync was off, or in the second before a crash. */
+    function scan() {
+      var clk = {}, seeded = K.seeded, pushed = 0, found = 0;
+      return Promise.all([C.getMeta("syncPushSince", 0), tx(["entries"], "readonly", function (t) {
+        var c = t.objectStore("entries").openCursor(); c.onsuccess = function () { var u = c.result; if (u) { clk[u.value.k] = u.value.clk; u["continue"](); } };
+      })]).then(function (g) {
+        pushed = seeded ? 0 : num(g[0]);
+        return each(C.SYNC_STORES.concat(["meta"]), function (store) {
+          var seed = [], dirt = [];
+          return C.eachRecord(store, function (r) {
+            var id = store === "meta" ? r.k : r.id; if (!id || (store === "meta" && C.localMetaKey(id))) return;
+            var k = store + "/" + id, c = clock(r) || (store === "meta" ? 1 : 0);
+            if (clk[k] === undefined) {
+              if (c && c <= pushed) { var e = seedEntry(store, r); e.k = k; seed.push(e); }
+              else dirt.push({ id: id, k: id, noteId: r.noteId });
+            } else if (clk[k] !== c) dirt.push({ id: id, k: id, noteId: r.noteId });
+          }).then(function () { return sput("entries", seed); }).then(function () {
+            dirt = dirt.filter(function (r) { return !marks[store + "/" + r.id]; }); found += dirt.length;
+            return dirt.length ? mark(store, dirt) : null;
+          });
+        });
+      }).then(function () { scanned = true; return seeded ? null : setkv("seeded", now()); }).then(function () { return found; });
+    }
+    function seedEntry(store, r) { return { at: 0, dev: null, clk: clock(r) || (store === "meta" ? 1 : 0), h: print(store, r), b: essence(store, r), v: {}, m: {}, cb: null, cv: null, sd: 1 }; }
+
+    /* ---- which bytes belong to a picture, a recording, a file ----
+       Their name is worked out from what they contain, a megabyte at a time, so
+       the same bytes always have the same name and a broken download is noticed. */
+    function hex(buf) { var a = new Uint8Array(buf), t = ""; for (var i = 0; i < a.length; i++) t += (a[i] < 16 ? "0" : "") + a[i].toString(16); return t; }
+    function sha(buf) { return o.crypto.subtle.digest("SHA-256", buf); }
+    function nameOf(blob) {
+      var n = Math.max(1, Math.ceil(blob.size / PIECE)), all = new Uint8Array(32 * n), i = 0;
+      function step() {
+        if (i >= n) return sha(all.buffer).then(function (h) { return { h: hex(h), n: blob.size, t: blob.type || "" }; });
+        return blob.slice(i * PIECE, (i + 1) * PIECE).arrayBuffer().then(sha).then(function (h) { all.set(new Uint8Array(h), 32 * i); i++; return step(); });
+      }
+      return step();
+    }
+    function hasBytes(b) { return !!b && typeof b === "object" && typeof b.size === "number" && b.size > 0 && typeof b.slice === "function"; }
+    function carriesBytes(a) { return !!a && (a.kind === "image" || a.kind === "audio" || a.kind === "file"); }
+    function sig(a, b) { return hasBytes(b) ? b.size + "|" + (b.type || "") + (a.kind === "image" ? "|" + clock(a) : "") : ""; }
+    /* what this record's bytes are: the ones here, or the ones it is waiting for */
+    function facts(a) {
+      if (!carriesBytes(a) || !o.crypto) return Promise.resolve(undefined);
+      return sget("files", a.id).then(function (f) {
+        f = f || { k: a.id };
+        if (f.want) return f.want;
+        if (!hasBytes(a.blob)) return f.is || undefined;
+        var s1 = sig(a, a.blob), s2 = sig(a, a.orig);
+        if (f.is && f.s1 === s1 && f.s2 === s2) return f.is;
+        return Promise.all([nameOf(a.blob), hasBytes(a.orig) ? nameOf(a.orig) : null]).then(function (n) {
+          f.is = { blob: n[0], orig: n[1] }; f.s1 = s1; f.s2 = s2;
+          return sput("files", [f]).then(function () { return f.is; });
+        });
+      });
+    }
+
+    /* ---- taking in what the server has ---- */
+    function apply(rows, info) {
+      info = info || {}; ["notes", "assets", "meta", "versions", "check", "books"].forEach(function (k) { if (!info[k]) info[k] = []; });
+      info.applied = info.applied || 0;
+      var list = (rows || []).filter(function (r) { return r && r.store && r.id != null; });
+      list.sort(function (x, y) { var p = ORDER[x.store], q = ORDER[y.store]; p = p == null ? 9 : p; q = q == null ? 9 : q; return p - q || num(x.updated_at) - num(y.updated_at); });
+      return each(list, function (row) {
+        if (row.store === "meta") {
+          if (String(row.id).indexOf(SEEN) === 0) return peer(row);
+          if (C.localMetaKey(row.id)) return;
+        } else if (row.store === "imgdata") return picture(row, info);
+        else if (C.SYNC_STORES.indexOf(row.store) < 0) return;      /* from a newer build: left where it is */
+        if (row.body && (typeof row.body === "string" ? row.body.indexOf('"_p":{') >= 0 : row.body._p)) return part(row, info);
+        return one(row, info);
+      }).then(function () { return settle(info); }).then(function () { return info; });
+    }
+    function peer(row) {
+      var b = readBody(row), v = b.v || {}, id = String(row.id).slice(SEEN.length);
+      if (id === me) return;
+      var p = K.peers || {}; if (p[id] && num(p[id].t) >= num(v.t)) return;
+      p[id] = { n: v.n || "other device", u: num(v.u), t: num(v.t) };
+      return setkv("peers", p).then(function () { st.peers = p; changed(); });
+    }
+    function part(row, info) {
+      var b = readBody(row), p = b._p, head = p.of || String(row.id).split("~")[0], pre = "p/" + row.store + "/" + head + "/";
+      return sput("parts", [{ k: pre + p.g + "/" + p.i, row: { store: row.store, id: row.id, updated_at: row.updated_at, deleted: row.deleted, device: row.device, body: b } }])
+        .then(function () { return p.i ? sput("entries", [{ k: row.store + "/" + row.id, at: num(row.updated_at), dev: row.device || null, tail: 1 }]) : null; })
+        .then(function () { return sall("parts", pre); }).then(function (l) {
+          var whole = joinRows(l.map(function (x) { return x.row; }));
+          if (!whole) return;
+          return one(whole, info).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); });
+        });
+    }
+    function one(row, info) {
+      var store = row.store, id = String(row.id), k = store + "/" + id, res = null, asset = store === "assets";
+      return Promise.all([sget("entries", k), asset ? C.getAsset(id).then(facts) : undefined]).then(function (g) {
+        var E = g[0]; if (E && E.tail) E = null;
+        return C.modify(store, id, function (cur) {
+          res = reconcile({ store: store, entry: E, mine: cur && store === "meta" ? { id: cur.k, k: cur.k, v: cur.v, lastEdited: cur.lastEdited || 1, editedOn: cur.editedOn } : cur, row: row, now: now(), me: me, files: g[1] });
+          if (res.act !== "put") return null;
+          var r = res.rec;
+          if (!cur && E && r.deletedAt) { res.act = "gone"; return null; }          /* emptied from the trash here already */
+          if (store === "meta") {
+            if (isCfg("meta", r) && cur && plain(cur.v)) { var v = {}; for (var x in r.v) if (has(r.v, x)) v[x] = r.v[x]; CFG_HERE.forEach(function (x) { if (has(cur.v, x)) v[x] = cur.v[x]; else delete v[x]; }); r.v = v; }
+            return { k: r.k || r.id, v: r.v, lastEdited: r.lastEdited, editedOn: r.editedOn };
+          }
+          return asset && cur ? C.keepLocalBytes(cur, r) : r;
+        }, true).then(function () {
+          if (res.act === "skip") return;
+          res.entry.k = k;
+          return sput("entries", [res.entry]).then(function () { return res.dirty ? mark(store, [Object.assign({ k: id }, res.rec)]) : null; }).then(function () {
+            if (!asset || res.files === undefined || same(res.files, g[1])) return;
+            return wanted(id, res.files, info);
+          }).then(function () {
+            if (res.act !== "put") return;
+            info.applied++;
+            if (store === "notes") { info.notes.push(id); if (!res.rec.deletedAt) info.check.push(res.rec); }
+            else if (asset) { info.assets.push({ id: id, noteId: res.rec.noteId, kind: res.rec.kind }); if (isInk(res.rec) && res.rec.kind === "page" && !res.rec.deletedAt) return noteMoved(res.rec); if (res.rec.deletedAt && K.kept && K.kept[res.rec.noteId]) info.check.push({ id: res.rec.noteId }); }
+            else if (store === "meta") info.meta.push(id);
+            else { info.sections = true; if (res.rec.deletedAt && (store === "notebooks" || store === "sections")) info.books.push({ store: store, id: id }); }
+          }).then(function () {
+            if (res.kept && store === "notes") { var m = K.kept || {}; m[id] = res.kept; return setkv("kept", m); }
+          }).then(function () {
+            if (!res.other || store !== "notes" || !tidy(res.other.html)) return;
+            var ver = versionOf(id, res.other, res.quiet);
+            return C.modify("assets", ver.id, function (cur) { return cur ? null : ver; }).then(function (w) { if (w === ver) info.versions.push(ver); });
+          });
+        });
+      });
+    }
+    function tidy(h) { return /\S/.test(String(h || "").replace(/<[^>]*>|&nbsp;|\u200b/g, " ")) || /data-(?:img|file|ink|tex)=/.test(h || ""); }
+    /* the page list is sorted by when a page was last worked on, and handwriting is work */
+    function noteMoved(a) { return C.modify("notes", a.noteId, function (n) { if (!n || clock(n) >= clock(a)) return null; n.lastEdited = clock(a); n.editedOn = a.editedOn; return n; }, true).then(function (n) { return n ? sameClock("notes/" + a.noteId, n) : null; }); }
+    function sameClock(k, r) { return sget("entries", k).then(function (e) { if (!e || marks[k]) return; if (e.h !== print("notes", r)) return; e.clk = clock(r); return sput("entries", [e]); }); }
+
+    /* After a batch. A page that was kept although the other side deleted it gets
+       back what was deleted with it, and nothing alive is left inside a notebook or
+       a section that is not. */
+    function settle(info) {
+      var books = {};
+      function alive(store, id, about) {
+        if (!id) return;
+        return C.modify(store, id, function (r) { if (!r || !r.deletedAt) return null; r.deletedAt = null; if (r.deletedVia) r.deletedVia = null; r.lastEdited = Math.max(now(), clock(r) + 1); r.editedOn = me; return r; })
+          .then(function (r) { if (about && r) info.sections = true; });
+      }
+      return each(info.check.splice(0), function (n) {
+        var t = K.kept && K.kept[n.id];
+        return (n.notebookId ? Promise.resolve(n) : C.getNote(n.id)).then(function (n) {
+          if (!n || n.deletedAt) return;
+          return Promise.resolve(books[n.notebookId] || (books[n.notebookId] = 1, alive("notebooks", n.notebookId, 1))).then(function () { return alive("sections", n.sectionId, 1); }).then(function () { return n.chunkId ? alive("chunks", n.chunkId, 1) : null; });
+        }).then(function () {
+          if (!t) return;
+          return C.assetsFor(n.id, { includeDeleted: true }).then(function (l) {
+            return each(l.filter(function (a) { return a.deletedAt && Math.abs(num(a.deletedAt) - t) < 5000; }), function (a) { info.assets.push({ id: a.id, noteId: a.noteId, kind: a.kind }); return alive("assets", a.id); });
+          });
+        });
+      }).then(function () {
+        /* a notebook deleted over there, with pages in it that only this device has */
+        return each(info.books.splice(0), function (b) {
+          var ix = b.store === "notebooks" ? C.notesIn(b.id) : C.allNotes().then(function (l) { return l.filter(function (n) { return n.sectionId === b.id; }); });
+          return ix.then(function (l) { return l.some(function (n) { return marks["notes/" + n.id] || Object.keys(marks).some(function (k) { return marks[k].p === n.id; }); }) ? alive(b.store, b.id, 1) : null; });
+        });
+      });
+    }
+
+    /* ---- pictures the old way: small rows of text ----
+       Still read, because an old build sends them, and still written while the
+       server has no file store. The name of a set is now the name of its bytes. */
+    function picture(row, info) {
+      var p = C.decodeImageRow({ store: row.store, id: row.id, updated_at: row.updated_at, deleted: row.deleted, device: row.device, body: readBody(row) }); if (!p) return;
+      var pre = "i/" + p.ownerId + "/" + p.slot + "/";
+      return sput("parts", [{ k: pre + p.i, row: p }]).then(function () { return sall("parts", pre); }).then(function (l) {
+        var got = C.joinImageSlot(l.map(function (x) { return x.row; })), rev = "";
+        if (!got.done) return;
+        var top = 0; l.forEach(function (x) { if (x.row.i === 0) rev = String(x.row.rev || ""); top = Math.max(top, num(x.row.updatedAt)); });
+        return Promise.all([C.getAsset(p.ownerId), sget("files", p.ownerId)]).then(function (g) {
+          var a = g[0], f = g[1] || { k: p.ownerId };
+          if (!a) return;                                           /* its record is still on its way: kept until then */
+          if (top > num(f.upAt)) { f.upAt = top; return sput("files", [f]).then(function () { return f; }); }
+          return f;
+        }).then(function (f) {
+          if (!f) return;
+          var want = f.want, name = rev.charAt(0) === "s" ? rev.slice(1) : "";
+          var blob = got.cleared ? null : C.dataToBlob(got.data);
+          if (!got.cleared && !blob) return;
+          if (want && name) { var w = want[p.slot]; if (name !== (w ? w.h.slice(0, 32) : "0")) return sdel("parts", l.map(function (x) { return x.k; })); }
+          else if (name && f.is && !want) { var i = f.is[p.slot]; if (name !== (i ? i.h.slice(0, 32) : "0")) return again(p.ownerId).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); }); }
+          return putBytes(p.ownerId, p.slot, blob, info).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); });
+        });
+      });
+    }
+    function again(id) { return C.getAsset(id).then(function (a) { if (!a) return; return sget("files", id).then(function (f) { if (f) { f.up = {}; return sput("files", [f]); } }).then(function () { return mark("assets", [a]); }); }); }
+    function putBytes(id, slot, blob, info) {
+      var rec = null;
+      return C.modify("assets", id, function (a) { if (!a) return null; a[slot] = blob || null; rec = a; return a; }, true).then(function () {
+        if (!rec) return;
+        return sget("files", id).then(function (f) {
+          f = f || { k: id };
+          return Promise.all([hasBytes(rec.blob) ? nameOf(rec.blob) : null, hasBytes(rec.orig) ? nameOf(rec.orig) : null]).then(function (n) {
+            f.is = { blob: n[0], orig: n[1] }; f.s1 = sig(rec, rec.blob); f.s2 = sig(rec, rec.orig); f.up = f.up || {}; if (n[0]) f.up.blob = n[0].h; f.up.orig = n[1] ? n[1].h : "0";
+            if (f.want && same(bare(f.want), bare(f.is))) { f.is = f.want; f.want = null; }
+            return sput("files", [f]);
+          });
+        }).then(function () { if (info) { info.applied++; info.bytes = true; info.assets.push({ id: id, noteId: rec.noteId, kind: rec.kind }); } });
+      });
+    }
+    function bare(f) { return { b: f && f.blob ? f.blob.h : null, o: f && f.orig ? f.orig.h : null }; }
+    /* the record now says it goes with other bytes than the ones here */
+    function wanted(id, is, info) {
+      return Promise.all([sget("files", id), C.getAsset(id)]).then(function (g) {
+        var f = g[0] || { k: id }, a = g[1];
+        if (a && f.is && same(bare(f.is), bare(is))) { f.want = null; return sput("files", [f]); }
+        f.want = is; f.kind = a && a.kind;
+        if (a && !is.orig && hasBytes(a.orig) && is.blob && f.is && f.is.blob && f.is.blob.h === is.blob.h) { return sput("files", [f]).then(function () { return putBytes(id, "orig", null, info); }); }
+        /* Uncrop on the other side: the picture wanted is the original this device kept */
+        if (a && is.blob && !is.orig && f.is && f.is.orig && f.is.orig.h === is.blob.h) { var whole = a.orig; return sput("files", [f]).then(function () { return putBytes(id, "orig", null, null); }).then(function () { return putBytes(id, "blob", whole, info); }); }
+        return sput("files", [f]);
+      });
+    }
+    function textRows(a, f) {
+      /* the bytes of a picture as rows, only those the server does not have */
+      if (a.kind !== "image" || !hasBytes(a.blob) || a.deletedAt || !f || !f.is || f.want) return Promise.resolve([]);
+      var up = f.up || {}, out = [], when = Math.max(serverNow(), num(f.upAt) + 1);
+      return each(["blob", "orig"], function (slot) {
+        var is = f.is[slot], name = is ? is.h : "0";
+        if (up[slot] === name || (slot === "orig" && !is && up.orig === undefined && !K.oldServer)) return;
+        return (is ? C.blobToData(a[slot]) : Promise.resolve(null)).then(function (d) {
+          out.push.apply(out, C.imageSlotChunks(a.id, slot, d, when, me, null, "s" + name.slice(0, 32)));
+          up[slot] = name; f.upAt = when;
+        });
+      }).then(function () { f.up = up; return out; });
+    }
+
+    /* ---- reading from the server ---- */
+    function serverNow() { return Math.round(now() + ahead); }
+    function heard(ans, t0) { if (ans && num(ans.now)) { var d = num(ans.now) - (t0 + now()) / 2; if (!st.v || Math.abs(d - ahead) > 1500 || now() - t0 < 800) ahead = d; } return ans; }
+    function ask(path, opts) { var t0 = now(); return o.fetch(path, opts).then(function (a) { return heard(a, t0); }); }
+    function hello() {
+      if (helloAt && now() - helloAt < 1800000) return Promise.resolve();
+      return ask("/hello").then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
+        helloAt = now();
+        var turned = !!h.files && !K.files;
+        st.v = num(h.v); st.files = !!h.files; st.used = num(h.used); st.limit = num(h.limit);
+        return setkv("server", { v: st.v, files: st.files }).then(function () { return turned ? setkv("files", now()) : null; });
+      });
+    }
+    function pull(info) { return st.v >= 2 ? pull2(info) : pull1(info); }
+    function dev() { return "device=" + encodeURIComponent(me); }
+    /* New server: it numbers every change, so nothing is fetched twice and nothing is missed. */
+    function pull2(info) {
+      if (K.seq == null) return compare(info);
+      return ask("/changes?after=" + num(K.seq) + "&" + dev()).then(function (a) {
+        return apply(a.records, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
+      });
+    }
+    /* The first time, and once a day: the list of everything there, without its
+       contents, against the list here. Only what differs is fetched. */
+    function compare(info) {
+      var top = 0, want = [], there = {};
+      function page(after) {
+        return ask("/index?after=" + after).then(function (a) {
+          top = Math.max(top, num(a.next));
+          (a.rows || []).forEach(function (r) { there[r[0] + "/" + r[1]] = [num(r[2]), r[3]]; });
+          return a.more ? page(num(a.next)) : null;
+        });
+      }
+      return page(0).then(function () {
+        var known = {};
+        return tx(["entries"], "readonly", function (t) { var c = t.objectStore("entries").openCursor(); c.onsuccess = function () { var u = c.result; if (u) { known[u.value.k] = [u.value.at, u.value.dev]; u["continue"](); } }; }).then(function () {
+          Object.keys(there).forEach(function (k) {
+            if (k.indexOf("imgdata/") === 0 || k.indexOf("meta/" + SEEN) === 0) { if (K.seq == null && there[k][1] !== me) want.push(k); return; }
+            var e = known[k]; if (!e || e[0] !== there[k][0] || (e[1] || null) !== (there[k][1] || null)) want.push(k);
+          });
+          /* something this device believes it sent, and the server does not have */
+          var lost = Object.keys(known).filter(function (k) { return !there[k] && known[k][0]; });
+          return each(lost, function (k) { return sget("entries", k).then(function (e) { if (e.tail) return sdel("entries", [k]); var i = k.indexOf("/"); e.at = 0; e.clk = -1; e.h = ""; return sput("entries", [e]).then(function () { return C.getSynced(k.slice(0, i), k.slice(i + 1)); }).then(function (r) { return r ? mark(k.slice(0, i), [r]) : null; }); }); });
+        });
+      }).then(function () {
+        var groups = []; want.sort(function (x, y) { return (ORDER[x.split("/")[0]] || 0) - (ORDER[y.split("/")[0]] || 0); });
+        for (var i = 0; i < want.length; i += 40) groups.push(want.slice(i, i + 40));
+        function get(keys) { return !keys.length ? null : ask("/get", { method: "POST", body: { keys: keys } }).then(function (a) { return apply(a.records, info).then(function () { return (a.rest || []).length ? get(a.rest) : null; }); }); }
+        return each(groups, get);
+      }).then(function () { return setkv("seq", Math.max(num(K.seq), top)); }).then(function () { return setkv("day", now()); });
+    }
+    /* Old server: it only knows "changed since a time", and an old build stamps its
+       rows with its own clock. So a little is asked again now and then, and what has
+       been taken in already is recognised and passed over. */
+    function pull1(info) {
+      var t = now(), look, since;
+      if (K.cur1 == null) since = 0;
+      else {
+        look = st.first ? 6 * 3600000 : t - lookAt > 60000 ? 120000 : 10000;
+        if (!st.first && t - lookAt > 60000 || st.first) lookAt = t;
+        since = Math.max(0, num(K.cur1) - look);
+      }
+      function page(since) {
+        return ask("/pull?since=" + since + "&" + dev()).then(function (a) {
+          var l = a.records || [];
+          return apply(l, info).then(function () { return l.length >= 5000 ? page(num(l[l.length - 1].updated_at) - 1) : setkv("cur1", num(a.now) || serverNow()); });
+        });
+      }
+      return page(since);
+    }
+
+    /* ---- sending ---- */
+    function push(info, round) {
+      round = round || 0;
+      var list = Object.keys(marks).map(function (k) { return marks[k]; }).filter(function (m) { var w = st.stuck[m.k]; return !w || w.n !== m.n || now() > w.t; });
+      if (!list.length || round > 6 || (!list.some(loud) && st.near && now() - num(st.quietAt) < 60000)) return Promise.resolve();
+      st.quietAt = now();
+      list.sort(function (x, y) { return (ORDER[x.k.split("/")[0]] || 0) - (ORDER[y.k.split("/")[0]] || 0); });
+      var refused = 0;
+      return each(chunk(list, 40), function (some) {
+        var jobs = [];
+        return each(some, function (m) { return prepare(m).then(function (j) { if (j) jobs.push(j); }); }).then(function () { return each(pack(jobs), function (pk) { return send(pk).then(function (rows) { refused += rows.length; return rows.length ? apply(rows, info) : null; }); }); });
+      }).then(function () { return refused ? push(info, round + 1) : null; });
+    }
+    function chunk(l, n) { var out = []; for (var i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; }
+    function pack(jobs) { var out = [], cur = [], size = 0; jobs.forEach(function (j) { if (cur.length && size + j.size > 700000) { out.push(cur); cur = []; size = 0; } cur.push(j); size += j.size; }); if (cur.length) out.push(cur); return out; }
+    function prepare(m) {
+      var i = m.k.indexOf("/"), store = m.k.slice(0, i), id = m.k.slice(i + 1);
+      return C.getSynced(store, id).then(function (rec) {
+        if (!rec) return unmark([m]).then(function () { return null; });
+        if (store === "meta") rec = { id: rec.k, k: rec.k, v: rec.v, lastEdited: rec.lastEdited || 1, editedOn: rec.editedOn };
+        return Promise.all([sget("entries", m.k), store === "assets" ? facts(rec) : undefined]).then(function (g) {
+          var E = g[0], is = g[1]; if (E && E.tail) E = null;
+          return (store === "assets" && carriesBytes(rec) ? sget("files", id) : Promise.resolve(null)).then(function (f) {
+            return (f && !st.files ? textRows(rec, f) : Promise.resolve([])).then(function (extra) {
+              if (f && st.files && !rec.deletedAt) later(rec, f);
+              if (E && E.h === print(store, rec) && (is === undefined || (E.b && same(bare(E.b._f), bare(is)))) && !extra.length) {
+                E.clk = clock(rec); return sput("entries", [E]).then(function () { return unmark([m]); }).then(function () { return null; });
+              }
+              var big = isInk(rec) && (rec.strokes || []).length > 300 ? sall("entries", m.k + "~") : Promise.resolve([]);
+              return big.then(function (tl) {
+              var out = outgoing({ store: store, id: id, rec: rec, entry: E, me: me, now: tl.reduce(function (t, x) { return Math.max(t, num(x.at) + 1); }, serverNow()), files: is });
+              var keep = E ? Object.assign({}, E) : { k: m.k, at: 0, dev: null, clk: -1, h: "", b: null, v: {}, m: {}, none: 1 };
+              keep.pe = out.entry; keep.k = m.k;
+              var rows = splitRow(out.row), size = 0;
+              rows.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
+              extra.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
+              return sput("entries", [keep]).then(function () { return { m: m, out: out, rows: rows, extra: extra, size: size, files: f, old: E }; });
+              });
+            });
+          });
+        });
+      });
+    }
+    /* one bundle of records. What the server would not take, because the other
+       device was quicker, comes back as the rows it has. */
+    function send(jobs) {
+      var tails = [], heads = [];
+      jobs.forEach(function (j) { j.rows.slice(1).forEach(function (r) { tails.push(r); }); j.extra.forEach(function (r) { tails.push(r); }); heads.push(j); });
+      return each(bySize(tails), function (l) {
+        if (st.v >= 2) return ask("/rows", { method: "POST", body: { device: me, rows: l.map(function (r) { return { store: r.store, id: r.id, was: -1, deleted: r.deleted, body: r.body }; }) } });
+        return ask("/push", { method: "POST", body: { records: l } });
+      }).then(function () {
+        if (st.v >= 2) return ask("/rows", { method: "POST", body: { device: me, rows: heads.map(function (j) { var r = j.rows[0]; return { store: r.store, id: r.id, was: j.out.was, deleted: r.deleted, body: r.body }; }) } });
+        return ask("/push", { method: "POST", body: { records: heads.map(function (j) { return j.rows[0]; }) } });
+      }).then(function (a) {
+        var at = {}, no = {}; (a.took || []).forEach(function (t) { at[t[0] + "/" + t[1]] = num(t[2]); }); (a.refused || []).forEach(function (r) { no[r.store + "/" + r.id] = 1; }); (a.again || []).forEach(function (k) { no[k] = 1; });
+        var ok = jobs.filter(function (j) { return !no[j.m.k]; });
+        var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; return e; });
+        return sput("entries", ents).then(function () { return sput("files", ok.map(function (j) { return j.files; }).filter(Boolean)); }).then(function () { return setkv("sent", st.sent); })
+          .then(function () { return unmark(ok.map(function (j) { return j.m; })); }).then(function () { return a.refused || []; });
+      }, function (e) {
+        /* 5xx or "too large": find the one that is in the way and let the others through */
+        if (!e || !(e.status === 500 || e.status === 413 || e.status === 400)) throw e;
+        if (jobs.length > 1) { var h = Math.ceil(jobs.length / 2), r = []; return send(jobs.slice(0, h)).then(function (x) { r = x; return send(jobs.slice(h)); }).then(function (x) { return r.concat(x); }); }
+        var k = jobs[0].m.k; st.stuck[k] = { n: jobs[0].m.n, t: now() + 600000, e: e.message }; st.lastStuck = e; changed();
+        return [];
+      });
+    }
+    function bySize(rows) { return pack(rows.map(function (r) { return { r: r, size: r.body.length }; })).map(function (p) { return p.map(function (x) { return x.r; }); }); }
+
+    /* "I have everything up to here": what lets the other device say "saved on both" */
+    function seen(info) {
+      if (!info.applied && K.told && now() - num(K.told) < 6 * 3600000) return Promise.resolve();
+      if (K.told && !info.applied && st.near === 0) return Promise.resolve();
+      var t = serverNow(), v = { n: o.name || "other device", u: t, t: t };
+      return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); });
+    }
+
+    /* ---- one round ---- */
+    function pass(opts) {
+      var info = {};
+      return sall("kv").then(function (l) { K = {}; l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = Math.max(st.sent, num(K.sent)); if (K.server && !st.v) st.v = 0; return loadMarks(); })
+        .then(hello)
+        .then(function () { return scanned ? null : scan(); })
+        .then(function () { if (st.v >= 2 && K.seq != null && now() - num(K.day) > 86400000 && !dayAt) { dayAt = 1; return compare(info); } })
+        .then(function () { return pull(info); })
+        .then(function () { return tell(info); })
+        .then(function () { var more = {}; return push(more).then(function () { return tell(more); }).then(function () { info.applied = num(info.applied) + num(more.applied); }); })
+        .then(function () { return seen(info); })
+        .then(function () { st.first = false; st.near = info.applied ? now() : st.near; if (Object.keys(st.stuck).length && !Object.keys(marks).some(function (k) { return !st.stuck[k]; }) && opts && opts.hand) { var k = Object.keys(st.stuck)[0]; st.note = st.stuck[k].e; } else st.note = ""; return info; });
+    }
+    function tell(info) { if (!info.applied && !(info.versions || []).length || !o.applied) return null; var i = info, copy = { applied: i.applied, notes: i.notes || [], assets: i.assets || [], meta: i.meta || [], sections: !!i.sections, versions: i.versions || [], bytes: !!i.bytes }; i.notes = []; i.assets = []; i.meta = []; i.versions = []; i.sections = false; return Promise.resolve(o.applied(copy)).catch(function (e) { if (typeof console !== "undefined") console.warn("the page could not be refreshed", e); }); }
+
+    var going = null;
+    function sync(opts) {
+      if (going) return going;
+      if (stopped || !st.on) return Promise.resolve(null);
+      me = C.deviceId() || "dev";
+      st.busy = true; changed();
+      var work = function () { return pass(opts || {}); };
+      var p = o.locks ? o.locks.request("margin-sync", { ifAvailable: true }, function (l) { return l ? work() : { elsewhere: true }; }) : work();
+      going = p.then(function (info) { st.err = ""; st.failN = 0; if (info && !info.elsewhere) { st.lastOk = now(); C.setMeta("syncLastOk", st.lastOk); } return info; },
+        function (e) { st.err = (e && e.message) ? e.message : String(e); st.status = e && e.status; st.errAt = now(); st.failN++; return null; })
+        .then(function (info) { going = null; st.busy = false; changed(); if (!st.err && st.files) files(); return info; });
+      return going;
+    }
+
+    /* ---- sound, pictures and files through the file store ----
+       In pieces of a megabyte, in the background, beside the ordinary round. The
+       server says which pieces it has, so a break costs one piece at most. */
+    var moving = null, sendQ = {}, soon = 0;
+    function later(a, f) {
+      if (!f || !f.is || f.want) return; f.up2 = f.up2 || {};
+      if (["blob", "orig"].some(function (s) { return f.is[s] && hasBytes(a[s]) && !f.up2[f.is[s].h]; })) sendQ[a.id] = 1;
+    }
+    function files() {
+      if (moving) return moving;
+      var work = function () {
+        return Object.keys(sendQ).length || soon ? up() : gather().then(up);
+      };
+      moving = (o.locks ? o.locks.request("margin-files", { ifAvailable: true }, function (l) { return l ? work() : null; }) : work())
+        .then(function () { return down(); }).catch(function (e) { st.fileErr = e && e.message; }).then(function () { moving = null; soon = 1; st.moving = null; changed(); });
+      return moving;
+    }
+    /* everything here that carries bytes and has not been sent: looked for once per start */
+    function gather() {
+      var ids = [];
+      return C.eachRecord("assets", function (a) { if (carriesBytes(a) && !a.deletedAt && hasBytes(a.blob) && (a.kind !== "audio" || !o.soundFrom || num(a.createdAt) >= o.soundFrom())) ids.push(a.id); }).then(function () {
+        return each(ids, function (id) { return C.getAsset(id).then(function (a) { return facts(a).then(function () { return sget("files", id); }).then(function (f) { later(a, f); }); }); });
+      });
+    }
+    function up() {
+      var id = Object.keys(sendQ)[0]; if (!id || stopped) return Promise.resolve();
+      return Promise.all([C.getAsset(id), sget("files", id)]).then(function (g) {
+        var a = g[0], f = g[1];
+        if (!a || a.deletedAt || !f || !f.is || f.want) return;
+        f.up2 = f.up2 || {};
+        return each(["blob", "orig"], function (slot) {
+          var is = f.is[slot], b = a[slot];
+          if (!is || !hasBytes(b) || f.up2[is.h] || b.size !== is.n) return;
+          if (is.n > 5 * PIECE && o.metered && o.metered()) { st.waitWifi = true; return; }
+          return ask("/files/" + is.h + "?n=" + is.n).then(function (h) {
+            if (h.done) return;
+            var got = {}, n = Math.max(1, Math.ceil(b.size / PIECE)), todo = []; (h.have || []).forEach(function (i) { got[i] = 1; });
+            for (var i = 0; i < n; i++) if (!got[i]) todo.push(i);
+            return each(todo, function (i) { st.moving = { way: "up", id: id, name: a.name || a.kind, at: i, of: n }; changed(); return ask("/files/" + is.h + "/" + i, { method: "PUT", raw: b.slice(i * PIECE, (i + 1) * PIECE) }); })
+              .then(function () { return ask("/files/" + is.h, { method: "POST", body: { n: is.n, t: is.t, pieces: n } }); });
+          }).then(function () { return sget("files", id).then(function (now2) { now2 = now2 || f; now2.up2 = now2.up2 || {}; now2.up2[is.h] = 1; return sput("files", [now2]); }); });
+        });
+      }).then(function () { delete sendQ[id]; return up(); }, function (e) { if (e && e.status === 507) { st.full = true; sendQ = {}; return; } throw e; });
+    }
+    /* pictures come by themselves; a recording or a file when it is first wanted */
+    function down() {
+      return sall("files").then(function (l) { return each(l.filter(function (f) { return f.want && f.kind === "image" && !(f.miss && now() - f.miss < (o.patience == null ? Math.min(60000, 3000 * Math.pow(2, num(f.misses))) : o.patience)); }), function (f) { return fetchBytes(f.k).then(function (ok) { if (ok && o.applied) return o.applied({ applied: 1, notes: [], assets: [{ id: f.k, kind: "image" }], meta: [], versions: [], bytes: true }); }); }); });
+    }
+    function wantOf(id) { return Promise.all([sget("files", id), sget("entries", "assets/" + id)]).then(function (g) { return (g[0] && g[0].want) || (g[1] && g[1].b && g[1].b._f) || null; }); }
+    function fetchBytes(id, told) {
+      return wantOf(id).then(function (w) {
+        if (!w || !w.blob) return false;
+        return each(["orig", "blob"], function (slot) {
+          var is = w[slot];
+          return C.getAsset(id).then(function (a) {
+            if (!a) return;
+            return (hasBytes(a[slot]) ? nameOf(a[slot]) : Promise.resolve(null)).then(function (have) {
+              if ((have ? have.h : null) === (is ? is.h : null)) return;
+              if (!is) return putBytes(id, slot, null, null);
+              return bring(is, a, told).then(function (b) { return putBytes(id, slot, b, null); });
+            });
+          });
+        }).then(function () { return sget("files", id).then(function (f) { if (f) { f.want = null; f.miss = 0; f.misses = 0; f.is = w; f.up2 = f.up2 || {}; if (w.blob) f.up2[w.blob.h] = 1; if (w.orig) f.up2[w.orig.h] = 1; return sput("files", [f]); } }); }).then(function () { return true; });
+      }).catch(function (e) { if (e && e.status === 404) return sget("files", id).then(function (f) { f = f || { k: id }; f.miss = now(); f.misses = num(f.misses) + 1; return sput("files", [f]); }).then(function () { return false; }); throw e; });
+    }
+    function bring(is, a, told) {
+      var n = Math.max(1, Math.ceil(is.n / PIECE)), pre = "f/" + is.h + "/", got = {};
+      return sall("parts", pre).then(function (l) {
+        l.forEach(function (x) { got[x.i] = x.d; });
+        var todo = []; for (var i = 0; i < n; i++) if (!got[i]) todo.push(i);
+        return each(todo, function (i) {
+          st.moving = { way: "down", id: a.id, name: a.name || a.kind, at: i, of: n }; if (told) told(i, n); changed();
+          return o.fetch("/files/" + is.h + "/" + i, { bytes: true }).then(function (buf) { got[i] = buf; return sput("parts", [{ k: pre + i, i: i, d: buf }]); });
+        });
+      }).then(function () {
+        var l = []; for (var i = 0; i < n; i++) l.push(got[i]);
+        var b = new o.Blob(l, { type: is.t || "" });
+        return nameOf(b).then(function (h) { return sdel("parts", l.map(function (x, i) { return pre + i; })).then(function () { if (h.h !== is.h) throw new Error("the copy that arrived was damaged; it will be fetched again"); return b; }); });
+      }).then(function (b) { st.moving = null; changed(); return b; }, function (e) { st.moving = null; changed(); throw e; });
+    }
+
+    return {
+      state: st, sync: sync, mark: mark, files: files, fetchBytes: fetchBytes, wantOf: wantOf,
+      start: function () { st.on = true; stopped = false; helloAt = 0; return sdb().then(loadMarks).then(function () { return sall("kv"); }).then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = num(K.sent); if (K.server) st.files = !!K.server.files; changed(); }).catch(function (e) { st.err = e && e.message || String(e); changed(); }); },
+      stop: function () { st.on = false; stopped = true; changed(); },
+      /* a new address or password: nothing is known of what is on that server */
+      forget: function () { helloAt = 0; scanned = false; st.first = true; return tx(["entries", "kv", "parts"], "readwrite", function (t) { ["entries", "kv", "parts"].forEach(function (n) { t.objectStore(n).clear(); }); }).then(function () { K = {}; return setkv("seeded", 1); }); },
+      kv: function (k) { return sget("kv", k).then(function (x) { return x ? x.v : null; }); }, setkv: setkv, close: function () { stopped = true; if (dbp) dbp.then(function (d) { d.close(); }); dbp = null; }
+    };
+  }
+
   return {
     clock: clock,
     lightBody: lightBody,
@@ -747,6 +1361,6 @@
     splitBlocks: splitBlocks, normBlock: normBlock, normHtml: normHtml, matchLists: match, htmlWithin: htmlWithin,
     mergeHtml: mergeHtml, essence: essence, print: print, merge3: merge3, mergeInk3: mergeInk3, inkStamps: inkStamps,
     covers: covers, most: most, readBody: readBody, clean: clean, reconcile: reconcile, outgoing: outgoing,
-    versionOf: versionOf, splitRow: splitRow, joinRows: joinRows, CFG_HERE: CFG_HERE
+    versionOf: versionOf, makeEngine: makeEngine, splitRow: splitRow, joinRows: joinRows, CFG_HERE: CFG_HERE
   };
 });

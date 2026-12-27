@@ -1,26 +1,98 @@
-/* Margin sync — a tiny Cloudflare Worker over one D1 database.
-   It moves ONLY light data (notes, sections, notebooks, ink strokes, settings).
-   It never sees audio: the client strips blobs before pushing.
+/* Margin sync — a small Cloudflare Worker over one D1 database (the notes) and,
+   if it is connected, one R2 bucket (sound, pictures and files).
 
-   Two endpoints, both need the header  x-margin-key: <your secret>
+   Every request needs the header  x-margin-key: <your secret>.
+
+   What builds up to b210 use, unchanged:
      POST /push  { records: [ {store,id,updated_at,deleted,device,body}, ... ] }
-        -> upserts each, last-writer-wins by updated_at. Returns { ok, now }.
+        -> upserts each, the newer updated_at winning. Returns { ok, now, count }.
      GET  /pull?since=<ms>[&device=<id>]
-        -> { now, records:[...] } — everything changed since <since>,
-           optionally skipping rows this device itself wrote.
+        -> { now, records:[...] } changed since <since>, without the caller's own.
 
+   Version 2 (MG-04):
+     GET  /hello                 { v:2, files, used, limit, now }
+     GET  /changes?after=&device= everything written after that number, in order.
+                                 The server numbers every write itself, so nothing
+                                 is missed because a clock was wrong.
+     GET  /index?after=          the list of what is here, without the contents
+     POST /get   { keys }        the contents of those
+     POST /rows  { device, rows:[{store,id,was,deleted,body}] }
+                                 writes a row only if it is still the one the
+                                 device last saw (`was`). Otherwise nothing is
+                                 written and the row as it is comes back, so two
+                                 devices can never write over each other unseen.
+                                 (was = -1: a piece of something, always written.)
+     /files/<name>               sound, pictures, files: see below.
+
+   Nothing here ever deletes a note, a row or a file.
+   The table looks after itself: the first request after an update adds the one
+   column and the two small tables that version 2 needs.
    Deploy: see README.md. */
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",            // tighten to your Pages origin later
   "Access-Control-Allow-Headers": "content-type, x-margin-key",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Max-Age": "86400",             // the browser asks "may I?" once, not before every request
 };
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
     headers: { "content-type": "application/json", ...CORS },
   });
+
+const PAGE_BYTES = 600000;      // the most one answer carries (always at least one row)
+const GB = 1073741824;
+
+/* ---- the table, brought up to date once per start of the Worker ---- */
+let ready = null;
+function prepare(env) {
+  if (!ready) ready = upgrade(env.DB).catch((e) => { ready = null; throw e; });
+  return ready;
+}
+async function upgrade(DB) {
+  const cols = (await DB.prepare("PRAGMA table_info(records)").all()).results || [];
+  if (!cols.length) throw new Error("the table 'records' is missing: run schema.sql once");
+  if (!cols.some((c) => c.name === "seq")) {
+    try { await DB.prepare("ALTER TABLE records ADD COLUMN seq INTEGER").run(); }
+    catch (e) { if (!/duplicate/i.test(String(e && e.message))) throw e; }   // another copy of the Worker was quicker
+  }
+  await DB.batch([
+    DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_seq ON records (seq)"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS files (h TEXT PRIMARY KEY, n INTEGER NOT NULL, t TEXT, pieces INTEGER NOT NULL, at INTEGER NOT NULL)"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS info (k TEXT PRIMARY KEY, v INTEGER NOT NULL)"),
+    DB.prepare("UPDATE records SET seq = (SELECT COALESCE(MAX(seq),0) FROM records) + rowid WHERE seq IS NULL"),
+  ]);
+  /* If this Worker is ever set back to its old code, that code writes rows without
+     a number. These two give them one, so nothing written meanwhile is overlooked
+     when version 2 returns. It works without them too, hence the quiet catch. */
+  try {
+    await DB.prepare("CREATE TRIGGER IF NOT EXISTS records_seq_new AFTER INSERT ON records WHEN NEW.seq IS NULL BEGIN UPDATE records SET seq = (SELECT COALESCE(MAX(seq),0)+1 FROM records) WHERE store = NEW.store AND id = NEW.id; END").run();
+    await DB.prepare("CREATE TRIGGER IF NOT EXISTS records_seq_upd AFTER UPDATE OF body, updated_at ON records WHEN NEW.seq IS OLD.seq BEGIN UPDATE records SET seq = (SELECT COALESCE(MAX(seq),0)+1 FROM records) WHERE store = NEW.store AND id = NEW.id; END").run();
+  } catch (e) {}
+}
+
+const NEXT = "(SELECT COALESCE(MAX(seq),0)+1 FROM records)";
+const COLS = "store,id,updated_at,deleted,device,body";
+const text = (b) => (typeof b === "string" ? b : JSON.stringify(b || {}));
+
+/* The contents of these rows, as many as fit; the rest are named. */
+async function fetchRows(DB, keys) {
+  if (!keys.length) return { records: [], rest: [] };
+  const at = (sql) => keys.map(([s, i]) => DB.prepare(sql).bind(s, i));
+  const sizes = await DB.batch(at("SELECT LENGTH(body) AS n FROM records WHERE store = ? AND id = ?"));
+  const take = [], rest = [];
+  let sum = 0;
+  keys.forEach((k, i) => {
+    const r = sizes[i].results && sizes[i].results[0];
+    if (!r) return;
+    if (!take.length || (!rest.length && sum + r.n <= PAGE_BYTES)) { take.push(k); sum += r.n; } else rest.push(k[0] + "/" + k[1]);
+  });
+  if (!take.length) return { records: [], rest };
+  const got = await DB.batch(take.map(([s, i]) => DB.prepare(`SELECT ${COLS} FROM records WHERE store = ? AND id = ?`).bind(s, i)));
+  return { records: got.map((g) => g.results && g.results[0]).filter(Boolean), rest };
+}
+const cut = (k) => { const i = String(k).indexOf("/"); return [String(k).slice(0, i), String(k).slice(i + 1)]; };
 
 export default {
   async fetch(req, env) {
@@ -31,11 +103,14 @@ export default {
       return json({ error: "unauthorized" }, 401);
 
     const url = new URL(req.url);
+    const path = url.pathname;
     const now = Date.now();
+    const arg = (k) => Number(url.searchParams.get(k) || 0) || 0;
 
     try {
-      if (url.pathname === "/pull" && req.method === "GET") {
-        const since = Number(url.searchParams.get("since") || 0) || 0;
+      /* ---------------- builds up to b210 ---------------- */
+      if (path === "/pull" && req.method === "GET") {
+        const since = arg("since");
         const device = url.searchParams.get("device") || "";
         // rows changed since the cursor; skip the caller's own echoes
         const q = device
@@ -49,42 +124,166 @@ export default {
         return json({ now, records: results || [] });
       }
 
-      if (url.pathname === "/push" && req.method === "POST") {
+      if (path === "/push" && req.method === "POST") {
+        await prepare(env);
         const in_ = await req.json();
         const recs = Array.isArray(in_ && in_.records) ? in_.records : [];
         // last-writer-wins: only overwrite if the incoming row is newer
         const stmt = env.DB.prepare(
-          `INSERT INTO records (store,id,updated_at,deleted,device,body)
-           VALUES (?,?,?,?,?,?)
+          `INSERT INTO records (store,id,updated_at,deleted,device,body,seq)
+           VALUES (?,?,?,?,?,?,${NEXT})
            ON CONFLICT(store,id) DO UPDATE SET
              updated_at=excluded.updated_at,
              deleted=excluded.deleted,
              device=excluded.device,
-             body=excluded.body
+             body=excluded.body,
+             seq=excluded.seq
            WHERE excluded.updated_at > records.updated_at`
         );
         const batch = [];
         for (const r of recs) {
           if (!r || !r.store || !r.id) continue;
           batch.push(
-            stmt.bind(
-              String(r.store),
-              String(r.id),
-              Number(r.updated_at) || 0,
-              r.deleted ? 1 : 0,
-              r.device || null,
-              typeof r.body === "string" ? r.body : JSON.stringify(r.body || {})
-            )
+            stmt.bind(String(r.store), String(r.id), Number(r.updated_at) || 0, r.deleted ? 1 : 0, r.device || null, text(r.body))
           );
         }
         if (batch.length) await env.DB.batch(batch);
         return json({ ok: true, now, count: batch.length });
       }
 
-      if (url.pathname === "/") return json({ ok: true, service: "margin-sync", now });
+      if (path === "/") return json({ ok: true, service: "margin-sync", now });
+
+      /* ---------------- version 2 ---------------- */
+      await prepare(env);
+
+      if (path === "/hello") {
+        const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
+        return json({ ok: true, v: 2, now, files: !!env.FILES, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env) });
+      }
+
+      if (path === "/changes" && req.method === "GET") {
+        const after = arg("after"), device = url.searchParams.get("device") || "";
+        // first only the sizes, so that an answer never grows beyond what the Worker can carry
+        const { results: list } = await env.DB.prepare(
+          "SELECT seq, device, LENGTH(body) AS n FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 500"
+        ).bind(after).all();
+        let next = after, sum = 0, any = false, full = false;
+        for (const r of list || []) {
+          const own = device && r.device === device;
+          if (!own && any && sum + r.n > PAGE_BYTES) { full = true; break; }
+          if (!own) { sum += r.n; any = true; }
+          next = r.seq;
+        }
+        const rows = any
+          ? (await env.DB.prepare(`SELECT ${COLS} FROM records WHERE seq > ? AND seq <= ? AND (device IS NULL OR device <> ?) ORDER BY seq ASC`).bind(after, next, device).all()).results
+          : [];
+        return json({ now, records: rows || [], next, more: full || (list || []).length === 500 });
+      }
+
+      if (path === "/index" && req.method === "GET") {
+        const { results } = await env.DB.prepare("SELECT store,id,updated_at,device,seq FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 5000").bind(arg("after")).all();
+        const l = results || [];
+        return json({ now, rows: l.map((r) => [r.store, r.id, r.updated_at, r.device]), next: l.length ? l[l.length - 1].seq : arg("after"), more: l.length === 5000 });
+      }
+
+      if (path === "/get" && req.method === "POST") {
+        const in_ = await req.json();
+        const got = await fetchRows(env.DB, (Array.isArray(in_ && in_.keys) ? in_.keys : []).slice(0, 100).map(cut));
+        return json({ now, ...got });
+      }
+
+      if (path === "/rows" && req.method === "POST") {
+        const in_ = await req.json();
+        const rows = (Array.isArray(in_ && in_.rows) ? in_.rows : []).filter((r) => r && r.store && r.id);
+        const stmt = env.DB.prepare(
+          `INSERT INTO records (store,id,updated_at,deleted,device,body,seq)
+           VALUES (?1,?2,?3,?4,?5,?6,${NEXT})
+           ON CONFLICT(store,id) DO UPDATE SET
+             updated_at=excluded.updated_at, deleted=excluded.deleted,
+             device=excluded.device, body=excluded.body, seq=excluded.seq
+           WHERE records.updated_at = ?7 OR ?7 = -1
+           RETURNING store,id,updated_at`
+        );
+        const done = rows.length
+          ? await env.DB.batch(rows.map((r) => {
+              const was = Number(r.was) || 0;
+              return stmt.bind(String(r.store), String(r.id), Math.max(now, was + 1), r.deleted ? 1 : 0, in_.device || null, text(r.body), was);
+            }))
+          : [];
+        const took = [], no = [];
+        rows.forEach((r, i) => {
+          const t = done[i].results && done[i].results[0];
+          if (t) took.push([t.store, t.id, t.updated_at]); else no.push([String(r.store), String(r.id)]);
+        });
+        const back = await fetchRows(env.DB, no);
+        return json({ ok: true, now, took, refused: back.records, again: back.rest });
+      }
+
+      if (path.startsWith("/files/")) return await files(req, env, path.slice(7), url, now);
+
       return json({ error: "not found" }, 404);
     } catch (e) {
       return json({ error: String((e && e.message) || e) }, 500);
     }
   },
 };
+
+/* ---------------- the file store ----------------
+   A file's name is worked out from its contents, and it lies in the bucket in
+   pieces of one megabyte:  f/<name>/0, f/<name>/1, ...
+     GET  /files/<name>?n=<bytes>   { done } or { have:[0,1,4] }, so that sending can
+                                    go on where it was broken off
+     PUT  /files/<name>/<i>         one piece
+     POST /files/<name> {n,t,pieces}  all sent: checked, and written in the list
+     GET  /files/<name>/<i>         one piece back
+   It stops by itself before the free 10 GB are used up (FILES_LIMIT_GB, default 9). */
+function room(env) { return Math.round((Number(env.FILES_LIMIT_GB) || 9) * GB); }
+async function files(req, env, rest, url, now) {
+  if (!env.FILES) return json({ error: "no file store is connected" }, 501);
+  const m = /^([0-9a-f]{64})(?:\/(\d{1,5}))?$/.exec(rest);
+  if (!m) return json({ error: "not a file name" }, 400);
+  const h = m[1], piece = m[2], dir = "f/" + h + "/";
+
+  if (piece != null && req.method === "GET") {
+    const o = await env.FILES.get(dir + piece);
+    if (!o) return json({ error: "this piece is not here yet" }, 404);
+    return new Response(o.body, { headers: { "content-type": "application/octet-stream", "cache-control": "private, max-age=31536000, immutable", ...CORS } });
+  }
+  if (piece != null && req.method === "PUT") {
+    const b = await req.arrayBuffer();
+    if (b.byteLength > 1048576) return json({ error: "a piece is at most one megabyte" }, 413);
+    await env.FILES.put(dir + piece, b);
+    return json({ ok: true, now });
+  }
+  if (piece != null) return json({ error: "not found" }, 404);
+
+  const known = (await env.DB.prepare("SELECT n FROM files WHERE h = ?").bind(h).all()).results || [];
+  if (known.length) return json({ now, done: true });
+
+  const have = {};
+  let cursor;
+  do {
+    const l = await env.FILES.list({ prefix: dir, cursor });
+    for (const o of l.objects) have[o.key.slice(dir.length)] = o.size;
+    cursor = l.truncated ? l.cursor : undefined;
+  } while (cursor);
+
+  if (req.method === "GET") {
+    const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
+    const used = (u.results && u.results[0] && u.results[0].v) || 0, n = Number(url.searchParams.get("n")) || 0;
+    if (used + n > room(env)) return json({ error: "the file store is full", used, limit: room(env) }, 507);
+    return json({ now, done: false, have: Object.keys(have).map(Number).sort((a, b) => a - b) });
+  }
+  if (req.method === "POST") {
+    const in_ = await req.json(), pieces = Number(in_.pieces) || 0, n = Number(in_.n) || 0;
+    let sum = 0, whole = pieces > 0;
+    for (let i = 0; i < pieces; i++) { if (have[i] == null) whole = false; else sum += have[i]; }
+    if (!whole || sum !== n) return json({ error: "some pieces are missing", have: Object.keys(have).map(Number) }, 409);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO files (h,n,t,pieces,at) VALUES (?,?,?,?,?) ON CONFLICT(h) DO NOTHING").bind(h, n, String(in_.t || ""), pieces, now),
+      env.DB.prepare("INSERT INTO info (k,v) VALUES ('used',?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v").bind(n),
+    ]);
+    return json({ now, done: true });
+  }
+  return json({ error: "not found" }, 404);
+}

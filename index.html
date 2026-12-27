@@ -3452,7 +3452,7 @@ var MarginCore = (function(){
       var t = db.transaction([store], "readwrite");
       t.objectStore(store).put(value);
       return new Promise(function(res, rej){
-        t.oncomplete = function(){ res(value); };
+        t.oncomplete = function(){ wrote(store, [value]); res(value); };
         t.onerror = function(){ rej(t.error); };
       });
     });
@@ -3467,8 +3467,50 @@ var MarginCore = (function(){
         groups[name].forEach(function(v){ s.put(v); });
       });
       return new Promise(function(res, rej){
-        t.oncomplete = function(){ res(true); };
+        t.oncomplete = function(){ Object.keys(groups).forEach(function(name){ wrote(name, groups[name]); }); res(true); };
         t.onerror = function(){ rej(t.error); };
+      });
+    });
+  }
+  /* MG-04: sync is told what was written, once it is safely in storage. That is
+     what is "waiting to be sent"; it no longer reads the whole library every
+     time to find out. */
+  var _onWrote = null;
+  function onWrote(fn){ _onWrote = fn; }
+  function wrote(store, recs){
+    if (_onWrote && recs && recs.length) try { _onWrote(store, recs); } catch (e) {}
+  }
+  /* MG-04: read a record, change it, write it, with nothing in between. Get and
+     put used to be two separate steps, and whatever another save (or a change
+     from the other device) wrote between the two was undone by the second.
+     `fn` gets the record (or null) and returns what to store, or null for
+     nothing. `quiet`: written by sync itself, not something to send again. */
+  function modify(store, key, fn, quiet){
+    return open().then(function(db){
+      return new Promise(function(res, rej){
+        var t = db.transaction([store], "readwrite"), s = t.objectStore(store);
+        var had = null, put = null, bad = null, g = s.get(key);
+        g.onsuccess = function(){
+          had = g.result || null;
+          try { put = fn(had) || null; } catch (e){ bad = e; t.abort(); return; }
+          if (put) s.put(put);
+        };
+        t.oncomplete = function(){
+          if (put && store === "assets" && put.kind === "audio") _audioIdx = null;
+          if (put && !quiet) wrote(store, [put]);
+          res(put || had);
+        };
+        t.onabort = t.onerror = function(){ rej(bad || t.error || new Error("The write was stopped.")); };
+      });
+    });
+  }
+  /* MG-04: one record at a time, so a big library is never in memory at once */
+  function eachRecord(store, fn){
+    return open().then(function(db){
+      return new Promise(function(res, rej){
+        var c = db.transaction([store], "readonly").objectStore(store).openCursor();
+        c.onsuccess = function(){ var u = c.result; if (!u) return res(); fn(u.value); u["continue"](); };
+        c.onerror = function(){ rej(c.error); };
       });
     });
   }
@@ -4891,16 +4933,40 @@ var MarginCore = (function(){
       return l.filter(function(n){ return n.starred; });
     });
   }
-  function saveNote(id, patch){
-    return getNote(id).then(function(note){
+  /* `was` (MG-04): the page as the editor last had it from storage. If storage
+     says something else by now — the other device's words arrived while you were
+     typing — the two are merged instead of the later one winning, and if both
+     rewrote the very same words, the version that lost is kept beside the page. */
+  function saveNote(id, patch, was){
+    var lost = null;
+    return modify("notes", id, function(note){
       if (!note) throw new Error("No note " + id);
-      var touched = false;
-      Object.keys(patch).forEach(function(k){
-        if (note[k] !== patch[k]){ note[k] = patch[k]; touched = true; }
+      var touched = false, put = patch;
+      if (was && typeof SyncCore !== "undefined"){
+        put = {};
+        Object.keys(patch).forEach(function(k){ put[k] = patch[k]; });
+        ["title", "pinned"].forEach(function(k){
+          if (k in put && note[k] !== was[k] && put[k] === was[k]) put[k] = note[k];
+        });
+        if (typeof put.html === "string" && typeof was.html === "string" && (note.html || "") !== was.html && note.html !== put.html){
+          var m = SyncCore.mergeHtml(was.html, put.html, note.html || "", "a");
+          put.html = m.html;
+          if (m.clash){ lost = {}; Object.keys(note).forEach(function(k){ lost[k] = note[k]; }); }
+        }
+      }
+      Object.keys(put).forEach(function(k){
+        if (note[k] !== put[k]){ note[k] = put[k]; touched = true; }
       });
-      if (touched) touch(note);
-      return putOne("notes", note);
+      return touched ? touch(note) : null;
+    }).then(function(note){
+      return lost ? keepVersion(id, lost).then(function(){ return note; }) : note;
     });
+  }
+  /* The version of a page that did not make it onto the page: a small record of
+     its own, never in the page list, shown from the page itself. */
+  function keepVersion(id, rec, quiet){
+    var v = SyncCore.versionOf(id, rec, quiet);
+    return modify("assets", v.id, function(cur){ return cur ? null : v; });
   }
   /* ---------- naming the next notebook and the next page ---------- */
 
@@ -5058,7 +5124,7 @@ var MarginCore = (function(){
         });
         r[1].forEach(function(x){ nb[x.id] = x; });
         r[2].forEach(function(a){
-          if (a.kind === "page" && live(a)) marks[a.noteId] = (a.strokes || []).length;
+          if (a.kind === "page" && live(a)) marks[a.noteId] = (marks[a.noteId] || 0) + (a.strokes || []).length;
         });
         return r[0].filter(function(p){
           if (!live(p) || !isWorkingPage(p)) return false;
@@ -5150,10 +5216,10 @@ var MarginCore = (function(){
      "last revised" is not "last edited": it answers which notes you have not
      looked at in longest, which is the useful question before an exam. */
   function markRevised(noteId){
-    return getNote(noteId).then(function(n){
+    return modify("notes", noteId, function(n){
       if (!n) return null;
       n.revisedAt = Date.now();
-      return putOne("notes", n);         /* not an edit, so lastEdited is untouched */
+      return n;                          /* not an edit, so lastEdited is untouched */
     });
   }
 
@@ -5649,14 +5715,79 @@ var MarginCore = (function(){
   function getPageInk(noteId, opts){
     opts = opts || {};
     return assetsFor(noteId).then(function(l){
-      var found = l.filter(function(a){ return a.kind === "page"; })[0];
+      var found = joinInkRows(l.filter(function(a){ return a.kind === "page"; }));
       if (found) return found;
       if (!opts.create) return null;
-      var now = Date.now();
-      return putOne("assets", {
-        id: newId("ink"), noteId: noteId, kind: "page",
-        strokes: [], h: 0,
-        createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device
+      return modify("assets", "ink_" + noteId, function(old){ return old ? reviveRow(old) : newInkRow(noteId); });
+    });
+  }
+  /* The name is made from the page's own, so that two devices that both start
+     writing on a new page start the SAME record. It used to be a random one, and
+     then the page had two, of which only one was ever shown. */
+  function newInkRow(noteId){
+    var now = Date.now();
+    return { id: "ink_" + noteId, noteId: noteId, kind: "page", strokes: [], h: 0,
+             createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device };
+  }
+  function reviveRow(a){ if (!a.deletedAt) return null; a.deletedAt = null; return touch(a); }
+  function laterOf(a, b){
+    var out = {};
+    [a, b].forEach(function(m){ Object.keys(m || {}).forEach(function(id){ if (out[id] == null || Number(m[id]) > out[id]) out[id] = Number(m[id]) || 0; }); });
+    return out;
+  }
+  function rubbedOut(id, removed, restored){ return removed[id] != null && (restored[id] == null || restored[id] < removed[id]); }
+  /* MG-04: a page can have two handwriting records from before (each device made
+     its own). Both are shown, as one: every stroke of every record, less what was
+     rubbed out. The first record, the one that was always shown, is where all of
+     it is saved from now on; the other stays as it is. */
+  function joinInkRows(rows){
+    if (!rows.length) return null;
+    if (rows.length === 1) return rows[0];
+    var out = {}, seen = {}, strokes = [], removed = {}, restored = {};
+    Object.keys(rows[0]).forEach(function(k){ out[k] = rows[0][k]; });
+    rows.forEach(function(a){ removed = laterOf(removed, a.removed); restored = laterOf(restored, a.restored); });
+    rows.forEach(function(a){
+      (a.strokes || []).forEach(function(s){
+        if (!s || seen[s.id] || rubbedOut(s.id, removed, restored)) return;
+        seen[s.id] = 1; strokes.push(s);
+      });
+    });
+    out.strokes = strokes.sort(function(x, y){ return (x.t || 0) - (y.t || 0); });
+    out.removed = removed; out.restored = restored;
+    return out;
+  }
+  /* MG-04: saving a page's handwriting. `known`: the strokes the pen's list was
+     given from storage. A stroke that is in storage and not in the list was
+     either rubbed out here (then it was known) or has just arrived from the other
+     device (then it was not, and it stays). The list used to be written over
+     whatever was there. Resolves with the record; `more` says it holds strokes
+     the caller does not have, or lacks some it has. */
+  function saveInk(noteId, data, known){
+    var strokes = cleanStrokes(data.strokes || []);
+    return open().then(function(db){
+      return new Promise(function(res, rej){
+        var t = db.transaction(["assets"], "readwrite"), s = t.objectStore("assets"), head = null, more = false;
+        var g = s.index("by_note").getAll(IDBKeyRange.only(noteId));
+        g.onsuccess = function(){
+          var all = g.result.filter(function(a){ return a.kind === "page"; });
+          var rows = all.filter(live), here = joinInkRows(rows), now = Date.now(), mine = {}, had = strokes.length;
+          head = rows[0] || all.filter(function(a){ return a.id === "ink_" + noteId; })[0] || newInkRow(noteId);
+          if (!here) here = head;
+          var removed = laterOf(here.removed, data.removed), restored = laterOf(here.restored, data.restored);
+          strokes.forEach(function(x){ mine[x.id] = 1; });
+          (here.strokes || []).forEach(function(x){
+            if (!x || mine[x.id] || rubbedOut(x.id, removed, restored)) return;
+            if (known && known[x.id]){ removed[x.id] = Math.max(now, (restored[x.id] || 0) + 1); return; }
+            strokes.push(x); more = true;
+          });
+          if (more) strokes.sort(function(x, y){ return (x.t || 0) - (y.t || 0); });
+          strokes = strokes.filter(function(x){ return !rubbedOut(x.id, removed, restored); });
+          if (!more && strokes.length !== had) more = true;
+          head.strokes = strokes; head.removed = removed; head.restored = restored; head.deletedAt = null;
+          s.put(touch(head));
+        };
+        t.oncomplete = function(){ wrote("assets", [head]); res({ rec: head, more: more }); };
+        t.onabort = t.onerror = function(){ rej(t.error || new Error("The handwriting could not be written.")); };
       });
     });
   }
@@ -5832,22 +5963,17 @@ var MarginCore = (function(){
   }
 
   function saveAsset(id, patch){
-    return getAsset(id).then(function(a){
+    if (patch.strokes) patch = Object.assign({}, patch, { strokes: cleanStrokes(patch.strokes) });
+    return modify("assets", id, function(a){
       if (!a) throw new Error("No ink block " + id);
-      if (patch.strokes) patch = Object.assign({}, patch, { strokes: cleanStrokes(patch.strokes) });
       Object.keys(patch).forEach(function(k){ a[k] = patch[k]; });
-      touch(a);
-      return putOne("assets", a);
+      return touch(a);
     });
   }
   /* If a block is cut from the note it is tombstoned, not erased, so an
      undo in the text editor can bring the drawing back with it. */
   function reviveAsset(id){
-    return getAsset(id).then(function(a){
-      if (!a || !a.deletedAt) return a;
-      a.deletedAt = null; touch(a);
-      return putOne("assets", a);
-    });
+    return modify("assets", id, function(a){ return a ? reviveRow(a) : null; });
   }
   function tombstoneAssets(ids){
     if (!ids.length) return Promise.resolve(0);
@@ -5861,11 +5987,7 @@ var MarginCore = (function(){
   }
   /* bump the note itself so a drawing counts as editing the note */
   function bumpNote(id){
-    return getNote(id).then(function(n){
-      if (!n) return null;
-      touch(n);
-      return putOne("notes", n);
-    });
+    return modify("notes", id, function(n){ return n ? touch(n) : null; });
   }
 
   /* ---------- duplicate ---------- */
@@ -6257,6 +6379,9 @@ var MarginCore = (function(){
     if (k === "secPlace" || k === "gFold" || k === "nbFold" || k === "sFold") return true;
     if (k === "pageInkDepth" || k === "pageExtra") return true;
     if (k === "inkInsetSeen") return true;      /* this screen's own writing layout */
+    /* the rescue copy of what is being typed here, and which page is open here:
+       sent along, they offered this device the other one's older words (MG-04) */
+    if (k === "draft" || k === "lastRoute") return true;
     if (String(k).indexOf("sync") === 0) return true;
     if (String(k).indexOf("place:") === 0) return true;
     if (String(k).indexOf("nplace:") === 0) return true;
@@ -7076,6 +7201,7 @@ var MarginCore = (function(){
     exportBundle:exportBundle, importBundle:importBundle, validBundle:validBundle,
     localMetaKey:localMetaKey, dumpLightMap:dumpLightMap,
     getSynced:getSynced, putSynced:putSynced, inkHasLocalExtras:inkHasLocalExtras,
+    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, keepVersion:keepVersion,
     stripBlobs:stripBlobs, SYNC_STORES:SYNC_STORES,
     imageDataChunks:imageDataChunks, joinImageData:joinImageData,
     bumpImagesForSync:bumpImagesForSync, IMGDATA_CHUNK:IMGDATA_CHUNK
