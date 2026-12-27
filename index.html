@@ -2295,6 +2295,15 @@
   body.m5.m5fold .m5tools{ display:none }
   .m5pen::after, .m5dot::after{ content:""; position:absolute; left:12px; right:12px; bottom:5px; height:3px; border-radius:2px; background:var(--m5-inkc, var(--ink)) } .m5pen, .m5dot{ position:relative }
 
+  /* only reading */
+  .m5readbar{ display:none; align-items:center; gap:10px; height:48px; padding:0 8px 0 16px; font-size:14px; color:var(--ink-2) } .m5readbar span{ flex:1 }
+  .m5readi{ width:20px; height:20px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
+  .m5readbar button{ min-height:40px; padding:0 16px; border:0; border-radius:12px; background:var(--m5-soft2); color:var(--ink); font-family:inherit; font-size:14px; font-weight:600 }
+  body.m5.m5read #m5Tools > .inktools, body.m5.m5read #m5Tools > .fmtbar{ display:none !important } body.m5.m5read .m5tools{ display:block !important } body.m5.m5read .m5readbar{ display:flex }
+  body.m5.m5read #body figure, body.m5.m5read #pracText figure, body.m5.m5read #favBar, body.m5.m5read #favDot{ pointer-events:none } body.m5.m5read #favBar, body.m5.m5read #favDot{ opacity:.25 }
+  /* with the bars away it is a small pill at the top, pale until it is wanted */
+  body.m5.m5read.m5float .m5readbar, body.m5.m5read[data-immerse="1"] .m5readbar{ position:fixed; z-index:78; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); height:44px; padding:0 4px 0 14px; border-radius:22px; background:color-mix(in srgb, var(--panel) 88%, transparent); box-shadow:0 4px 18px var(--shadow) } body.m5.m5read.m5float .m5readbar{ top:calc(var(--m5-row) + 8px + env(safe-area-inset-top)) } body.m5.m5read[data-immerse="1"] .m5readbar button, body.m5.m5read.m5float .m5readbar button{ min-height:36px; border-radius:18px }
+
   /* let go of the top of the screen: a pill you can park anywhere */
   body.m5.m5float .m5tools, body.m5[data-immerse="1"] .m5tools{ height:0; border:0; background:none; overflow:visible; position:static; z-index:auto }
   body.m5.m5float #m5Tools > .inktools, body.m5[data-immerse="1"] #m5Tools > .inktools, body.m5.m5float #m5Tools > .fmtbar{
@@ -2515,6 +2524,7 @@
   :root{
     --i-arrow-down-wide-narrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 16 4 4 4-4'/%3E%3Cpath d='M7 20V4'/%3E%3Cpath d='M11 4h10'/%3E%3Cpath d='M11 8h7'/%3E%3Cpath d='M11 12h4'/%3E%3C/svg%3E");
     --i-arrow-up-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 16-4 4-4-4'/%3E%3Cpath d='M17 20V4'/%3E%3Cpath d='m3 8 4-4 4 4'/%3E%3Cpath d='M7 4v16'/%3E%3C/svg%3E");
+    --i-book-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v16'/%3E%3Cpath d='M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z'/%3E%3C/svg%3E");
     --i-folder-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 10v6'/%3E%3Cpath d='M9 13h6'/%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E");
     --i-layout-grid:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='14' rx='1'/%3E%3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3C/svg%3E");
     --i-layout-list:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E%3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3Cpath d='M14 4h7'/%3E%3Cpath d='M14 9h7'/%3E%3Cpath d='M14 15h7'/%3E%3Cpath d='M14 20h7'/%3E%3C/svg%3E");
@@ -3798,7 +3808,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b217";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b218";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -8407,7 +8417,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle"; t.textContent = it.label;
       var s = document.createElement("span"); s.className = "rowsub";
-      s.textContent = (it.kind === "notebook" ? "Notebook" : "Note") + " \u00B7 deleted " + C.relTime(it.deletedAt);
+      var left = Math.max(0, Math.ceil(C.TRASH_DAYS - (Date.now() - it.deletedAt) / 864e5));      /* as in Samsung Notes: how long it can still be brought back */
+      s.textContent = (it.kind === "notebook" ? "Notebook" : "Page") + " \u00B7 " + (left === 1 ? "1 day left" : left + " days left");
       m.appendChild(t); m.appendChild(s);
       var acts = document.createElement("span"); acts.className = "rowacts";
       var back = document.createElement("button");
@@ -8447,7 +8458,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     filterHits(state.hits).forEach(function(h){
       var b = document.createElement("button");
-      b.type = "button"; b.className = "row";
+      b.type = "button"; b.className = "row"; if (h.note) b.dataset.note = h.note.id;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
       /* A sheet result says which sheet, and which page it is about, because
@@ -8493,7 +8504,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     state.notebooks.forEach(function(nb){ nbName[nb.id] = nb.name; });
     state.starred.forEach(function(n){
       var b = document.createElement("button");
-      b.type = "button"; b.className = "row";
+      b.type = "button"; b.className = "row"; b.dataset.note = n.id;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
       t.textContent = C.displayTitle(n);
@@ -8540,7 +8551,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         host.appendChild(head);
       }
       var b = document.createElement("button");
-      b.type = "button"; b.className = "row";
+      b.type = "button"; b.className = "row"; b.dataset.note = n.id;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
       t.textContent = markLabel(n);
@@ -10259,6 +10270,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var ink = {
     tool: "pen", colour: "ink", width: C.INK_WIDTHS[C.W_MED],
     even: false,              /* the pen in hand is a ballpoint: one thickness, however hard it is pressed */
+    reading: false,           /* only reading (b218): nothing on the page can be written, moved or rubbed out */
     input: "penmouse",        /* who may draw in write mode */
     eraseMode: "all",         /* all | marker | area */
     lassoShape: "rect",       /* rect | free — box first, like Samsung Notes */
@@ -12556,6 +12568,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return !!e && (e.pointerType === "pen" || e.pointerType === "eraser");
   }
   function mayDraw(e){
+    if (ink.reading) return false;
     /* A sheet page whose handwriting could not be read at all: a stroke drawn
        now could only be saved over what is there, so the pen is refused. While
        it is merely still arriving, what you write is kept and joined on. */
@@ -19275,6 +19288,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- keyboard out of the way while the pen is in use ---- */
   function setTypingEnabled(on){
+    if (ink.reading) on = false;
     /* the sheet's page and the main page are typed in by one rule */
     var t = $("pracText");
     if (t){
@@ -20599,7 +20613,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     state.notebooks.forEach(function(nb){ nbName[nb.id] = nb.name; });
     state.weak.forEach(function(n){
       var b = document.createElement("button");
-      b.type = "button"; b.className = "row";
+      b.type = "button"; b.className = "row"; b.dataset.note = n.id;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
       t.textContent = C.displayTitle(n);
@@ -28310,7 +28324,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5More(m){
     var page = !document.body.classList.contains("m5nopage");
     if (page){
-      m5Items(m, "This page", ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
+      var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
+      rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
+      m5Items(m, "This page", [rd, "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -28690,6 +28706,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!s || !s.rangeCount || !t.contains(s.anchorNode)){ var r = document.createRange(); r.selectNodeContents(t); r.collapse(false); if (s){ s.removeAllRanges(); s.addRange(r); } }
     t.focus({ preventScroll: true });
   }
+  /* ---- only reading ----
+     Learnt from both his other apps: one tap, and nothing on the page can be written, moved or
+     rubbed out by accident. The tools give their row to one line that says so and leads back.
+     It is never remembered: after a restart one can write. */
+  function m5Read(on){
+    on = !!on; if (on === ink.reading) return;
+    m5Close(); closeFavPop();
+    if (on){
+      m5.wasMode = ink.mode === "type" ? "auto" : ink.mode;
+      if (typeof lassoClear === "function") lassoClear();
+      setTypingEnabled(false); setMode("type"); C.setMeta("inkMode", m5.wasMode);        /* a restart is not to find the pen switched off */
+      ink.reading = true; ink.penNear = false; document.body.classList.remove("pennear");
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    } else { ink.reading = false; setMode(m5.wasMode || "auto"); }
+    document.body.classList.toggle("m5read", on); $("noteTitle").readOnly = on;
+    updateTouchAction(); m5Face(false); m5Paint();
+    hint(on ? "Only reading. Scroll, zoom and follow links; nothing can change." : "You can write again.");
+  }
   function m5Pen(){ if (ink.mode === "type") setMode("auto"); setTypingEnabled(false); m5Face(false); }
   /* many notebooks open: the row slides, and the one you are in is always in sight */
   function m5Tab(){
@@ -28750,6 +28784,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     fb.insertBefore(m5El("i", "m5sep m5on"), $("findBtn"));
     [m5Btn("ellipsis", "More\u2026", function(b){ m5Open(b, m5TypeMore); }), m5El("span", "m5grow m5on"), m5Btn("chevron-up", "Fold away", function(){ m5Fold(true); })].forEach(function(x){ fb.appendChild(x); });
 
+    /* only reading: one line where the tools stood, so the page does not move */
+    var rl = m5El("div", "m5readbar"); rl.setAttribute("role", "status"); rl.appendChild(m5Ico(m5El("i", "m5readi"), "book-open")); rl.appendChild(m5El("span", "", "Only reading")); 
+    var wr = m5El("button", "", "Write again"); wr.type = "button"; wr.addEventListener("click", function(){ m5Read(false); }); rl.appendChild(wr); tools.appendChild(rl);
+    /* what a tap would change on the page is stopped before it gets there; links, sound and the page chips go on */
+    ["click", "contextmenu", "beforeinput", "dragstart"].forEach(function(ev){
+      ["body", "pracText"].forEach(function(id){ $(id).addEventListener(ev, function(e){
+        if (!ink.reading || (e.target.closest && e.target.closest("a, audio, [data-link], [data-note], [data-to]"))) return;
+        e.stopPropagation(); e.preventDefault();
+      }, true); });
+    });
     /* menus: closed by the next touch anywhere else, by Escape, and by a page turn */
     m5.menu = m5El("div", "m5menu"); m5.menu.id = "m5Menu"; m5.menu.hidden = true; document.body.appendChild(m5.menu);
     m5.menu.addEventListener("mousedown", function(e){ if (!/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault(); });
@@ -28798,12 +28842,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     buildPresets = function(){ pens(); m5Favs(); };
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
-    setMode = function(k){ mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
+    setMode = function(k){ if (ink.reading && k !== "type") return; mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
     setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); m5Settle(); };
     paintChromeTabs = function(){ strip(); m5Tab(); };
     /* The pen over the page means writing. The app asks that only when the pen ARRIVES, so
        a pen that had never quite left (it is given 1.6 seconds) stayed in the typing tools. */
-    penDetected = function(e){ if (m5.type && ink.penNear && Date.now() - m5.since > 1200) ink.penNear = false; seen(e); };
+    penDetected = function(e){ if (ink.reading) return; if (m5.type && ink.penNear && Date.now() - m5.since > 1200) ink.penNear = false; seen(e); };
     /* only the page: the shortcuts bar can still call the notebook tabs, for this once */
     setChromeTabs = function(on){
       if (!m5Hid()) return tabs(on);
@@ -29382,7 +29426,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- the page list ---- */
   function lhList(){
-    var host = $("noteList"), view = cfg.listView === "grid" || cfg.listView === "names" ? cfg.listView : "rows", rows = host.querySelectorAll("button.row[data-note]"), cur = null;
+    var host = $("noteList"), book = state.view === "note" || state.view === "notebook", view = book && (cfg.listView === "grid" || cfg.listView === "names") ? cfg.listView : "rows", rows = host.querySelectorAll("button.row[data-note]"), cur = null;
     lhIndex();
     /* which rows can be seen at once: the box keeps its scroll while it is filled again */
     var from = Math.floor(host.scrollTop / Math.max(1, lh.tall || host.scrollHeight) * rows.length) - 6;
@@ -29394,14 +29438,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var i = LH_MARK[p.textContent.replace(/[\uFE0E\uFE0F]/g, "")]; if (i === ""){ p.remove(); return; }        /* the picture shows the handwriting */
         if (i) m5Ico(p, i); foot.appendChild(p);
       });
-      main.appendChild(foot);
+      if (foot.firstChild) main.appendChild(foot);
       var sub = main.querySelector(".rowsub"); if (sub && /^(Handwriting|Empty note)$/.test(sub.textContent) && view === "rows") sub.textContent = sub.textContent === "Handwriting" ? "" : "Empty page";
       if (view !== "names") b.insertBefore(lhPic(n.id, view === "grid", i < from || i > from + 44), main);
       if (b.getAttribute("aria-current") === "true") cur = b;
     });
     lh.tall = host.scrollHeight;
     if (lh.count) lh.count.textContent = !rows.length ? "" : cur ? (Array.prototype.indexOf.call(rows, cur) + 1) + " of " + rows.length : String(rows.length);
-    var book = state.view === "note" || state.view === "notebook";
     [lh.dots, lh.sort, lh.view].forEach(function(x){ if (x) x.classList.toggle("lhhide", !book); });
     /* the open page is in sight: when another page is opened the list goes along, otherwise it stays where the hand left it */
     if (cur && lh.at !== state.noteId && host.clientHeight){
