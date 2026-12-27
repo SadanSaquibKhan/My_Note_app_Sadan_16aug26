@@ -34,7 +34,19 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b210 — LIVE on `main` since 25 Dec 2026.** Claude, cloud session of
+- Current build: **b211 — LIVE on `main` since 27 Dec 2026** (chat "MG-01", Claude app).
+  One change, asked for on 27 Dec: **the S Pen's side button erases for as long as it is
+  held**, and lets go of the eraser when you let go of it, as in Samsung Notes. It used to
+  count presses, so every second hold wrote instead of erasing. The old way is one setting
+  away (Settings → under "The pen’s side button erases": press on, press off). Holding the nib still and the
+  double tap work as before. *Stored data: not touched, no migration* (one new setting,
+  which b210 ignores). **The way back:** `git revert --no-edit 90f3851..HEAD` and push.
+  Not verifiable here: the real pen. If holding fails on the tablet, ask for a picture of
+  Settings → "What my pen reports".
+- **Work goes on in parallel branches** (six chats, MG-01 to MG-06, 27 Dec 2026): see
+  "Parked work" below. **Only MG-01 merges into `main` and releases.** Each branch has its
+  own working note, `parallel/MG-0N.md`.
+- The build before it: **b210 — live since 25 Dec 2026.** Claude, cloud session of
   the Claude app (chat "MG-01"). b209 went live the same day when the user said "push".
 - **The first report from the tablet (b209):** scrolling and zoom are better. One fault:
   a word written on the first line of the page below, while that page was only partly on
@@ -317,7 +329,17 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- *(none)*
+- `claude/mg01-sheets-eraser` (MG-01) — short notes and working pages as one long scroll,
+  the main notes following. Being built; asks for the user's word before it goes live.
+- `claude/mg02-pen` @ `792411e` (MG-02, paused) — pen feel, hold-to-tidy shapes with the
+  star, part-eraser, lasso undo. **Ready to merge, needs the user's word first** (it changes
+  the pen's core). Merges by itself with b211. Text for these files is in `parallel/MG-02.md`.
+- `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
+- `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
+  merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
+  so it needs the user's word and a backup.
+- `claude/mg05-interface` @ `ee90e92` (MG-05, paused) — app unchanged so far; plan, measurements, photo tools.
+- `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
 
 
 1. **On arrival:** read this file top to bottom, then read `AGENTS.md`
@@ -485,6 +507,8 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b211** `ddfd0e6` `57e1409` `9f81184` `dbd8ef8` (the button; the label; two repairs to its test; fast-forwarded onto `main` 27 Dec 2026) - **the S Pen's side button erases while it is held** ("I press the button, I can erase it something, and then I release the button, then the eraser is disabled"). *Does this touch stored data? Is there a migration?* **No and no:** one new setting, `cfg.penBtnMode`, which b210 ignores. The button was counted as presses; on this tablet the first the page hears of it is the nib landing as `pointerType:"eraser"`, so each hold-and-rub was one more press and every second one wrote with the pen. Now the touch takes the tool the button says at `pointerdown` and keeps it until the nib lifts (`followButton`, `btnHold`); the tool in hand comes back when the button is let go. `tests/penhold-browser.mjs`: 9 passed / 12 failed on b210, 21 / 0 now, at three screen sizes. Verified: nine browser suites at three sizes, 708 checks, 0 failures; suites without a browser at their b210 counts (`barrel`, `pageheight`, `sections` had pins restated for lines this build rewrote). Not verifiable here: the real pen. - *Claude (Opus 5.6), Claude app cloud session, chat MG-01*
 
 - **b210** `9e38e35` `58dfe0b` `b8e20c2` `3f4dddc` `31861dd` (the wrong-page fixes, the reload guard, recordings and sheets, the icon bars, the grouped buttons; fast-forwarded onto `main` 25 Dec 2026) - **one build, at the user's request, of everything found after his first try of b209.** *Does this touch stored data? Is there a migration?* **No stored record changes shape and nothing is converted on opening.** New: a database of its own, `margin-rec`, that holds a recording's pieces only while it is being made (emptied at Stop, or after a cut-off recording has been put together); one setting, `cfg.recKbps`; new recordings are encoded at 32 kbit/s and carry their length in the header. b209 reads everything b210 writes. Not done: strokes that older builds stored on the page above stay there (a repair needs the user's yes).
   - **The word that vanished.** `turnNow` needed the target page's ink in the `warm` cache; `warmDropAll()` (every sync pull that applied rows, every message from another window) emptied it and nothing refilled it until the next turn, so the turn was refused and the stroke went onto the page in hand, past its foot. Now: the cache is refilled at once (`warmBackSoon`), the turn does not need it (`lightForce`), the page under the nib is found by geometry (`pageUnder`), and a pen that cannot be given its page is refused with a message. `tests/bandink-browser.mjs`: 14 failures on b209, 0 on b210.
