@@ -517,11 +517,58 @@ Reload button refuses during a recording and flushes first otherwise.
 - `cfg.recKbps` (32) is what the recorder is asked for; Chrome honours it (measured: 23 at
   the 24 setting, ~121 when left alone). Old recordings are not touched.
 - **`flushPractice` writes a sheet's ink only when `!pracSurface.loading` and
-  `pracSurface.owner === id`.** A sheet opens with an empty list and its ink arrives a moment
-  later; the save used to write that empty list over the real one. A failed read is retried
-  and then leaves the pen refused — never an open sheet with an empty list.
+  `pracSurface.owner === id`** (and, from b212, only when it changed). A sheet opens with an
+  empty list and its ink arrives a moment later; the save used to write that empty list over
+  the real one. A failed read is retried and then leaves the pen refused — never an open sheet
+  with an empty list.
 - A short note has `covers`, not `worksFor`: anything that asks "is this a sheet page" must
   accept `C.isSummaryPage(rec)` too (`openPracticeById`, `loadDockTabs`).
+
+### Sheets: one run of pages, and the main notes follow (b212)
+
+A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the
+bottom. It holds **every** page of its kind in the notebook, one under the other, in the
+order of the main pages they are about: `C.summaryRun`, `C.workingRun`. Asked for by the
+user in these words: "short note 1 covers main pages 3, 4, 5, short note 2 covers 6, 7, 8 …
+when I scroll, then automatically the main notes should also jump".
+
+- **One page is in hand (`#pracLive` with `#pracText`, `pracSurface`); the others are stills**
+  (`stillOf`: `.peekpage` + `.prevpeek-body` + a canvas). `sheetTakeUp(i)` exchanges them in
+  place, `sheetPutDown()` is the **only** way a page stops being in hand: it notes the place,
+  captures words and strokes under the page's own name and parks its undo, all in one turn of
+  the script. The live element is one and the same for good, only moved (`parkLive`).
+  `#pracText` carries `.prevpeek-body` so that still and live lay out by the same rules:
+  **never style one of them alone**, or the exchange moves the page.
+- **Which page is in hand:** the one a little above the middle of the sheet (`checkSheetPage`,
+  with slack), the one the pen or a tap lands on (`sheetTurnUnder`, before the stroke begins),
+  or the one asked for (`sheetGoTo`). Never while a stroke, a lasso catch or a pinch is on.
+- **The sheet has a scale of its own** (`sheetZoom`, `--z` on `#pracPaper`): 794 units across,
+  fitted to the sheet, never larger than life unless pinched (`prac.zr`). `S.pad()`,
+  `S.offX()`, `zoomOf(S)` answer for both surfaces. **Never write the main page's zoom onto
+  `#pracPaper`.** Stored strokes keep the meaning they had at 100 %, so there is no migration.
+  The ink pin applies to a sheet as it does to the page (`inkInset`).
+- **What a short note stands for is worked out, not stored:** `C.coverSpans(run, order)`, from
+  the page it was started on up to where the next one was started. The last one stands for the
+  pages it names. `sheetAbout(rec)` = { home, words, has(id) }.
+- **The main notes follow only the user's own scrolling of the sheet** (or its arrows), once it
+  rests (`followSoon`/`followNow`), and not if the page showing is already one it is about.
+  `prac.quiet` marks scrolls the app makes. Switch: `cfg.sheetFollow` (the sheet's three dots).
+- **Turning the main page leaves the sheet open** (`sheetMainTurned`), so `lightOk` no longer
+  refuses while a sheet is up. It closes with the notebook, or when there is no page.
+- **Saving:** `sheetWrite` is a queue (words and ink of one record are both read-change-write);
+  `flushPractice` writes only what changed (`prac.base`, `S.dirty`): looking at a page must
+  leave storage alone, or every look re-sends its ink. Reads (`sheetInkLoad`) wait for the
+  queue. While a page's ink is on its way (`S.loading` = its id) strokes are kept and joined
+  on; a read that fails for good refuses the pen (`S.refused`). `sheetStale()` (from
+  `warmDropAll`) re-reads the run when something arrives from outside, unless you are busy.
+- Blank pages are left out of the run (`sheetPages`), never out of the notebook, except the
+  one asked for and those of the page you are on. The end of the run is an offer, never a page.
+- `#paper::after` (`--under-sheet`) lets the foot of the last page be scrolled clear of the
+  sheet. `clearHead()` keeps the floating bars off the sheet's own bar (by margin, so their
+  saved places are not touched). A thing a finger must hit needs a `click` listener: Chrome
+  moves a touch to the nearest element that takes clicks (the grip lost its touches that way).
+- Tests: `sheetrun-browser.mjs` (44 checks; b210: 4 passed, 13 failed, did not reach the end),
+  `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
 ### The bars are icons (b210)
 
@@ -712,7 +759,7 @@ to a user-chosen subset of tools. All bars:
 - Rough working uses the same page ruling and can take pasted pictures.
 - **Working sheets must rise from the bottom of the screen and slide
   back down out of sight when closed** — that motion is wanted, not a
-  leftover. `#pracSheet` is a fixed bottom overlay (`openPractice` /
+  leftover. `#pracSheet` is a fixed bottom overlay (`openSheet` /
   `closePractice`), not a page in `pageOrder`. Do not put working areas
   back into the main notebook scroll. Pen, lasso, pictures and scroll
   inside the sheet stay the same as a normal page. Named chips on the
