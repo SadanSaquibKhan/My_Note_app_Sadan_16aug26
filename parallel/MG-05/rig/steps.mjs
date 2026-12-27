@@ -8,11 +8,12 @@ const at = async css => T.ev(`(function(){ var e = document.querySelector(${JSON
 const mouse = (type, x, y, more) => T.cdp.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1, ...more });
 async function press(css, ms, pen){ const p = await at(css); if (!p) { console.log("not there:", css); return; } const o = pen ? { pointerType: "pen" } : {};
   await mouse("mouseMoved", p[0], p[1], o); await mouse("mousePressed", p[0], p[1], { ...o, buttons: 1 }); await sleep(ms); await mouse("mouseReleased", p[0], p[1], o); await sleep(260); }
+await T.ev(`localStorage.removeItem("margin-m5")`); await T.go("#/");
 for (const s of a.slice(2)){
   if (s.startsWith("--")) continue;
   const i = s.indexOf(":"), k = i < 0 ? s : s.slice(0, i), v = i < 0 ? "" : s.slice(i + 1);
   if (/^a[1-4]$/.test(k)){ await T.go("#/nb/" + D.nb + "/note/" + D[k]).catch(() => {}); await sleep(700); }
-  else if (k === "home") { await T.go("#/"); await sleep(500); }
+  else if (k === "home") { await press("#chromeHome", 40); await sleep(500); }
   else if (k === "pen") { for (let j = 0; j < 5; j++){ await mouse("mouseMoved", W * .8 + j * 2, H * .7 + j, { pointerType: "pen" }); await sleep(30); } await sleep(900); }
   else if (k === "tap") await press(v, 40); else if (k === "ptap") await press(v, 40, true); else if (k === "hold") await press(v, 900);
   else if (k === "drag") { const c = v.lastIndexOf(":"), p = await at(v.slice(0, c)), q = v.slice(c + 1).split(",").map(Number); await mouse("mousePressed", p[0], p[1], { buttons: 1 }); for (let j = 1; j <= 12; j++){ await mouse("mouseMoved", p[0] + (q[0] - p[0]) * j / 12, p[1] + (q[1] - p[1]) * j / 12, { buttons: 1, button: "left" }); await sleep(16); } await mouse("mouseReleased", q[0], q[1]); await sleep(300); }

@@ -18,7 +18,7 @@
     sumBtn: ["sticky-note", "Short notes"], switchBtn: ["search", "Go to any page"], syncChip: ["refresh-cw", "Sync now"],
     starBtn: ["star", "Star"], markBtn: ["bookmark", "Bookmark"], pinBtn: ["pin", "Pin to top"], outlineBtn: ["list-tree", "Outline"],
     jumpTop: ["arrow-up-to-line", "Top of the page"], jumpBottom: ["arrow-down-to-line", "End of the page"], replayBtn: ["history", "Watch it redraw"],
-    lockBtn: ["lock", "Lock the zoom"], immerseBtn: ["eye-off", "Only the page"], fullScrBtn: ["maximize", "Full screen"],
+    srcBadge: ["link", "Linked pages"], lockBtn: ["lock", "Lock the zoom"], immerseBtn: ["eye-off", "Only the page"], fullScrBtn: ["maximize", "Full screen"],
     themeBtn: ["moon", "Dark paper"], topTabsBtn: ["panel-top", "Notebook tabs"], captureBtn: ["square-pen", "Quick note"],
     dataBtn: ["archive", "Backup and data"], setBtn: ["settings", "Settings"], helpBtn: ["circle-question-mark", "Keyboard help"],
     tool_pen: ["pen", "Pen"], tool_pencil: ["pencil", "Pencil"], tool_marker: ["highlighter", "Marker"], tool_eraser: ["eraser", "Eraser"], tool_lasso: ["lasso", "Lasso"],
@@ -31,7 +31,7 @@
     edgeList: ["file-text", "Pages"], edgeSec: ["layers", "Sections"], edgeRail: ["notebook", "Notebooks"]
   };
   /* what stands in the two rows; the rest is one tap further, behind the dots or a second tap */
-  var M5_ROW = ["noteTitle", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn", "srcBadge", "switchBtn", "syncChip", "saveState",
+  var M5_ROW = ["noteTitle", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn", "switchBtn", "syncChip", "saveState",
                 "tool_pen", "tool_pencil", "tool_marker", "tool_eraser", "tool_lasso", "inkColours", "inkWidths",
                 "fmtBold", "fmtItalic", "fmtUnder", "fmtUl", "fmtOl", "fmtTodo", "findBtn"];
 
@@ -88,7 +88,7 @@
   function m5More(m){
     var page = !document.body.classList.contains("m5nopage");
     if (page){
-      m5Items(m, "This page", ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom"]);
+      m5Items(m, "This page", ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -100,13 +100,15 @@
       m.appendChild(m5El("h4", "", "What draws"));
       m.appendChild(m5Seg([["auto", "Pen only"], ["write", "Everything"], ["type", "Nothing"]], ink.mode, function(k){ m5Close(); $("mode_" + k).click(); }));
     }
-    m5Items(m, "Screen", (page ? ["immerseBtn"] : []).concat(["fullScrBtn", "themeBtn", "topTabsBtn"], page ? ["lockBtn"] : []).concat(
+    var home = null;
+    if (m5.pos.on){ home = m5El("button", "m5item", "Pen tools back in the row"); home.type = "button"; home.style.setProperty("--ico", "var(--i-panel-top)"); home.addEventListener("click", function(){ m5Close(); m5Dock(); }); }
+    m5Items(m, "Screen", [home].concat(page ? ["immerseBtn"] : [], ["fullScrBtn", "themeBtn", "topTabsBtn"], page ? ["lockBtn"] : []).concat(
       Array.prototype.map.call(page ? $("barRail").children : [], function(c){          /* a bar put away in Settings: its way back */
         if (/^(Typing|Pen)/.test(c.textContent)) return null;
         var b = m5El("button", "m5item", c.title); b.type = "button"; b.style.setProperty("--ico", "var(--i-panel-top)");
         b.addEventListener("click", function(){ m5Close(); c.click(); }); return b;
       })));
-    m5Items(m, "Margin", ["captureBtn", "switchBtn", "dataBtn", "setBtn", "helpBtn"]);
+    m5Items(m, "Margin", ["captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
     var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
   function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
@@ -158,6 +160,8 @@
   function m5Store(i){ $("penPresets").children[i].dispatchEvent(new MouseEvent("contextmenu", { cancelable: true })); }
   /* what is in hand, said on the bar; every repaint of the tools ends here */
   function m5Marks(){
+    var dark = document.body.classList.contains("dark");
+    if (m5.dark !== dark){ m5.dark = dark; return buildPresets(); }              /* the same pens in the other light */
     document.body.style.setProperty("--m5-inkc", inkHex(ink.colour));
     if (m5.favs) presets.forEach(function(p, i){
       var b = m5.favs.children[i];
@@ -207,12 +211,31 @@
     bar.style.top = Math.round(6 + (typeof p.y === "number" ? p.y : .01) * Math.max(0, vh - h - 12)) + "px";
   }
   function m5Fold(on){
-    var p = m5.pos, back = false;
-    p.fold = on ? 1 : 0; m5Keep();
+    var p = m5.pos, back = false, bar = $("inkTools"), was = bar.getBoundingClientRect();
+    p.fold = on ? 1 : 0;
     if (!on) [BARS[1], BARS[2]].forEach(function(k){ barMin[k.key] = false; if (cfg[k.key] === false){ cfg[k.key] = true; back = true; } });
     if (back){ saveCfg(); if (typeof syncBarChecks === "function") syncBarChecks(); }
     if (!on) applyBars();
-    m5Face(m5.type); m5Paint(); setTimeout(redrawAll, 40);
+    m5Face(m5.type); m5Paint();
+    if (was.width && (p.on || document.body.dataset.immerse === "1")){          /* the pill and the dot stand in the same place */
+      var vw = window.innerWidth, vh = window.innerHeight, w = bar.offsetWidth, h = bar.offsetHeight;
+      p.x = Math.max(0, Math.min(1, ((was.left + was.right > vw ? was.right - w : was.left) - 6) / Math.max(1, vw - w - 12)));
+      p.y = Math.max(0, Math.min(1, (was.top - 6) / Math.max(1, vh - h - 12)));
+      m5Paint();
+    }
+    m5Keep(); setTimeout(redrawAll, 40);
+  }
+  function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told }; m5Keep(); m5Paint(); setTimeout(redrawAll, 40); }
+  /* set down on top of another floating bar: move along until both can be reached */
+  function m5Clear(){
+    var bar = $("inkTools"), h = bar.offsetHeight, vh = window.innerHeight;
+    ["favBar", "favDot", "jumpBar", "jumpDot"].forEach(function(id){
+      var r = $(id) && !$(id).hidden ? $(id).getBoundingClientRect() : null, p = bar.getBoundingClientRect();
+      if (!r || !r.width || p.right < r.left || p.left > r.right || p.bottom < r.top || p.top > r.bottom) return;
+      var y = r.bottom + 8 + h <= vh - 6 ? r.bottom + 8 : r.top - 8 - h;
+      if (y >= 6) m5.pos.y = Math.max(0, Math.min(1, (y - 6) / Math.max(1, vh - h - 12)));
+      m5Paint();
+    });
   }
   function m5Carry(h, tap){
     var d = null;
@@ -234,8 +257,8 @@
       if (!was) return;
       if (!was.go) return tap && tap();
       /* carried back to the top of the screen: it is a row again */
-      if (e.clientY < 90 && !m5.pos.up && h !== m5.dot && document.body.dataset.immerse !== "1") m5.pos = { fold: 0, told: m5.pos.told };
-      m5Keep(); m5Paint(); setTimeout(redrawAll, 40);
+      if (e.clientY < 90 && !m5.pos.up && document.body.dataset.immerse !== "1") return m5Dock();
+      m5Clear(); m5Keep(); m5Paint(); setTimeout(redrawAll, 40);
     }
     h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
   }
@@ -308,7 +331,10 @@
       if (m5.menu.hidden || (e.target.closest && e.target.closest(".m5menu"))) return;
       if (!(m5.menuOf && m5.menuOf.contains(e.target))) m5Close();
     }, true);
-    window.addEventListener("keydown", function(e){ if (e.key === "Escape") m5Close(); }, true);
+    window.addEventListener("keydown", function(e){
+      if (e.key !== "Escape" || (m5.menu.hidden && $("favPop").hidden)) return;
+      m5Close(); closeFavPop(); e.stopPropagation(); e.preventDefault();                 /* Escape shuts the menu, not the page */
+    }, true);
     window.addEventListener("hashchange", function(){ m5Close(); closeFavPop(); if (ink.mode !== "type" && !(document.activeElement && document.activeElement.isContentEditable)) m5Face(false); });
     window.addEventListener("resize", function(){ m5Close(); m5Paint(); });
     document.addEventListener("focusin", function(e){ if (e.target.id === "body" || e.target.id === "pracText") m5Face(true); });
@@ -341,7 +367,7 @@
     applyBars = function(){ bars(); m5Face(m5.type); };
     /* the lists fold every time the pen comes near; it is said once, not every time */
     hint = function(msg){
-      if (/^Panels folded/.test(msg)){ if (m5.pos.told) return; m5.pos.told = 1; m5Keep(); msg = "The lists have folded away. The first button at the top brings them back."; }
+      if (/^Panels folded/.test(msg)){ if (m5.pos.told) return; m5.pos.told = 1; m5Keep(); msg = "The lists have folded away. The lists button at the top brings them back."; }
       says(msg);
     };
     document.body.classList.add("m5"); m5.on = true;
