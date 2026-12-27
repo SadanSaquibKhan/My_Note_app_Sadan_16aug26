@@ -11245,6 +11245,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!p || p.length < 3) return;
     var px = ctx._px, col = inkHex(s.colour);
     if (!px){ var t = ctx.getTransform(); px = Math.sqrt(t.a * t.a + t.b * t.b) || 1; }
+    if (s.tool !== "marker" && s.tool !== "pencil"){
+      /* nothing to put back afterwards, and on a full page the saving and the
+         putting back cost more than the drawing */
+      ctx.fillStyle = col; fillStroke(ctx, s, px, once);
+      return;
+    }
     ctx.save();
     if (s.tool === "marker"){
       /* a felt tip has one width: one line along the same curve the pen follows */
@@ -11260,13 +11266,40 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       ctx.stroke();
     } else {
-      if (s.tool === "pencil") ctx.globalAlpha *= 0.55;
-      ctx.fillStyle = col;
-      var path = strokePath(s, px, once);
-      if (s.done) path.addPath(s.done);            /* one fill for both, so they never show a seam */
-      ctx.fill(path);
+      ctx.globalAlpha *= 0.55;
+      ctx.fillStyle = col; fillStroke(ctx, s, px, once);
     }
     ctx.restore();
+  }
+  function fillStroke(ctx, s, px, once){
+    var path = strokePath(s, px, once);
+    if (s.done) path.addPath(s.done);              /* one fill for both, so they never show a seam */
+    ctx.fill(path);
+  }
+
+  /* ---- the neighbours' outlines, ahead of time ----
+     Crossing a join draws the page that comes into view after the next one, and
+     on a full page working out its outlines took a tenth of a second on the
+     tablet, just while the finger was moving. They are worked out in the quiet
+     before, four milliseconds at a time, and kept (strokePath). */
+  var toOutline = [], outlineT = 0;
+  function pageMoving(){
+    return !!((pan && pan.on) || (glide && glide.raf) || chipDrag || (pinchLive && pinchLive.on) ||
+              (typeof swapping === "function" && swapping()) || document.body.classList.contains("drawing"));
+  }
+  function outlineAhead(strokes){
+    toOutline = toOutline.concat(strokes);
+    if (!outlineT) outlineT = setTimeout(outlineSome, 120);
+  }
+  function outlineSome(){
+    outlineT = 0;
+    if (pageMoving()){ outlineT = setTimeout(outlineSome, 200); return; }
+    var till = nowMs() + 4, px = (window.devicePixelRatio || 1) * ((state && state.zoom) || 1);
+    while (toOutline.length && nowMs() < till){
+      var s = toOutline.shift();
+      if (s && s.pts && s.pts.length > 2 && s.tool !== "marker") strokePath(s, px);
+    }
+    if (toOutline.length) outlineT = setTimeout(outlineSome, 16);
   }
 
   /* MG-02 the pen at work: begin */
@@ -22241,9 +22274,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var PEEK_DOTS = 12e6, peekSharpT = 0;
   function peekSharpSoon(){
     clearTimeout(peekSharpT);
-    peekSharpT = setTimeout(function(){
-      if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return peekSharpSoon();
-      if (state.view === "note" && !(noteSurface.drawing && noteSurface.drawing.stroke)) repaintPeekInkIfStale(false);
+    /* the outlines for the new size first, a little at a time (outlineAhead) */
+    ["prevPeekInk", "nextPeekInk"].forEach(function(id){
+      var cv = $(id), w = cv && typeof warmInkNow === "function" && warmInkNow(cv.getAttribute("data-for"));
+      if (w) outlineAhead(w.strokes);
+    });
+    peekSharpT = setTimeout(function again(){
+      if (pageMoving() || toOutline.length){ peekSharpT = setTimeout(again, 160); return; }
+      if (state.view === "note") repaintPeekInkIfStale(false);
     }, 160);
   }
 
@@ -22515,6 +22553,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       warmInkLoad(n.id).then(function(w){
         pageInkDepth[n.id] = C.inkDepth((w && w.strokes) || []);
+        outlineAhead((w && w.strokes) || []);
       }).catch(function(){});
       if (d === 2 || d === -2) warmImagesOf(n);
     });
