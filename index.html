@@ -12331,6 +12331,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     wait.p.catch(function(){ if (prac.ink[id] === wait) delete prac.ink[id]; });
     return wait.p;
   }
+  var STILL_DOTS = 9e6;
   function paintStill(id){
     var s = prac.slots[id], p = $("pracPaper");
     if (!s || !s.cv || !p) return;
@@ -12344,18 +12345,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!r.width || !r.height) return;
     /* as wide as the sheet, not as the paper: the page in hand shows strokes that
        run off the paper's edge, and they must not go out when it is put down */
-    var side = Math.max(0, r.left - pr.left), w = r.width + 2 * side;
-    var key = [Math.round(w * dpr), Math.round(r.height * dpr), z, inkInset(p), document.body.classList.contains("dark")].join("|");
+    var side = Math.max(0, r.left - pr.left), x0 = r.left - side;
+    /* as many dots as it covers on the screen, laid on whole screen pixels, or a
+       page's ink would sharpen the moment it is taken up. Close up a page is too
+       large for that: past STILL_DOTS it is a little soft instead. */
+    var fw = Math.max(1, Math.round((r.width + 2 * side) * dpr)), fh = Math.max(1, Math.round(r.height * dpr));
+    var key = [fw, fh, z, inkInset(p), document.body.classList.contains("dark")].join("|");
     if (s.drawn === key) return;
     s.drawn = key;
-    s.cv.style.left = (-side / z) + "px";
-    s.cv.style.right = "auto";
-    s.cv.style.width = (w / z) + "px";
-    s.cv.width = Math.round(w * dpr); s.cv.height = Math.round(r.height * dpr);
+    var q = Math.min(1, Math.sqrt(STILL_DOTS / (fw * fh))), px = dpr * z;
+    var fx = Math.round(x0 * dpr) - x0 * dpr, fy = Math.round(r.top * dpr) - r.top * dpr;
+    s.cv.width = Math.max(1, Math.round(fw * q)); s.cv.height = Math.max(1, Math.round(fh * q));
+    s.cv.style.inset = "auto";
+    s.cv.style.left = (fx / px - side / z) + "px"; s.cv.style.top = (fy / px) + "px";
+    s.cv.style.width = (fw / px) + "px"; s.cv.style.height = (fh / px) + "px";
     var ctx = s.cv.getContext("2d");
     if (!ctx) return;
     /* the same sum the page in hand uses (sheetDrift), from this canvas's edge */
-    ctx.setTransform(dpr * z, 0, 0, dpr * z, (side - inkInset(p) * z) * dpr, 0);
+    ctx.setTransform(px * q, 0, 0, px * q, ((side - inkInset(p) * z) * dpr - fx) * q, -fy * q);
+    ctx._px = px * q;                  /* screen pixels to a page unit */
     k.strokes.forEach(function(st){ drawStroke(ctx, st); });
   }
   /* Near pages are drawn, far ones give their memory back. */
