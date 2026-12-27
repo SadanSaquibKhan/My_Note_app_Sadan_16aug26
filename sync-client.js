@@ -1300,7 +1300,8 @@
 
     var going = null;
     function sync(opts) {
-      if (going) return going;
+      /* asked for by hand while a round is under way: that one may have passed what was just written */
+      if (going) return opts && opts.hand ? going.then(function () { return sync(opts); }) : going;
       if (stopped || !st.on) return Promise.resolve(null);
       me = C.deviceId() || "dev";
       st.busy = true; changed();
@@ -1416,6 +1417,6 @@
     splitBlocks: splitBlocks, normBlock: normBlock, normHtml: normHtml, matchLists: match, htmlWithin: htmlWithin,
     mergeHtml: mergeHtml, essence: essence, print: print, merge3: merge3, mergeInk3: mergeInk3, inkStamps: inkStamps,
     covers: covers, most: most, readBody: readBody, clean: clean, reconcile: reconcile, outgoing: outgoing,
-    versionOf: versionOf, makeEngine: makeEngine, splitRow: splitRow, joinRows: joinRows, CFG_HERE: CFG_HERE
+    versionOf: versionOf, makeEngine: makeEngine, pairLists: pair, isBlock: function (tag) { return !!BLOCK[String(tag).toLowerCase()]; }, splitRow: splitRow, joinRows: joinRows, CFG_HERE: CFG_HERE
   };
 });

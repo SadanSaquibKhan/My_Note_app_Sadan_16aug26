@@ -67,7 +67,7 @@ async function world(seed) {
       else { inPage(b[at]).forEach(w => gone.add(w)); b.splice(at, 1); }
       if (ri(4) === 0) await d.sync();                              /* something arrives while the sentence is being typed */
       await d.C.saveNote(p.id, { html: b.join(""), title: p.title, pinned: p.pinned }, was); },
-    async ink(d) { const l = await alive(d); if (!l.length) return; const p = pick(l), a = await d.C.getPageInk(p.id) || { strokes: [] }, known = {}; a.strokes.forEach(s => known[s.id] = 1);
+    async ink(d) { const l = await alive(d); if (!l.length) return; const p = pick(l), a = await d.C.getPageInk(p.id) || { strokes: [] }, known = d.C.inkSigs(a.strokes);
       const list = a.strokes.slice(), removed = {}, restored = {};
       for (let i = 0; i < 1 + ri(3); i++) { const id = d.name + (++sid); strokes.add(id); list.push({ id, t: Date.now() + sid, tool: "pen", colour: "ink", width: 2, pts: [ri(700), ri(900), .5, ri(700), ri(900), .5] }); }
       if (ri(3) === 0 && a.strokes.length) { const g = pick(a.strokes); list.splice(list.findIndex(s => s.id === g.id), 1); if (ri(2)) removed[g.id] = Date.now() + d.skew; rubbed.add(g.id); }

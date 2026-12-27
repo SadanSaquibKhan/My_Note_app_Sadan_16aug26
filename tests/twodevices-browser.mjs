@@ -163,7 +163,7 @@ try {
     const p = await page("Star", 12); await B.home();
     await apart(true);
     await A.caret("line 6 the quick brown fox"); await A.type(" TYPEDHERE"); await sleep(1000);
-    await B.call(async function(id){ await MarginCore.toggleStar(id); }, p.n); await sleep(200);
+    await B.call(async function(id){ await MarginCore.saveNote(id, { starred: true }); }, p.n); await sleep(200);
     await apart(false); await settle();
     for (const [d, n] of [[A, "tablet"], [B, "laptop"]]){ const r = await d.note(p.n); T.eq(n + " has the typing and the star", r.html.indexOf("TYPEDHERE") >= 0 && !!r.starred, { typed: r.html.indexOf("TYPEDHERE") >= 0, star: r.starred }); }
   }
