@@ -561,14 +561,19 @@ when I scroll, then automatically the main notes should also jump".
   leave storage alone, or every look re-sends its ink. Reads (`sheetInkLoad`) wait for the
   queue. While a page's ink is on its way (`S.loading` = its id) strokes are kept and joined
   on; a read that fails for good refuses the pen (`S.refused`). `sheetStale()` (from
-  `warmDropAll`) re-reads the run when something arrives from outside, unless you are busy.
+  `warmDropAll`) re-reads the run when something arrives from outside, unless you are busy
+  (`sheetBusy`): the same pages → `sheetFreshen` puts in only what is different; a page came
+  or went → the run is laid out again around the page you are on.
+- **In the page list** the two drawers ("Short notes", "Working") open their sheet over the
+  page you are on; they never put a sheet page in place of your notes. `noteName(n)` names a
+  short note by its number and pages; the stored title is still "Summary".
 - Blank pages are left out of the run (`sheetPages`), never out of the notebook, except the
   one asked for and those of the page you are on. The end of the run is an offer, never a page.
 - `#paper::after` (`--under-sheet`) lets the foot of the last page be scrolled clear of the
   sheet. `clearHead()` keeps the floating bars off the sheet's own bar (by margin, so their
   saved places are not touched). A thing a finger must hit needs a `click` listener: Chrome
   moves a touch to the nearest element that takes clicks (the grip lost its touches that way).
-- Tests: `sheetrun-browser.mjs` (44 checks; b210: 4 passed, 13 failed, did not reach the end),
+- Tests: `sheetrun-browser.mjs` (45 checks; b210: 4 passed, 13 failed, did not reach the end),
   `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
 ### The bars are icons (b210)
