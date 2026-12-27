@@ -119,6 +119,12 @@ try {
     await tap(cdp, ".m5dot"); T.eq("which opens them", !!(await at(cdp, "#tool_eraser")));
     await call(cdp, function(){ document.getElementById("immerseOut").click(); }); await sleep(400);
 
+    await openNote(cdp, fx, 0, { immerse: false }); await call(cdp, function(){ document.getElementById("immerseBtn").click(); }); await sleep(600);
+    const over = css => call(cdp, function(css){ const a = document.querySelector(css).getBoundingClientRect(); return [...document.querySelectorAll(".navchip")].filter(e => { const r = e.getBoundingClientRect(); return !e.hidden && r.width && a.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).length; }, css);
+    const o1 = await over("#inkTools"); await call(cdp, function(){ document.getElementById("immerseOut").click(); }); await sleep(600);
+    T.eq("on the first page the dot leaves the page chips free, and afterwards they leave the first row free", o1 === 0 && (await over(".topright, .m5top")) === 0, [o1, await over(".topright, .m5top")]);
+    await call(cdp, function(){ if (document.querySelector(".m5pen") && document.querySelector(".m5pen").offsetParent) document.querySelector(".m5pen").click(); });
+
     T.head("none of this has touched a note:");
     T.eq("the page is exactly as it was stored", (await stamp(cdp, P[1].id)) === was && (await inkN(cdp, P[1].id)) === ink0, [was, await stamp(cdp, P[1].id)]);
 

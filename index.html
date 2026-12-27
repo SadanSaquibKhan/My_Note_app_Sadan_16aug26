@@ -27944,8 +27944,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      start as one dot in the top right corner, where the least is written: the page is what
      was asked for. */
   function m5Hid(){ return document.body.dataset.immerse === "1"; }
-  function m5Spot(){ var p = m5.pos; return p.on || !m5Hid() ? p : (p.alone = p.alone || { x: 1, y: 0, fold: 1 }); }
+  function m5Spot(){ var p = m5.pos; return p.on || !m5Hid() ? p : (p.alone = p.alone || { x: .9, y: 0, fold: 1 }); }
   function m5Free(){ return !!m5.pos.on || m5Hid(); }
+  /* the page's box has changed: the handwriting and the two page chips follow it */
+  function m5Settle(){ setTimeout(function(){ redrawAll(); if (typeof paintNavChips === "function") paintNavChips(); }, 40); }
   function m5At(x, y){               /* the top left corner, kept as a share of the room there is */
     var bar = $("inkTools"), p = m5Spot();
     p.x = Math.max(0, Math.min(1, (x - 6) / Math.max(1, window.innerWidth - bar.offsetWidth - 12)));
@@ -27972,9 +27974,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5Face(m5.type); m5Paint();
     if (was.width && m5Free())                                  /* the pill and the dot stand in the same place */
       m5At(was.left + was.right > window.innerWidth ? was.right - bar.offsetWidth : was.left, was.top);
-    m5Keep(); setTimeout(redrawAll, 40);
+    m5Keep(); m5Settle();
   }
-  function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told, alone: m5.pos.alone }; m5Keep(); m5Paint(); setTimeout(redrawAll, 40); }
+  function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told, alone: m5.pos.alone }; m5Keep(); m5Paint(); m5Settle(); }
   /* set down on top of another floating bar: above it, below it, or beside it, so that both can be reached */
   function m5Clear(){
     var bar = $("inkTools"), w = bar.offsetWidth, h = bar.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
@@ -28005,7 +28007,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!was.go) return tap && tap();
       /* carried back to the top of the screen: it is a row again */
       if (e.clientY < 90 && !m5Hid() && !m5.pos.up) return m5Dock();
-      m5Clear(); m5Keep(); m5Paint(); setTimeout(redrawAll, 40);
+      m5Clear(); m5Keep(); m5Paint(); m5Settle();
     }
     h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
   }
@@ -28114,7 +28116,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
     setMode = function(k){ mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
-    setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); };
+    setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); m5Settle(); };
     /* many notebooks open: the row slides, and the one you are in is always in sight */
     paintChromeTabs = function(){
       strip();
@@ -28129,7 +28131,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!m5Hid()) return tabs(on);
       if (!cfg.chromeTabs) tabs(true);
       var out = document.body.classList.toggle("m5tabs"); if ($("jumpTabs")) $("jumpTabs").setAttribute("aria-pressed", out ? "true" : "false");
-      setTimeout(redrawAll, 40);
+      m5Settle();
     };
     applyBars = function(){ bars(); m5Face(m5.type); };
     /* the lists fold every time the pen comes near; it is said once, not every time */
