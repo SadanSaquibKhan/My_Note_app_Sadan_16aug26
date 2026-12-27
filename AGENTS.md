@@ -248,7 +248,22 @@ FAILING check means the bug it describes is gone. Its count going *up* is good.
   `isPenType(e)` now answers that question everywhere (drawing, the nib
   landing, hover, move, over). **Never narrow one of those back to the bare
   string `"pen"`.**
-  The rest of the design: entering "erase mode" (the renamed pointer, or
+  **Since b211 the button is a STATE, not a press** (`cfg.penBtnMode`, "hold" by
+  default, "toggle" in Settings for the old way): it erases for as long as it is
+  held, as in Samsung Notes. `followButton(e)` is called from `applyPenButton` on
+  every pen event; at `pointerdown` the touch takes the tool the button says and
+  **keeps it until the nib lifts** (letting go half-way through a rub still
+  erases; brushing the button in the middle of a word neither cuts the word nor
+  erases). A nib that is only resting (a dot so far) does change over. While
+  hovering, the tool follows the button (40/60 ms to confirm); a pen that goes out
+  of sight is the pen again after 900 ms. What comes back is the tool that was in
+  hand, and an eraser picked from the bar is never switched off by the button.
+  Once a pen has shown the button as a state, `barrelPressToggle` (the
+  contextmenu / auxclick doors) stands down for it; a pen that never does still
+  gets the press-toggle. `tests/penhold-browser.mjs` acts out both kinds of pen.
+  Settings → "What my pen reports" keeps an ordered trail (`penTrail`): if holding
+  fails on a real device, that list is what to ask for.
+  The older design, which "toggle" still uses: entering "erase mode" (the renamed pointer, or
   `buttons & 32`) is the *press*, counted once on the transition — it must
   never be tested per-event, or every nib-down reads as another press, which
   is the old "press it then touch the screen and it flips back". `buttons`

@@ -66,7 +66,7 @@ console.log("");
 console.log("the side button is press on, press off:");
 eq("there is a button spring that remembers the last tool", has(/var btnSpring = \{ on: false, was: null \};/));
 eq("press enters the eraser and remembers the tool",
-   has(/function eraserOn\(why\)\{/) && has(/eraserReturn = ink\.tool;/));
+   has(/function eraserOn\(why, quiet\)\{/) && has(/eraserReturn = ink\.tool;/));
 /* b125: all three gestures share ONE note of the tool to come back to. Three
    separate ones meant the button could turn the eraser on remembering your
    marker, a double tap could turn it off restoring a stale "pen", and the
