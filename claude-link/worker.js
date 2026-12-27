@@ -100,10 +100,10 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
       /* a sign with a backslash before it is only that sign */
       s = s.replace(/\\([!-\/:-@\[-`{-~])/g, function(m, c){ return put(st, esc(c)); });
       /* pictures and links */
-      s = s.replace(/!\[([^\]\n]*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+["'][^)\n]*["'])?\s*\)/g, function(m, alt, u){
+      if (s.indexOf("](") >= 0) s = s.replace(/!\[([^\]\n]{0,999})\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+["'][^)\n]*["'])?\s*\)/g, function(m, alt, u){
         return /^https?:/i.test(u) ? put(st, link(u, inline(alt || "picture", st))) : esc2(alt);
       });
-      s = s.replace(/\[((?:[^\[\]\\]|\[[^\[\]]*\])+)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+["'][^)\n]*["'])?\s*\)/g, function(m, label, u){
+      if (s.indexOf("](") >= 0) s = s.replace(/\[((?:[^\[\]\\]|\[[^\[\]]{0,200}\]){1,600})\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+["'][^)\n]*["'])?\s*\)/g, function(m, label, u){
         var l = emph(tags(label, st), st);
         return /^(https?:|mailto:)/i.test(u) ? put(st, link(u, l)) : l;
       });
@@ -126,12 +126,12 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
     }
     function emph(s, st){
       return s
-        .replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*(?!\*)/g, "<b><i>$1</i></b>")
-        .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*(?!\*)/g, "<b>$1</b>")
-        .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g, "$1<b>$2</b>")
+        .replace(/\*\*\*(?=\S)([\s\S]{0,3000}?\S)\*\*\*(?!\*)/g, "<b><i>$1</i></b>")
+        .replace(/\*\*(?=\S)([\s\S]{0,3000}?\S)\*\*(?!\*)/g, "<b>$1</b>")
+        .replace(/(^|[^\w])__(?=\S)([\s\S]{0,3000}?\S)__(?!\w)/g, "$1<b>$2</b>")
         .replace(/(^|[^\w*])\*(?=[^\s*])((?:[^*\n]|\n(?!\n))*?[^\s*])\*(?![\w*])/g, "$1<i>$2</i>")
         .replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_])_(?!\w)/g, "$1<i>$2</i>")
-        .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<s>$1</s>");
+        .replace(/~~(?=\S)([\s\S]{0,3000}?\S)~~/g, "<s>$1</s>");
     }
 
     /* one row of a table, cut at its bars: not at a bar inside code, nor at \| */
@@ -166,6 +166,10 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
     /* The pieces of a text, one after the other: { p: words } for a plain
        paragraph, { h: markup } for anything else. */
     function pieces(L, st){
+      if (st.deep > 14) return [{ p: inline(L.join(" ").slice(0, 20000), st) }];         /* nobody writes that; a machine may */
+      st.deep++; var r = pieces1(L, st); st.deep--; return r;
+    }
+    function pieces1(L, st){
       var out = [], i = 0, n = L.length, m, j, buf;
       while (i < n){
         var ln = L[i];
@@ -295,11 +299,11 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
     }
 
     function toHtml(text, opt){
-      var st = { kept: [], opt: opt || {} };
+      var st = { kept: [], opt: opt || {}, deep: 0 };
       var s = String(text == null ? "" : text).replace(/\r\n?/g, "\n").replace(/[\uE000\uE001]/g, "")
         .replace(/^[ \t]+/gm, function(m){ return m.replace(/\t/g, "    "); });
       /* pictures written out as letters are long: they are taken out before anything looks at the text */
-      s = s.replace(/!\[([^\]\n]*)\]\(\s*(data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+)\s*\)/gi, function(m, alt, d){ return put(st, { pic: d, alt: alt }); });
+      if (s.indexOf("](") >= 0) s = s.replace(/!\[([^\]\n]{0,999})\]\(\s*(data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+)\s*\)/gi, function(m, alt, d){ return put(st, { pic: d, alt: alt }); });
       var ps = pieces(s.split("\n"), st), h = back(st, glue(ps, false)), last = ps[ps.length - 1];
       /* below a table or a picture there must be a line to go on writing in */
       if (last && last.p == null && /(<\/table>|<\/figure>|<\/pre>|<\/div>|<\/blockquote>|<hr>)$/.test(last.h)) h += "<p><br></p>";
@@ -323,7 +327,7 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
       if (/^ {0,3}#{2,6} \S/m.test(s) || /(^|\n[ \t]*\n) {0,3}# \S[^\n]*(\n[ \t]*\n|\s*$)/.test(s)) return true;
       if (/(^|[^\w*])\*\*[^\s*][^*\n]*\*\*(?!\w)/.test(s)) return true;
       if (/\\\([^\n]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$/.test(s)) return true;
-      if (/\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/.test(s)) return true;
+      if (s.indexOf("](http") >= 0 && /\[[^\]\n]{1,600}\]\(https?:\/\/[^\s)]+\)/.test(s)) return true;
       return n >= 2;
     }
 
@@ -339,7 +343,7 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
           else {
             var nd = { t:t, a:m[3] || "", k:[] };
             up[up.length - 1].k.push(nd);
-            if (VOID[t] !== 1) up.push(nd);
+            if (VOID[t] !== 1 && up.length < 150) up.push(nd);
           }
         } else if (m[0].slice(0, 4) !== "<!--") up[up.length - 1].k.push(unesc(m[0]));
       }
@@ -465,49 +469,90 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
 
     /* ---------------- drawings (SVG) ----------------
        A drawing is shown as a picture, and a picture must be flawless XML: one
-       "&nbsp;" and nothing is seen. So: names of signs become the signs, whatever
-       could run or reach out is left out, the size is written on it, and it gets a
-       white ground, or black lines would vanish on the dark paper.
-       Answer: { s: the drawing, w, h } or { error: what is wrong with it }. */
+       "&nbsp;" and nothing is seen. So it is taken apart tag by tag and written anew:
+       names of signs become the signs, quotes are put where they are missing, a shape
+       that was left open is closed, whatever could run or reach out is left out. It
+       gets its size, and a ground of its own, or black lines would vanish on the dark
+       paper. Colours that were names of the page it came from (var(--x)) become real.
+       Answer: { s: the drawing, w, h, note } or { error: what is wrong with it }.
+       note: it leans on the style of another page, so it may not look as it should. */
     var SIGNS = { nbsp:160, mdash:8212, ndash:8211, hellip:8230, times:215, divide:247, deg:176, micro:181, middot:183, plusmn:177, minus:8722, rarr:8594, larr:8592,
       uarr:8593, darr:8595, harr:8596, le:8804, ge:8805, ne:8800, asymp:8776, infin:8734, radic:8730, sum:8721, int:8747, part:8706, nabla:8711, prop:8733, sup1:185, sup2:178, sup3:179,
       frac12:189, frac14:188, alpha:945, beta:946, gamma:947, delta:948, epsilon:949, eta:951, theta:952, kappa:954, lambda:955, mu:956, nu:957, pi:960, rho:961, sigma:963,
       tau:964, phi:966, chi:967, psi:968, omega:969, Gamma:915, Delta:916, Theta:920, Lambda:923, Pi:928, Sigma:931, Phi:934, Psi:936, Omega:937, bull:8226, prime:8242,
       lsquo:8216, rsquo:8217, ldquo:8220, rdquo:8221, copy:169, reg:174, ohm:937 };
+    var GONE = { script:1, foreignobject:1, iframe:1, object:1, embed:1, audio:1, video:1, canvas:1, metadata:1, handler:1, listener:1 };   /* with all that is in them */
+    var SHAPE = { path:1, rect:1, circle:1, ellipse:1, line:1, polyline:1, polygon:1, image:1, use:1, stop:1 }, WITHIN = /^(title|desc|animate|set$|mpath)/;
+    var INK = "#1a1d1b", PALE = "#e9eeea";
+    function signs(t){                                   /* only & and what follows it; quotes and < are seen to elsewhere */
+      if (t.indexOf("&") < 0) return t;
+      return t.replace(/&(#\d+;|#x[0-9a-fA-F]+;|[a-zA-Z][a-zA-Z0-9]*;)?/g, function(x, e){
+        if (!e) return "&amp;";
+        if (e.charAt(0) === "#" || /^(amp|lt|gt|quot|apos);$/.test(e)) return x;
+        e = e.slice(0, -1); return Object.prototype.hasOwnProperty.call(SIGNS, e) ? "&#" + SIGNS[e] + ";" : e;
+      });
+    }
+    /* a colour that only the other page knew: its spare value, or dark for lines and letters and pale for areas */
+    function real(v, dark){
+      for (var i = 0; i < 4 && v.indexOf("var(") >= 0; i++) v = v.replace(/var\(\s*--[\w-]+\s*(?:,\s*((?:[^()]|\([^()]*\))*))?\)/g, function(m, d){ return d && d.trim() ? d.trim() : (dark ? INK : PALE); });
+      return v;
+    }
     function svg(src){
-      var s = String(src || "").replace(/<\?xml[\s\S]*?\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/gi, "").trim(), m = /<svg[\s>]/i.exec(s);
-      if (!m) return { error: "there is no <svg> in it" };
-      s = s.slice(m.index); var end = s.lastIndexOf("</svg>"); if (end < 0) return { error: "it does not end with </svg>" }; s = s.slice(0, end + 6);
-      s = s.replace(/<(script|foreignObject|iframe|object|embed|audio|video)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<(script|foreignObject|iframe|object|embed)\b[^>]*\/>/gi, "")
-        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/\s(xlink:href|href)\s*=\s*("(?!#|data:image\/)[^"]*"|'(?!#|data:image\/)[^']*')/gi, "").replace(/@import[^;]*;?/gi, "")
-        .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, function(x, e){ return /^(amp|lt|gt|quot|apos)$/.test(e) ? x : (Object.prototype.hasOwnProperty.call(SIGNS, e) ? "&#" + SIGNS[e] + ";" : e); })
-        .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
-      /* does every tag that opens also close? A browser forgives that in a page, not in a picture. */
-      var up = [], re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"<]*"|'[^'<]*'|[^'"<>])*)(\/?)>|</g, t, bad = "";
-      while ((t = re.exec(s)) && !bad){
-        if (!t[2]) bad = "a < that is not the start of a tag, near \"" + s.slice(t.index, t.index + 40) + "\"";
-        else if (t[1]){ if (up.pop() !== t[2]) bad = "</" + t[2] + "> closes something that is not open"; }
-        else {
-          var a = t[3].replace(/\/\s*$/, ""), left = a.replace(/[\w:.-]+\s*=\s*("[^"]*"|'[^']*')/g, "").trim(), seen = {};
-          if (left) bad = "an attribute without quotes in <" + t[2] + ">: " + left.slice(0, 40);
-          (a.match(/[\w:.-]+(?=\s*=)/g) || []).forEach(function(n){ if (seen[n] === 1 && !bad && new RegExp("(^|\\s)" + n + "\\s*=[\\s\\S]*\\s" + n + "\\s*=").test(a.replace(/"[^"]*"|'[^']*'/g, '""'))) bad = "the attribute " + n + " stands twice in <" + t[2] + ">"; seen[n] = 1; });
-          if (!/\/\s*$/.test(t[3]) && !t[4]) up.push(t[2]);
+      var s = String(src || "").replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function(m, x){ return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); });
+      var re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"]*"|'[^']*'|[^'"<>])*)>|[^<]+|</g, at = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))?/g;
+      var out = [], up = [], m, a, root = null, classes = false, styles = false, link = false;
+      re.lastIndex = s.search(/<svg[\s>]/i); if (re.lastIndex < 0 || !/<svg[\s>]/i.test(s)) return { error: "there is no <svg> in it" };
+      while ((m = re.exec(s))){
+        if (!m[2]){
+          if (m[0] === "<") return { error: "a < that is not the start of a tag, near \"" + s.substr(m.index, 40) + "\"" };
+          out.push(/[&>]/.test(m[0]) ? signs(m[0]).replace(/>/g, "&gt;") : m[0]); continue;
         }
+        var name = m[2].replace(/^svg:/, ""), low = name.toLowerCase(), top = up[up.length - 1];
+        if (m[1]){
+          while (up.length > 1 && up[up.length - 1] !== name && SHAPE[up[up.length - 1]]) out.push("</" + up.pop() + ">");
+          if (up.pop() !== name) return { error: "</" + name + "> closes something that is not open" };
+          out.push("</" + name + ">"); if (!up.length) break;
+          continue;
+        }
+        var shut = /\/\s*$/.test(m[3]);
+        if (GONE[low] === 1 || name.indexOf(":") >= 0){
+          if (!shut){ var e = s.slice(re.lastIndex).search(new RegExp("</" + m[2].replace(/[.]/g, "\\.") + "\\s*>", "i")); if (e < 0) return { error: "<" + m[2] + "> is never closed" }; re.lastIndex = s.indexOf(">", re.lastIndex + e) + 1; }
+          continue;
+        }
+        if (top && SHAPE[top] && !WITHIN.test(low)){ out.push("</" + up.pop() + ">"); }
+        if (low === "style") styles = true;
+        var seen = {}, tag = "<" + name, letters = low === "text" || low === "tspan" || low === "textpath"; at.lastIndex = 0;
+        while ((a = at.exec(m[3]))){
+          var k = a[1], v = a[2], q;
+          if (v == null || seen[k] === 1 || /^on/i.test(k) || k === "xmlns" || (k.indexOf(":") >= 0 && !/^(xlink|xml):/.test(k))) continue;
+          q = v.charAt(0); if (q === '"' || q === "'") v = v.slice(1, -1); else if (shut && /\/$/.test(v)) v = v.slice(0, -1);
+          if (/^(xlink:)?href$/i.test(k) && !/^\s*(#|data:image\/)/i.test(v)) continue;
+          if (/^viewbox$/i.test(k)) k = "viewBox";
+          if (k === "attributeName" && /href/i.test(v)) v = "none";
+          if (k === "class") classes = true;
+          if (v.indexOf("var(") >= 0) v = k === "style" ? v.replace(/([\w-]+)(\s*:\s*)([^;]*)/g, function(x, p, c, y){ return p + c + real(y, letters || !/fill|background/.test(p)); }) : real(v, letters || !/^(fill|stop-color)$/.test(k));
+          if (k.slice(0, 6) === "xlink:") link = true;
+          seen[k] = 1; if (/[&<"]/.test(v)) v = signs(v).replace(/</g, "&lt;").replace(/"/g, "&quot;");
+          if (!root) seen["$" + k] = v; else tag += " " + k + '="' + v + '"';
+        }
+        if (!root){ root = seen; root.at = out.length; out.push(""); up.push(name); if (shut) return { error: "it is empty" }; continue; }
+        out.push(tag + (shut ? "/>" : ">")); if (!shut) up.push(name);
       }
-      if (!bad && up.length) bad = "<" + up[up.length - 1] + "> is never closed";
-      if (bad) return { error: bad };
-      var head = /^<svg((?:"[^"]*"|'[^']*'|[^'">])*)>/i.exec(s); if (!head) return { error: "its first tag cannot be read" };
-      var nd = { a: head[1] }, vb = attr(nd, "viewBox").trim().split(/[\s,]+/).map(Number), len = function(x){ x = /^\s*([\d.]+)\s*(px)?\s*$/.exec(x); return x ? Number(x[1]) : 0; };
+      if (up.length) return { error: up.length > 1 ? "<" + up[up.length - 1] + "> is never closed" : "it is cut off: it does not end with </svg>" };
+      var get = function(k){ return root["$" + k] || ""; }, len = function(x){ x = /^\s*([\d.]+)\s*(px)?\s*$/.exec(x); return x ? Number(x[1]) : 0; };
+      var vb = get("viewBox").trim().split(/[\s,]+/).map(Number), w = len(get("width")), h = len(get("height"));
       if (vb.length !== 4 || !vb.every(function(x){ return isFinite(x); }) || !(vb[2] > 0 && vb[3] > 0)) vb = null;
-      var w = len(attr(nd, "width")), h = len(attr(nd, "height"));
       if (vb){ if (!w && !h){ w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
       if (!w || !h){ w = w || 640; h = h || 400; }
       if (!vb) vb = [0, 0, w, h];
-      var up2 = Math.max(1, 480 / w); w = Math.round(w * up2); h = Math.round(h * up2);               /* a small one is drawn larger: it stays sharp */
-      var rest = head[1].replace(/\s(width|height|viewBox)\s*=\s*("[^"]*"|'[^']*')/gi, "");
-      if (!/\sxmlns\s*=/.test(rest)) rest = ' xmlns="http://www.w3.org/2000/svg"' + rest;
-      if (/xlink:/.test(s) && !/xmlns:xlink/.test(rest)) rest += ' xmlns:xlink="http://www.w3.org/1999/xlink"';
-      return { s: "<svg" + rest + ' width="' + w + '" height="' + h + '" viewBox="' + vb.join(" ") + '"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>' + s.slice(head[0].length), w: w, h: h };
+      var big = Math.max(1, 480 / w); w = Math.round(w * big); h = Math.max(1, Math.round(h * big));        /* a small one is drawn larger: it stays sharp */
+      var css = get("style"), bg = /(?:^|;)\s*background(?:-color)?\s*:\s*([#\w(),.%\s-]+)/i.exec(css), rest = "";
+      css = css.replace(/(^|;)\s*(?:(?:min-|max-)?(?:width|height)|position|display|margin[\w-]*|background[\w-]*)\s*:[^;]*/gi, "$1").replace(/^[;\s]+/, "");
+      Object.keys(root).forEach(function(k){ if (k.charAt(0) === "$" && !/^\$(width|height|viewBox|style)$/.test(k)) rest += " " + k.slice(1) + '="' + root[k] + '"'; });
+      bg = bg && !/^(none|transparent|inherit|initial)\b/i.test(bg[1].trim()) ? bg[1].trim() : "#fff";
+      out[root.at] = '<svg xmlns="http://www.w3.org/2000/svg"' + (link ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : "") + rest + (css ? ' style="' + css + '"' : "") +
+        ' width="' + w + '" height="' + h + '" viewBox="' + vb.join(" ") + '"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="' + bg + '"/>';
+      return { s: out.join(""), w: w, h: h, note: classes && !styles ? "it uses classes, but has no <style> that says what they look like" : "" };
     }
     /* the page's picture block, as the app writes it; it is at most as wide as it needs to be */
     function picture(id, w, h, cap){
@@ -1101,7 +1146,7 @@ function compose(title, content, date, id){
       if (raw.length > 1800000) throw new Say(`The picture ${name} is too big (over 1.3 MB). Make it smaller. Nothing was added.`);
       w = z.w; h = z.h; url = "data:" + z.t + ";base64," + raw;
     } else {
-      const d = Md.svg(src); if (d.error) throw new Say(`The drawing ${name} would not show, because its SVG has a fault: ${d.error}. Nothing was added. Correct it and send the page again.`);
+      const d = Md.svg(src); if (d.error || d.note) throw new Say(`The drawing ${name} would not look right: ${d.error || d.note}. Nothing was added. Write it as an SVG that stands by itself (plain colours, no classes or variables of another page) and send the page again.`);
       w = d.w; h = d.h; url = "data:image/svg+xml;base64," + b64(enc.encode(d.s));
     }
     pics.push({ id: pid, w, h, url }); return Md.picture(pid, w, h, cap);
@@ -1186,7 +1231,7 @@ const TOOLS = [
     description: "Reads several Margin pages of one notebook one after the other, as many as fit; the answer says how to go on. Give a section, or from and to (page numbers in the notebook), or both.",
     inputSchema: { type: "object", properties: { notebook: S(BOOK), section: S("The section (name or number)"), from: N("First page (its number in the notebook)"), to: N("Last page (its number in the notebook)"), part: N("Go on from this part of the first page") }, required: ["notebook"] } },
   { name: "add_page", title: "Add a page", adds: true, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run: addPage,
-    description: "Adds one new page to a Margin notebook. It never changes or deletes anything he has. Write the page as Markdown in content: headings, lists, - [ ] tick boxes, tables, formulas ($…$ in a line, $$…$$ on a line of its own), code, quotes. Figures: draw them as SVG in a block that starts with ```svg and, after the word svg, its caption (no Mermaid). A figure made by code: save it as SVG, or as a small PNG, JPEG or WebP (under 45 kB) and put it in as ![caption](data:image/png;base64,…). Pictures on the web cannot be fetched. The page is marked \"From Claude\" with the date by itself. He sees it at Margin's next sync, within a minute if it is open.",
+    description: "Adds one new page to a Margin notebook. It never changes or deletes anything he has. Write the page as Markdown in content: headings, lists, - [ ] tick boxes, tables, formulas ($…$ in a line, $$…$$ on a line of its own), code, quotes. Figures: draw them as SVG in a block that starts with ```svg and, after the word svg, its caption (no Mermaid); the SVG must stand by itself: plain colours, font sizes written out, no classes or variables of the chat page. A figure made by code: save it as SVG with real letters (matplotlib: svg.fonttype 'none') and put it into such a block, or as a small PNG, JPEG or WebP (under 45 kB) as ![caption](data:image/png;base64,…); keep the whole content under 60 kB. Pictures on the web cannot be fetched. The page is marked \"From Claude\" with the date by itself. He sees it at Margin's next sync, within a minute if it is open.",
     inputSchema: { type: "object", properties: { notebook: S("The notebook: its name (or part of it) or its id. If he did not say which, ask him, or take the one of his last page and tell him"), title: S("A short title for the page"), content: S("The page, as Markdown"),
       section: S("The section to put it in (name or number). Leave it out for the section \"From Claude\", which is made if it is not there"), make_new: { type: "boolean", description: "true: if there is no notebook, or no section, of exactly this name, make it. Only if he asked for a new one" } }, required: ["notebook", "title", "content"] } },
 ];

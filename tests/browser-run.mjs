@@ -19,7 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
    the same time can then be merged without a word */
 const PEN = ["penline-browser.mjs", "pentidy-browser.mjs", "pencut-browser.mjs", "penlasso-browser.mjs"];
 const LOOK = ["look-browser.mjs"];            /* the interface (MG-05), a line of its own for the same reason */
-const CLAUDE = ["fromclaude-browser.mjs"];     /* pages from Claude (MG-07) */
+const CLAUDE = ["fromclaude-browser.mjs", "claudelive-browser.mjs"];     /* pages from Claude (MG-07) */
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
