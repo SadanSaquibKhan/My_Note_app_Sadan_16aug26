@@ -234,14 +234,15 @@
     m5Keep(); setTimeout(redrawAll, 40);
   }
   function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told, alone: m5.pos.alone }; m5Keep(); m5Paint(); setTimeout(redrawAll, 40); }
-  /* set down on top of another floating bar: move along until both can be reached */
+  /* set down on top of another floating bar: above it, below it, or beside it, so that both can be reached */
   function m5Clear(){
-    var bar = $("inkTools"), h = bar.offsetHeight, vh = window.innerHeight;
-    ["favBar", "favDot", "jumpBar", "jumpDot"].forEach(function(id){
+    var bar = $("inkTools"), w = bar.offsetWidth, h = bar.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    ["favBar", "favDot", "jumpBar", "jumpDot", "edgeStack"].forEach(function(id){
       var r = $(id) && !$(id).hidden ? $(id).getBoundingClientRect() : null, p = bar.getBoundingClientRect();
       if (!r || !r.width || p.right < r.left || p.left > r.right || p.bottom < r.top || p.top > r.bottom) return;
-      var y = r.bottom + 8 + h <= vh - 6 ? r.bottom + 8 : r.top - 8 - h;
-      if (y >= 6) m5At(p.left, y);
+      if (r.bottom + 8 + h <= vh - 6) m5At(p.left, r.bottom + 8);
+      else if (r.top - 8 - h >= 6) m5At(p.left, r.top - 8 - h);
+      else m5At(r.left > vw / 2 ? r.left - 8 - w : r.right + 8, p.top);
     });
   }
   function m5Carry(h, tap){
@@ -366,13 +367,19 @@
     eye.observe(live, { attributes: true, attributeFilter: ["hidden"] }); eye.observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
 
     /* the few places in the app this has to hear about */
-    var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint, tabs = setChromeTabs, seen = penDetected;
+    var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint, tabs = setChromeTabs, seen = penDetected, strip = paintChromeTabs;
     openFavPop = function(b, t){ pop(b, t); if (b && b.closest && b.closest("#inkTools")) m5Dress(b, t); };
     buildPresets = function(){ pens(); m5Favs(); };
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
     setMode = function(k){ mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
     setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); };
+    /* many notebooks open: the row slides, and the one you are in is always in sight */
+    paintChromeTabs = function(){
+      strip();
+      var s = $("chromeStrip"), t = s && s.querySelector('[aria-current="true"]');
+      if (t && (t.offsetLeft < s.scrollLeft || t.offsetLeft + t.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = Math.max(0, t.offsetLeft - s.offsetLeft - 4);
+    };
     /* The pen over the page means writing. The app asks that only when the pen ARRIVES, so
        a pen that had never quite left (it is given 1.6 seconds) stayed in the typing tools. */
     penDetected = function(e){ if (m5.type && ink.penNear && Date.now() - m5.since > 1200) ink.penNear = false; seen(e); };
