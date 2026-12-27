@@ -34,10 +34,12 @@ const hover = async (pt, x, y, n = 3) => { for (let k = 0; k < n; k++){ await fi
 try {
   const fx = await makeFixture(cdp, { pages: 3, lines: 6 });
   await openNote(cdp, fx, 1);
-  const box = await call(cdp, function(){ const r = document.getElementById("body").closest(".sheet").getBoundingClientRect(); return { l: r.left, t: r.top }; });
-  const X = box.l + 160, Y = i => 620 + i * 60;
+  const look = () => call(cdp, function(){ const r = document.getElementById("body").closest(".sheet").getBoundingClientRect(), p = document.getElementById("paper").getBoundingClientRect(); return { l: Math.max(0, r.left), t: p.top, h: innerHeight }; });
+  let box = await look();
   /* hover first: the lists fold and the pen's tools come out when a pen is seen */
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: X, y: Y(0), pointerType: "pen" }); await sleep(700);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.l + 160, y: Math.min(620, box.h - 120), pointerType: "pen" }); await sleep(900);
+  if (box.h < 1200) box = await look();      /* ten rows have to fit a screen lying on its side as well */
+  const X = box.l + 160, Y0 = box.h < 1200 ? box.t + 44 : 620, STEP = Math.min(60, (box.h - 40 - Y0) / 9), Y = i => Math.round(Y0 + i * STEP);
   const word = async i => { const b = await ids(); await penStroke(cdp, line(X, Y(i), X + 90, Y(i) + 2, 10), { stepMs: 6 }); await sleep(90); const a = await ids(); return a.find(k => b.indexOf(k) < 0); };
   const has = async id => (await ids()).indexOf(id) >= 0;
   const across = async (i, o) => rub("eraser", X + 45, X + 47, Y(i) - 12, o).then(() => 0);
@@ -73,12 +75,13 @@ try {
   await sleep(700);
 
   T.head("a touch keeps what it began as:");
-  const n2 = (await ids()).length;
+  const b2 = await ids();
   await fire("pointerdown", "eraser", X + 40, Y(3) - 16);
   for (let k = 1; k <= 5; k++){ await fire("pointermove", "eraser", X + 40 + k, Y(3) - 16 + k * 2); await sleep(8); }
   for (let k = 6; k <= 24; k++){ await fire("pointermove", "pen", X + 40 + k * 3, Y(3) - 16 + k * 2); await sleep(8); }   /* the button is let go half-way through the rub */
   await fire("pointerup", "pen", X + 110, Y(3) + 32); await sleep(120);
-  T.eq("the button let go half-way: that rub still erases, and draws nothing", !(await has(w[3])) && (await ids()).length === n2 - 1, [(await ids()).length, n2]);
+  const a2 = await ids();
+  T.eq("the button let go half-way: that rub still erases, and draws nothing", !(await has(w[3])) && a2.every(k => b2.indexOf(k) >= 0), [a2.length, b2.length, a2.filter(k => b2.indexOf(k) < 0).length]);
   await hover("pen", X, Y(4)); await sleep(150);
   T.eq("then the pen is back", (await tool()) === "pen", await tool());
   await sleep(600);
