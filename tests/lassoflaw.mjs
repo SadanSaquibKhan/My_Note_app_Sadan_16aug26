@@ -46,8 +46,10 @@ function mapPt(x, y, ob, nb){
 console.log("source locks — the catch you see is the catch you hit:");
 eq("1  zoom() exists at file scope so handle/catch tests do not throw",
    has(/function zoom\(\)\{\s*\n    return zoomOf\(lasso && lasso\.surface\);/));
-eq("2  practice is measured at zoom 1",
-   has(/function zoomOf\(S\)\{/) && has(/S\.name === "practice"\) return 1/));
+/* b212: a sheet has a scale of its own (the page across the sheet), and its
+   handwriting is part of the page: the one number answers for both */
+eq("2  practice is measured at the sheet's own zoom",
+   has(/function zoomOf\(S\)\{/) && has(/S\.name === "practice"\) return sheetZoom\(\)/));
 eq("3  elPageBox / pageToClient / handle / catch all use zoomOf",
    (html.match(/zoomOf\(/g) || []).length >= 4);
 eq("4  the box you drew is kept (snap must not throw it away)",

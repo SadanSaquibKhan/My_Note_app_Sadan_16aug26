@@ -19,7 +19,8 @@ console.log("the page is one width at every zoom:");
 eq("a width, not a ceiling", has(/\.sheet\{width:var\(--page-w\); max-width:none;/) && !has(/\n  \.sheet\{max-width:var\(--page-w\)/));
 eq("the bands either side are the same sheet", has(/position:relative; width:var\(--page-w\); max-width:none; margin:0 auto;/));
 eq("the side margin is a fixed length, not a share of the screen", has(/--page-pad:35\.73px/) && !has(/\.sheet\{[^}]*clamp\(14px,4\.5%,44px\)[^}]*zoom/));
-eq("the working sheet keeps its own rule", has(/\.sheet\.prac\{width:auto\}/));
+/* b212: a sheet page is a page: the same 794 units across, at the sheet's own scale */
+eq("a sheet's page is the same width as any page", !has(/\.sheet\.prac\{width:auto\}/) && has(/function sheetFitZoom\(\)\{/));
 eq("print is left as it was", has(/@media print\{ \.sheet\{width:auto; max-width:var\(--page-w\);/));
 eq("the join runs on across a page wider than the screen", /min-width:var\(--page-w\);/.test(html));
 
@@ -116,7 +117,15 @@ eq("it travels to the other device, and is re-read when anything arrives", !/ink
 eq("it is given the place the pen last wrote, on this device", /ink\.insetSeen/.test(html) && has(/if \(S\.name === "note" && isPenType\(e\) && typeof inkSeenNow === "function"\) inkSeenNow\(sc\);/));
 eq("which stays on this device", /if \(k === "inkInsetSeen"\) return true;/.test(html));
 eq("unpinned, nothing draws differently from before", /return sheetInsetAtOne\(scroller\);\s*\n  \}/.test(fn("inkInset")));
-eq("the ink layer sits exactly over its scroller", /cv\.style\.left = ol \+ "px"; cv\.style\.top = ot \+ "px";/.test(html));
+/* It was stretched over the whole pane, a different box as soon as the outline is
+   open beside the page (b209). MG-02, 27 dec26: over the scroller to the nearest
+   whole SCREEN pixel, with exactly that many pixels in the picture. At the tablet's
+   2.25 a box in whole CSS pixels was one screen pixel off its own picture, and
+   the browser smeared every line to make it fit. */
+eq("the ink layer sits exactly over its scroller", /var l = Math\.round\(r\.left \* dpr\), t = Math\.round\(r\.top \* dpr\);/.test(html) &&
+   /cv\.style\.left = cl \+ "px"; cv\.style\.top = ct \+ "px";/.test(html));
+eq("and its picture has exactly the pixels it covers", /var w = Math\.max\(1, Math\.round\(r\.right \* dpr\) - l\)/.test(html) &&
+   /cv\.style\.width = \(w \/ dpr\) \+ "px"; cv\.style\.height = \(h \/ dpr\) \+ "px";/.test(html));
 
 console.log("\n(also b209) the help text in Settings is in Settings:");
 /* The floating message's style was written for the class .hint, which every

@@ -111,7 +111,7 @@ eq("fingerPanMove banks finger travel while handover busy/pending (no dead freez
 eq("finishHandover applies the banked finger travel once, after the re-anchor",
    /p\.scrollTop\s*=\s*Math\.max\(0, p\.scrollTop\s*-\s*\(handover\.fingerPanY \|\| 0\)\)/.test(html));
 eq("lifting mid-swap hands the throw to glideCarry, not a competing glide",
-   /if \(typeof handover === "object" && handover && \(handover\.busy \|\| handover\.pending\)\)\{\s*\n\s*handover\.glideCarry = \{ S: pan\.S, vx: pan\.vx, vy: pan\.vy \};\s*\n\s*return true;/.test(html));
+   /if \(pan\.S && pan\.S\.name === "note" && typeof handover === "object" && handover && \(handover\.busy \|\| handover\.pending\)\)\{\s*\n\s*handover\.glideCarry = \{ S: pan\.S, vx: pan\.vx, vy: pan\.vy \};\s*\n\s*return true;/.test(html));
 eq("startGlide still mentions cancelling throw via noGlide but finishHandover does not set it",
    /if \(typeof pan === "object" && pan && pan\.noGlide\) return;/.test(html) &&
    !/pan\.noGlide = true/.test(html));

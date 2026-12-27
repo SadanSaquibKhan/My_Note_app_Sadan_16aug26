@@ -57,6 +57,12 @@ bounded batch of feature work without asking each time ("you have full
 permission till all 80% are done, don't ask again"). That was scoped to that
 one batch, not a permanent override of normal judgment about risky actions.
 
+**How much usage Margin may take (27 Dec 2026).** His words: "consuming roughly say 50-60% usage of the 5 hour,
+then that work I can do … But work more than that, I will not do it in this account." So: **one Margin chat at
+a time**, no helpers unless one clearly saves more than it reads (13 to 15 started together hit the limit in about
+five minutes), a push after every step, and stop at a finished point instead of starting the next big thing. What is
+left waits for his other account or for spare usage; because it is pushed, either account can go on.
+
 ## How to verify a change without a device
 
 This is the most important working pattern in this project. Since no one on
@@ -248,7 +254,22 @@ FAILING check means the bug it describes is gone. Its count going *up* is good.
   `isPenType(e)` now answers that question everywhere (drawing, the nib
   landing, hover, move, over). **Never narrow one of those back to the bare
   string `"pen"`.**
-  The rest of the design: entering "erase mode" (the renamed pointer, or
+  **Since b211 the button is a STATE, not a press** (`cfg.penBtnMode`, "hold" by
+  default, "toggle" in Settings for the old way): it erases for as long as it is
+  held, as in Samsung Notes. `followButton(e)` is called from `applyPenButton` on
+  every pen event; at `pointerdown` the touch takes the tool the button says and
+  **keeps it until the nib lifts** (letting go half-way through a rub still
+  erases; brushing the button in the middle of a word neither cuts the word nor
+  erases). A nib that is only resting (a dot so far) does change over. While
+  hovering, the tool follows the button (40/60 ms to confirm); a pen that goes out
+  of sight is the pen again after 900 ms. What comes back is the tool that was in
+  hand, and an eraser picked from the bar is never switched off by the button.
+  Once a pen has shown the button as a state, `barrelPressToggle` (the
+  contextmenu / auxclick doors) stands down for it; a pen that never does still
+  gets the press-toggle. `tests/penhold-browser.mjs` acts out both kinds of pen.
+  Settings → "What my pen reports" keeps an ordered trail (`penTrail`): if holding
+  fails on a real device, that list is what to ask for.
+  The older design, which "toggle" still uses: entering "erase mode" (the renamed pointer, or
   `buttons & 32`) is the *press*, counted once on the transition — it must
   never be tested per-event, or every nib-down reads as another press, which
   is the old "press it then touch the screen and it flips back". `buttons`
@@ -503,11 +524,87 @@ Reload button refuses during a recording and flushes first otherwise.
 - `cfg.recKbps` (32) is what the recorder is asked for; Chrome honours it (measured: 23 at
   the 24 setting, ~121 when left alone). Old recordings are not touched.
 - **`flushPractice` writes a sheet's ink only when `!pracSurface.loading` and
-  `pracSurface.owner === id`.** A sheet opens with an empty list and its ink arrives a moment
-  later; the save used to write that empty list over the real one. A failed read is retried
-  and then leaves the pen refused — never an open sheet with an empty list.
+  `pracSurface.owner === id`** (and, from b212, only when it changed). A sheet opens with an
+  empty list and its ink arrives a moment later; the save used to write that empty list over
+  the real one. A failed read is retried and then leaves the pen refused — never an open sheet
+  with an empty list.
 - A short note has `covers`, not `worksFor`: anything that asks "is this a sheet page" must
   accept `C.isSummaryPage(rec)` too (`openPracticeById`, `loadDockTabs`).
+
+### Sheets: one run of pages, and the main notes follow (b212)
+
+A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the
+bottom. It holds **every** page of its kind in the notebook, one under the other, in the
+order of the main pages they are about: `C.summaryRun`, `C.workingRun`. Asked for by the
+user in these words: "short note 1 covers main pages 3, 4, 5, short note 2 covers 6, 7, 8 …
+when I scroll, then automatically the main notes should also jump".
+
+- **One page is in hand (`#pracLive` with `#pracText`, `pracSurface`); the others are stills**
+  (`stillOf`: `.peekpage` + `.prevpeek-body` + a canvas). `sheetTakeUp(i)` exchanges them in
+  place, `sheetPutDown()` is the **only** way a page stops being in hand: it notes the place,
+  captures words and strokes under the page's own name and parks its undo, all in one turn of
+  the script. The live element is one and the same for good, only moved (`parkLive`).
+  `#pracText` carries `.prevpeek-body` so that still and live lay out by the same rules:
+  **never style one of them alone**, or the exchange moves the page.
+- **Which page is in hand:** the one a little above the middle of the sheet (`checkSheetPage`,
+  with slack), the one the pen or a tap lands on (`sheetTurnUnder`, before the stroke begins),
+  or the one asked for (`sheetGoTo`). Never while a stroke, a lasso catch or a pinch is on.
+- **The sheet has a scale of its own** (`sheetZoom`, `--z` on `#pracPaper`): 794 units across,
+  fitted to the sheet, never larger than life unless pinched (`prac.zr`). `S.pad()`,
+  `S.offX()`, `zoomOf(S)` answer for both surfaces. **Never write the main page's zoom onto
+  `#pracPaper`.** Stored strokes keep the meaning they had at 100 %, so there is no migration.
+  The ink pin applies to a sheet as it does to the page (`inkInset`).
+- **What a short note stands for is worked out, not stored:** `C.coverSpans(run, order)`, from
+  the page it was started on up to where the next one was started. The last one stands for the
+  pages it names. `sheetAbout(rec)` = { home, words, has(id) }.
+- **The main notes follow only the user's own scrolling of the sheet** (or its arrows), once it
+  rests (`followSoon`/`followNow`), and not if the page showing is already one it is about.
+  `prac.quiet` marks scrolls the app makes. Switch: `cfg.sheetFollow` (the sheet's three dots).
+- **Turning the main page leaves the sheet open** (`sheetMainTurned`), so `lightOk` no longer
+  refuses while a sheet is up. It closes with the notebook, or when there is no page.
+- **Saving:** `sheetWrite` is a queue (words and ink of one record are both read-change-write);
+  `flushPractice` writes only what changed (`prac.base`, `S.dirty`): looking at a page must
+  leave storage alone, or every look re-sends its ink. Reads (`sheetInkLoad`) wait for the
+  queue. While a page's ink is on its way (`S.loading` = its id) strokes are kept and joined
+  on; a read that fails for good refuses the pen (`S.refused`). `sheetStale()` (from
+  `warmDropAll`) re-reads the run when something arrives from outside, unless you are busy
+  (`sheetBusy`): the same pages → `sheetFreshen` puts in only what is different; a page came
+  or went → the run is laid out again around the page you are on.
+- **In the page list** the two drawers ("Short notes", "Working") open their sheet over the
+  page you are on; they never put a sheet page in place of your notes. `noteName(n)` names a
+  short note by its number and pages; the stored title is still "Summary".
+- Blank pages are left out of the run (`sheetPages`), never out of the notebook, except the
+  one asked for and those of the page you are on. The end of the run is an offer, never a page.
+- `#paper::after` (`--under-sheet`) lets the foot of the last page be scrolled clear of the
+  sheet. `clearHead()` keeps the floating bars off the sheet's own bar (by margin, so their
+  saved places are not touched). A thing a finger must hit needs a `click` listener: Chrome
+  moves a touch to the nearest element that takes clicks (the grip lost its touches that way).
+- **A page action asks which page it is for.** Anything that puts something into a page uses
+  `activeTextHost()` and saves with `saveHost(host)` (`insertBlock`, callouts, maths, links,
+  pictures, files, the held-finger menu). Never write `$("body")` into a new insert. What takes
+  a moment (a picture, a file) calls `backOnPage(host, id)` before it goes in: the sheet's one
+  text element moves from page to page. `goNote(n)` opens a page from a list, link or search,
+  a sheet page as its sheet. `ownMenu` keeps the browser's menu away on both.
+- Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
+  `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
+
+### The pen (b212, by MG-02)
+
+The geometry is one block of pure functions, `Pen`, between "MG-02 pen geometry: begin" and "end";
+what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pengeo.mjs` runs the first on its own.
+- **A stroke never changes once it is written.** Cutting, tidying, moving, resizing, recolouring make new strokes with
+  new ids and mark the old ids as erased (`cutAt`, `putShape`, `lassoRename`): the sync joins pages by id and takes one id
+  to be one stroke. Never write into a stroke that is in `S.strokes`; copy it (`changedStroke`).
+- **The stroke in hand is on a layer of its own** (`S.live`, canvas `noteLive`), drawn whole and in its final look at every
+  move. Lifting adds that one stroke to the page's layer; nothing else is redrawn. `S.redraw` leaves the stroke in hand out.
+- **The ink layers lie on whole screen pixels** (`S.ctx`, `paintPeekInk`). Never size them in CSS pixels again.
+- `Pen.settle` takes out what is finer than the nib; `C.simplify` then drops only points the eye would not miss (0.26 of a
+  screen pixel). The old 0.6 units was more than a pixel and is why small letters looked angular.
+- Outlines are kept beside the stroke in a WeakMap (`strokePath`), keyed on the points array itself: give a changed stroke
+  a new `pts` array. The neighbours' are worked out in the quiet (`outlineAhead`).
+- Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
+  glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
+- A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).
 
 ### The bars are icons (b210)
 
@@ -698,7 +795,7 @@ to a user-chosen subset of tools. All bars:
 - Rough working uses the same page ruling and can take pasted pictures.
 - **Working sheets must rise from the bottom of the screen and slide
   back down out of sight when closed** — that motion is wanted, not a
-  leftover. `#pracSheet` is a fixed bottom overlay (`openPractice` /
+  leftover. `#pracSheet` is a fixed bottom overlay (`openSheet` /
   `closePractice`), not a page in `pageOrder`. Do not put working areas
   back into the main notebook scroll. Pen, lasso, pictures and scroll
   inside the sheet stay the same as a normal page. Named chips on the

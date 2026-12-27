@@ -71,7 +71,7 @@ eq("the dot can be dragged", /function bindDotDrag\(/.test(html));
 eq("Home keeps the notebook open", /This notebook stays open/.test(html));
 eq("Settings can hide it", /id="setJumpBar"/.test(html));
 eq("section dialog exists", /id="secDlg"/.test(html));
-eq("S Pen hold is still the eraser", /function eraserOn\(why\)\{/.test(html));
+eq("S Pen hold is still the eraser", /function eraserOn\(why, quiet\)\{/.test(html));
 eq("letting the button go restores the pen",
    /var eraserReturn = null;/.test(html) && /ink\.tool = eraserReturn \|\| "pen";/.test(html));
 
