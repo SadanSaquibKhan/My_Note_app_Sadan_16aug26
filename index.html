@@ -3565,16 +3565,31 @@ var MarginCore = (function(){
       });
     });
   }
-  /* MG-04: one record at a time, so a big library is never in memory at once */
+  /* MG-04: one record at a time, so a big library is never in memory at once; and in
+     short stretches, because a long read holds every save behind it until it is done */
   function eachRecord(store, fn){
     return open().then(function(db){
       return new Promise(function(res, rej){
-        var c = db.transaction([store], "readonly").objectStore(store).openCursor();
-        c.onsuccess = function(){ var u = c.result; if (!u) return res(); fn(u.value); u["continue"](); };
-        c.onerror = function(){ rej(c.error); };
+        var last, some = function(){
+          var t0 = Date.now(), more = false, bad = null, t = db.transaction([store], "readonly");
+          var c = t.objectStore(store).openCursor(last === undefined ? null : IDBKeyRange.lowerBound(last, true));
+          c.onsuccess = function(){
+            var u = c.result; if (!u) return;
+            last = u.key;
+            try { fn(u.value); } catch (e){ bad = e; return; }
+            if (Date.now() - t0 > 30){ more = true; return; }
+            u["continue"]();
+          };
+          t.oncomplete = function(){ if (bad) rej(bad); else if (more) setTimeout(some, 0); else res(); };
+          t.onabort = t.onerror = function(){ rej(t.error || new Error("The storage could not be read.")); };
+        };
+        some();
       });
     });
   }
+  /* The merging lives in sync-client.js. Just after an update, offline, the browser can
+     still hold the older file of that name: then nothing here may lean on it. */
+  function helper(){ return typeof SyncCore !== "undefined" && SyncCore.REV >= 2 ? SyncCore : null; }
   /* MG-04: the kept versions of pages: their names begin alike, so they are found
      without reading a single stroke */
   function allVersions(){
@@ -5010,7 +5025,7 @@ var MarginCore = (function(){
     return modify("notes", id, function(note){
       if (!note) throw new Error("No note " + id);
       var touched = false, put = patch;
-      if (was && typeof SyncCore !== "undefined"){
+      if (was && helper()){
         put = {};
         Object.keys(patch).forEach(function(k){ put[k] = patch[k]; });
         ["title", "pinned"].forEach(function(k){
@@ -5060,6 +5075,7 @@ var MarginCore = (function(){
   /* The version of a page that did not make it onto the page: a small record of
      its own, never in the page list, shown from the page itself. */
   function keepVersion(id, rec, quiet){
+    if (!helper()) return Promise.resolve(null);
     var v = SyncCore.versionOf(id, rec, quiet);
     return modify("assets", v.id, function(cur){ return cur ? null : v; });
   }
@@ -6930,7 +6946,7 @@ var MarginCore = (function(){
     opts = opts || {};
     var mode = opts.mode || "newest";
     if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Margin backup."));
-    if (mode === "both" && typeof SyncCore === "undefined") return Promise.reject(new Error("A part of the app did not load. Close the app, open it again, and open the file then."));
+    if (mode === "both" && !helper()) return Promise.reject(new Error("A part of the app did not load. Close the app, open it again, and open the file then."));
     var inNb = (b.notebooks||[]).map(function(x){ return normalise(x, "notebook"); }).filter(Boolean);
     var inNt = (b.notes||[]).map(function(x){ return normalise(x, "note"); }).filter(Boolean);
     /* Nothing is written to the old working store any more. A file that still
@@ -7164,7 +7180,7 @@ var MarginCore = (function(){
     if (fresh) BACK.forEach(function(k){
       if (meta[k] === undefined || meta[k] === null) return;
       var v = meta[k];
-      if (k === "cfg" && typeof SyncCore !== "undefined"){ v = {}; Object.keys(meta.cfg).forEach(function(x){ if (SyncCore.CFG_HERE.indexOf(x) < 0) v[x] = meta.cfg[x]; }); }
+      if (k === "cfg" && helper()){ v = {}; Object.keys(meta.cfg).forEach(function(x){ if (SyncCore.CFG_HERE.indexOf(x) < 0) v[x] = meta.cfg[x]; }); }
       n++; p = p.then(function(){ return setMeta(k, v); });
     });
     if (meta.pageExtra && typeof meta.pageExtra === "object") p = p.then(function(){ return getMeta("pageExtra", {}); }).then(function(mine){
