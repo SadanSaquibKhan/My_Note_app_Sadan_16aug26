@@ -259,7 +259,7 @@
       var p = m5Spot(), bar = $("inkTools"), dot = h === m5.dot;
       p.up = (e.clientX < 64 || e.clientX > window.innerWidth - 64) ? 1 : 0;
       m5Paint();
-      m5At(e.clientX - (dot || p.up ? bar.offsetWidth / 2 : 19), e.clientY - (dot || !p.up ? bar.offsetHeight / 2 : 18));
+      m5At(e.clientX - (dot || p.up ? bar.offsetWidth / 2 : 26), e.clientY - (dot || !p.up ? bar.offsetHeight / 2 : 26));
     });
     function end(e){
       var was = d; d = null;
@@ -286,6 +286,15 @@
     t.focus({ preventScroll: true });
   }
   function m5Pen(){ if (ink.mode === "type") setMode("auto"); setTypingEnabled(false); m5Face(false); }
+  /* many notebooks open: the row slides, and the one you are in is always in sight */
+  function m5Tab(){
+    requestAnimationFrame(function(){
+      var s = $("chromeStrip"), t = s && s.querySelector('[aria-current="true"]');
+      if (!t || !s.clientWidth) return;
+      var x = t.offsetLeft - s.offsetLeft;
+      if (x < s.scrollLeft || x + t.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = Math.max(0, x - 4);
+    });
+  }
   /* one tap for the lists, whichever way they are */
   function m5Lists(){
     if (document.body.dataset.immerse === "1") setImmerse(false);
@@ -349,7 +358,7 @@
       m5Close(); closeFavPop(); e.stopPropagation(); e.preventDefault();                 /* Escape shuts the menu, not the page */
     }, true);
     window.addEventListener("hashchange", function(){ m5Close(); closeFavPop(); if (ink.mode !== "type" && !(document.activeElement && document.activeElement.isContentEditable)) m5Face(false); });
-    window.addEventListener("resize", function(){ m5Close(); m5Paint(); });
+    window.addEventListener("resize", function(){ m5Close(); m5Paint(); m5Tab(); });
     document.addEventListener("focusin", function(e){ if (e.target.id === "body" || e.target.id === "pracText") m5Face(true); });
 
     /* the second tap */
@@ -365,6 +374,7 @@
       document.body.classList.toggle("m5nopage", off);
       if (off) bar.setAttribute("data-m5off", ""); else bar.removeAttribute("data-m5off");
       if (!off) m5Paint();
+      m5Tab();
     }
     var eye = new MutationObserver(see);
     eye.observe(live, { attributes: true, attributeFilter: ["hidden"] }); eye.observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
@@ -377,12 +387,7 @@
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
     setMode = function(k){ mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
     setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); m5Settle(); };
-    /* many notebooks open: the row slides, and the one you are in is always in sight */
-    paintChromeTabs = function(){
-      strip();
-      var s = $("chromeStrip"), t = s && s.querySelector('[aria-current="true"]');
-      if (t && (t.offsetLeft < s.scrollLeft || t.offsetLeft + t.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = Math.max(0, t.offsetLeft - s.offsetLeft - 4);
-    };
+    paintChromeTabs = function(){ strip(); m5Tab(); };
     /* The pen over the page means writing. The app asks that only when the pen ARRIVES, so
        a pen that had never quite left (it is given 1.6 seconds) stayed in the typing tools. */
     penDetected = function(e){ if (m5.type && ink.penNear && Date.now() - m5.since > 1200) ink.penNear = false; seen(e); };

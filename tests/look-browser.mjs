@@ -23,7 +23,7 @@ const look = cdp => call(cdp, function(){
   const p = document.getElementById("paper").getBoundingClientRect(), $ = id => document.getElementById(id);
   const seen = [...document.querySelectorAll("button, select, .navchip")].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return e.offsetParent !== null && r.width > 1 && r.height > 1 && s.visibility !== "hidden" && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
-  const small = seen.filter(e => { const r = e.getBoundingClientRect(); return r.bottom <= p.top + 2 && (r.height < 40 || r.width < 26); });
+  const small = seen.filter(e => { const r = e.getBoundingClientRect(); return r.bottom <= p.top + 2 && (r.height < 39.5 || r.width < 39.5); });
   const pop = [...document.querySelectorAll("#favPop, .m5menu")].find(e => !e.hidden && e.offsetWidth);
   const pr = pop && pop.getBoundingClientRect();
   return { page: $("noteTitle").value, top: Math.round(p.top), share: Math.round(100 * p.width * p.height / innerWidth / innerHeight), n: seen.length, small: small.map(e => e.id || e.className).slice(0, 8), nsmall: small.length,
@@ -49,6 +49,7 @@ try {
     T.eq("fewer than 55 controls are showing", s.n < 55, s.n);
     T.eq("none in the bars above the page is too small for a finger", s.nsmall === 0, s.small);
     const top = s.top;
+    T.eq("the notebook you are in is in sight among the tabs", await call(cdp, function(){ const s = document.getElementById("chromeStrip").getBoundingClientRect(), t = document.querySelector('#chromeStrip [aria-current="true"]').getBoundingClientRect(); return t.left >= s.left - 1 && t.left + Math.min(t.width, 60) <= s.right + 1; }));
 
     T.head("typing and the pen take turns in one row:");
     await call(cdp, function(){ document.getElementById("mode_type").click(); }); await sleep(300); s = await look(cdp);
