@@ -90,7 +90,8 @@ eq("icons are drawn, not typed", has(/function ico\(d\)\{/) && has(/class="favic
 }
 eq("they take the button's colour", has(/stroke="currentColor"/));
 eq("they scale with the button, not the system font", has(/\.favico\{width:58%; height:58%/));
-eq("full screen is on the bar", has(/immerse: \{ label:/) && /"focus","immerse","lock"/.test(html));
+/* 27 Dec 2026: "these full screen options should be on one bar". It is the shortcuts bar; the favourites bar offers neither. */
+eq("both full screens are on the shortcuts bar, and not on this one", has(/id="jumpPage"[\s\S]{0,900}id="jumpFull"/) && /"insert","focus","lock"/.test(html));
 eq("the same button turns it off again",
    has(/setImmerse\(document\.body\.getAttribute\("data-immerse"\) !== "1"\)/));
 eq("it lights up while it is on",

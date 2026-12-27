@@ -9,7 +9,7 @@
    Run: node tests/pengeo.mjs index.html */
 import { readFileSync } from "node:fs";
 import { write, truth, WORDS } from "./_penhand.mjs";
-import { shape, SHAPES, NEGATIVES } from "./_penshapes.mjs";
+import { shape, SHAPES, CURVES, NEGATIVES } from "./_penshapes.mjs";
 const html = readFileSync(process.argv[2] || new URL("../index.html", import.meta.url), "utf8");
 let pass = 0, fail = 0;
 const eq = (name, ok, got) => { if (ok) pass++; else fail++; console.log((ok ? "  ok   " : "  FAIL ") + name + (ok || got === undefined ? "" : "   <- " + JSON.stringify(got))); };
@@ -84,6 +84,11 @@ console.log("\nshapes, drawn roughly and at any angle:");
   for (const k of SHAPES){ let ok = 0; for (let i = 0; i < N; i++){ const asp = { rect: 1.35 + (i % 5) * .35, ellipse: 1.35 + (i % 5) * .3, rhombus: 1.2 + (i % 4) * .3 }[k];
       const r = Pen.tidy(shape(k, { cx: 300, cy: 300, size: 45 + (i * 37) % 340, seed: i * 13 + 5, aspect: asp, tilt: i % 3 ? (i * 29) % 360 : 0, sloppy: [.1, .35, .6, .85][i % 4] }).pts, .5); if (r && r.kind === (want[k] || k)) ok++; }
     eq(k.replace("_", ", ") + ": at least " + (k === "rhombus" ? 75 : 92) + " in 100", ok / N >= (k === "rhombus" ? .75 : .92), ok / N); }
+  /* how much the direction trembles back and forth, in degrees per 100 units of way */
+  const shake = f => { let a = 0, w = 0; for (let k = 6; k < f.length; k += 3){ const x1 = f[k-3] - f[k-6], y1 = f[k-2] - f[k-5], x2 = f[k] - f[k-3], y2 = f[k+1] - f[k-2]; a += Math.abs(Math.atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2)); w += Math.hypot(x2, y2); } return a * 5730 / w; };
+  for (const k of CURVES){ let ok = 0, was = 0, is = 0; for (let i = 0; i < N; i++){ const s = shape(k, { cx: 300, cy: 300, size: 70 + (i * 37) % 300, seed: i * 17 + 3, tilt: i % 3 ? (i * 29) % 360 : 0, sloppy: [.15, .35, .55, .75][i % 4] }), r = Pen.tidy(s.pts, .5);
+      if (r && r.kind === "curve"){ ok++; was += shake(s.pts); is += shake(r.pts); } }
+    eq(k.replace(/_/g, " ") + ": one clean curve, at least " + (k === "long_wavy_line" ? 60 : 92) + " in 100, with a fifth of the tremble at most", ok / N >= (k === "long_wavy_line" ? .6 : .92) && is < was * .2, { made: ok / N, tremble: [Math.round(was / ok), Math.round(is / ok)] }); }
   let kept = 0, all = 0; for (const k of NEGATIVES) for (let i = 0; i < 20; i++){ all++; if (!Pen.tidy(shape(k, { cx: 300, cy: 300, size: 45 + (i * 37) % 340, seed: i * 17 + 3, sloppy: [.1, .35, .6, .85][i % 4] }).pts, .5)) kept++; }
   eq("what is not a shape is left alone, 9 times in 10 even when the nib rests", kept / all > .9, kept / all);
   /* the app asks only about strokes of 42 pixels and more on the glass (TIDY_LEAST) */

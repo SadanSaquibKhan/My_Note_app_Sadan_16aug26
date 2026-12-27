@@ -588,6 +588,23 @@ when I scroll, then automatically the main notes should also jump".
 - Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
   `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
+### The line between two pages, and the floating bars (b213)
+
+- **`--join` is the only thickness.** `cfg.joinGap` (2 to 40, 12 by default; it was 26, and 30 on a sheet) sets it in
+  `applyCfg` for the main notes, the working pages and the short notes. Nothing in the scrolling code may count on a
+  number: everything is measured from the page. Under 10 the line carries no page number (`body.thinjoin`).
+- **A new section's blue bar IS that line** (`.pageend-line.secjoin`, never under 24), in both bands
+  (`markSectionJoin(line, above, below)`). It used to hang at the head of a band and went with the band at every turn.
+- **A page looks the same beside the page in hand as it does in hand.** Every `#body X{...}` rule needs its
+  `.prevpeek-body X, .nextpeek-body X` in the same line; a missing one is a jump or a sudden change of look at the turn
+  (the short-notes shortcut was one, and pages of an imported PDF were another).
+- **Whether `#favBar` and `#jumpBar` are up, and where, belongs to the device** (`BAR_KEYS`, `localStorage["margin-bars"]`,
+  read in `loadCfg`, written in `saveCfg`). `cfg` is one record for all devices, so a bar put away on the laptop used to
+  vanish from the tablet at the next sync. A device that has no such record starts with both up.
+- **Both ways to fill the screen are on the shortcuts bar** (`#jumpPage` = only the page, `#jumpFull` = the browser's full
+  screen). The favourites bar carries tools only.
+- Tests: `joins-browser.mjs` (19 checks; b212 passes 5).
+
 ### The pen (b212, by MG-02)
 
 The geometry is one block of pure functions, `Pen`, between "MG-02 pen geometry: begin" and "end";
@@ -602,9 +619,32 @@ what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pe
   screen pixel). The old 0.6 units was more than a pixel and is why small letters looked angular.
 - Outlines are kept beside the stroke in a WeakMap (`strokePath`), keyed on the points array itself: give a changed stroke
   a new `pts` array. The neighbours' are worked out in the quiet (`outlineAhead`).
+- **Curves (b213):** an open drawing of 64 px or more that bends softly comes out as one clean curve (`curveOf` in the
+  pen geometry: part of a circle if it is one, otherwise the fewest pieces of a smooth line that still go where the hand
+  went). A real corner, a line that crosses itself, or more than three and a half turns is writing and stays as drawn.
 - Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
   glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
 - A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).
+
+### The writing screen: two rows (b214, by MG-05)
+
+Two blocks in `index.html`, both marked `MG-05`: one at the end of the main `<style>`, one just before "boot" in the main
+script. While MG-05 still works (HANDOFF, "Parked work"), change them in `parallel/MG-05/src/mg05.css` and `mg05.js` and put
+them in with `build.py` (its note says how); after that the blocks in `index.html` are the truth.
+- **No markup was moved in the file.** `m5Start()` runs while the script loads, before the first paint: it makes `.m5top`
+  (row 1) and `#m5Tools` (row 2) and moves `#chromeTabs`, `header.top`, `.docbar`, `#fmtBar` and `#inkTools` into them. If it
+  throws, the class `m5` comes off and the old bars are what is left. So the old bars must go on working.
+- **A new button:** make it in its old bar as before, then give it an icon and a name in `M5_NAMES`; `M5_ROW` says what stands in
+  the rows. Everything else in those bars is hidden there and has a stand-in in a menu (`m5Item(id)` presses the real button).
+- **Functions of the app are wrapped, not changed,** at the end of `m5Start()`: `openFavPop`, `buildPresets`, `paintInkTools`,
+  `setTypingEnabled`, `setMode`, `setImmerse`, `applyBars`, `penDetected`, `paintChromeTabs`, `setChromeTabs`, `hint`.
+  Rename one of them and the row stops following it.
+- Body classes: `m5` on, `m5nopage` no page open, `m5type` the typing face, `m5float` the tools carried somewhere, `m5up` upright
+  along a side, `m5small` one dot, `m5fold` row folded, `m5tabs` tabs called while only the page shows.
+- Where the tools stand: `localStorage["margin-m5"]`, this device only.
+- **`#paper::after` always leaves room below the last page.** Without it a last page that is shorter than the screen (drawn small
+  beside the lists) cannot come to the top, the page above is taken for the one in hand, and what is written goes there.
+- Tests: `look-browser.mjs` (three sizes; b212 passes 22 of the first 60).
 
 ### The bars are icons (b210)
 

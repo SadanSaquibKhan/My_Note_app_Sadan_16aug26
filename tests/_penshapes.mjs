@@ -3,8 +3,10 @@
 // all(n,seed) -> n samples of every kind. tilt is in degrees. sloppy 0..1.
 import { pathToFileURL } from 'node:url';
 export const SHAPES = ['line','arrow','circle','ellipse','square','rect','rhombus','triangle','star_pentagram','star_outline'];
-export const NEGATIVES = ['word','spiral','S','three','eight','m','w','ampersand','cloud','zigzag','check','heart','C','U','hook','long_wavy_line'];
-export const KINDS = [...SHAPES, ...NEGATIVES];
+/* open and bending softly: made into one clean curve (27 Dec 2026, "when I make a curve and then hold ... it also auto improves") */
+export const CURVES = ['C','U','S','hook','spiral','long_wavy_line'];
+export const NEGATIVES = ['word','three','eight','m','w','ampersand','cloud','zigzag','check','heart'];
+export const KINDS = [...SHAPES, ...CURVES, ...NEGATIVES];
 const TAU = Math.PI * 2;
 
 function rng(seed) {
