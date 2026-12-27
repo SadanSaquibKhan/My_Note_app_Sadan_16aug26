@@ -157,7 +157,7 @@ eq("relink moves the notebook, the drawer, the order and the name",
    /function relinkWorkingHere[\s\S]{0,900}sectionId:  sec \? sec\.id : null/.test(html) &&
    /function relinkWorkingHere[\s\S]{0,900}title:      C\.workingName\(target/.test(html));
 eq("and leaves a marker on the page it now belongs to",
-   /function relinkWorkingHere[\s\S]{0,900}ensureWorkPin\(id\)/.test(html));
+   /function relinkWorkingHere[\s\S]{0,1300}ensureWorkPin\(id\)/.test(html));
 
 console.log("erasing a page for good actually erases it:");
 /* A working page's legacy row is keyed by the page's own id, while its noteId
@@ -221,18 +221,18 @@ console.log("the sheet fetches its ink instead of reading it off the record:");
 /* Ink used to sit inline on the record, so it was simply there. It arrives a
    moment later now, and without blanking first the sheet you just closed shows
    its strokes on the one you just opened. */
-eq("the surface is blanked before the fetch",
-   /pracSurface\.strokes = \[\];[\s\S]{0,200}loadPracInk/.test(html));
+eq("the surface is blanked when a page is put down",
+   /function sheetPutDown[\s\S]*?S\.owner = null; S\.loading = false; S\.drawing = null; S\.dirty = false;\s*\n\s*S\.strokes = \[\];/.test(html));
 eq("only the newest open may paint", /if \(seq !== pracSeq\) return;/.test(html));
 eq("a page turn inside the sheet is caught too",
-   /if \(!prac\.rec \|\| prac\.rec\.id !== id\) return;/.test(html));
+   /if \(!prac\.rec \|\| prac\.rec\.id !== id \|\| S\.loading !== id\) return;/.test(html));
 /* b178 stopped re-reading prac.rec at the moment of the call and captures the
    id into `mounting` first — the same lesson as the owner-bound save in b177.
    Reading it later is how a fetch started for one sheet lands on another. */
 eq("turning to another working page fetches that one's ink",
-   /function gotoPracPage[\s\S]*?var mounting = prac\.rec\.id;[\s\S]*?loadPracInk\(mounting/.test(html));
-eq("and the place it restores is guarded by that same captured id",
-   /loadPracInk\(mounting[^)]*\)\.then\(function\(\)\{[\s\S]{0,200}restoreSheetPlace\(tab, mounting\)/.test(html));
+   /function sheetTakeUp[\s\S]*?loadPracInk\(rec\.id, pracSeq\);/.test(html));
+eq("and one that is on the screen already has its ink in hand: nothing is read",
+   /function loadPracInk\(id, seq\)\{\s*\n\s*var S = pracSurface, k = sheetInkNow\(id\);/.test(html));
 
 console.log("saving splits the words from the ink:");
 /* Both halves read-modify-write the same note record. Run side by side, the

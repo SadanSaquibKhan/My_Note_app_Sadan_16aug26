@@ -59,14 +59,15 @@ eq("and the search hands it that page", /if \(drawer === "summary" && n\.covers 
 
 console.log("\nand tapping it opens the sheet, which is not a page you can go to:");
 eq("there is one opener for either kind", /function openSheetPage\(id\)\{/.test(html));
-eq("a working page opens as its sheet", /if \(rec\.worksFor\) return openPracticeById\(id\);/.test(html));
-/* A short note hangs off no single page, so it opens over the first it covers */
-eq("a short note opens over the first page it covers",
-   /var first = \(rec\.covers && rec\.covers\[0\]\) \|\| null;/.test(html));
+/* b212: the sheet comes up at that very page, and the main notes come to the
+   page it is about — one path for both kinds */
+eq("a working page opens as its sheet", /return openSheet\(rec\.worksFor \? "working" : "summary", id\)/.test(html));
+eq("and the main notes come to the page it is about, unless they are there already",
+   /if \(about\.home && state\.note && !about\.has\(state\.note\.id\)\) mainTo\(about\.home\.id\);/.test(html));
 eq("the row uses it instead of navigating",
    /if \(h\.where === "practice" \|\| h\.where === "summary"\)\{ openSheetPage\(h\.note\.id\); return; \}/.test(html));
 eq("a deleted sheet says so rather than opening nothing",
-   /if \(!rec \|\| rec\.deletedAt\)\{ say\("That page is no longer there\."\); return; \}/.test(html));
+   /if \(!rec \|\| rec\.deletedAt \|\| \(!rec\.worksFor && !C\.isSummaryPage\(rec\)\)\)\{\s*\n\s*forgetDockTab\(id\);\s*\n\s*say\("That working page is no longer there\."\);/.test(html));
 
 console.log("\nthe all-working list keeps each notebook together:");
 eq("the notebook is the first thing compared", /if \(ka\.bo !== kb\.bo\) return ka\.bo - kb\.bo;/.test(html));

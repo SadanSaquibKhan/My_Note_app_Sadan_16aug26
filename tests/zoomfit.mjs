@@ -19,7 +19,8 @@ console.log("the page is one width at every zoom:");
 eq("a width, not a ceiling", has(/\.sheet\{width:var\(--page-w\); max-width:none;/) && !has(/\n  \.sheet\{max-width:var\(--page-w\)/));
 eq("the bands either side are the same sheet", has(/position:relative; width:var\(--page-w\); max-width:none; margin:0 auto;/));
 eq("the side margin is a fixed length, not a share of the screen", has(/--page-pad:35\.73px/) && !has(/\.sheet\{[^}]*clamp\(14px,4\.5%,44px\)[^}]*zoom/));
-eq("the working sheet keeps its own rule", has(/\.sheet\.prac\{width:auto\}/));
+/* b212: a sheet page is a page: the same 794 units across, at the sheet's own scale */
+eq("a sheet's page is the same width as any page", !has(/\.sheet\.prac\{width:auto\}/) && has(/function sheetFitZoom\(\)\{/));
 eq("print is left as it was", has(/@media print\{ \.sheet\{width:auto; max-width:var\(--page-w\);/));
 eq("the join runs on across a page wider than the screen", /min-width:var\(--page-w\);/.test(html));
 

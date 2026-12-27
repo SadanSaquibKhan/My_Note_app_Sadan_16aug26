@@ -39,7 +39,7 @@ eq("pieces still arriving belong to a recording being made, and are left alone",
 eq("the screen lock is asked for again after the system took it back", has(/w\.addEventListener\("release", function\(\)\{ if \(wakeRef === w\) wakeRef = null; \}\)/));
 
 console.log("\na working sheet's handwriting is not written out while it is still being read (behaviour: sheetink-browser.mjs):");
-eq("the ink goes out only when it is this sheet's own and has arrived", has(/if \(pracSurface && !pracSurface\.loading && pracSurface\.owner === id\)\{\s*what\.strokes = pracSurface\.strokes;/));
+eq("the ink goes out only when it is this sheet's own and has arrived", has(/if \(S && S\.dirty && !S\.loading && S\.owner === id\)\{\s*clearTimeout\(S\.saveTimer\); S\.dirty = false;\s*what\.strokes = S\.strokes;/));
 eq("a failed read no longer opens the sheet with an empty list", !has(/a failed fetch must not leave the sheet permanently unwritable/));
 eq("a short note opens from its marker and its tab", has(/if \(!rec \|\| rec\.deletedAt \|\| \(!rec\.worksFor && !C\.isSummaryPage\(rec\)\)\)/) && has(/\(n\.worksFor \|\| C\.isSummaryPage\(n\)\)/));
 

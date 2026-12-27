@@ -41,7 +41,7 @@ eq("a page with no sheet mounted is harmless", /if \(!sheet\) return 0;/.test(d)
    rectangle and already has it, so the day the page could scroll sideways the
    ink would have moved twice as far as the paper. */
 eq("the canvas draws through it",
-   /S\.offX = function\(\)\{\s*\n\s*var d = sheetDrift\(S\.scroller\);/.test(html) &&
+   /S\.offX = function\(\)\{ return sheetDrift\(S\.scroller\); \};/.test(html) &&
    /setTransform\(dpr \* z, 0, 0, dpr \* z,\s*\n\s*S\.offX\(\) \* dpr,/.test(html));
 /* Both directions or neither: if the nib landed by one rule and the ink were
    drawn by another, every stroke would appear offset from where it was made. */

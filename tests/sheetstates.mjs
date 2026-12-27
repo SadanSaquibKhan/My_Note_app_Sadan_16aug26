@@ -2,8 +2,9 @@
 
    Old bug: one global `prac` object held one record and one scroll position.
    Switching sheets overwrote that state, and `body[data-prac]` could describe
-   only one dock. Up to three named tabs require per-tab page/scroll/state data,
-   while rough working and summaries must keep their opposite dock identities. */
+   only one dock. Up to three named tabs require per-tab page/scroll/state data.
+   (b212: both kinds come up from the bottom, and the sheet holds every page of
+   its kind; a remembered place is a page and how far down that page you were.) */
 
 import fs from "fs";
 
@@ -25,7 +26,7 @@ const openSheet = span("function openPractice", "function closePractice");
 const closeSheet = span("function closePractice", "function flushPractice");
 const flushSheet = span("function flushPractice", "function paintPracHead");
 const head = span("function paintPracHead", "function loadPracInk");
-const goPage = span("function gotoPracPage", "\n  $(\"pracBtn\")");
+const goPage = span("function sheetPutDown", "function sheetTurnUnder");
 const dockMarker = html.search(/(?:dockTabs|sheetTabs|prac\.tabs|summarySheet|shortSheet)/i);
 const dockCode = dockMarker < 0 ? "" : html.slice(Math.max(0, dockMarker - 1200), dockMarker + 14000);
 
@@ -41,8 +42,12 @@ eq("choosing a named state clears any inline free-drag height",
 console.log("rough working and short notes keep a fixed visual identity:");
 eq("working/rough sheets are explicitly docked at the bottom",
    /\.pracsheet\s*\{[^}]*bottom\s*:\s*0/i.test(html));
-eq("summary/short-note sheets are explicitly docked at the top",
-   dockMarker >= 0 && /(?:summary|short)[\s\S]{0,500}(?:top\s*:\s*|dockTop)/i.test(dockCode));
+/* b212: a short note that came down from the top lay over the tabs and every
+   tool, with its own buttons underneath them. Its paper and its edge tell the
+   two apart now. */
+eq("summary/short-note sheets are docked at the bottom as well, and told apart by colour",
+   /setAttribute\("data-dock", "bottom"\)/.test(setSnap) &&
+   /\.pracsheet\[data-kind="working"\]\{border-top-color:var\(--edge-work\)\}/.test(html));
 eq("closing a bottom sheet still slides it down out of sight",
    /(?:working|rough|bottom)[\s\S]{0,700}translateY\(110%\)|\.off\s*\{[^}]*translateY\(110%\)/i.test(html));
 /* Retargeted at the file rather than at the window around the dock code: the
@@ -66,20 +71,21 @@ eq("a tab stores scrollTop and scrollLeft", /scrollTop/.test(dockCode) && /scrol
    record underneath it. */
 eq("the place is captured before anything asynchronous starts",
    /captureSheetPlace\(\)[\s\S]{0,120}flushPractice\(\)/.test(html));
+/* b212: there is one way for a page to stop being the page in hand, and every
+   path goes through it: it notes the place, then captures words and strokes
+   under the page's own name, all in the same turn of the script. Nothing that
+   follows can reach them, so nothing has to wait for the disk. */
 eq("every path that replaces the mounted sheet saves it first",
-   (html.match(/captureSheetPlace\(\)/g) || []).length >= 3);
-eq("and the mount happens after that save resolves, not beside it",
-   /flushPractice\(\)\.then\(function\(\)\{[\s\S]{0,400}prac\.rec = /.test(html) ||
-   /flushPractice\(\)\.then\([\s\S]{0,600}openPractice\(/.test(html));
-/* Restated as the ordering itself, which is what actually matters and what the
-   old pattern was reaching for. Restoring before the content is in is worse
-   than not restoring at all: an empty host is short, so a saved place is
-   clamped to almost nothing, and pictures arriving later never put it back. */
-eq("the place is restored only after the ink load resolves",
-   /loadPracInk\([^)]*\)\.then\(function\(\)\{[\s\S]{0,240}restoreSheetPlace\(/.test(html));
-eq("and only after the browser has laid that content out",
-   /function restoreSheetPlace[\s\S]{0,400}afterLayout\(/.test(html) &&
-   /function afterLayout[\s\S]{0,300}requestAnimationFrame/.test(html));
+   /function sheetPutDown\(\)\{[\s\S]{0,1200}captureSheetPlace\(\);\s*\n\s*var done = flushPractice\(\);/.test(html));
+eq("taking up another page, closing and re-reading all go through it",
+   (html.match(/sheetPutDown\(\);/g) || []).length >= 4);
+/* b212: the page is laid out in full before it is scrolled to, so the place can
+   be put back at once; it is counted from the head of its own page, in the page's
+   own units, so it is right at any size of the sheet. */
+eq("the place is restored after the page has been laid out in its place in the run",
+   /function sheetGoTo\(i, y\)\{[\s\S]{0,400}p\.scrollTop = Math\.max\(0, Math\.round\(sheetPad\(\) \+ \(y \|\| 0\) \* sheetZoom\(\)\)\);/.test(html));
+eq("and it is kept in the page's own units",
+   /t\.scrollTop = Math\.round\(\(p\.scrollTop - sheetPad\(\)\) \/ sheetZoom\(\)\);/.test(html));
 eq("a place is captured from the outgoing sheet before anything asynchronous starts",
    /captureSheetPlace\(\);[\s\S]{0,120}flushPractice\(\)/.test(html));
 eq("only the newest asynchronous sheet open may finish", /pracSeq|sheetSeq/.test(openSheet + goPage));
@@ -87,14 +93,16 @@ eq("no more than three dock tabs are retained", /(?:slice\(-?3\)|length\s*>\s*3|
 eq("dock tabs and each tab's place are persisted across restarts",
    /setMeta\([^\n]*(?:dockTabs|sheetTabs|docks)|saveCfg\(\)/.test(dockCode));
 
-console.log("the folded header stays useful:");
-eq("folding reuses the existing toolbar-fold visual language",
-   /(?:barMin|barfold|foldchev|chevron)/i.test(dockCode) ||
-   /class="foldchev"/.test(html));
-eq("the folded header still paints a name", /(?:name|pracWhere|sheetWhere)/.test(head));
-eq("the folded header still paints page/current-total counter", /(?:pages\.length|\/|counter)/.test(head));
-eq("Half auto-folds and Full defaults expanded unless manually overridden",
-   /half[\s\S]{0,500}fold/i.test(dockCode) && /full[\s\S]{0,500}(?:expand|fold)/i.test(dockCode));
+console.log("the bar at its top:");
+/* b212: at half height the bar used to fold itself and take away everything that
+   could be pressed, the button that unfolds it included: no way to the next
+   page, to a new page, or to the whole screen. It is one row now and does not
+   fold by itself; folded by hand, a tap on the grip brings it back. */
+eq("it paints a name", /(?:name|pracWhere|sheetWhere)/.test(head));
+eq("and a page/total counter", /(?:pages\.length|\/|counter)/.test(head));
+eq("it does not fold itself away at half height", !/setPracFold\(s === "half"/.test(html));
+eq("folded by hand, a tap on the grip brings it back",
+   /if \(tapped\)\{ prac\.foldTouched = true; setPracFold\(!\$\("pracHead"\)\.classList\.contains\("folded"\)\); \}/.test(html));
 
 console.log("the four heights come from one calculation:");
 /* This block used to hand sheetHeightFor a fake viewport whose `paperRect`
@@ -165,8 +173,8 @@ eq("each retained tab keeps its own page and scroll position",
 /* This catches a subtle close/switch loss: flush must capture the old id before
    asynchronous work begins, then update only if that same tab is still active. */
 eq("flush captures an id before saving and guards the late result",
-   /var id\s*=\s*prac\.rec\.id/.test(flushSheet) && /prac\.rec\.id\s*===\s*id/.test(flushSheet));
+   /var rec = prac\.rec, id = rec\.id/.test(flushSheet) && /prac\.rec\.id\s*===\s*id/.test(flushSheet));
 eq("page switching blanks old ink before loading the new tab page",
-   /strokes\s*=\s*\[\][\s\S]{0,350}loadPracInk/.test(goPage));
+   /S\.strokes\s*=\s*\[\];[\s\S]*function sheetTakeUp[\s\S]*sheetPutDown\(\);[\s\S]*loadPracInk/.test(goPage));
 
 process.exitCode = bad ? 1 : 0;
