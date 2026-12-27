@@ -81,7 +81,23 @@ K.head("writing in a table:");
 {
   await openNote(cdp, fx, 3, { immerse: false }); await blank(); await paste("#body", "", "| a | b |\n|---|---|\n| 1 | 2 |"); await caret("#body td", null);
   const tab = async () => { await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); };
-  await tab(); await cdp.send("Input.insertText", { text: "X" }); await tab(); await cdp.send("Input.insertText", { text: "Y" }); const c = (await look("table td")).map(x => x.t).join("|"); K.eq("Tab goes to the next cell, and at the end makes a row", c === "1|2X|Y|", c);
+  await tab(); await cdp.send("Input.insertText", { text: "X" }); await tab(); await cdp.send("Input.insertText", { text: "Y" }); const c = (await look("table td")).map(x => x.t).join("|"); K.eq("Tab goes to the next cell, and at the end makes a row", c === "1|2X|Y|", c); await sleep(1500);      /* until it is saved: the app asks before it is left unsaved */
+}
+
+K.head("the menu of the held finger, \"Paste from the keyboard\":");
+{
+  const { origin } = new URL(await ev(cdp, "location.href")); await cdp.send("Browser.grantPermissions", { origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }).catch(() => null);
+  await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await openNote(cdp, fx, 3, { immerse: false }); await blank("<p>before</p>");
+  const web = await ev(cdp, `(async () => { const h = '<h2>Budget</h2><p>It is ' + katex.renderToString("i_n = \\\\sqrt{2qI}", { throwOnError: false }) + ', see <a href="https://example.com/x">here</a>.</p><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>';
+    try { await Promise.race([new Promise((_, no) => setTimeout(() => no("the clipboard does not answer"), 4000)), navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([h], { type: "text/html" }), "text/plain": new Blob(["Budget"], { type: "text/plain" }) })])]); return "ok"; } catch (e) { return String(e); } })()`);
+  const at = await call(cdp, function(){ const p = document.getElementById("paper").getBoundingClientRect(), b = document.getElementById("body").getBoundingClientRect(); return { x: b.left + b.width * .4, y: Math.max(p.top, b.top) + 160 }; });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] }); await sleep(1100);
+  /* a real long press gives no tap when the finger lifts; here it would press the menu that has just come up under it */
+  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x - i * 9, y: at.y }] }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(200);
+  const hit = await call(cdp, function(){ const b = Array.from(document.querySelectorAll("#holdMenu .holditem")).find(x => /Paste from the keyboard/.test(x.textContent)); if (b) b.click(); return !!b; }); await sleep(900);
+  const h = await page(), note = await ev(cdp, `document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`);
+  K.eq("the menu is there", web === "ok" && hit, { web, hit }); K.eq("table, link and formula come in the same way", /<table class="mdt">/.test(h) && /href="https:\/\/example\.com\/x"/.test(h) && /data-tex="i_n = \\sqrt\{2qI\}"/.test(h) && (h.match(/class="math/g) || []).length === 1, note || h.replace(/<span class="katex-html[\s\S]*?<\/span><\/span>/g, "").slice(0, 700));
 }
 
 K.head("on a working sheet:");
