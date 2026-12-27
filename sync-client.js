@@ -352,13 +352,14 @@
     return cp && cp === cq ? Math.max(s, .6) : s;
   }
   /* which block of `b` each block of `a` became, in order; -1 if none is alike */
-  function pair(a, b) {
+  function pair(a, b, least) {
+    least = least || .34;
     var n = a.length, m = b.length, map = [], i, j, W = m + 1;
     for (i = 0; i < n; i++) map[i] = -1;
     if (!n || !m || n * m > 40000) return map;
     var L = new Float64Array((n + 1) * W), A = new Float64Array(n * m);
     for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
-      var k = alike(a[i], b[j]); if (k < .34) k = 0; A[i * m + j] = k;
+      var k = alike(a[i], b[j]); if (k < least) k = 0; A[i * m + j] = k;
       L[i * W + j] = Math.max(k ? L[(i + 1) * W + j + 1] + k : 0, L[(i + 1) * W + j], L[i * W + j + 1]);
     }
     i = 0; j = 0;
@@ -368,6 +369,33 @@
       else if (Math.abs(L[(i + 1) * W + j] - here) < 1e-9) i++; else j++;
     }
     return map;
+  }
+  /* One spot filled on both sides (older first). What the two begin and end with is
+     there once; if one is plainly a version of the other, so is everything they
+     share; otherwise the older one's words come first and the newer one's after. */
+  function filled(ov, nv, ok, nk) {
+    var p = 0, q = 0, n = Math.min(ok.length, nk.length);
+    while (p < n && ok[p] === nk[p]) p++;
+    while (q < n - p && ok[ok.length - 1 - q] === nk[nk.length - 1 - q]) q++;
+    var mo = ov.slice(p, ov.length - q), mn = nv.slice(p, nv.length - q), ko = ok.slice(p, ok.length - q), kn = nk.slice(p, nk.length - q), mid;
+    if (!mo.length) mid = mn;
+    else if (!mn.length) mid = mo;
+    else {
+      var m = match(ko, kn), words = function (l) { return l.filter(isWord).length; }, c = ko.filter(function (t, i) { return m[i] >= 0 && isWord(t); }).length;
+      mid = c && c >= .6 * Math.min(words(ko), words(kn)) ? union(mo, mn, ko, kn) : mo.concat(mn);
+    }
+    return nv.slice(0, p).concat(mid, nv.slice(nv.length - q));
+  }
+  /* Is one of these two new lines a version of the other? Only if every word of the
+     shorter is in the longer, in order, or if they are long and nearly the same.
+     "Exp 1: 5 mV" and "Exp 2: 7 mV" are two lines, not two versions of one: a line
+     that is there twice is seen and struck out, a melted one is spoilt. */
+  function versions(p, q) {
+    if (p === q) return true;
+    var a = tokens(p).filter(isWord), b = tokens(q).filter(isWord), n = Math.min(a.length, b.length);
+    if (!n) return (p.match(CARRIES) || []).join() === (q.match(CARRIES) || []).join();
+    var c = match(a, b).filter(function (x) { return x >= 0; }).length;
+    return (c === n && n > 1) || (c >= 6 && c >= .8 * Math.max(a.length, b.length));
   }
   function isWord(t) { return !!t && /^[^\s\u00a0<&]/.test(t); }
   /* two words that never stood side by side do not become one */
@@ -397,13 +425,7 @@
         if (eqList(w.ka, w.ko)) { out.push.apply(out, w.b); return; }
         if (eqList(w.kb, w.ko)) { out.push.apply(out, w.a); return; }
         if (!w.a.length || !w.b.length) { out.push.apply(out, w.a.length ? w.a : w.b); return; }   /* taken out here, changed there: the change stays */
-        if (!w.o.length) {                                                                          /* both added at this very spot */
-          var so = w[O].join(""), sn = w[N].join("");
-          if (sn.indexOf(so) >= 0) out.push.apply(out, w[N]);
-          else if (so.indexOf(sn) >= 0) out.push.apply(out, w[O]);
-          else { out.push.apply(out, w[O]); out.push.apply(out, w[N]); }
-          return;
-        }
+        if (!w.o.length) { out.push.apply(out, filled(w[O], w[N], O === "a" ? w.ka : w.kb, N === "a" ? w.ka : w.kb)); return; }   /* both added at this very spot */
         out.push.apply(out, w[N]);
         if (!says(w[N], w[O])) bad = true;
       });
@@ -426,8 +448,7 @@
         side[z] = { map: map, ins: ins, keys: keys };
       });
       for (g = 0; g <= h.o.length; g++) {
-        var io = side[O].ins[g], iN = side[N].ins[g];
-        res.push.apply(res, union(io.v, iN.v, io.k, iN.k));
+        fresh(side[O].ins[g], side[N].ins[g]);
         if (g === h.o.length) break;
         var ja = side.a.map[g], jb = side.b.map[g], ko = h.ko[g];
         if (ja < 0 && jb < 0) continue;
@@ -442,6 +463,20 @@
         res.push(x[N]);
         if (!says(tokens(x[N]), tokens(x[O]))) clash = true;
       }
+    }
+    /* new blocks of both sides in one gap: all of them, the older side's first; two
+       that are versions of one another (it reached both, and both went on) become one */
+    function fresh(io, iN) {
+      var m = pair(io.k, iN.k, .6), j = 0;
+      io.v.forEach(function (v, i) {
+        if (m[i] < 0 || !versions(io.k[i], iN.k[m[i]])) { res.push(v); return; }
+        while (j < m[i]) res.push(iN.v[j++]);
+        j = m[i] + 1;
+        if (io.k[i] === iN.k[m[i]]) { res.push(iN.v[m[i]]); return; }
+        var x = {}, w; x[O] = v; x[N] = iN.v[m[i]]; w = words("", x);
+        if (w) res.push(w.html); else { res.push(v); res.push(iN.v[m[i]]); }
+      });
+      while (j < iN.v.length) res.push(iN.v[j++]);
     }
     var bo = splitBlocks(base), ba = splitBlocks(a), bb = splitBlocks(b);
     diff3(bo, ba, bb, bo.map(normBlock), ba.map(normBlock), bb.map(normBlock)).forEach(function (h) {
@@ -600,11 +635,10 @@
     /* deleted on one side */
     var da = num(a.deletedAt), db = num(b.deletedAt);
     out.deletedAt = null;
-    if (da && db) { out.deletedAt = N.deletedAt; if (N.deletedVia !== undefined) out.deletedVia = N.deletedVia; }
+    if (da && db) { var last = da > db || (da === db && newer === "a") ? a : b; out.deletedAt = last.deletedAt; if (last.deletedVia !== undefined) out.deletedVia = last.deletedVia; }
     else if (da || db) {
       var dead = da ? a : b, alive = da ? b : a, stays;
-      if (base) stays = base.deletedAt ? num(base.deletedAt) === num(dead.deletedAt) || clock(alive) >= clock(dead)   /* brought back from the trash there */
-                                       : wrote(store, base, alive);
+      if (base) stays = !!base.deletedAt || wrote(store, base, alive);      /* taken out of the trash there, or written on */
       else stays = clock(alive) >= clock(dead);
       if (stays) kept = num(dead.deletedAt);
       else { out.deletedAt = dead.deletedAt; if (dead.deletedVia !== undefined) out.deletedVia = dead.deletedVia; }
@@ -960,6 +994,9 @@
             if (!asset || res.files === undefined || same(res.files, g[1])) return;
             return wanted(id, res.files, info);
           }).then(function () {
+            if (!asset || res.act !== "put" || !carriesBytes(res.rec) || res.rec.deletedAt) return;
+            return (res.rec.kind === "image" ? glue({ ownerId: id, slot: "blob" }, info).then(function () { return glue({ ownerId: id, slot: "orig" }, info); }) : Promise.resolve()).then(function () { return owed(id); });
+          }).then(function () {
             if (res.act !== "put") return;
             info.applied++;
             if (store === "notes") { info.notes.push(id); if (!res.rec.deletedAt) info.check.push(res.rec); }
@@ -985,28 +1022,22 @@
        back what was deleted with it, and nothing alive is left inside a notebook or
        a section that is not. */
     function settle(info) {
-      var books = {};
-      function alive(store, id, about) {
-        if (!id) return;
-        return C.modify(store, id, function (r) { if (!r || !r.deletedAt) return null; r.deletedAt = null; if (r.deletedVia) r.deletedVia = null; r.lastEdited = Math.max(now(), clock(r) + 1); r.editedOn = me; return r; })
-          .then(function (r) { if (about && r) info.sections = true; });
-      }
       return each(info.check.splice(0), function (n) {
-        var t = K.kept && K.kept[n.id];
-        return (n.notebookId ? Promise.resolve(n) : C.getNote(n.id)).then(function (n) {
+        return C.getNote(n.id).then(function (n) {
           if (!n || n.deletedAt) return;
-          return Promise.resolve(books[n.notebookId] || (books[n.notebookId] = 1, alive("notebooks", n.notebookId, 1))).then(function () { return alive("sections", n.sectionId, 1); }).then(function () { return n.chunkId ? alive("chunks", n.chunkId, 1) : null; });
-        }).then(function () {
-          if (!t) return;
-          return C.assetsFor(n.id, { includeDeleted: true }).then(function (l) {
-            return each(l.filter(function (a) { return a.deletedAt && Math.abs(num(a.deletedAt) - t) < 5000; }), function (a) { info.assets.push({ id: a.id, noteId: a.noteId, kind: a.kind }); return alive("assets", a.id); });
+          return C.keepAlive(n, K.kept && K.kept[n.id]).then(function (r) {
+            if (r.books) info.sections = true;
+            r.assets.forEach(function (a) { info.assets.push({ id: a.id, noteId: a.noteId, kind: a.kind }); });
           });
         });
       }).then(function () {
         /* a notebook deleted over there, with pages in it that only this device has */
         return each(info.books.splice(0), function (b) {
           var ix = b.store === "notebooks" ? C.notesIn(b.id) : C.allNotes().then(function (l) { return l.filter(function (n) { return n.sectionId === b.id; }); });
-          return ix.then(function (l) { return l.some(function (n) { return marks["notes/" + n.id] || Object.keys(marks).some(function (k) { return marks[k].p === n.id; }); }) ? alive(b.store, b.id, 1) : null; });
+          return ix.then(function (l) {
+            var mine = l.filter(function (n) { return Object.keys(marks).some(function (k) { return marks[k].p === n.id; }); })[0];
+            return mine ? C.keepAlive(mine).then(function () { info.sections = true; }) : null;
+          });
         });
       });
     }
@@ -1016,8 +1047,13 @@
        server has no file store. The name of a set is now the name of its bytes. */
     function picture(row, info) {
       var p = C.decodeImageRow({ store: row.store, id: row.id, updated_at: row.updated_at, deleted: row.deleted, device: row.device, body: readBody(row) }); if (!p) return;
+      return sput("parts", [{ k: "i/" + p.ownerId + "/" + p.slot + "/" + p.i, row: p }]).then(function () { return glue(p, info); });
+    }
+    /* p: { ownerId, slot }. Puts the pieces together if they are all there. */
+    function glue(p, info) {
       var pre = "i/" + p.ownerId + "/" + p.slot + "/";
-      return sput("parts", [{ k: pre + p.i, row: p }]).then(function () { return sall("parts", pre); }).then(function (l) {
+      return sall("parts", pre).then(function (l) {
+        if (!l.length) return;
         var got = C.joinImageSlot(l.map(function (x) { return x.row; })), rev = "";
         if (!got.done) return;
         var top = 0; l.forEach(function (x) { if (x.row.i === 0) rev = String(x.row.rev || ""); top = Math.max(top, num(x.row.updatedAt)); });
@@ -1033,19 +1069,27 @@
           if (!got.cleared && !blob) return;
           if (want && name) { var w = want[p.slot]; if (name !== (w ? w.h.slice(0, 32) : "0")) return sdel("parts", l.map(function (x) { return x.k; })); }
           else if (name && f.is && !want) { var i = f.is[p.slot]; if (name !== (i ? i.h.slice(0, 32) : "0")) return again(p.ownerId).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); }); }
-          return putBytes(p.ownerId, p.slot, blob, info).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); });
+          return putBytes(p.ownerId, p.slot, blob, info, true).then(function () { return sdel("parts", l.map(function (x) { return x.k; })); });
         });
       });
     }
+    /* this device has the bytes of a picture that is alive again, and the server never got them */
+    function owed(id) {
+      return Promise.all([C.getAsset(id), sget("files", id)]).then(function (g) {
+        var a = g[0], f = g[1]; if (!a || !f || !f.is || f.want || !hasBytes(a.blob)) return;
+        if (st.files) return later(a, f);
+        if (a.kind === "image" && (!f.up || f.up.blob !== f.is.blob.h)) return mark("assets", [a]);
+      });
+    }
     function again(id) { return C.getAsset(id).then(function (a) { if (!a) return; return sget("files", id).then(function (f) { if (f) { f.up = {}; return sput("files", [f]); } }).then(function () { return mark("assets", [a]); }); }); }
-    function putBytes(id, slot, blob, info) {
+    function putBytes(id, slot, blob, info, from) {
       var rec = null;
       return C.modify("assets", id, function (a) { if (!a) return null; a[slot] = blob || null; rec = a; return a; }, true).then(function () {
         if (!rec) return;
         return sget("files", id).then(function (f) {
           f = f || { k: id };
           return Promise.all([hasBytes(rec.blob) ? nameOf(rec.blob) : null, hasBytes(rec.orig) ? nameOf(rec.orig) : null]).then(function (n) {
-            f.is = { blob: n[0], orig: n[1] }; f.s1 = sig(rec, rec.blob); f.s2 = sig(rec, rec.orig); f.up = f.up || {}; if (n[0]) f.up.blob = n[0].h; f.up.orig = n[1] ? n[1].h : "0";
+            f.is = { blob: n[0], orig: n[1] }; f.s1 = sig(rec, rec.blob); f.s2 = sig(rec, rec.orig); if (from) { f.up = f.up || {}; f.up[slot] = blob ? (slot === "blob" ? n[0] : n[1]).h : "0"; }     /* these came from the server's rows, so it has them */
             if (f.want && same(bare(f.want), bare(f.is))) { f.is = f.want; f.want = null; }
             return sput("files", [f]);
           });
@@ -1053,16 +1097,26 @@
       });
     }
     function bare(f) { return { b: f && f.blob ? f.blob.h : null, o: f && f.orig ? f.orig.h : null }; }
-    /* the record now says it goes with other bytes than the ones here */
+    /* The record now says it goes with other bytes than the ones here. Often they
+       are here all the same, only in the other place: Uncrop on the other side
+       wants the original this device kept, and a crop there wants, as the original,
+       the picture this device shows. */
     function wanted(id, is, info) {
       return Promise.all([sget("files", id), C.getAsset(id)]).then(function (g) {
         var f = g[0] || { k: id }, a = g[1];
-        if (a && f.is && same(bare(f.is), bare(is))) { f.want = null; return sput("files", [f]); }
         f.want = is; f.kind = a && a.kind;
-        if (a && !is.orig && hasBytes(a.orig) && is.blob && f.is && f.is.blob && f.is.blob.h === is.blob.h) { return sput("files", [f]).then(function () { return putBytes(id, "orig", null, info); }); }
-        /* Uncrop on the other side: the picture wanted is the original this device kept */
-        if (a && is.blob && !is.orig && f.is && f.is.orig && f.is.orig.h === is.blob.h) { var whole = a.orig; return sput("files", [f]).then(function () { return putBytes(id, "orig", null, null); }).then(function () { return putBytes(id, "blob", whole, info); }); }
-        return sput("files", [f]);
+        if (!a) return sput("files", [f]);
+        return Promise.all([hasBytes(a.blob) ? nameOf(a.blob) : null, hasBytes(a.orig) ? nameOf(a.orig) : null]).then(function (n) {
+          var here = {}; if (n[0]) here[n[0].h] = a.blob; if (n[1]) here[n[1].h] = a.orig;
+          if (same(bare({ blob: n[0], orig: n[1] }), bare(is))) { f.is = is; f.want = null; return sput("files", [f]); }
+          return sput("files", [f]).then(function () {
+            return each(["orig", "blob"], function (slot) {
+              var w = is[slot], at = slot === "blob" ? n[0] : n[1];
+              if (w ? !here[w.h] || (at && at.h === w.h) : !at || slot === "blob") return;
+              return putBytes(id, slot, w ? here[w.h] : null, info);
+            });
+          });
+        });
       });
     }
     function textRows(a, f) {
@@ -1214,7 +1268,8 @@
         /* 5xx or "too large": find the one that is in the way and let the others through */
         if (!e || !(e.status === 500 || e.status === 413 || e.status === 400)) throw e;
         if (jobs.length > 1) { var h = Math.ceil(jobs.length / 2), r = []; return send(jobs.slice(0, h)).then(function (x) { r = x; return send(jobs.slice(h)); }).then(function (x) { return r.concat(x); }); }
-        var k = jobs[0].m.k; st.stuck[k] = { n: jobs[0].m.n, t: now() + 600000, e: e.message }; st.lastStuck = e; changed();
+        var k = jobs[0].m.k, w = st.stuck[k], times = w && w.n === jobs[0].m.n ? w.times + 1 : 1;
+        st.stuck[k] = { n: jobs[0].m.n, times: times, t: now() + (o.patience === 0 ? 0 : Math.min(600000, 4000 * Math.pow(3, times - 1))), e: e.message }; changed();
         return [];
       });
     }

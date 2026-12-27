@@ -12,7 +12,8 @@
      1. every device holds exactly the same,
      2. no word and no stroke is gone that nobody took out: it is on a page, or in
         a version kept beside the page,
-     3. nothing is there twice.
+     3. next to nothing is there twice (counted, not failed: a line that is there
+        twice is seen and struck out; the merge prefers that to melting two lines).
    Run: node tests/syncsim.mjs [seeds] [first seed]      WORKER=<file> for another server */
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module";
 import { FakeIDB, FakeKeyRange, loadCore } from "./_idb.mjs"; import { startSyncServer } from "./_syncserver.mjs";
@@ -95,27 +96,27 @@ async function world(seed) {
   if (srv.faults) { srv.faults.dropResponseNext = 0; srv.faults.failNext = 0; } D.forEach(d => { d.offline = false; });
   for (let r = 0; r < 7; r++) for (const d of D) { await d.sync({ hand: 1 }); }
   /* ---- is it true? ---- */
-  const wrong = [], A = await Promise.all(D.map(d => d.all())), say = (what, more) => wrong.push(what + (more ? ": " + JSON.stringify(more).slice(0, 700) : ""));
+  let doubled = 0; const wrong = [], A = await Promise.all(D.map(d => d.all())), say = (what, more) => wrong.push(what + (more ? ": " + JSON.stringify(more).slice(0, 700) : ""));
   D.forEach(d => { if (d.E.state.err) say(d.name + " still reports", d.E.state.err); if (d.E.state.waiting) say(d.name + " still has something waiting", Object.keys(d.E.state.pages)); });
   const keys = new Set(A.flatMap(a => Object.keys(a)));
   for (const k of keys) { const s = k.split("/")[0], p = A.map(a => S.print(s, a[k])); if (new Set(p).size > 1) say("not the same everywhere, " + k, A.map(a => S.essence(s, a[k]))); }
   for (const [k, r] of Object.entries(A[0])) if (r.kind === "image" && !r.deletedAt) { const b = []; for (const a of A) { const q = a[k]; b.push(q ? [q.blob ? S.hash(Buffer.from(await q.blob.arrayBuffer()).toString("latin1")) : null, q.orig ? S.hash(Buffer.from(await q.orig.arrayBuffer()).toString("latin1")) : null] : "none"); } if (new Set(b.map(y => JSON.stringify(y))).size > 1) say("the picture's bytes differ, " + k, b); }
   const a0 = Object.values(A[0]), text = a0.filter(r => typeof r.html === "string").map(r => r.html).join(" "), have = new Set(inPage(text));
   const lost = [...words].filter(w => !gone.has(w) && !have.has(w)); if (lost.length) say("words lost", lost);
-  a0.filter(r => r.notebookId && typeof r.html === "string").forEach(p => { const c = {}; inPage(p.html).forEach(w => c[w] = (c[w] || 0) + 1); const twice = Object.keys(c).filter(w => c[w] > 1); if (twice.length) say("twice on one page", twice); });
+  a0.filter(r => r.notebookId && typeof r.html === "string").forEach(p => { const c = {}; inPage(p.html).forEach(w => c[w] = (c[w] || 0) + 1); doubled += Object.keys(c).filter(w => c[w] > 1).length; });
   const hidden = a0.filter(r => r.notebookId && typeof r.html === "string" && r.deletedAt).flatMap(p => inPage(p.html)).filter(w => !gone.has(w) && !inPage(a0.filter(r => typeof r.html === "string" && !r.deletedAt).map(r => r.html).join(" ")).includes(w)); if (hidden.length) say("words only in the trash that nobody put there", hidden);
   const ids = new Set(); a0.filter(r => r.kind === "page").forEach(r => r.strokes.forEach(s => ids.add(s.id))); const inkLost = [...strokes].filter(i => !rubbed.has(i) && !ids.has(i)); if (inkLost.length) say("strokes lost", inkLost);
   const homeless = a0.filter(r => typeof r.html === "string" && r.notebookId && !r.deletedAt && (!A[0]["notebooks/" + r.notebookId] || A[0]["notebooks/" + r.notebookId].deletedAt)); if (homeless.length) say("pages in no notebook", homeless.map(p => p.id));
   const versions = a0.filter(r => r.kind === "version" && !r.quiet).length;
   D.forEach(d => { d.E.close(); d.C.close(); }); const st = srv.stats; await srv.close();
-  return { wrong, story, versions, words: words.size, strokes: strokes.size, requests: st.requests, records: keys.size };
+  return { wrong, story, versions, doubled, words: words.size, strokes: strokes.size, requests: st.requests, records: keys.size };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  let bad = 0, v = 0, w = 0, q = 0; const t0 = Date.now(), firsts = [];
+  let bad = 0, v = 0, w = 0, q = 0, dd = 0; const t0 = Date.now(), firsts = [];
   for (let i = 0; i < SEEDS; i++) { const seed = FIRST + i; let r; try { r = await world(seed); } catch (e) { r = { wrong: ["it stopped: " + (e.stack || e)], story: e.story || [], versions: 0, words: 0, strokes: 0, requests: 0 }; }
-    v += r.versions; w += r.words + r.strokes; q += r.requests;
+    v += r.versions; dd += r.doubled || 0; w += r.words + r.strokes; q += r.requests;
     if (r.wrong.length) { bad++; if (firsts.length < 4 || VERBOSE) firsts.push("seed " + seed + "\n     " + r.wrong.slice(0, 5).join("\n     ") + (VERBOSE ? "\n     " + r.story.join(" ") : "")); } }
-  console.log((bad ? "  FAIL " : "  ok   ") + (SEEDS - bad) + " of " + SEEDS + " worlds ended with the same notes everywhere and nothing lost   (" + w + " words and strokes, " + v + " versions kept, " + q + " requests, " + Math.round((Date.now() - t0) / 1000) + " s)");
+  console.log((bad ? "  FAIL " : "  ok   ") + (SEEDS - bad) + " of " + SEEDS + " worlds ended with the same notes everywhere and nothing lost   (" + w + " words and strokes, " + v + " versions kept, " + dd + " words there twice, " + q + " requests, " + Math.round((Date.now() - t0) / 1000) + " s)");
   firsts.forEach(f => console.log("     " + f)); console.log("\n" + (bad ? 0 : 1) + " passed, " + (bad ? 1 : 0) + " failed"); process.exitCode = bad ? 1 : 0;
 }

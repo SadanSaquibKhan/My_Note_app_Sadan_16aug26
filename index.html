@@ -4938,7 +4938,7 @@ var MarginCore = (function(){
      typing — the two are merged instead of the later one winning, and if both
      rewrote the very same words, the version that lost is kept beside the page. */
   function saveNote(id, patch, was){
-    var lost = null;
+    var lost = null, binned = 0;
     return modify("notes", id, function(note){
       if (!note) throw new Error("No note " + id);
       var touched = false, put = patch;
@@ -4957,10 +4957,37 @@ var MarginCore = (function(){
       Object.keys(put).forEach(function(k){
         if (note[k] !== put[k]){ note[k] = put[k]; touched = true; }
       });
+      /* deleted on the other device while it is being written on here: writing wins */
+      if (touched && was && note.deletedAt){ binned = note.deletedAt; note.deletedAt = null; note.deletedVia = null; }
       return touched ? touch(note) : null;
     }).then(function(note){
-      return lost ? keepVersion(id, lost).then(function(){ return note; }) : note;
+      return (lost ? keepVersion(id, lost) : Promise.resolve())
+        .then(function(){ return binned ? keepAlive(note, binned) : null; })
+        .then(function(){ return note; });
     });
+  }
+  /* MG-04: a page that lives on although it was deleted (it was written on at the
+     same time, on the other device or on this one) needs what it lives in, and
+     what was deleted together with it: its notebook, section and chunk, and the
+     handwriting and pictures that went at the same moment (`t`). */
+  function keepAlive(note, t){
+    var back = { books: false, assets: [] };
+    function up(store, id){
+      if (!id) return Promise.resolve();
+      return modify(store, id, function(r){
+        if (!r || !r.deletedAt) return null;
+        if (store !== "assets") back.books = true; else back.assets.push(r);
+        r.deletedAt = null; if (r.deletedVia) r.deletedVia = null;
+        r.lastEdited = Math.max(Date.now(), (r.lastEdited || 0) + 1); r.editedOn = _device;
+        return r;
+      });
+    }
+    return up("notebooks", note.notebookId).then(function(){ return up("sections", note.sectionId); })
+      .then(function(){ return up("chunks", note.chunkId); })
+      .then(function(){ return t ? assetsFor(note.id, { includeDeleted: true }) : []; })
+      .then(function(l){
+        return Promise.all(l.filter(function(a){ return a.deletedAt && Math.abs(a.deletedAt - t) < 5000; }).map(function(a){ return up("assets", a.id); }));
+      }).then(function(){ return back; });
   }
   /* The version of a page that did not make it onto the page: a small record of
      its own, never in the page list, shown from the page itself. */
@@ -5786,7 +5813,15 @@ var MarginCore = (function(){
           head.strokes = strokes; head.removed = removed; head.restored = restored; head.deletedAt = null;
           s.put(touch(head));
         };
-        t.oncomplete = function(){ wrote("assets", [head]); res({ rec: head, more: more }); };
+        t.oncomplete = function(){
+          wrote("assets", [head]);
+          /* a page binned on the other device while it is being drawn on here lives on */
+          getNote(noteId).then(function(n){
+            var t = n && n.deletedAt; if (!t) return null;
+            return modify("notes", noteId, function(r){ r.deletedAt = null; r.deletedVia = null; return touch(r); })
+              .then(function(r){ return keepAlive(r, t); });
+          }).then(function(){ res({ rec: head, more: more }); }, rej);
+        };
         t.onabort = t.onerror = function(){ rej(t.error || new Error("The handwriting could not be written.")); };
       });
     });
@@ -7201,7 +7236,7 @@ var MarginCore = (function(){
     exportBundle:exportBundle, importBundle:importBundle, validBundle:validBundle,
     localMetaKey:localMetaKey, dumpLightMap:dumpLightMap,
     getSynced:getSynced, putSynced:putSynced, inkHasLocalExtras:inkHasLocalExtras,
-    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, keepVersion:keepVersion,
+    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, keepVersion:keepVersion, keepAlive:keepAlive,
     stripBlobs:stripBlobs, SYNC_STORES:SYNC_STORES,
     imageDataChunks:imageDataChunks, joinImageData:joinImageData,
     bumpImagesForSync:bumpImagesForSync, IMGDATA_CHUNK:IMGDATA_CHUNK

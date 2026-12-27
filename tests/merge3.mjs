@@ -54,6 +54,11 @@ eq("a picture moved on both, words on one: words kept, picture once, no false al
 r = both("", "first line<div>typed on the tablet</div>", "typed on the laptop");
 eq("both start writing on an empty page", r.agree && r.x.html.includes("typed on the tablet") && r.x.html.includes("typed on the laptop"), r);
 
+r = both("", P("Exp 1 result: 5 mV"), P("Exp 2 result: 7 mV"));
+eq("two different lines that look alike stay two lines", r.agree && r.x.html.includes("Exp 1 result: 5 mV") && r.x.html.includes("Exp 2 result: 7 mV"), r);
+r = both(P("top"), P("top", "a line that went to both devices and then went on here"), P("top", "a line that went to both devices"));
+eq("a line one side has further than the other is there once", r.agree && S.splitBlocks(r.x.html).length === 2 && r.x.html.includes("went on here"), r);
+
 console.log("\nwhole records:");
 const rec = (o) => Object.assign({ id: "nt_1", notebookId: "nb", title: "S1P1", html: P("a", "b"), tags: [], starred: false, pinned: false, createdAt: 1, lastEdited: 10, deletedAt: null, editedOn: "t" }, o);
 const base = S.essence("notes", rec({}));
