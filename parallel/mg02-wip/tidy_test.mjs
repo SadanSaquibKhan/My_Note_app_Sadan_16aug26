@@ -1,0 +1,14 @@
+import fs from "node:fs"; import { shape, SHAPES, NEGATIVES } from "../corpus/shapes.mjs"; import { write, WORDS } from "../corpus/letters.mjs";
+const Pen = new Function(fs.readFileSync("part_tidy.js", "utf8") + "\nreturn { tidy, stretch };")();
+const want = { star_pentagram: "star", star_outline: "star" }; const N = Number(process.argv[2] || 80); const say = process.argv[3];
+let t = 0, calls = 0; const rows = [];
+for (const k of SHAPES){ const got = {}; let err = 0, ne = 0; for (let i = 0; i < N; i++){ const size = 45 + (i * 37) % 340, sloppy = [.1, .35, .6, .85][i % 4], asp = { rect: 1.35 + (i % 5) * .35, ellipse: 1.35 + (i % 5) * .3, rhombus: 1.2 + (i % 4) * .3 }[k]; const s = shape(k, { cx: 300, cy: 300, size, seed: i * 13 + 5, aspect: asp, tilt: (i % 3 === 0) ? 0 : (i * 29) % 360, sloppy });
+    const a = performance.now(); const r = Pen.tidy(s.pts, .5); t += performance.now() - a; calls++; const g = r ? r.kind : "-"; got[g] = (got[g] || 0) + 1; if (say === k && g !== (want[k] || k)) console.log("   ", k, "seed", i*13+5, "size", size, "sloppy", sloppy, "asp", asp, "->", g); }
+  const w = want[k] || k; const ok = got[w] || 0; rows.push([k, ok / N, got]); }
+console.log("shape read as meant:"); for (const [k, r, g] of rows) console.log("  " + k.padEnd(16), (r * 100).toFixed(0).padStart(4) + "%", JSON.stringify(g));
+console.log("drawings that are not one of the shapes (should stay as drawn):"); for (const k of NEGATIVES){ const got = {}; for (let i = 0; i < N; i++){ const s = shape(k, { cx: 300, cy: 300, size: 45 + (i * 37) % 340, seed: i * 17 + 3, sloppy: [.1, .35, .6, .85][i % 4] }); const r = Pen.tidy(s.pts, .5); const g = r ? r.kind : "-"; got[g] = (got[g] || 0) + 1; } console.log("  " + k.padEnd(16), ((got["-"] || 0) / N * 100).toFixed(0).padStart(4) + "%", JSON.stringify(got)); }
+/* handwriting at a size where the hold would be listened to at all */
+const letters = {}; let words = 0, wbad = {}; for (const ch of "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-=") for (let sd = 1; sd <= 4; sd++) write(ch, { x: 100, y: 200, xh: 45, seed: sd }).forEach(s => { const p = []; s.forEach(q => p.push(q.x, q.y, q.p)); if (p.length < 9) return; const r = Pen.tidy(p, .5); if (r) (letters[ch] = letters[ch] || []).push(r.kind); });
+for (const w of WORDS) for (let sd = 1; sd <= 3; sd++) write(w, { x: 100, y: 200, xh: 16, seed: sd, joined: true }).forEach(s => { if (s.length < 40) return; const p = []; s.forEach(q => p.push(q.x, q.y, q.p)); words++; const r = Pen.tidy(p, .5); if (r) wbad[w] = r.kind; });
+console.log("big letters (45 units tall), each held still at its end:", Object.keys(letters).map(k => k + ":" + letters[k].join("/")).join("  "));
+console.log("joined words, held still at the end:", words, "changed:", JSON.stringify(wbad)); console.log("ms per reading:", (t / calls).toFixed(2));
