@@ -680,7 +680,7 @@
          clk, h   the clock and the print of what is here when the two were equal
          b, v     what that row said, and its version
          m        the highest version seen from every device
-         cb, cv   the row my own last sending was built on
+         hs       the few versions before that one, newest first: { b, v }
          pe       a sending whose answer never came (it may or may not be there)
          sd       1: taken over from an old build, not known for certain
        mine:  the record here (or null)
@@ -696,7 +696,7 @@
     var tf = body._f && body._f.c === clock(theirs) ? body._f.is : undefined, mf = o.files;
     var th = print(store, theirs), bt = essence(store, theirs);
     if (tf !== undefined) bt._f = tf; else if (E && E.b && E.b._f !== undefined) bt._f = E.b._f;
-    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: bt, v: tv, m: most(E && E.m, tv), cb: null, cv: null };
+    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: bt, v: tv, m: most(E && E.m, tv), hs: before(E) };
     if (!mine) { next.clk = clock(theirs); return { act: "put", rec: theirs, entry: next, fresh: true, files: tf }; }
     var mh = print(store, mine), knows = E ? covers(tv, E.v) : false;
     /* the bytes of a picture or a recording: a field of their own, decided the same way */
@@ -717,9 +717,11 @@
       if ((old || E.sd) && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, theirs.html)) { res.other = mine; res.quiet = true; }
       return res;
     }
+    /* The newest version both sides know. Usually the last one; when two devices sent
+       at the same moment it is one before that. */
     var base = null;
     if (E && knows) base = E.b;
-    else if (E && E.cb && covers(tv, E.cv)) base = E.cb;
+    else if (E) (E.hs || []).some(function (x) { if (x.b && covers(tv, x.v)) { base = x.b; return true; } return false; });
     var m = merge3(store, base, mine, theirs), rec = m.rec, other = m.other, quiet = !E || !!E.sd;
     if (files !== undefined && tf !== undefined && !same(tf, mf)) { var from = bytesMine ? mine : theirs; if (from.w !== undefined) { rec.w = from.w; rec.h = from.h; } }
     if (!other && (old || (E && E.sd)) && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, rec.html)) { other = mine; quiet = true; }
@@ -734,6 +736,8 @@
     return { act: "put", rec: rec, entry: next, other: other, quiet: quiet, kept: m.kept, files: files, dirty: true };
   }
 
+  function before(E) { return E && E.b ? [{ b: E.b, v: E.v }].concat(E.hs || []).slice(0, 4) : (E && E.hs) || []; }
+
   /* The row this device sends for a record, and what it will know once the
      server has it. */
   function outgoing(o) {
@@ -743,9 +747,7 @@
     rec._s = { v: v, c: clock(rec) };
     if (o.files !== undefined) rec._f = { c: clock(rec), is: o.files };
     var at = Math.max(Math.round(o.now), E ? num(E.at) + 1 : 0);
-    var mineLast = E && E.dev === o.me;
-    var entry = { at: at, dev: o.me, clk: c, h: print(o.store, rec), b: essence(o.store, rec), v: v, m: v,
-      cb: E ? (mineLast ? E.cb : E.b) || null : null, cv: E ? (mineLast ? E.cv : E.v) || null : null };
+    var entry = { at: at, dev: o.me, clk: c, h: print(o.store, rec), b: essence(o.store, rec), v: v, m: v, hs: before(E) };
     if (o.files !== undefined) entry.b._f = o.files; else if (E && E.b && E.b._f !== undefined) entry.b._f = E.b._f;
     return { row: { store: o.store, id: o.id, updated_at: at, deleted: rec.deletedAt ? 1 : 0, device: o.me, body: rec }, entry: entry, was: E ? num(E.at) : 0 };
   }
@@ -913,7 +915,7 @@
         });
       }).then(function () { scanned = true; return seeded ? null : setkv("seeded", now()); }).then(function () { return found; });
     }
-    function seedEntry(store, r) { return { at: 0, dev: null, clk: clock(r) || (store === "meta" ? 1 : 0), h: print(store, r), b: essence(store, r), v: {}, m: {}, cb: null, cv: null, sd: 1 }; }
+    function seedEntry(store, r) { return { at: 0, dev: null, clk: clock(r) || (store === "meta" ? 1 : 0), h: print(store, r), b: essence(store, r), v: {}, m: {}, hs: [], sd: 1 }; }
 
     /* ---- which bytes belong to a picture, a recording, a file ----
        Their name is worked out from what they contain, a megabyte at a time, so

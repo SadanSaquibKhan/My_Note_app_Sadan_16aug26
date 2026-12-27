@@ -32,7 +32,9 @@ try {
   await until(() => srv.files.size >= 3);
   await B.call(function () { document.querySelector("#body .filechip").click(); });
   T.eq("one tap brings it, the same bytes", await until(async () => (await print(B, P.f)) === (await print(A, P.f))));
-  T.eq("and looking at it changed nothing on the page", (await A.bodyText()).includes("datasheet.pdf") && (await A.chip()).state !== "err");
+  await B.sync(); await A.sync();
+  const htmlOf = d => d.call(async function (id) { return (await MarginCore.getNote(id)).html; }, P.n);
+  T.eq("and looking at it changed nothing in the page itself, on either device", /datasheet\.pdf/.test(await htmlOf(A)) && (await htmlOf(A)) === (await htmlOf(B)), await htmlOf(A));
 
   T.head("a recording of five megabytes, with the connection cut on the way up:");
   srv.faults.only = /^\/files\//;

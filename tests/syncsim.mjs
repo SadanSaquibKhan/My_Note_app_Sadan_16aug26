@@ -6,7 +6,8 @@
    done at random: pages written, moved, starred, deleted, restored, words typed on
    the same page on both, strokes drawn and rubbed out, pictures cropped — with the
    network going away for a while, answers lost after the server had already done
-   the work, the app closed half-way, and one clock hours wrong.
+   the work, all of them syncing at the same moment, the app closed half-way, and
+   one clock hours wrong.
 
    At the end everybody syncs, and then it must be true that
      1. every device holds exactly the same,
@@ -87,10 +88,12 @@ async function world(seed) {
       else { const p = pick(l), a = await d.C.createImage(p.id, mk(), 400, 300); await d.C.saveNote(p.id, { html: p.html + `<figure class="imgblock" data-img="${a.id}"></figure>` }, { html: p.html }); } },
     async cfg(d) { const c = (await d.C.getMeta("cfg", null)) || {}; c[pick(["a", "b", "c"])] = ++u; c.railMin = d.name; await d.C.setMeta("cfg", c); },
     async sync(d) { await d.sync(); }, async sync2(d) { await d.sync(); },
+    /* everybody at the same moment, the answers a little late, and somebody writing meanwhile */
+    async race(d) { if (srv.faults) srv.faults.delayMs = ri(4); const all = D.map(x => x.sync()); if (ri(2)) { await new Promise(r => setTimeout(r, ri(12))); try { await act[pick(["type", "ink", "star"])](d); } catch (e) { if (!/fetch/i.test(e.message)) throw e; } } await Promise.all(all); if (srv.faults) srv.faults.delayMs = 0; },
     async net(d) { d.offline = ri(3) === 0; }, async lost() { if (srv.faults) { if (ri(2)) srv.faults.dropResponseNext = 1; else srv.faults.failNext = 1; } },
     async restart(d) { d.E.close(); d.C.close(); await d.start(); }
   };
-  const plan = Object.entries({ type: 9, ink: 7, star: 2, page: 2, move: 1, del: 1, undel: 1, book: 1, pic: 2, cfg: 1, sync: 7, sync2: 4, net: 2, lost: 1, restart: 1 }).flatMap(([k, c]) => Array(c).fill(k));
+  const plan = Object.entries({ type: 9, ink: 7, star: 2, page: 2, move: 1, del: 1, undel: 1, book: 1, pic: 2, cfg: 1, sync: 6, sync2: 3, race: 4, net: 2, lost: 1, restart: 1 }).flatMap(([k, c]) => Array(c).fill(k));
   const story = [];
   for (let i = 0; i < 70; i++) { const d = pick(D), k = pick(plan); story.push(d.name + ":" + k); try { await act[k](d); } catch (e) { story.push("!" + e.message); if (VERBOSE) console.log(e); if (!/fetch/i.test(e.message)) throw Object.assign(e, { story }); } }
   if (srv.faults) { srv.faults.dropResponseNext = 0; srv.faults.failNext = 0; } D.forEach(d => { d.offline = false; });
