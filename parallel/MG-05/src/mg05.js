@@ -13,7 +13,7 @@
   var M5_KEY = "margin-m5";
   /* id, icon, the few words that say what it is, and (if it can do more) what the pen is told when it rests on it */
   var M5_NAMES = {
-    chromeHome: ["house", "Home"], chromeNew: ["plus", "Open another notebook"], backBtn: ["arrow-left", "Back"],
+    chromeHome: ["house", "Home"], chromeNew: ["plus", "Open another notebook"], backBtn: ["arrow-left", "Back"], navBack: ["arrow-left", "Back to where I was"], navFwd: ["arrow-right", "Forward again"],
     gUndo: ["undo-2", "Undo", "Undo. Hold: keep going"], gRedo: ["redo-2", "Redo", "Redo. Hold: keep going"], recBtn: ["mic", "Record"], pracBtn: ["notebook-pen", "Working sheet"],
     sumBtn: ["sticky-note", "Short notes"], switchBtn: ["search", "Go to any page"], syncChip: ["refresh-cw", "Sync now"],
     starBtn: ["star", "Star"], markBtn: ["bookmark", "Bookmark"], pinBtn: ["pin", "Pin to top"], outlineBtn: ["list-tree", "Outline"],
@@ -110,7 +110,7 @@
         var b = m5El("button", "m5item", c.title); b.type = "button"; b.style.setProperty("--ico", "var(--i-panel-top)");
         b.addEventListener("click", function(){ m5Close(); c.click(); }); return b;
       })));
-    m5Items(m, "Margin", ["captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
+    m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
     var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
   function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
@@ -201,9 +201,10 @@
 
   /* ---- where the tools stand: in the row, or a pill you carry about ----
      With everything put away ("only the page") they have a place of their own, and
-     start as one dot in the corner: the page is what was asked for. */
+     start as one dot in the top right corner, where the least is written: the page is what
+     was asked for. */
   function m5Hid(){ return document.body.dataset.immerse === "1"; }
-  function m5Spot(){ var p = m5.pos; return p.on || !m5Hid() ? p : (p.alone = p.alone || { x: 0, y: 0, fold: 1 }); }
+  function m5Spot(){ var p = m5.pos; return p.on || !m5Hid() ? p : (p.alone = p.alone || { x: 1, y: 0, fold: 1 }); }
   function m5Free(){ return !!m5.pos.on || m5Hid(); }
   function m5At(x, y){               /* the top left corner, kept as a share of the room there is */
     var bar = $("inkTools"), p = m5Spot();

@@ -11,7 +11,9 @@ import { openTab, makeFixture, openNote, penStroke, touchDrag, line, call, ev, s
 const T = kit();
 const SIZES = process.env.MARGIN_W ? [[+process.env.MARGIN_W, +process.env.MARGIN_H]] : [[779, 1244], [1244, 779]];
 const mouse = (cdp, type, x, y, o = {}) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !o.buttons ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1, ...o });
-const near = async (cdp, w, h) => { for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .62 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
+/* (messages above the page would be measured as bars) */
+const hush = cdp => call(cdp, function(){ if (!document.getElementById("hush")){ const s = document.createElement("style"); s.id = "hush"; s.textContent = ".notice{display:none !important}"; document.head.appendChild(s); } });
+const near = async (cdp, w, h) => { await hush(cdp); for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .62 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
 const at = (cdp, css) => call(cdp, function(css){ const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, css);
 const tap = async (cdp, css) => { const p = await at(cdp, css); if (!p) return false; await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 }); await sleep(30); await mouse(cdp, "mouseReleased", p[0], p[1]); await sleep(320); return true; };
 const drag = async (cdp, css, x, y) => { const p = await at(cdp, css); if (!p) return false; await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 });
@@ -76,7 +78,7 @@ try {
     T.eq("one tap takes one up, from the eraser too", s.tool === "tool_pen" && s.colour === "blue", [s.tool, s.colour]);
 
     T.head("nothing is lost: each of these is on the screen or one tap behind it:");
-    const want = ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", "immerseBtn", "fullScrBtn", "themeBtn", "topTabsBtn", "lockBtn", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn",
+    const want = ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", "immerseBtn", "fullScrBtn", "themeBtn", "topTabsBtn", "lockBtn", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn", "navBack", "navFwd",
       "imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn",
       "fmtH1", "fmtH2", "fmtH3", "fmtBody", "fmtBold", "fmtItalic", "fmtUnder", "fmtStrike", "fmtSup", "fmtSub", "fmtUl", "fmtOl", "fmtTodo", "fmtClear", "mdBtn", "pngBtn", "printBtn"];
     const got = new Set((await look(cdp)).ids);
