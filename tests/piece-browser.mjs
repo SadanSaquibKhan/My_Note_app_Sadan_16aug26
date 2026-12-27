@@ -95,6 +95,10 @@ try {
   await box(300, 300, 500, 375);                                             /* above the writing: with writing in the frame, Copy takes the writing */
   await click("lassoCopy"); await click("lassoDone");
   await ev(cdp, `location.hash = "#/nb/${fx.nbId}/note/${P[3]}"`); await waitFor(cdp, `document.getElementById("body").dataset.noteId === "${P[3]}"`, "page 4"); await sleep(900); await near(); await tool("lasso"); await box();
+  /* on an empty spot there is nothing to circle: a finger held there has to offer it */
+  await click("lassoDone"); await sleep(1800); const [fx1, fy1] = await scr(420, H > W ? 700 : 330); await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx1, y: fy1, id: 1 }] }); await sleep(1100);
+  T.eq("a finger held on the page offers Paste", await call(cdp, function(){ const m = document.getElementById("holdMenu"); return !m.hidden && [...m.querySelectorAll("button")].some(b => b.textContent.trim() === "Paste" && !b.disabled); }));
+  await call(cdp, function(){ document.getElementById("holdMenu").hidden = true; }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(300); await near(); await tool("lasso"); await box();
   await click("lassoPaste", 1500); k = await page(P[3]);
   T.eq("it is there, and is a picture of its own", k.figs.length === 1 && k.figs[0].img !== pdf && (await asset(k.figs[0].img)).of === P[3], k.figs);
   T.eq("the writing of that page is untouched", k.strokes.length === 3);

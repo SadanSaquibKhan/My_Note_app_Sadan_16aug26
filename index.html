@@ -18066,7 +18066,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!any){
       lassoClear();
       hint("Nothing in that box.");
-      if (inkClip.length || elClip.length) hint("Nothing in that box. To paste here, hold a finger on the page.");
+      if (inkClip.length || elClip.length || pc.clip) hint("Nothing in that box. To paste here, hold a finger on the page.");
       return;
     }
     $("lassoBar").hidden = false;
@@ -21131,7 +21131,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var m = $("holdMenu");
     m.innerHTML = "";
     var canLassoPaste = (typeof inkClip !== "undefined" && inkClip.length) ||
-                        (typeof elClip !== "undefined" && elClip.length);
+                        (typeof elClip !== "undefined" && elClip.length) || !!pc.clip;
     var items = [];
     if (canLassoPaste){
       items.push(["Paste", function(){ pasteInkHere(x, y); }]);
@@ -29839,6 +29839,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var b = m5El("button", "m5fav"); b.type = "button"; b.title = m5PenName(p) + (i ? "" : ", the pen in hand"); b.setAttribute("aria-label", b.title); b.innerHTML = m5PenSvg(p); b.appendChild(m5El("span", "m5mm", String(m5Mm(p))));
       b.addEventListener("click", function(){ pcGive(p); }); h.appendChild(b);
     });
+    placeLassoPop();                                            /* it has grown by a row or two */
   }
   function m5Alike(a, b){ return a.tool === b.tool && a.colour === b.colour && Number(a.width) === Number(b.width) && !!a.even === !!b.even; }
   function pcGive(p){
@@ -29860,8 +29861,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (ink.mode === "type") m5Pen();
       if (!toolMem[ink.tool]){ ink.tool = penLast; restoreTool(penLast); paintInkTools(); }
     }
-    pc.on = on; document.body.classList.toggle("pctouch", on); pc.bar.hidden = !on;
+    pc.on = on; document.body.classList.toggle("pctouch", on); pc.bar.hidden = !on; pcSay();
   }
+  function pcSay(){ if (pc.on) pc.bar.querySelector("span").textContent = ink.tool === "marker" ? "Touch a highlight: it gets the look of this one" : "Touch writing: it gets the look of this pen"; }
   function pcAt(S, x, y, r){
     var d = S.drawing, hit = null;
     S.strokes.forEach(function(s, i){
@@ -29904,7 +29906,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pcBar();
     /* the line that says what the pen does now */
     var bar = pc.bar = m5El("div", "pcbar"), done = m5El("button", "", "Done"); bar.hidden = true; bar.setAttribute("role", "status");
-    bar.appendChild(m5Ico(m5El("i", "m5readi"), "paintbrush")); bar.appendChild(m5El("span", "", "Touch writing: it gets the look of this pen")); bar.appendChild(done); done.type = "button";
+    bar.appendChild(m5Ico(m5El("i", "m5readi"), "paintbrush")); bar.appendChild(m5El("span")); bar.appendChild(done); done.type = "button";
     done.addEventListener("click", function(){ pcTouch(false); }); document.body.appendChild(bar);
     [noteSurface, pracSurface].forEach(function(S){
       var begin = S.begin, extend = S.extend, end = S.end;
@@ -29940,7 +29942,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     /* taking up the eraser or the lasso, typing, or only reading: the pen writes again afterwards */
     var paint = paintInkTools, mode = setMode, dress = m5PenSet;
-    paintInkTools = function(){ paint(); if (pc.on && !toolMem[ink.tool] && !btnHold.on && !springErase.on) pcTouch(false); };
+    paintInkTools = function(){ paint(); if (pc.on && !toolMem[ink.tool] && !btnHold.on && !springErase.on) pcTouch(false); pcSay(); };
     setMode = function(k){ mode(k); if (pc.on && k === "type") pcTouch(false); };
     m5PenSet = function(m, btn){
       dress(m, btn);
