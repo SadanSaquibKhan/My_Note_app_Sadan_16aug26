@@ -34,8 +34,15 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b213** (chat MG-01, Claude app). If `main` still shows b212, it waits on the branch
-  `claude/mg01-b213` for the user's word "push". Small things he asked for on 27 Dec, 22:05: the line between two pages is
+- Current build: **b214** (chat MG-05 built it, MG-01 joined it with b213). If `main` still shows b212 or b213, it waits on
+  the branch `claude/mg01-b214` for the user's word. **The writing screen is new: two slim rows instead of seven.** Upright the
+  page starts at 95 px (it was 351) and has 92 % of the screen (72 %). Row 1: lists, home, the notebooks' tabs, the page's name,
+  undo, recording, sheets, search, three dots (everything else). Row 2: the tools, for the pen or for typing, whichever is in
+  use; it can be carried to another place or folded. Repaired on the way: opening the LAST page of a notebook upright could
+  leave the page above in hand, and what was written went there. *Stored data: not touched, no migration.* **The way back to
+  b213:** `git checkout 1040509 -- index.html sw.js`, `python tests/bump.py . 215`, commit those two files, push.
+  Side lists, home and Settings still look as before: parts B, C and D of `parallel/MG-05.md`.
+- **b213** (chat MG-01, Claude app). Small things he asked for on 27 Dec, 22:05: the line between two pages is
   thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
   the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
   and each device keeps its own; both full screens on the shortcuts bar; the page chips keep off a sheet's Close button.
@@ -346,16 +353,18 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- The other four chats are paused, app unchanged except MG-04. **One at a time, in this order:**
-  **MG-05 next** (the user's choice, 27 Dec, 21:01: "I'll be more interested in this interface thing"), then
+- The other chats are paused, app unchanged except MG-04. **One at a time, in this order:**
+  **MG-05 first** (the user's choice, 27 Dec, 21:01: "I'll be more interested in this interface thing"; its part A, the writing
+  screen, is b214; parts B to E, the side lists, home, Settings and the rest, are not started), then
   **MG-04, which must be finished before his main notes go into the app** ("I have not started putting all the
   main notes"), then MG-03, MG-06. **MG-07** (Claude reads and writes the notes directly, "really important") is prepared
-  on `claude/mg07-claude-link` and can come right after MG-05: it only reads and adds. Each merges the newest `main` (b212) into its branch before it builds.
+  on `claude/mg07-claude-link` and can come right after MG-05: it only reads and adds. Each merges the newest `main` into its branch before it builds.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
   so it needs the user's word and a backup.
-- `claude/mg05-interface` @ `ee90e92` (MG-05, paused) — app unchanged so far; plan, measurements, photo tools.
+- `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
+  reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
   Its first point is answered: `lightturn` at 779 x 1244, 2.25 passes on b211 on a quiet machine (the one
   failure was seen while 13 helpers were running).
@@ -527,6 +536,8 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b214** `@@HASH@@` - **the writing screen: two slim rows instead of seven (MG-05, part A).** Page starts at 95 px (b212: 351), 92 % of the screen is page (72 %), 31 controls in the two rows, none under 40 px. The rows are made from the old bars while the script loads; if that fails the old bars are what is left. Repaired: the last page of a notebook, opened upright with the lists up, stays the page in hand. *Does this touch stored data? Is there a migration?* **No and no** (where the tools stand is kept in the browser, per device). Tests: `look-browser.mjs` new, 64 / 0 (b212: 22 of the first 60). Joined with b213, in a real browser: 953 checks, 0 failed (16 suites upright at the tablet's size 495, 7 sideways 232, 4 at laptop size 226); one check failed on the way (sideways the favourites bar touched the wider arrows by 6 px) and led to a better first place for that bar (above the arrows, else below, else beside). Looked at with twelve other settings (dark, left hand, bars hidden, a locked list ...): no error, the page free, the stroke on its page. MG-05 ran all suites at laptop size too, on b212. Suites without a browser: same results as b213. Not checked, only he can: the real tablet and pen. — *Claude, MG-05 and MG-01*
 
 - **b213** `148d5e9` - **thin adjustable line between pages; the section bar stays; no switch of look at a page turn; clean curves; both floating bars up; both full screens on one bar; Close is free.** *Does this touch stored data? Is there a migration?* **No and no.** New setting `cfg.joinGap`; the bars' place is kept per device in the browser. A curve made clean is a new stroke with `shaped: "curve"`, as the other shapes are. Tests: `joins-browser.mjs` new, 19 / 0 (b212: 5 passed); `pengeo.mjs` 30 / 0 (b212: 24 / 6). In a real browser: 1,167 checks, 0 failed (15 suites upright at the tablet's size 463, 11 sideways 307, 12 at laptop size 397); the last repair (the shortcuts bar steps into the empty middle of the sheet's bar when there is no room above or below) came after the upright and sideways rounds, so `sheetrun` and `joins` were run again after it. Suites without a browser: same results as b212. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
