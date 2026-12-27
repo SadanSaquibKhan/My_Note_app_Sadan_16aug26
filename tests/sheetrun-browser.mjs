@@ -242,6 +242,10 @@ try {
   await click("pracKindWork"); await sleep(1100); s = await look();
   T.eq("a working page with nothing on it is passed over (it stays in the notebook)", s.kind === "working" && /\/3$/.test(s.count.trim()) && (await call(cdp, async function(nb){ return (await MarginCore.workingRun(nb)).length; }, fx.nbId)) === 4, [s.kind, s.count]);
   await click("pracKindSum"); await sleep(1000);
+  await openNote(cdp, fx, 2, { immerse: false });
+  const inList = () => ev(cdp, `document.querySelectorAll("#noteList .row").length`), were = await inList();
+  await call(cdp, function(){ const r = [...document.querySelectorAll("#sectionList .drawerrow")].find(e => /note|summary/i.test(e.textContent)); if (r) r.click(); }); await sleep(1300); s = await look();
+  T.eq("a tap on the short notes' drawer in the list opens the sheet, and leaves the page and its list alone", s.open && s.kind === "summary" && s.main === "S1P3" && were > 0 && (await inList()) === were, [s.open, s.kind, s.main, were, await inList()]);
   await openNote(cdp, fx, 8); await click("sumBtn"); await sleep(1200);
   await call(cdp, function(){ const p = document.getElementById("paper"); p.scrollTop = p.scrollHeight; }); await sleep(500);
   const foot = await call(cdp, function(){ return { page: document.getElementById("body").closest(".sheet").getBoundingClientRect().bottom, sheet: document.getElementById("pracSheet").getBoundingClientRect().top }; });

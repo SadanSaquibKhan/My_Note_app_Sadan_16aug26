@@ -1649,7 +1649,10 @@
      cannot move anything. */
   .pracstill, .pracjoin{zoom:var(--z,1)}
   .pracjoin{margin:0 auto; background:transparent; border:0; height:30px}
-  .pracjoin span{letter-spacing:.02em; font-size:13px; font-family:inherit; color:var(--ink)}
+  .pracjoin span{
+    letter-spacing:.02em; font-size:13px; font-family:inherit; color:var(--ink);
+    max-width:92%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
   .pracpeek{padding:18px 16px 28px; text-align:center}
   .pracpeek[hidden]{display:none}
   .pracpeek-head{font-size:13px; color:var(--ink-2); padding:0 0 10px}
@@ -7802,7 +7805,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       sw.style.background = SWATCH[s.colour] || SWATCH.slate;
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
-      t.textContent = C.isDrawer(s) ? s.name
+      t.textContent = C.isDrawer(s) ? (s.kind === "summary" && s.name === "Summary" ? "Short notes" : s.name)
         : ((typeof C.sectionDisplayName === "function")
              ? C.sectionDisplayName(s, ordinary.indexOf(s))
              : s.name);
@@ -7811,6 +7814,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       c.textContent = nHere;
       b.appendChild(sw); b.appendChild(m); b.appendChild(c);
       b.addEventListener("click", function(){
+        /* The two drawers are the two kinds of sheet, so that is what a tap on
+           them opens, over the page you are on. It used to put one of their
+           pages in place of your notes, beside a list that said there was
+           nothing in it. */
+        if (C.isDrawer(s)){
+          var inIt = C.sortPages((state.notes || []).filter(function(n){ return n.sectionId === s.id; }));
+          if (state.view === "note" && state.note && !state.note.worksFor && !C.isSummaryPage(state.note)) openSheet(s.kind, null);
+          else if (inIt.length) openPracticeById(inIt[0].id);
+          return;
+        }
         if (state.noteId && state.sectionId){
           state.secPlace = state.secPlace || {};
           state.secPlace[state.sectionId] = state.noteId;
@@ -8081,9 +8094,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (n.id === state.noteId) b.setAttribute("aria-current", "true");
       var m = document.createElement("span"); m.className = "rowmain";
       var t = document.createElement("span"); t.className = "rowtitle";
-      t.textContent = C.displayTitle(n);
+      t.textContent = noteName(n);
       var s = document.createElement("span"); s.className = "rowsub";
-      s.textContent = C.preview(n) || "Empty note";
+      /* a page full of handwriting is not an empty note */
+      s.textContent = C.preview(n) || (state.inkNotes && state.inkNotes[n.id] ? "Handwriting" : "Empty note");
       m.appendChild(t); m.appendChild(s);
       if (n.pinned){
         var p = document.createElement("span"); p.className = "pinmark"; p.textContent = "\u25C6";
@@ -8478,20 +8492,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* one pass over the asset keys tells the list which notes hold what */
   function indexAssets(){
-    state.inkNotes = {}; state.attNotes = {}; state.audNotes = {};
+    /* The last index stands until the new one is complete. It was emptied first,
+       and the list, painted in that moment, showed every page without its marks —
+       and a page of handwriting as "Empty note" — until something painted it again. */
+    var inkN = {}, attN = {}, audN = {};
+    state.inkNotes = state.inkNotes || {}; state.attNotes = state.attNotes || {}; state.audNotes = state.audNotes || {};
     return C.open().then(function(db){
       return new Promise(function(res){
         var st = db.transaction(["assets"], "readonly").objectStore("assets");
         var cur = st.openCursor();
         cur.onsuccess = function(e){
           var c = e.target.result;
-          if (!c){ res(); return; }
+          if (!c){
+            var was = [state.inkNotes, state.attNotes, state.audNotes], now = [inkN, attN, audN];
+            state.inkNotes = inkN; state.attNotes = attN; state.audNotes = audN;
+            var news = (state.notes || []).some(function(n){
+              return now.some(function(m, i){ return !!m[n.id] !== !!was[i][n.id]; });
+            });
+            if (news && typeof paintNotes === "function" && state.nbId) paintNotes();
+            res(); return;
+          }
           var v = c.value;
           if (!v.deletedAt){
-            if (v.kind === "page" && v.strokes && v.strokes.length) state.inkNotes[v.noteId] = 1;
-            else if (v.kind === "ink") state.inkNotes[v.noteId] = 1;
-            else if (v.kind === "image" || v.kind === "file") state.attNotes[v.noteId] = 1;
-            else if (v.kind === "audio") state.audNotes[v.noteId] = 1;
+            if (v.kind === "page" && v.strokes && v.strokes.length) inkN[v.noteId] = 1;
+            else if (v.kind === "ink") inkN[v.noteId] = 1;
+            else if (v.kind === "image" || v.kind === "file") attN[v.noteId] = 1;
+            else if (v.kind === "audio") audN[v.noteId] = 1;
           }
           c.continue();
         };
@@ -13641,12 +13667,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* { home: the main page it leads to, words: what to call its pages, has(id) } */
   function sheetAbout(rec){
-    var none = { home: null, words: "", has: function(){ return false; } };
+    var none = { home: null, words: "", topics: [], has: function(){ return false; } };
     if (!rec) return none;
     if (rec.worksFor){
       var m = mainPage(rec.worksFor);
       if (!m) return none;
-      return { home: m, words: C.displayTitle(m), has: function(id){ return id === m.id; } };
+      return { home: m, words: C.displayTitle(m), topics: [], has: function(id){ return id === m.id; } };
     }
     var at = -1, map = sheetMap(), order = map.order;
     prac.pages.forEach(function(r, i){ if (r.id === rec.id) at = i; });
@@ -13655,9 +13681,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var ids = {};
     for (var i = span.from; i <= span.to; i++) if (order[i]) ids[order[i].id] = 1;
     span.at.forEach(function(k){ if (order[k]) ids[order[k].id] = 1; });
+    /* the topics that start on those pages (their bookmarks) */
+    var topics = [];
+    order.forEach(function(n){
+      var t = ids[n.id] && n.bookmark ? String(n.bookmark).replace(/_/g, " ").trim() : "";
+      if (t && topics.indexOf(t) < 0) topics.push(t);
+    });
     var lone = span.open && span.to === span.from && span.to < order.length - 1;
     var words = (lone ? "from " : "for ") + spanWords(order[span.from], order[span.to]);
-    return { home: order[span.from], words: words, has: function(id){ return !!ids[id]; } };
+    return { home: order[span.from], words: words, topics: topics, has: function(id){ return !!ids[id]; } };
   }
   function sheetName(rec){
     if (!rec) return "";
@@ -13671,6 +13703,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return parent ? C.workingName(parent, k) : (rec.title || "Working");
   }
   function sheetPageName(i){ return sheetName(prac.pages[i]); }
+  /* What a page is called in the lists. Every short note is titled "Summary", so
+     a drawer of them was the same word over and over: they go by their number and
+     the pages they are about, as on the sheet. */
+  var listNames = { notes: null, by: {} };
+  function noteName(n){
+    if (!n || !C.isSummaryPage(n) || n.notebookId !== state.nbId) return C.displayTitle(n);
+    if (listNames.notes !== state.notes){
+      var order = mainPages(), sums = (state.notes || []).filter(function(x){ return C.isSummaryPage(x) && !x.deletedAt; });
+      var spans = C.coverSpans(sums, order.map(function(x){ return x.id; }));
+      var at = sums.map(function(x, i){ return { x: x, s: spans[i] }; }).sort(function(a, b){
+        var fa = a.s ? a.s.from : Infinity, fb = b.s ? b.s.from : Infinity;
+        return fa === fb ? (a.x.createdAt || 0) - (b.x.createdAt || 0) : (fa < fb ? -1 : 1);
+      });
+      listNames = { notes: state.notes, by: {} };
+      at.forEach(function(o, i){
+        var lone = o.s && o.s.open && o.s.to === o.s.from && o.s.to < order.length - 1;
+        listNames.by[o.x.id] = "Short note " + (i + 1) +
+          (o.s ? "  \u00B7  " + (lone ? "from " : "") + spanWords(order[o.s.from], order[o.s.to]) : "");
+      });
+    }
+    var own = (n.title || "").trim();
+    return own && own !== "Summary" ? own : (listNames.by[n.id] || C.displayTitle(n));
+  }
 
   /* ---- the pages, one under the other ---- */
 
@@ -13709,7 +13764,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var slot = prac.slots[rec.id];
       if (!slot) return;
       var about = sheetAbout(rec), name = sheetPageName(i);
-      slot.lab.textContent = name + (rec.worksFor || !about.words ? "" : "  \u00B7  " + about.words);
+      slot.lab.textContent = name + (rec.worksFor || !about.words ? "" : "  \u00B7  " + about.words) +
+        (about.topics.length ? "  \u00B7  " + about.topics.slice(0, 3).join(", ") + (about.topics.length > 3 ? " \u2026" : "") : "");
     });
   }
   /* A page that is not in hand: a still of itself, laid out by the very rules
@@ -13724,9 +13780,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var cv = document.createElement("canvas");
     cv.className = "peekink";
     page.appendChild(body); page.appendChild(cv);
+    var was = slot.page;
     slot.page = page; slot.body = body; slot.cv = cv; slot.drawn = null; slot.filled = false;
     var live = $("pracLive");
     if (live.parentNode === slot.el){ slot.el.insertBefore(page, live); parkLive(); }
+    else if (was && was.parentNode === slot.el) slot.el.replaceChild(page, was);
     else slot.el.appendChild(page);
     return page;
   }
@@ -14580,13 +14638,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     clearTimeout(prac.staleT);
     prac.staleT = setTimeout(function(){
       if (!prac.open) return;
-      if (pracSurface.drawing || pracSurface.dirty || pracSurface.loading || pan.on || prac.pinching ||
-          Date.now() - (ink.lastPenAt || 0) < 1500 || document.activeElement === $("pracText")) return sheetStale();
+      if (sheetBusy()) return sheetStale();
       var seq = pracSeq, kind = prac.kind, nbId = prac.nbId;
       flushPractice().then(function(){ return sheetPages(kind, nbId, prac.rec && prac.rec.id); }).then(function(list){
-        if (seq !== pracSeq || !prac.open || prac.kind !== kind || pracSurface.drawing || pracSurface.dirty) return;
+        if (seq !== pracSeq || !prac.open || prac.kind !== kind) return;
+        if (sheetBusy() || (prac.rec && serializeHost($("pracText")) !== prac.base)) return sheetStale();   /* you began something meanwhile */
+        if (list.length === prac.pages.length && list.every(function(r, i){ return r.id === prac.pages[i].id; })) return sheetFreshen(list, seq);
+        /* a page came, went, or changed its place: the run is laid out again,
+           around the page you are on */
         var id = prac.rec && prac.rec.id, y = prac.rec ? ($("pracPaper").scrollTop - sheetPad()) / sheetZoom() : 0;
-        if (serializeHost($("pracText")) !== prac.base) return sheetStale();   /* typed meanwhile */
         sheetPutDown();
         prac.pages = list; prac.idx = 0; prac.ink = {};
         buildRun();
@@ -14596,6 +14656,50 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         paintPracHead(); paintPracEnd();
       }).catch(function(){});
     }, 700);
+  }
+  function sheetBusy(){
+    return !!(pracSurface.drawing || pracSurface.dirty || pracSurface.loading || pan.on || prac.pinching ||
+              Date.now() - (ink.lastPenAt || 0) < 1500 || document.activeElement === $("pracText"));
+  }
+  /* The same pages: only what is different on them is put in, and nothing else
+     so much as blinks. With sync on this runs whenever the other device has been
+     used, and nearly always there is nothing here to change. */
+  function sheetFreshen(list, seq){
+    list.forEach(function(r, i){
+      var old = prac.pages[i], live = !!(prac.rec && prac.rec.id === r.id), words = (r.html || "") !== (old.html || "");
+      prac.pages[i] = r;
+      if (live) prac.rec = r;
+      if (!words) return;
+      if (live){
+        $("pracText").innerHTML = r.html || "";
+        hydrateSheet();
+        prac.base = serializeHost($("pracText"));
+        histFor(r.id).last = prac.base;      /* an undo from here on takes back your words, not the ones that arrived */
+      } else if (prac.slots[r.id]) stillOf(r, prac.slots[r.id]);
+    });
+    prac.map = null;
+    paintJoins(); paintPracHead(); tendStills();
+    Object.keys(prac.ink).forEach(function(id){
+      var had = prac.ink[id];
+      if (!had || !had.strokes) return;
+      C.workInk(id).then(function(k){
+        if (seq !== pracSeq || prac.ink[id] !== had) return;
+        var S = pracSurface, live = S.owner === id;
+        if (live && (S.dirty || S.drawing || S.loading)) return sheetStale();
+        if (inkSum(k) === inkSum(live ? S : had)) return;
+        prac.ink[id] = { strokes: k.strokes || [], removed: k.removed || {}, restored: k.restored || {} };
+        if (live){
+          S.strokes = prac.ink[id].strokes; S.removed = prac.ink[id].removed; S.restored = prac.ink[id].restored;
+          S.redraw();
+        } else if (prac.slots[id]){ prac.slots[id].drawn = null; tendStills(); }
+      }).catch(function(){});
+    });
+  }
+  /* enough of a page's handwriting to tell whether any of it is different */
+  function inkSum(k){
+    var n = 0;
+    (k.strokes || []).forEach(function(s){ var p = s.pts || []; n += p.length * 31 + (p[0] || 0) * 7 + (p[1] || 0) * 3 + (s.width || 0) * 101; });
+    return [(k.strokes || []).length, Math.round(n * 100), Object.keys(k.removed || {}).length, Object.keys(k.restored || {}).length].join("|");
   }
 
   /* ---- the end of the run is an OFFER, not a page ----
