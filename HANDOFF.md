@@ -34,8 +34,8 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b212** (chats MG-01 and MG-02, Claude app). If `main` still shows b211, it waits on the
-  branch `claude/mg01-pen-sheets` for the user's word "push". Two things, asked for on 27 Dec:
+- Current build: **b212 — LIVE on `main` since 27 Dec 2026, 21:05** (chats MG-01 and MG-02, Claude app;
+  the user pressed Data → Save notes and said "you should push"). Two things, asked for on 27 Dec:
   1. **Short notes and working pages scroll like a notebook, and the main notes follow.** Every short note of the
      notebook lies on one sheet, one under the other (working pages too). Come to rest on the short note for pages
      6 to 8 and the main notes turn to page 6. What a page can do, a sheet page can do. See "Sheets" in `AGENTS.md`.
@@ -340,7 +340,9 @@ only thing they share, so the repo is the memory.**
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
 - The other four chats are paused, app unchanged except MG-04. **One at a time, in this order:**
-  MG-04, MG-05, MG-03, MG-06.
+  **MG-05 next** (the user's choice, 27 Dec, 21:01: "I'll be more interested in this interface thing"), then
+  **MG-04, which must be finished before his main notes go into the app** ("I have not started putting all the
+  main notes"), then MG-03, MG-06. Each merges the newest `main` (b212) into its branch before it builds.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
