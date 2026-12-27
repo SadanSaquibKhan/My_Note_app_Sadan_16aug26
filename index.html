@@ -7197,7 +7197,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.body.dataset.save = "dirty";
     $("saveWord").textContent = "unsaved";
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(flush, 700);
+    saveTimer = setTimeout(flushWhenUp, 700);     /* not in the middle of a stroke */
   }
   function markSaved(){
     state.dirty = false;
@@ -10838,6 +10838,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       S.dirty = false;
       if (S.drawing && S.drawing.cuts) S.drawing.cuts.saved = true;
+      if (S.drawing && S.drawing.stroke) S.drawing.saved = true;      /* half a stroke went with it */
       /* Whose strokes these are is settled HERE, at the moment they are handed
          over, not later when the write actually runs — by then the surface may
          be showing a different page. */
@@ -11086,6 +11087,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (typeof paintPressure === "function") paintPressure();
       rulerSnap(st);
       learnPress(d);
+      /* saved while it was being written (the app was put away mid-stroke): the
+         whole one goes on as another stroke, or the other device would keep the
+         half it was sent */
+      if (d.saved){ S.markGone([st.id]); st.id = C.newId("s"); }
       dropBoundsOf([st]);          /* a scroll mid-stroke measured it half written */
       S.undo.push(tagOp({ t:"add", s:st })); S.redo = []; clearTextRedo();
       /* "always" tidies every stroke that looks like a shape as the pen lifts;
@@ -11550,16 +11555,33 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     S.queueSave();
   }
 
+  /* The page's own save writes the handwriting too, a moment after the surface's
+     (S.flushWhenUp), so it has to wait for the nib in the same way. */
+  var flushWaits = 0;
+  function flushWhenUp(){
+    var writing = Object.keys(ink.surfaces).some(function(k){ return !!ink.surfaces[k].drawing; });
+    if (writing && flushWaits < 40){
+      flushWaits++;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushWhenUp, 200);
+      return;
+    }
+    flushWaits = 0;
+    return flush();
+  }
+
   /* ---- the page creeps up once the pen is off it ----
      Writing on the last lines of the screen, the page used to move up under the
-     nib. Now it waits until you have paused, and then brings the line you just
-     wrote clear of the bottom edge. */
+     nib. Now it waits until the pen has gone, and then brings the line you just
+     wrote clear of the bottom edge. A pen that still hovers is about to write the
+     next word, and the line has to be where it is aiming. */
   var creep = 0;
   function creepAfter(S, y){
     clearTimeout(creep);
     if (!cfg.autoScroll || y == null) return;
     creep = setTimeout(function step(){
       if (S.drawing) return;
+      if (Date.now() - (ink.lastPenAt || 0) < 600){ creep = setTimeout(step, 200); return; }
       var was = S.scroller.scrollTop;
       autoScroll(S, y);
       var by = S.scroller.scrollTop - was;
@@ -12529,7 +12551,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("inkInput").value = ink.input;
     if (typeof paintNib === "function"){ paintNib(); paintPenChip(); }
     if (typeof paintEvenWidth === "function") paintEvenWidth();
-    if (toolMem && toolMem[ink.tool]) penLast = ink.tool;
+    if (toolMem && toolMem[ink.tool] && penLast !== ink.tool){ penLast = ink.tool; keepPens(); }
     var own = $("customColour"), hex = inkHex(ink.colour);
     if (own && /^#[0-9a-f]{6}$/i.test(hex) && own.value !== hex.toLowerCase()) own.value = hex;
     $("lockBtn").setAttribute("aria-pressed", ink.lock ? "true" : "false");
@@ -16567,7 +16589,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (lasso.pickedEls && lasso.pickedEls.length){
       /* and again after, which is what makes the deletion itself the thing
          Undo takes back. It also clears the stale redo for free. */
-      if (hitBody && typeof snapText === "function"){ snapText(); if (lasso.picked.length) oneStep(S); }
+      if (hitBody && typeof snapText === "function") snapText();
+      if (hitBody && lasso.picked.length) oneStep(S);        /* the handwriting went with them */
       markDirty();
     }
     lassoClear(); S.queueSave(); paintInkTools();
@@ -24785,6 +24808,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (p.tool === ink.tool && p.colour === ink.colour) (toolMem.fav = toolMem.fav || {})[p.key] = ink.width;
     });
     C.setMeta("toolMem", toolMem);
+    keepPens();
+  }
+  function keepPens(){
     try { localStorage.setItem("margin.pens", JSON.stringify({ mem: toolMem, last: penLast })); } catch (e) {}
   }
   /* This device's own pens come first. The shared record travels with the sync,
