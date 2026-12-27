@@ -15,11 +15,46 @@ eq("collapsed column is a 42px strip", has(/body\.railmin \.rail\{flex:0 0 42px/
 eq("default: notebooks collapsed, sections open",
    has(/railMin: true/) && has(/secMin: false/));
 
+/* b210: run the real functions rather than matching their wording */
+function fnSrc(name){
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}(?=\\n)|\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  if (!m) eq("could extract " + name, false);
+  return m ? m[0] : "";
+}
+function between(re, what){
+  const m = html.match(re);
+  if (!m) eq("could extract " + what, false);
+  return m ? m[0] : "";
+}
+
 console.log("sec0 and auto names:");
-eq("ensureDefaultSection writes sec0", has(/createSection\(notebookId, "sec0"/));
-eq("unfiled pages are moved into sec0", has(/if \(!n\.sectionId\)\{\s*n\.sectionId = sec\.id/));
+/* The default section is now called Sec1 (it was sec0). What must hold: a
+   notebook with none gets one, and no page is left unfiled. */
+{
+  const made = [], notes = [{ id: "n1", sectionId: null }];
+  const sync = v => ({ then: f => { const r = f ? f(v) : v; return r && r.then ? r : sync(r); } });
+  new Function("sectionsIn", "createSection", "notesIn", "drawerSectionIds", "isDrawerPage", "touch", "putOne", "Promise",
+    fnSrc("ensureDefaultSection") + "\nreturn ensureDefaultSection;")(
+    () => sync([]),
+    (nb, name, colour, extra) => { const s = { id: "s1", name, isDefault: !!(extra && extra.isDefault) }; made.push(s); return sync(s); },
+    () => sync(notes), () => ({}), () => false, () => {}, () => sync(),
+    { resolve: sync, all: () => sync([]) })("nb");
+  eq("ensureDefaultSection makes a default section", made.length === 1 && made[0].isDefault && made[0].name === "Sec1");
+  eq("unfiled pages are moved into the default section", notes[0].sectionId === "s1");
+}
 eq("sec0 cannot be deleted", has(/The default section cannot be deleted/));
-eq("suggestSectionName falls back to sec1", has(/nextSeriesName\(names, "sec1"\)/));
+{
+  const suggest = list => {
+    let out;
+    new Function("sectionsIn", "ordinarySections",
+      fnSrc("sectionNumber") + fnSrc("suggestSectionName") + "\nreturn suggestSectionName;")(
+      () => ({ then: f => { out = f(list); } }), l => l)("nb");
+    return out;
+  };
+  eq("with only the default section, the next one offered is Sec2",
+     suggest([{ name: "Sec1", isDefault: true }]) === "Sec2" && suggest([{ name: "sec0", isDefault: true }]) === "Sec2");
+  eq("after Sec1 and Sec2 comes Sec3", suggest([{ name: "Sec1", isDefault: true }, { name: "Sec2" }]) === "Sec3");
+}
 
 /* extract nextSeriesName and prove sec1 → sec2 */
 const split = html.match(/function splitSeries\(name\)\{[\s\S]*?\n  \}/);
@@ -98,9 +133,45 @@ eq("4 pointerrawupdate listened", has(/"pointerrawupdate"/));
 eq("5 auxclick", has(/window\.addEventListener\("auxclick"/));
 eq("6 mouseup releases if it really reports the button", has(/document\.addEventListener\("mouseup"/));
 eq("7 keydown ContextMenu / Unidentified", has(/k === "ContextMenu"/));
-eq("8 contextmenu still arms the hold", has(/if \(cfg\.penButtonErase !== false\) btnEraseToggle\(\);/));
-eq("9 mousedown button 2 still arms", has(/e\.preventDefault\(\);\s*\n    btnEraseToggle\(\);/));
-eq("10 a single bit-then-zero does NOT release", has(/bitLatch\.n >= 3/));
+/* Doors 8 and 9: run the real handlers and count the presses they make */
+{
+  const handler = (re, what) => between(re, what).replace(/^[^,]*?, function/, "(function").replace(/\}(, true)?\);$/, "})");
+  const run = (code, env) => {
+    let n = 0; const e = { button: 2, preventDefault(){} };
+    const all = Object.assign({ lastPointerKind: "pen", cfg: {}, penDown: 0, lastContactEnd: 0, penHold: {},
+      looksLikeLongPress: () => false, barrelPressToggle: () => { n++; }, holdEraseFired(){},
+      $: () => ({ hidden: true }) }, env);
+    new Function(...Object.keys(all), "return " + code)(...Object.values(all))(e);
+    return n;
+  };
+  const menu = handler(/\$\("paper"\)\.addEventListener\("contextmenu", function\(e\)\{[\s\S]*?\n  \}\);/, "contextmenu");
+  eq("8 contextmenu from the pen button still counts as a press", run(menu, {}) === 1);
+  eq("8 ...but not the one Android raises just after a lift", run(menu, { lastContactEnd: Date.now() }) === 0);
+  const down = handler(/document\.addEventListener\("mousedown", function\(e\)\{\n    if \(e\.button !== 2\)[\s\S]*?\}, true\);/, "mousedown");
+  eq("9 mousedown button 2 still counts as a press", run(down, {}) === 1);
+  eq("9 ...and a real mouse right-click does not", run(down, { lastPointerKind: "mouse" }) === 0);
+}
+/* Door 10. The old bug: the eraser flashed on and straight off again, because
+   the button bit going back to zero was read as "release". */
+{
+  const block = between(/var barrel = \{ armed[\s\S]*?(?=\n  \/\* Listened for on the document)/, "barrel block");
+  const press = between(/var eraserPressAt = 0;[\s\S]*?\n    return true;\n  \}/, "eraserPress");
+  let toggles = 0, now = 10000;
+  const apply = new Function("Date", "eraserToggle", "cfg", "ink", "btn", "btnSpring", "penDown", "penReport",
+    "setTimeout", "clearTimeout",
+    fnSrc("eraserButtonDown") + fnSrc("penInEraseMode") + press + "\nvar PRESS_ONE_MS_ = 0;\n" + block +
+    "\nreturn applyPenButton;")(
+    { now: () => now }, () => { toggles++; }, {}, { surfaces: {} }, {}, {}, false, () => {}, f => 0, () => {});
+  const feed = (type, buttons, button, pressure) => {
+    apply({ type, pointerType: "pen", buttons, button, pressure }); now += 1000;
+  };
+  feed("pointerdown", 3, 0, 0.5);
+  eq("10 a button press with the nib down counts once", toggles === 1);
+  feed("pointermove", 1, -1, 0.5);
+  feed("pointerup", 0, 0, 0);
+  feed("pointermove", 0, -1, 0);
+  eq("10 a single bit-then-zero does NOT release", toggles === 1);
+}
 eq("lifting the nib does NOT turn the latch off",
    has(/if \(btnSpring\.holdMode\) btnEraseOff\(\);/));
 
@@ -117,8 +188,14 @@ eq("only a tap with no move selects",
    has(/if \(Math\.abs\(e\.clientX - pend\.x\) \+ Math\.abs\(e\.clientY - pend\.y\) < 10\)/));
 
 console.log("rough working is a real page:");
-eq("it uses the same ruling as the note",
-   has(/\["paper", "pracPaper"\]\.forEach/) && has(/\.paper\.prac\{background:var\(--ground\)\}/));
+{
+  const classes = { paper: new Set(["tpl-lined"]), pracPaper: new Set(["tpl-lined"]) };
+  const $ = id => classes[id] && { classList: { add: c => classes[id].add(c), remove: c => classes[id].delete(c) } };
+  new Function("$", "C", fnSrc("applyTemplate") + "\nreturn applyTemplate;")($, { TEMPLATES: ["blank", "lined", "grid"] })("grid");
+  eq("it uses the same ruling as the note",
+     [...classes.pracPaper].join() === "tpl-grid" && [...classes.paper].join() === "tpl-grid" &&
+     has(/id="pracPaper">\s*<div class="sheet prac">/) && has(/\.tpl-grid \.sheet\b/));
+}
 eq("pictures can be pasted onto it",
    has(/\$\("pracText"\)\.addEventListener\("paste"/));
 eq("insertImageFile writes into whichever host is active",
@@ -127,10 +204,22 @@ eq("hydrateImages looks in both hosts",
    has(/#body figure\.imgblock, #pracText figure\.imgblock/));
 
 console.log("first scroll into a neighbour is pre-sized:");
-eq("ink depth is remembered to disk", has(/C\.setMeta\("pageInkDepth", pageInkDepth\)/));
-eq("it is loaded on boot", has(/C\.getMeta\("pageInkDepth"/));
-eq("a page opens already at that height",
-   has(/pageInkDepth\[state\.note\.id\] != null/));
+/* The height is now the sheet plus what you added on purpose (pageExtra); it
+   no longer follows ink depth. The old bug: a page grew under you on arrival. */
+{
+  const disk = {};
+  const api = new Function("C", "state", "pageFloorPx", "growForInk", "hint",
+    "var pageExtra = {};" + fnSrc("pageHeightOf") + fnSrc("savePageExtra") + fnSrc("addPageHalf") +
+    "\nreturn { pageHeightOf, addPageHalf };")(
+    { setMeta: (k, v) => { disk[k] = JSON.parse(JSON.stringify(v)); } }, { noteId: "p1" }, () => 1500, () => {}, () => {});
+  api.addPageHalf();
+  eq("added page height is remembered to disk", !!disk.pageExtra && disk.pageExtra.p1 === 750);
+  eq("it is loaded on boot", has(/C\.getMeta\("pageExtra"[\s\S]{0,120}pageExtra = ex;/));
+  const open = between(/if \(typeof pageHeightOf === "function"\)\{\s*\n\s*\$\("body"\)\.style\.minHeight[^\n]*\n\s*\}/, "open height");
+  const body = { style: {} };
+  new Function("pageHeightOf", "state", "$", open)(api.pageHeightOf, { note: { id: "p1" } }, () => body);
+  eq("a page opens already at that height", body.style.minHeight === "2250px");
+}
 eq("neighbours are still warmed", has(/function warmNeighbourInk\(\)/));
 
 process.exitCode = bad ? 1 : 0;
