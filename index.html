@@ -1026,6 +1026,9 @@
   }
   .endkit button:hover{border-color:var(--live); color:var(--live)}
   body[data-immerse="1"] .endkit{display:none !important}
+  /* with a sheet up they would lie on the sheet; scrolling the page above it
+     still goes on into the next one */
+  body[data-prac="half"] .endkit, body[data-prac="full"] .endkit, body[data-prac="strip"] .endkit{display:none !important}
 
   /* the banner shown when scrolling carries you into another page */
   .flowcue{
@@ -1592,7 +1595,10 @@
     padding:0 10px 5px; min-height:45px; border-bottom:1px solid var(--rule); background:var(--panel);
   }
   .prachead .grow{flex:1 1 0; min-width:0}
-  .prachead .ghost{padding:0 10px; min-width:40px; min-height:40px; border-color:transparent; background:transparent; flex:none}
+  .prachead .ghost{
+    padding:0 10px; min-width:40px; min-height:40px; border-color:transparent; background:transparent; flex:none;
+    font-family:inherit; font-size:13px; letter-spacing:0; text-transform:none; white-space:nowrap;
+  }
   .prachead .ghost:hover:not(:disabled){background:var(--live-soft)}
   .prachead .ghost:disabled{opacity:.3}
   .prachead .ghost svg{display:block}
@@ -1631,18 +1637,17 @@
      cannot move anything. */
   .pracstill, .pracjoin{zoom:var(--z,1)}
   .pracjoin{margin:0 auto; background:transparent; border:0; height:30px}
-  .pracjoin span{letter-spacing:.06em; font-size:12px; font-family:inherit}
+  .pracjoin span{letter-spacing:.02em; font-size:13px; font-family:inherit; color:var(--ink)}
   .pracpeek{padding:18px 16px 40vh; text-align:center}
   .pracpeek[hidden]{display:none}
   .pracpeek-head{font-size:13px; color:var(--ink-2); padding:0 0 10px}
-  .pracpeek-add{background:var(--panel); min-height:44px; padding:0 18px}
+  .pracpeek-add{background:var(--panel); min-height:44px; padding:0 18px; font-family:inherit; font-size:14px; letter-spacing:0; text-transform:none}
   .sheet.prac{position:relative}
   #pracText{
     min-height:var(--page-h); outline:none; font-size:var(--body-size); line-height:var(--lead);
     padding-top:calc(var(--lead) - 5px); padding-bottom:20vh;
     word-wrap:break-word; color:var(--ink);
   }
-  #pracText:empty::before{content:attr(data-placeholder); color:var(--ink-2); opacity:.75}
 
   body[data-focus="1"] .rail, body[data-focus="1"] .list, body[data-focus="1"] .sec{display:none}
 
@@ -2561,8 +2566,7 @@
       <div class="paper prac" id="pracPaper">
         <div class="pracrun" id="pracRun">
           <div class="sheet prac" id="pracLive" hidden>
-            <div class="prevpeek-body" id="pracText" contenteditable="true" spellcheck="false"
-                 data-placeholder="Work it out here. None of this reaches the clean note."></div>
+            <div class="prevpeek-body" id="pracText" contenteditable="true" spellcheck="false"></div>
           </div>
         </div>
         <div class="pracpeek" id="pracPeek" hidden>
@@ -9906,6 +9910,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* mid-pinch the layer is a picture being scaled along with the page;
          anything measured now would be measured through that transform */
       if (name === "note" && typeof pinchLive === "object" && pinchLive && pinchLive.frozen) return;
+      if (name === "practice" && prac && prac.pinching && S.canvas.style.transform) return;
       var ctx = S.ctx();
       if (!ctx) return;
       S.wipe(ctx);
@@ -10838,7 +10843,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (Math.abs(pl.z - P.z0) > 0.0004){
       state.zoom = pl.z; state.zr = pl.z / (baseScale() || 1);
       sc.style.setProperty("--z", pl.z);
-      if ($("pracPaper")) $("pracPaper").style.setProperty("--z", pl.z);
     }
     var pad1 = (typeof prevPad === "function") ? prevPad() : 0;
     if (typeof padSeen === "function") padSeen();
@@ -10909,7 +10913,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
     if (phase === "up"){
       var two = Object.keys(gest.pts).length >= 2;
-      if (two && pinchLive.on && !pinchLive.wheel){
+      if (two && prac && prac.pinching) sheetPinchEnd();
+      else if (two && pinchLive.on && !pinchLive.wheel){
         pinchEnd();
         if (typeof showZoomPop === "function" && gest.base) showZoomPop(gest.base.cx, gest.base.cy);
       }
@@ -10955,6 +10960,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           pinchMove(cx, cy, d);
           gest.base.cx = cx; gest.base.cy = cy;
         }
+        else if (S.name === "practice" && prac.pinching){
+          sheetPinchMove(cx, cy, d);
+          gest.base.cx = cx; gest.base.cy = cy;
+        }
         else {
           /* Two fingers travelling together scroll the page, exactly as before.
              Spreading them or closing them, by more than a hand's tremor, is a
@@ -10964,6 +10973,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (canZoom && Math.abs(d / gest.base.d - 1) > 0.045){
             gest.base.zoomed = true;
             pinchStart(S, cx, cy, d, gest.base.d);
+          } else if (S.name === "practice" && !ink.lock && cfg.pinchZoom && gest.base.d > 20 && Math.abs(d / gest.base.d - 1) > 0.045){
+            gest.base.zoomed = true;
+            sheetPinchStart(cx, cy, d);
           } else {
             S.scroller.scrollLeft -= (cx - gest.base.cx);
             S.scroller.scrollTop  -= (cy - gest.base.cy);
@@ -11584,7 +11596,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var hold = (settled && sc.clientWidth > 0) ? zoomHold(sc, zOld, how) : null;
     state.zoom = z;
     $("paper").style.setProperty("--z", z);
-    if ($("pracPaper")) $("pracPaper").style.setProperty("--z", z);
     if (hold) zoomRelease(sc, z, hold);
     paintZoomLabel();
     /* now, not in a later task: for the frame in between the page was at the
@@ -11964,6 +11975,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (tab) tab.state = s;
     saveDockTabs();
     sheetRoom();
+    clearHead();
     afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
   }
   /* The foot of the last page can be scrolled clear of the sheet lying over it.
@@ -11979,6 +11991,38 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     p.style.setProperty("--under-sheet", h + "px");
   }
 
+  /* The floating bars (pens, shortcuts, the arrows at the edge) keep off the
+     sheet's own bar: they lay right over its Close button. Moved by a margin, so
+     where YOU put them is not touched, and it is back the moment the sheet is
+     not there. */
+  var LOOSE_BARS = ["favBar", "favDot", "jumpBar", "jumpDot", "edgeStack"];
+  function clearHead(){
+    var sheet = $("pracSheet"), head = $("pracHead");
+    var on = !!(prac.open && sheet && head && !head.classList.contains("folded"));
+    var top = on ? window.innerHeight - (parseFloat(sheet.style.height) || 0) : 0;    /* where it will be: it may still be sliding in */
+    var foot = top + (on ? $("pracGrip").offsetHeight + head.offsetHeight : 0);
+    LOOSE_BARS.forEach(function(id){
+      var el = $(id);
+      if (!el) return;
+      if (el.style.marginTop) el.style.marginTop = "";
+      if (!on || el.hidden) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || r.bottom <= top - 4 || r.top >= foot) return;
+      var up = r.bottom - top + 6, down = foot - r.top + 6;
+      if (r.top - up >= 44) el.style.marginTop = -up + "px";
+      else if (r.bottom + down <= window.innerHeight - 4) el.style.marginTop = down + "px";
+    });
+  }
+  /* a hand on one of them: it starts from where it is seen */
+  document.addEventListener("pointerdown", function(e){
+    if (!prac.open || !e.target.closest) return;
+    var el = e.target.closest("#favBar, #favDot, #jumpBar, #jumpDot");
+    if (!el || !el.style.marginTop || !e.target.closest("#favGrip, #jumpGrip, #favDot, #jumpDot")) return;
+    var r = el.getBoundingClientRect();
+    el.style.marginTop = "";
+    el.style.top = r.top + "px";
+  }, true);
+
   /* The bar at the top of the sheet folds away to its grip, and a tap on the
      grip brings it back. */
   function setPracFold(on){
@@ -11986,6 +12030,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!h) return;
     h.classList.toggle("folded", !!on);
     prac.folded = !!on;
+    clearHead();
     var t = dockTabFor(prac.rec && prac.rec.id);
     if (t) t.folded = !!on;
   }
@@ -12144,7 +12189,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var ids = {};
     for (var i = span.from; i <= span.to; i++) if (order[i]) ids[order[i].id] = 1;
     span.at.forEach(function(k){ if (order[k]) ids[order[k].id] = 1; });
-    var words = spanWords(order[span.from], order[span.to]) + (span.open && span.to < order.length - 1 ? " on" : "");
+    var lone = span.open && span.to === span.from && span.to < order.length - 1;
+    var words = (lone ? "from " : "for ") + spanWords(order[span.from], order[span.to]);
     return { home: order[span.from], words: words, has: function(id){ return !!ids[id]; } };
   }
   function sheetName(rec){
@@ -12324,6 +12370,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     tendStills();
     pracSurface.redraw();
   }
+  /* The room above changed: the lists folded as the pen came down, a bar went
+     away, the tablet was turned. Half is half of what there is now — set at
+     once, not slid to, and with what is on the sheet staying where it is on the
+     glass, because a pen may be on its way to it. */
+  function sheetRefit(){
+    if (!prac.open || sheetDrag) return;
+    var sheet = $("pracSheet"), was = parseFloat(sheet.style.height) || 0;
+    var px = sheetHeightFor(prac.snap, prac.custom);
+    if (px == null || Math.abs(px - was) < 1) return;
+    sheet.classList.add("sizing");
+    sheet.style.height = px + "px";
+    if (was) $("pracPaper").scrollTop -= px - was;
+    sheetRoom();
+    clearHead();
+    afterLayout(function(){ if (!sheetDrag) sheet.classList.remove("sizing"); });
+  }
   function watchSheet(){
     if (typeof ResizeObserver !== "function") return;
     if (!prac.ro) prac.ro = new ResizeObserver(function(entries){
@@ -12343,6 +12405,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       sheetSized();
     });
     prac.ro.observe($("pracPaper"));
+    if (!prac.room){
+      prac.room = new ResizeObserver(function(){ if (prac.open) requestAnimationFrame(sheetRefit); });
+      prac.room.observe($("paper"));
+    }
     Object.keys(prac.slots).forEach(function(id){ prac.ro.observe(prac.slots[id].el); });
     noteSlotHeights();
   }
@@ -12486,6 +12552,127 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(go);
     setTimeout(go, 32);              /* some webviews never deliver a frame */
   }, { passive: true });
+
+  /* ---- pinching the sheet ----
+     The same bargain as on the main page (pinchStart): the fingers move a
+     picture of the sheet, which costs no layout and follows them on every
+     frame; the picture is worked out from the layout it will become, so when
+     the real thing replaces it nothing moves. The scale is the sheet's own, kept
+     as a share of "the page across the sheet", which is what 100% means here. */
+  function sheetPinchStart(cx, cy, d){
+    var p = $("pracPaper"), r = p.getBoundingClientRect();
+    stopGlide();
+    prac.pinching = { left: r.left, top: r.top, mx: cx - r.left, my: cy - r.top, d: d, raf: 0, last: nowMs() };
+    sheetPinchBase();
+    document.body.classList.add("pinching");
+  }
+  function sheetPinchBase(){
+    var P = prac.pinching, p = $("pracPaper");
+    P.z0 = sheetZoom(); P.d0 = P.d; P.mx0 = P.mx; P.my0 = P.my;
+    P.st0 = p.scrollTop; P.sl0 = p.scrollLeft;
+    P.tall = p.scrollHeight; P.W = p.clientWidth; P.H = p.clientHeight;
+  }
+  function sheetPinchPlan(snap){
+    var P = prac.pinching, fit = sheetFitZoom();
+    var zr = Math.max(0.4, Math.min(4, P.z0 * (P.d / (P.d0 || 1)) / fit));
+    if (snap && Math.abs(zr - 1) < 0.06) zr = 1;         /* near enough to "fits" is "fits" */
+    var z = Math.round(fit * zr * 1e4) / 1e4, k = z / P.z0, pw = pageW();
+    var l0 = Math.max(0, (P.W - pw * P.z0) / 2), l1 = Math.max(0, (P.W - pw * z) / 2);
+    var ux = (P.mx0 + P.sl0 - l0) / P.z0;
+    var sl = Math.max(0, Math.min(Math.max(0, pw * z - P.W), ux * z + l1 - P.mx));
+    var st = Math.max(0, Math.min(Math.max(0, P.tall * k - P.H), (P.st0 + P.my0) * k - P.my));
+    return { z: z, zr: zr, k: k, st: st, sl: sl, tx: l1 - sl - (l0 - P.sl0) * k, ty: P.st0 * k - st };
+  }
+  function sheetPinchMove(cx, cy, d){
+    var P = prac.pinching;
+    if (!P) return;
+    P.mx = cx - P.left; P.my = cy - P.top; P.d = d;
+    if (!P.raf) P.raf = requestAnimationFrame(sheetPinchFrame);
+  }
+  function sheetPinchFrame(){
+    var P = prac.pinching;
+    if (!P) return;
+    P.raf = 0;
+    var pl = sheetPinchPlan(false), t = "translate(" + pl.tx.toFixed(2) + "px," + pl.ty.toFixed(2) + "px) scale(" + pl.k.toFixed(5) + ")";
+    [$("pracPaper"), $("pracInk")].forEach(function(el){ el.style.transformOrigin = "0 0"; el.style.transform = t; });
+    if (nowMs() - P.last > 130 && (pl.k < 0.88 || pl.k > 1.4 || Math.abs(pl.ty) > P.H * 0.28 || Math.abs(pl.tx) > P.W * 0.28)) sheetPinchCommit(true);
+  }
+  function sheetPinchCommit(more){
+    var P = prac.pinching, pl = sheetPinchPlan(!more), p = $("pracPaper");
+    [p, $("pracInk")].forEach(function(el){ el.style.transform = ""; });
+    prac.zr = pl.zr; prac.z = pl.z;
+    p.style.setProperty("--z", String(pl.z));
+    prac.quiet = Date.now() + 300;
+    p.scrollTop = Math.round(pl.st); p.scrollLeft = Math.round(pl.sl);
+    noteSlotHeights();
+    Object.keys(prac.slots).forEach(function(id){ prac.slots[id].drawn = null; });
+    tendStills();
+    pracSurface.redraw();
+    P.last = nowMs();
+    if (more) sheetPinchBase();
+  }
+  function sheetPinchEnd(){
+    var P = prac.pinching;
+    if (!P) return;
+    if (P.raf) cancelAnimationFrame(P.raf);
+    sheetPinchCommit(false);
+    prac.pinching = null;
+    document.body.classList.remove("pinching");
+    checkSheetPage();
+    hint("Sheet at " + Math.round(prac.zr * 100) + "%" + (prac.zr === 1 ? ", the page across the sheet." : "."));
+  }
+  /* Ctrl + wheel, and a touchpad's pinch, on the laptop: about the cursor */
+  var sheetWheelT = 0;
+  $("pracPaper").addEventListener("wheel", function(e){
+    if (!(e.ctrlKey || e.metaKey) || !prac.open) return;
+    e.preventDefault();
+    if (ink.lock) return;
+    if (!prac.pinching) sheetPinchStart(e.clientX, e.clientY, 100);
+    var dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1), P = prac.pinching;
+    sheetPinchMove(e.clientX, e.clientY, Math.max(4, Math.min(2500, P.d * Math.exp(-dy * (Math.abs(dy) >= 50 ? 0.0022 : 0.01)))));
+    clearTimeout(sheetWheelT);
+    sheetWheelT = setTimeout(sheetPinchEnd, 170);
+  }, { passive: false });
+
+  /* ---- typing in a sheet ----
+     The page's own rule (Settings): one tap of a finger does not bring the
+     keyboard up, two taps do, where you tapped. One tap takes the page up. */
+  var sheetTap = { t: 0, x: 0, y: 0, dx: 0, dy: 0, at: 0, moved: false };
+  $("pracPaper").addEventListener("pointerdown", function(e){
+    var t = $("pracText");
+    if (e.pointerType === "mouse"){
+      if (mayDraw(e)) return;
+      sheetTurnUnder(e);
+      t.setAttribute("contenteditable", "true");
+      return;
+    }
+    if (e.pointerType !== "touch") return;
+    if (cfg.tapToType === false && ink.mode !== "type" && document.activeElement !== t) t.setAttribute("contenteditable", "false");
+    sheetTap.dx = e.clientX; sheetTap.dy = e.clientY; sheetTap.at = Date.now(); sheetTap.moved = false;
+  }, true);
+  $("pracPaper").addEventListener("pointermove", function(e){
+    if (e.pointerType === "touch" && (Math.abs(e.clientX - sheetTap.dx) > 10 || Math.abs(e.clientY - sheetTap.dy) > 10)) sheetTap.moved = true;
+  }, true);
+  $("pracPaper").addEventListener("pointerup", function(e){
+    if (e.pointerType !== "touch" || !prac.open) return;
+    var t = Date.now(), T = sheetTap;
+    if (T.moved || t - T.at > 320){ T.t = 0; return; }
+    sheetTurnUnder(e);
+    ink.active = "practice";
+    var near = T.t && t - T.t < 420 && Math.abs(e.clientX - T.x) < 32 && Math.abs(e.clientY - T.y) < 32;
+    T.t = near ? 0 : t; T.x = e.clientX; T.y = e.clientY;
+    if (!near || ink.mode === "type" || cfg.dblType === false || ink.penNear || !prac.rec) return;
+    setMode("type");
+    setTypingEnabled(true);
+    ink.active = "practice";
+    var host = $("pracText"), r = null;
+    if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (!r || !host.contains(r.startContainer)){ r = document.createRange(); r.selectNodeContents(host); r.collapse(false); }
+    var sel = window.getSelection();
+    if (sel){ sel.removeAllRanges(); sel.addRange(r); }
+    host.focus();
+    hint("Typing on the sheet. The Write button puts the pen back.");
+  });
 
   /* put a page of the run at the top of the sheet, or where you were on it */
   function sheetGoTo(i, y){
@@ -12639,6 +12826,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ink.active = "note";
     document.body.dataset.prac = "";
     sheetRoom();
+    clearHead();
     var sheet = $("pracSheet");
     if (sheet){
       sheet.classList.add("off");
@@ -12741,9 +12929,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var about = sheetAbout(rec);
     if (about.home){
       var on = !!(state.note && about.has(state.note.id));
-      el.textContent = (rec.worksFor ? name : "for " + about.words);
+      el.textContent = rec.worksFor ? name : about.words;
       el.classList.add(on ? "here" : "goback");
-      el.title = (rec.worksFor ? "Working for " : "The short note for ") + about.words + ". Tap to go there in the main notes.";
+      el.title = (rec.worksFor ? "Working for " + about.words : "The short note " + about.words) + ". Tap to go there in the main notes.";
       el.onclick = function(){
         /* Tapping what it is about is the way there, and the sheet stays open:
            only a sheet that covers everything makes room first. */
@@ -13026,7 +13214,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ================= typed formatting ================= */
 
   function cmd(name, arg){
-    $("body").focus();
+    /* on the sheet when that is where you are, on the page otherwise */
+    activeTextHost().focus();
     try { document.execCommand(name, false, arg); } catch (e) {}
     markDirty(); paintFoot();
   }
@@ -13078,7 +13267,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* checklists: a list the tick boxes actually belong to */
   $("fmtTodo").addEventListener("click", function(){
-    $("body").focus();
+    var host = activeTextHost();
+    host.focus();
     var li = document.createElement("li");
     li.className = "todo";
     li.appendChild(document.createElement("br"));
@@ -13086,10 +13276,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ul.className = "todolist";
     ul.appendChild(li);
     var sel = window.getSelection();
-    if (sel && sel.rangeCount && $("body").contains(sel.anchorNode)){
+    if (sel && sel.rangeCount && host.contains(sel.anchorNode)){
       var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(ul);
-    } else { $("body").appendChild(ul); }
-    markDirty(); paintFoot();
+    } else { host.appendChild(ul); }
+    if (host.id === "pracText") flushPractice(); else markDirty();
+    paintFoot();
   });
   onEditHost("click", function(e){
     var li = e.target.closest ? e.target.closest("li.todo") : null;
@@ -13168,7 +13359,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("linkBtn").addEventListener("click", function(){
     var sel = window.getSelection();
     var text = sel ? String(sel) : "";
-    linkSel = (sel && sel.rangeCount && $("body").contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
+    linkSel = (sel && sel.rangeCount && activeTextHost().contains(sel.anchorNode)) ? sel.getRangeAt(0).cloneRange() : null;
     $("linkLabel").value = text || "";
     buildLinkList();
     $("linkDlg").showModal();
@@ -13244,14 +13435,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     a.setAttribute("data-to", target);
     a.setAttribute("href", href || "#/");
     a.textContent = label;
-    $("body").focus();
+    var host = activeTextHost();
+    host.focus();
     if (linkSel){
       linkSel.deleteContents();
       linkSel.insertNode(a);
     } else {
-      $("body").appendChild(a);
+      host.appendChild(a);
     }
     state.lastLink = { to: target, href: href || "#/", label: label };
+    /* a link made on a sheet is the sheet's, and leaves no mark on the page above */
+    if (host.id === "pracText"){ flushPractice(); return; }
     var here = anchorHere(label);
     markDirty(); flush();
     offerReturnLink(state.lastLink, here.ref, here.href);
@@ -13755,8 +13949,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Starred pages are easy to find again from the page list." },
       { id: "markBtn", name: "Bookmark", brief: "Name the topic that starts on this page.",
         more: "Bookmarks appear under Places on the shortcuts bar." },
-      { id: "pracBtn", name: "Practice", brief: "A rough-working sheet attached to this note.",
-        more: "Same ruling as the page. You can paste pictures there too. It is not the clean note." },
+      { id: "pracBtn", name: "Practice", brief: "Rough working for this page, on a sheet that comes up from the bottom.",
+        more: "Every working page of the notebook is on it, one under the other: scroll from one page's working into the next, and the main notes turn to the page you are at. Pen, eraser, lasso, typing and pictures work as on any page." },
+      { id: "sumBtn", name: "Short notes", brief: "The short notes of this notebook, on the same sheet.",
+        more: "One is started on a page and stands for the pages up to where the next one was started. Scroll the short notes and the main notes turn to the pages they are about; the name at the top of the sheet says which." },
       { id: "recBtn", name: "Record", brief: "Record audio pinned to what you write.",
         more: "Play back later and the ink you made at that moment is easy to find." },
       { id: "outlineBtn", name: "Outline", brief: "Headings and pages that link here.",
@@ -14307,6 +14503,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     p = favClamp(p.x, p.y);
     el.style.left = p.x + "px";
     el.style.top = p.y + "px";
+    if (prac && prac.open) clearHead();
   }
   /* Where the bar belongs: on a page you are writing or typing on. Folded
      lists are the usual case. A locked list is also writing — the user
@@ -14821,6 +15018,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var p = jumpClamp((cfg.jumpPos || defaultJumpPos()).x, (cfg.jumpPos || defaultJumpPos()).y);
     el.style.left = p.x + "px";
     el.style.top = p.y + "px";
+    if (prac && prac.open) clearHead();
   }
   function buildJumpBar(){
     var host = $("jumpBar"), dot = $("jumpDot");
@@ -22342,6 +22540,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   diag.ink = function(){ return { owner: noteSurface.owner, loading: !!noteSurface.loading,
                                   ids: (noteSurface.strokes || []).map(function(s){ return s.id; }),
                                   inHand: Object.keys(warm.ink).filter(function(k){ return !!(warm.ink[k] && warm.ink[k].strokes); }) }; };
+  /* the sheet, as it believes itself to be */
+  diag.sheet = function(){
+    var id = prac.rec && prac.rec.id, h = id ? histFor(id) : { past: [], future: [] };
+    return { open: prac.open, kind: prac.kind, page: id, at: prac.idx, of: prac.pages.length, z: prac.z, active: ink.active,
+             loading: !!pracSurface.loading, dirty: !!pracSurface.dirty, strokes: pracSurface.strokes.length,
+             undo: pracSurface.undo.length, redo: pracSurface.redo.length, words: h.past.length, wordsRedo: h.future.length };
+  };
   try { window.MarginDiag = diag; } catch (e) {}
   /* The page being left: its words go into the list in memory as they are
      right now, so the band it is about to become shows what you just wrote,
@@ -22788,6 +22993,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var tapped = evt === "pointerup" && !sheetDrag.moved;
       sheetDrag = null;
       $("pracSheet").classList.remove("sizing");
+      clearHead();
       if (tapped){ prac.foldTouched = true; setPracFold(!$("pracHead").classList.contains("folded")); }
       saveDockTabs();
       afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
@@ -22832,6 +23038,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var lastAutoScroll = 0;
   function autoScroll(S, clientY){
     if (!cfg.autoScroll) return;
+    /* not under the nib in a sheet: it is half a screen tall, so most of it is
+       "near the bottom", and every line written there came out in steps */
+    if (S.name === "practice" && S.drawing) return;
     var now = Date.now();
     if (now - lastAutoScroll < 60) return;
     var rr = (S.name === "note") ? usablePageViewport() : S.scroller.getBoundingClientRect();
@@ -22885,6 +23094,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        out exactly when it was needed. Show them whenever a note is open, the same
        as Focus mode already does; Immerse still hides the bars and panes via CSS. */
     if (stack) stack.hidden = !state.note;
+    if (prac && prac.open) clearHead();
     if ($("edgeList")){
       $("edgeList").classList.toggle("on", cfg.listMin !== true && !off);
       $("edgeList").classList.toggle("pinned", !!cfg.lockList);
