@@ -2786,12 +2786,16 @@
           there is no eraser mode to get stuck in. Off: the hold turns the
           eraser on and leaves it on until you hold again.</p>
           <label class="check"><input type="checkbox" id="setTapErase"> Double-tap with the pen to turn the eraser on and off (stays on)</label>
-          <label class="check"><input type="checkbox" id="setPenBtnErase"> The pen&rsquo;s side button turns the eraser on and off</label>
-          <p class="hint">Press the side button to turn the eraser on. Press
-          it again to get the last pen back. It does not matter whether the
-          nib is on the glass or hovering. You do not have to hold the button
-          and then touch. If the button never reacts, turn Air Actions off
-          (Settings &rarr; Advanced features &rarr; S Pen) so Chrome can see it.</p>
+          <label class="check"><input type="checkbox" id="setPenBtnErase"> The pen&rsquo;s side button erases</label>
+          <select id="setPenBtnMode">
+            <option value="hold">While I hold it (as in Samsung Notes)</option>
+            <option value="toggle">Press on, press off</option>
+          </select>
+          <p class="hint">While I hold it: keep the button pressed and rub; let
+          it go and the pen writes again. Press on, press off: one press turns
+          the eraser on, the next press brings the last pen back. If the button
+          never reacts, turn Air Actions off (Settings &rarr; Advanced features
+          &rarr; S Pen) so Chrome can see it.</p>
         </div>
         <div class="field" data-adv="1">
           <label for="setPenAway">How long the pen stays present after it lifts <b id="penAwayOut"></b></label>
@@ -3096,7 +3100,7 @@
         <tr><td>Two / three fingers</td><td>tap to undo / redo</td></tr>
         <tr><td>Hold Undo</td><td>keep undoing until you let go</td></tr>
         <tr><td>Blue chip / grey chip</td><td>this section / the whole notebook</td></tr>
-        <tr><td>Pen side button</td><td>press: eraser on; press again: last pen</td></tr>
+        <tr><td>Pen side button</td><td>hold it: eraser; let go: the pen again</td></tr>
         <tr><td>Double-tap near the bottom</td><td>make the page half a sheet longer</td></tr>
         <tr><td>Long press</td><td>the spot menu: mark, link, paste, attach</td></tr>
         <tr><td>[[</td><td>open the link picker</td></tr>
@@ -12826,7 +12830,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lassoPopOff: null, /* {dx, dy} of the lasso bar from the catch */
     eraserSize: 22,    /* how wide the eraser bites, in page units */
     tapErase: true,       /* double-tap the nib to toggle the eraser */
-    penButtonErase: true, /* press the side button: toggle eraser */
+    penButtonErase: true, /* the pen's side button erases */
+    penBtnMode: "hold",   /* "hold": while it is held, as in Samsung Notes. "toggle": press on, press off */
     dblType: true,        /* two finger-taps open the keyboard */
     cfgRev: 0,            /* which one-time setting migrations have been done */
     holdErase: true,      /* hold the nib down to reach the eraser */
@@ -13072,6 +13077,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("eraserOut").textContent = cfg.eraserSize + " px";
     $("setTapErase").checked = cfg.tapErase !== false;
     $("setPenBtnErase").checked = cfg.penButtonErase !== false;
+    if ($("setPenBtnMode")) $("setPenBtnMode").value = cfg.penBtnMode === "toggle" ? "toggle" : "hold";
     $("setHoldErase").checked = cfg.holdErase !== false;
     $("setSpringErase").checked = cfg.holdEraseMode !== "latch";
     $("setHoldEraseMs").value = cfg.holdEraseMs;
@@ -13147,8 +13153,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Tap again to let pressure change the line. The last feel (light / normal / firm) comes back." },
       { id: "rulerBtn", name: "Ruler", brief: "Keeps the next stroke straight.",
         more: "Draw as usual; the line snaps to a straight edge from start to finish." },
-      { id: null, name: "S Pen side button", brief: "Press the button on the pen to erase. Press again to go back.",
-        more: "A press flips to the eraser; another press (or lifting the pen away) puts the last tool back. It will not get stuck on." },
+      { id: null, name: "S Pen side button", brief: "Hold the button on the pen and rub to erase. Let go to write.",
+        more: "The same as in Samsung Notes. If you would rather press once for the eraser and once more for the pen, choose \u201cPress on, press off\u201d in Settings." },
       { id: null, name: "Hold the nib still", brief: "Rest the nib on one spot to erase, then write again.",
         more: "Only a still rest counts. Writing that loops back over itself is not treated as a hold." },
       { id: null, name: "Hover to learn", brief: "Hold the nib just above any button. A short tip appears.",
@@ -13454,6 +13460,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setWake").addEventListener("change", function(){
       cfg.wakeLock = this.checked; saveCfg();
       if (!cfg.wakeLock) releaseWake();
+    });
+    if ($("setPenBtnMode")) $("setPenBtnMode").addEventListener("change", function(){
+      btnHoldOff();
+      cfg.penBtnMode = this.value === "toggle" ? "toggle" : "hold"; saveCfg();
     });
     if ($("setRecKbps")) $("setRecKbps").addEventListener("change", function(){
       cfg.recKbps = Number(this.value) || 0; saveCfg();
@@ -15894,6 +15904,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      never this quick: you press, look at the screen, then press again. */
   var PRESS_ONE_MS = 550;
   function barrelPressToggle(){
+    if (btnHoldMode()){
+      if (btnHold.seen) return false;         /* this pen says it itself (b211) */
+      if (ink.tool !== "eraser") btnHold.door = Date.now();
+    }
     barrel.armed = false;
     if (barrel.leaveT){ clearTimeout(barrel.leaveT); barrel.leaveT = 0; }
     /* the one clock lives in eraserPress, shared with every other door */
@@ -15902,6 +15916,98 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     barrelConvertStroke();
     return true;
   }
+  /* ---- the side button, HELD: an eraser for as long as it is down (b211) ----
+     "I press the button, I can erase something, and then I release the button,
+     then the eraser is disabled." That is Samsung Notes, and it was asked for
+     eleven times. Everything before this counted PRESSES: one press on, the
+     next press off. But this tablet says nothing at the moment the button goes
+     down — the first the page hears of it is the nib landing, already calling
+     itself an eraser — so every new "hold it and rub" counted as another
+     press, and every second one gave the pen instead of the eraser.
+
+     So the press is not counted any more. What the pen says about itself at
+     the moment it LANDS decides what that touch is: landing with the button
+     held erases, landing without it writes. There is nothing to get out of
+     step, because nothing is remembered from one touch to the next.
+
+     - A touch keeps what it began as until it lifts. The button let go halfway
+       through a rub does not start drawing under the nib; the button brushed
+       halfway through a word does not take the word away.
+     - The one exception: the nib is resting on the glass and nothing but a dot
+       has been drawn when the button goes down. That is "press it with the nib
+       already touching", and it becomes the eraser there and then.
+     - Hovering, where the pen does say (Windows, some Chrome builds): the tool
+       follows the button as it goes down and up, one odd sample ignored.
+     - The other doors (contextmenu, auxclick, a secondary mousedown, a key) say
+       only "pressed", never "released". They are listened to only on a pen
+       that has never once shown the button as a state.
+     "Press on, press off" is still there: Settings, cfg.penBtnMode = "toggle". */
+  var btnHold = { on: false, seen: false, contact: false, at: 0, want: null, t: 0, away: 0, door: 0 };
+  function btnHoldMode(){ return cfg.penBtnMode !== "toggle"; }
+  function btnIsHeld(e){ return penInEraseMode(e) || barrelBits(e); }
+  function btnHoldOn(){
+    clearTimeout(btnHold.away);
+    if (btnHold.on) return;
+    if (ink.tool === "eraser"){
+      /* one of the other doors turned it on for this very press a moment ago:
+         it is this hold's eraser, and letting go ends it. An eraser picked by
+         hand is left alone, and is still there after the button is let go. */
+      if (btnHold.door && Date.now() - btnHold.door < 4000){ btnHold.on = true; btnHold.door = 0; }
+      return;
+    }
+    if (eraserOn("the pen's side button", true)) btnHold.on = true;
+  }
+  function btnHoldOff(){
+    clearTimeout(btnHold.away);
+    if (!btnHold.on) return;
+    btnHold.on = false;
+    eraserOff(true);
+  }
+  /* has this touch drawn anything more than a dot yet */
+  function touchIsOnlyADot(){
+    var S = ink.surfaces[ink.active], st = S && S.drawing && S.drawing.stroke;
+    if (!st || !st.pts) return false;
+    var x0 = st.pts[0], y0 = st.pts[1];
+    for (var i = 3; i < st.pts.length; i += 3)
+      if (Math.abs(st.pts[i] - x0) > 7 || Math.abs(st.pts[i + 1] - y0) > 7) return false;
+    return true;
+  }
+  function followButton(e){
+    var typ = e.type || "", held = btnIsHeld(e);
+    if (held) btnHold.seen = true;
+    if (typ === "pointerdown"){
+      clearTimeout(btnHold.t); btnHold.want = null;
+      btnHold.contact = true; btnHold.at = Date.now();
+      if (held) btnHoldOn(); else btnHoldOff();
+      return;
+    }
+    if (typ === "pointerup" || typ === "pointercancel"){
+      btnHold.contact = false;                /* what comes next says if it is still held */
+      return;
+    }
+    if (typ !== "pointermove" && typ !== "pointerrawupdate" && typ !== "pointerover") return;
+    if (btnHold.contact && penNibOnGlass(e)){
+      if (held && !btnHold.on && touchIsOnlyADot()) btnHoldOn();
+      return;
+    }
+    if (penNibOnGlass(e)) return;
+    /* hovering */
+    btnHold.contact = false;
+    if (held === btnHold.on || (held && ink.tool === "eraser")){
+      clearTimeout(btnHold.t); btnHold.want = null;
+      clearTimeout(btnHold.away);
+      return;
+    }
+    if (btnHold.want === held) return;
+    btnHold.want = held;
+    clearTimeout(btnHold.t);
+    btnHold.t = setTimeout(function(){
+      btnHold.want = null;
+      if (btnHold.contact) return;            /* a touch has decided it meanwhile */
+      if (held) btnHoldOn(); else btnHoldOff();
+    }, held ? 40 : 60);
+  }
+
   function applyPenButton(e){
     var isPen = (e.pointerType === "pen" || e.pointerType === "eraser");
     var penJustHere = isPen || (Date.now() - (ink.lastPenAt || 0) < 2500);
@@ -15910,6 +16016,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var down = barrelBits(e);
     var typ = e.type || "";
     penReport(e, down);
+    if (btnHoldMode()){
+      if (isPen && cfg.penButtonErase !== false) followButton(e);
+      return;
+    }
     /* The rising edge is only meaningful on the pen's OWN events, and only
        while the pen is still on or over the glass.
        A finger writes buttons=1 and then 0 into the very same field, and a
@@ -17521,7 +17631,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var penDown = 0;
   var lastContactEnd = 0;
   document.addEventListener("pointerdown", function(e){
-    lastPointerKind = e.pointerType || "mouse";
+    lastPointerKind = e.pointerType === "eraser" ? "pen" : (e.pointerType || "mouse");
     /* only a real nib-down. A hover click of the side button is also a
        pointerdown, and counting it as contact made the eraser flip too soon. */
     if ((e.pointerType === "pen" || e.pointerType === "eraser") && penNibOnGlass(e))
@@ -17662,7 +17772,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      which is a press that appears to do nothing at all.
      One memory. One clock. One way in and one way out. */
   var eraserReturn = null;        /* the tool to put back, whoever turned it on */
-  function eraserOn(why){
+  function eraserOn(why, quiet){
     if (ink.tool === "eraser") return false;
     eraserReturn = ink.tool;
     btnSpring.on = true; btnSpring.was = ink.tool;
@@ -17680,16 +17790,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       S.redraw();
     }
     paintInkTools();
-    hint("Eraser on. Press again for the pen.");
+    if (!quiet) hint("Eraser on. Press again for the pen.");
     return true;
   }
-  function eraserOff(){
+  function eraserOff(quiet){
     /* Whoever turns the eraser off ends the hold gesture too. Leaving that flag
        set meant the next time the nib came off the glass it ran the hold's own
        "put the pen back", cancelling an eraser that the button had latched —
        a lift switching tools, which is the one thing it must never do. */
     springErase.on = false; springErase.was = null;
     btnSpring.on = false; btnSpring.was = null;
+    btnHold.on = false; btnHold.door = 0;
     if (ink.tool !== "eraser") return false;
     ink.tool = eraserReturn || "pen";
     eraserReturn = null;
@@ -17701,7 +17812,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       S.redraw();
     }
     paintInkTools();
-    hint("Pen again.");
+    if (!quiet) hint("Pen again.");
     return true;
   }
   /* Measured, never remembered. Deciding which way to go from a flag meaning
@@ -17738,6 +17849,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          also fires as the tip lands. Never turn the eraser off here. */
       if (!penDown && !penNibOnGlass(e)) barrelDisarmSoon();
       if (btnSpring.holdMode) btnEraseOff();
+      /* Held for erasing, and the pen has gone out of sight: nothing can say
+         when the button is let go. The bar goes back to the pen after a
+         moment; if the button is still down, the next touch erases anyway. */
+      if (btnHold.on && !btnHold.contact){
+        clearTimeout(btnHold.away);
+        btnHold.away = setTimeout(function(){ if (!btnHold.contact) btnHoldOff(); }, 900);
+      }
     }, true);
   });
 
@@ -23933,7 +24051,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("pressBox").hidden = !$("pressBox").hidden;
     lastPressures = [];
     paintPressure();
-    penSeen = {}; penCombos = {};
+    penSeen = {}; penCombos = {}; penTrail = [];
     paintPenReport();
   });
 
@@ -23950,12 +24068,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      button still does nothing, this is the list that says why — and it is the
      one thing I cannot see from here. */
   var penCombos = {};
+  var penTrail = [];
   function penSaw(e){
     if (!$("pressBox") || $("pressBox").hidden) return;
     if (e.pointerType !== "pen" && e.pointerType !== "eraser" &&
         !(Date.now() - (ink.lastPenAt || 0) < 2500)) return;
     var key = (e.pointerType || "?") + " b=" + (e.button === undefined ? "?" : e.button) +
               " bs=" + (e.buttons === undefined ? "?" : e.buttons);
+    /* and the order things came in: a set cannot show that the button was let
+       go before the nib lifted, and that is the question worth asking */
+    var short = String(e.type || "").replace("pointer", "") + (penNibOnGlass(e) ? "+tip" : "") + " " + key;
+    if (e.type !== "pointerrawupdate" && e.type !== "gotpointercapture" && penTrail.last !== short){
+      var tNow = Date.now();
+      penTrail.push((penTrail.t ? "+" + Math.min(9999, tNow - penTrail.t) + "ms " : "") + short);
+      penTrail.last = short; penTrail.t = tNow;
+      while (penTrail.length > 14) penTrail.shift();
+      paintPenReport();
+    }
     if (!penCombos[key]){
       penCombos[key] = true;
       paintPenReport();
@@ -23996,7 +24125,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           (penSeen.route ? " (as " + penSeen.route + ")" : "") + " and switches to erase."
         : " — no side-button press seen yet.") +
       "\nEverything the pen has sent:  " +
-      (Object.keys(penCombos).join("   |   ") || "nothing yet");
+      (Object.keys(penCombos).join("   |   ") || "nothing yet") +
+      "\nIn order, newest last:\n" + penTrail.join("\n");
     el.classList.toggle("bad", !penSeen.everErased);
   }
 
