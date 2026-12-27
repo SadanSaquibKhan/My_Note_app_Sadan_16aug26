@@ -726,6 +726,9 @@
      the eraser is about to take. */
   body.pennear .hovernib{display:block}
   body.erasing .hovernib{z-index:61}
+  /* a dot drawn over the tip while you write hides the very ink you are
+     looking at, and trails it; only the eraser needs its ring on the glass */
+  body.drawing:not(.erasing) .hovernib{display:none}
   .lassopath{stroke-dasharray:6 5}
 
   #body figure.imgblock, #pracText figure.imgblock{
@@ -3958,7 +3961,15 @@ var MarginCore = (function(){
   /* undo/redo as operations, not snapshots: a page of handwriting can be
      hundreds of strokes and copying the lot on every mark is wasteful */
   function applyOp(strokes, op){
-    if (op.t === "add") return strokes.concat([op.s]);
+    /* one stroke (op.s), or several at once (op.ss) — a paste adds several, and
+       this only ever looked at op.s, so undoing a paste did nothing at all */
+    if (op.t === "add") return strokes.concat(op.ss ? op.ss.map(function(x){ return x.s; }) : [op.s]);
+    /* each stroke in op.ss gives way to the strokes in its .to, in its place */
+    if (op.t === "swap"){
+      var by = {};
+      op.ss.forEach(function(x){ by[x.s.id] = x.to || []; });
+      return strokes.reduce(function(out, s){ return out.concat(by[s.id] || [s]); }, []);
+    }
     if (op.t === "del"){
       var gone = {};
       op.ss.forEach(function(x){ gone[x.s.id] = 1; });
@@ -3969,10 +3980,16 @@ var MarginCore = (function(){
     return strokes;
   }
   function revertOp(strokes, op){
-    if (op.t === "add") return strokes.filter(function(s){ return s.id !== op.s.id; });
-    if (op.t === "del" || op.t === "clear"){
-      var out = strokes.slice();
-      var back = (op.t === "clear") ? op.ss : op.ss;
+    if (op.t === "add"){
+      var added = {};
+      (op.ss || [op]).forEach(function(x){ if (x && x.s) added[x.s.id] = 1; });
+      return strokes.filter(function(s){ return !added[s.id]; });
+    }
+    if (op.t === "del" || op.t === "clear" || op.t === "swap"){
+      var put = {};
+      if (op.t === "swap") op.ss.forEach(function(x){ (x.to || []).forEach(function(s){ put[s.id] = 1; }); });
+      var out = strokes.filter(function(s){ return !put[s.id]; });
+      var back = op.ss;
       back.slice().sort(function(a,b){ return a.i - b.i; }).forEach(function(x){
         out.splice(Math.min(x.i, out.length), 0, x.s);
       });
@@ -9594,6 +9611,884 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     active: "note"
   };
 
+  /* MG-02 pen geometry: begin */
+  /* ================= the pen's geometry (MG-02) =================
+     Everything here is plain arithmetic on a stroke's points, in page units,
+     with no page, no screen and no storage in it, so that tests can take this
+     block out of the file and run it by itself.
+
+     A stroke is [x, y, pressure, x, y, pressure, ...]. None of these functions
+     changes the list it is given: what is stored stays what was stored. */
+  var Pen = (function(){
+
+    /* ---- the pen's reports, settled ----
+       The pen says where it is a few hundred times a second, and each report is
+       a hair off. Two older cures both changed the writing itself: the
+       stabiliser let the line trail the nib, which cut every corner short and
+       shrank small loops, and the thinning that followed threw away points up
+       to 0.6 units off the line — more than a screen pixel each side, on a
+       letter fifteen units tall.
+
+       Here a point is only ever moved onto the smooth curve that its own near
+       neighbours describe: those within R along the line, a unit or so, which
+       is finer than the nib. A loop, a hook or a corner is much bigger than that
+       and comes through as it was; a wobble finer than the nib does not. It
+       follows distance, not time, so slow and fast writing are treated alike.
+       The ends never move. */
+    function settle(pts, R, RP){
+      var n = pts.length / 3, out = pts.slice(), i, j, k;
+      if (n < 4) return out;
+      RP = RP || 0;
+      var s = new Array(n); s[0] = 0;
+      for (i = 1; i < n; i++){
+        var ex = pts[i*3] - pts[i*3-3], ey = pts[i*3+1] - pts[i*3-2];
+        s[i] = s[i-1] + Math.sqrt(ex * ex + ey * ey);
+      }
+      var all = s[n-1];
+      for (i = 0; i < n; i++){
+        var room = Math.min(s[i], all - s[i]);
+        var r = Math.min(R, room);
+        if (r > 0.05){
+          /* least squares: x and y as a quadratic of the distance from here */
+          var a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0, m = 0;
+          for (k = 0; k < 2; k++){
+            for (j = k ? i + 1 : i; j >= 0 && j < n; j += k ? 1 : -1){
+              var u = (s[j] - s[i]) / r;
+              if (u > 1.0001 || u < -1.0001) break;
+              var w = 1.02 - u * u, wu = w * u, wuu = wu * u, X = pts[j*3], Y = pts[j*3+1];
+              a0 += w; a1 += wu; a2 += wuu; a3 += wuu * u; a4 += wuu * u * u;
+              x0 += w * X; x1 += wu * X; x2 += wuu * X;
+              y0 += w * Y; y1 += wu * Y; y2 += wuu * Y;
+              m++;
+            }
+          }
+          if (m >= 5){
+            var c0 = a2 * a4 - a3 * a3, c1 = a1 * a4 - a2 * a3, c2 = a1 * a3 - a2 * a2;
+            var det = a0 * c0 - a1 * c1 + a2 * c2;
+            if (det > 1e-7){
+              out[i*3]   = (x0 * c0 - x1 * c1 + x2 * c2) / det;
+              out[i*3+1] = (y0 * c0 - y1 * c1 + y2 * c2) / det;
+            }
+          }
+        }
+        if (RP > 0){
+          /* the press, averaged over a slightly longer stretch: a hand does not
+             change its press within a fraction of a letter, the sensor does */
+          var pw = 0, ps = 0;
+          for (k = 0; k < 2; k++){
+            for (j = k ? i + 1 : i; j >= 0 && j < n; j += k ? 1 : -1){
+              var v = (s[j] - s[i]) / RP;
+              if (v > 1 || v < -1) break;
+              var q = 1.02 - v * v;
+              pw += q; ps += q * pts[j*3+2];
+            }
+          }
+          if (pw > 0) out[i*3+2] = ps / pw;
+        }
+      }
+      return out;
+    }
+
+    /* ---- how hard, how thick ----
+       The page draws a press p as a width of a + b*p*p. Followed to the letter
+       that is a sixteen-fold swing between the lightest touch and the hardest: a
+       light upstroke came out a third of a screen pixel wide, which a screen can
+       only show as a grey ghost of a line, and the next downstroke came out fat.
+       A pen on paper varies by a half, perhaps by two.
+
+       So the swing is narrowed as the ink is laid down, around the press this
+       hand usually writes with (mid): a stroke of ordinary press is exactly as
+       thick as it always was, a light one is no longer lost and a heavy one no
+       longer a blot. keep is how much of the swing survives. What is stored is
+       still a press between 0 and 1, so every build draws it the same. */
+    function evenPress(p, mid, a, b, keep){
+      if (!(b > 0)) return p;
+      var w0 = a + b * mid * mid, f = Math.pow((a + b * p * p) / w0, keep);
+      f = f < 0.5 ? 0.5 : (f > 2.1 ? 2.1 : f);
+      var q = (w0 * f - a) / b;
+      return q <= 0.0004 ? 0.02 : Math.min(1, Math.sqrt(q));
+    }
+
+    /* ---- one stroke, one shape ----
+       A stroke used to be drawn as a row of short pieces, each with a single
+       width and round ends. Where the press changed, the width went up in steps
+       — beads on a string — and where a see-through pencil's pieces met, the
+       ends overlapped and showed as dots. Here the whole stroke is one outline,
+       filled once: the width runs evenly from each point to the next, there are
+       no joins, and its edge is as clean as the edge of a printed letter.
+
+       The middle line is the one the page has always used: a curve through every
+       point, bent by g (the "Curve between points" setting over 6). So writing
+       already on the page keeps its shape exactly and only loses its beads. */
+    function middle(pts, half, g, tol){
+      var n = pts.length / 3, X = [], Y = [], H = [], i, k;
+      function put(x, y, h){
+        var m = X.length;
+        if (m && Math.abs(X[m-1] - x) < 1e-3 && Math.abs(Y[m-1] - y) < 1e-3){
+          if (h > H[m-1]) H[m-1] = h;           /* a press without a movement */
+          return;
+        }
+        X.push(x); Y.push(y); H.push(h);
+      }
+      put(pts[0], pts[1], half(pts[2]));
+      for (i = 0; i < n - 1; i++){
+        var a = (i > 0 ? i - 1 : i) * 3, b = i * 3, c = b + 3, d = (i + 2 < n ? i + 2 : i + 1) * 3;
+        var x1 = pts[b], y1 = pts[b+1], x2 = pts[c], y2 = pts[c+1];
+        var h1 = half(pts[b+2]), h2 = half(pts[c+2]);
+        var ux = (x2 - pts[a]) * g, uy = (y2 - pts[a+1]) * g;       /* how it leaves */
+        var vx = (pts[d] - x1) * g, vy = (pts[d+1] - y1) * g;       /* how it arrives */
+        /* how far this piece bends away from its chord decides its steps */
+        var dx = (x2 - x1) / 3, dy = (y2 - y1) / 3;
+        var e = Math.max(Math.abs(ux - dx) + Math.abs(uy - dy), Math.abs(vx - dx) + Math.abs(vy - dy));
+        var steps = Math.min(24, Math.max(1, Math.ceil(Math.sqrt(e * 0.6 / tol))));
+        for (k = 1; k < steps; k++){
+          var t = k / steps, q = 1 - t;
+          var A = q * q * q + 3 * q * q * t, B = 3 * q * t * t + t * t * t;
+          var U = 3 * q * q * t, V = 3 * q * t * t;
+          put(A * x1 + B * x2 + U * ux - V * vx, A * y1 + B * y2 + U * uy - V * vy, h1 + (h2 - h1) * t);
+        }
+        put(x2, y2, h2);
+      }
+      /* the nib may not swell faster than it travels: a jump in the press would
+         bulge back over the start of the stroke */
+      for (i = 1; i < X.length; i++) H[i] = Math.min(H[i], H[i-1] + 0.8 * step(i));
+      for (i = X.length - 2; i >= 0; i--) H[i] = Math.min(H[i], H[i+1] + 0.8 * step(i + 1));
+      function step(j){ return Math.sqrt((X[j] - X[j-1]) * (X[j] - X[j-1]) + (Y[j] - Y[j-1]) * (Y[j] - Y[j-1])); }
+      return { x: X, y: Y, h: H };
+    }
+
+    /* The outline of a round nib of changing size run along that middle line, as
+       one closed list of points to be filled with the ordinary (non-zero) rule.
+       Up the left side, round the end, back down the right side, round the
+       start. At a sharp turn the outside is rounded like the nib and the inside
+       goes by way of the middle line, so a hairpin or a loop tighter than the
+       pen is wide can never open a hole. */
+    function outline(m, tol){
+      var X = m.x, Y = m.y, H = m.h, n = X.length, i, out = [];
+      function arc(cx, cy, r, from, turn){
+        /* the points strictly between the two ends of an arc */
+        var step = 2 * Math.acos(Math.max(0.3, 1 - tol / Math.max(r, tol)));
+        var k = Math.ceil(Math.abs(turn) / step), j, list = [];
+        for (j = 1; j < k; j++){
+          var a = from + turn * j / k;
+          list.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        return list;
+      }
+      if (n === 1){
+        out = arc(X[0], Y[0], H[0], 0, Math.PI * 2);
+        out.push(X[0] + H[0], Y[0]);
+        return out;
+      }
+      var L = [], R = [];                         /* two sides, both in writing order */
+      var px = 0, py = 0, pl = 0;                 /* the direction and length just travelled */
+      for (i = 0; i < n - 1; i++){
+        var dx = X[i+1] - X[i], dy = Y[i+1] - Y[i], len = Math.sqrt(dx * dx + dy * dy), h = H[i];
+        dx /= len; dy /= len;
+        if (i === 0){
+          L.push(X[0] + dy * h, Y[0] - dx * h); R.push(X[0] - dy * h, Y[0] + dx * h);
+        } else {
+          var cross = px * dy - py * dx, dot = px * dx + py * dy;
+          var tan = Math.abs(cross) / (1 + dot + 1e-9);         /* of half the turn */
+          if (dot > 0.9 && h * tan < 0.45 * Math.min(pl, len)){
+            /* a gentle bend: one point each side, on the bisector */
+            var bx = px + dx, by = py + dy, f = h * 2 / (bx * bx + by * by);
+            L.push(X[i] + by * f, Y[i] - bx * f); R.push(X[i] - by * f, Y[i] + bx * f);
+          } else {
+            var from = Math.atan2(-px, py), turn = Math.atan2(cross, dot);
+            var a1 = [X[i] + py * h, Y[i] - px * h], a2 = [X[i] + dy * h, Y[i] - dx * h];
+            var b1 = [X[i] - py * h, Y[i] + px * h], b2 = [X[i] - dy * h, Y[i] + dx * h];
+            if (turn >= 0){                        /* the left side is the outside */
+              L = L.concat(a1, arc(X[i], Y[i], h, from, turn), a2);
+              R.push(b1[0], b1[1], X[i], Y[i], b2[0], b2[1]);
+            } else {
+              L.push(a1[0], a1[1], X[i], Y[i], a2[0], a2[1]);
+              R = R.concat(b1, arc(X[i], Y[i], h, from + Math.PI, turn), b2);
+            }
+          }
+        }
+        px = dx; py = dy; pl = len;
+      }
+      var e = n - 1, he = H[e];
+      L.push(X[e] + py * he, Y[e] - px * he); R.push(X[e] - py * he, Y[e] + px * he);
+      out = L.concat(arc(X[e], Y[e], he, Math.atan2(-px, py), Math.PI));
+      for (i = R.length - 2; i >= 0; i -= 2) out.push(R[i], R[i+1]);
+      /* and round the start, backwards */
+      var sx = X[1] - X[0], sy = Y[1] - Y[0];
+      return out.concat(arc(X[0], Y[0], H[0], Math.atan2(sx, -sy), Math.PI));
+    }
+
+    /* ---- the eraser that rubs out PART of a stroke ----
+       The line on the page is not its points, nor the straight lines between
+       them: it is a curve THROUGH them, and each stretch of it takes its bend
+       from the points on both sides. So two things matter. The cut is looked for
+       on the curve. And a stretch beside a cut has lost a neighbour, so it would
+       bend another way when drawn again; mend() puts points of the OLD curve back
+       in until the new drawing lies on top of the old one.
+         pts     the stroke; a -> b where the round eraser went; r its radius
+                 (the line is taken as its middle line: to rub what is SEEN, pass
+                 the eraser's radius plus half the pen's width); g the bend
+         returns null: not touched; []: nothing left; or what is left, in order */
+    var cutStroke = (function () {
+      var CRUMB = 1;         // a left-over shorter than this is dropped
+      var LOOK = 0.01;       // the finest look for a crossing, in page units
+      var TOL_END = 0.03;    // how far the redrawn line may stray right beside a cut
+      var TOL_IN = 0.08;     // ... and further along the piece
+      var NEAR = 0.02;       // an old point this close to a cut would only make a kink
+      var SEARCH = 40;       // points placed by search, then by plain halving
+      var MOST = 600;        // never more new points than this in one piece
+
+      // where a new point may help a stretch that strays: [which stretch, how far along]
+      var TRY = [[0, 0.5], [0, 0.2], [0, 0.8], [1, 0.12], [1, 0.4], [-1, 0.88], [-1, 0.6]];
+
+      function num(v) { return typeof v === "number" && isFinite(v); }
+
+      return function cutStroke(pts, ax, ay, bx, by, r, g) {
+        var len = pts ? pts.length : 0, i, v, w;
+        if (len < 2 || !num(ax) || !num(ay) || !num(r) || !(r > 0)) return null;
+        if (!num(bx) || !num(by)) { bx = ax; by = ay; }
+        if (!num(g)) g = 0.1;
+
+        /* ---- nowhere near it? (most strokes, most of the time) ---- */
+        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (i = 0; i + 1 < len; i += 3) {
+          v = pts[i]; w = pts[i + 1];
+          if (v < x0) x0 = v;
+          if (v > x1) x1 = v;
+          if (w < y0) y0 = w;
+          if (w > y1) y1 = w;
+        }
+        var ex0 = Math.min(ax, bx) - r, ex1 = Math.max(ax, bx) + r;
+        var ey0 = Math.min(ay, by) - r, ey1 = Math.max(ay, by) + r;
+        var mx = (x1 - x0) * Math.abs(g), my = (y1 - y0) * Math.abs(g); // the curve may bulge past its points
+        if (!(x1 + mx >= ex0 && x0 - mx <= ex1 && y1 + my >= ey0 && y0 - my <= ey1)) return null;
+
+        /* ---- our own copy, without anything that is not a number ---- */
+        var X = [], Y = [], P = [];
+        for (i = 0; i + 1 < len; i += 3) {
+          if (!num(pts[i]) || !num(pts[i + 1])) continue;
+          X.push(pts[i]); Y.push(pts[i + 1]); P.push(num(pts[i + 2]) ? pts[i + 2] : 0.5);
+        }
+        var n = X.length;
+        if (!n) return null;
+
+        var dx = bx - ax, dy = by - ay, ll = dx * dx + dy * dy;
+        // how far outside the eraser's path a place is; below 0 it is rubbed out
+        function gap(x, y) {
+          var u = x - ax, v = y - ay, t = 0;
+          if (ll > 0) {
+            t = (u * dx + v * dy) / ll;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+          }
+          u -= dx * t; v -= dy * t;
+          return Math.sqrt(u * u + v * v) - r;
+        }
+
+        if (n === 1 || (x1 - x0 < 1e-9 && y1 - y0 < 1e-9)) return gap(X[0], Y[0]) < 0 ? [] : null;
+
+        /* ---- the old curve: stretch k runs from point k to point k+1 ---- */
+        var cur = -1, p1x, p1y, c1x, c1y, c2x, c2y, p2x, p2y, ox, oy, vx, vy;
+        function hold(k) {
+          if (cur === k) return;
+          cur = k;
+          var a = k > 0 ? k - 1 : k, d = k + 2 < n ? k + 2 : k + 1;
+          p1x = X[k]; p1y = Y[k]; p2x = X[k + 1]; p2y = Y[k + 1];
+          c1x = p1x + (p2x - X[a]) * g; c1y = p1y + (p2y - Y[a]) * g;
+          c2x = p2x - (X[d] - p1x) * g; c2y = p2y - (Y[d] - p1y) * g;
+        }
+        function at(t) {                      // -> ox, oy
+          var u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+          ox = a * p1x + b * c1x + c * c2x + d * p2x;
+          oy = a * p1y + b * c1y + c * c2y + d * p2y;
+        }
+        function slope(t) {                   // -> vx, vy
+          var u = 1 - t, a = 3 * u * u, b = 6 * u * t, c = 3 * t * t;
+          vx = a * (c1x - p1x) + b * (c2x - c1x) + c * (p2x - c2x);
+          vy = a * (c1y - p1y) + b * (c2y - c1y) + c * (p2y - c2y);
+        }
+        function spot(u) {
+          var k = Math.min(Math.floor(u), n - 2), t = u - k;
+          hold(k); at(t);
+          return { u: u, x: ox, y: oy, p: P[k] + (P[k + 1] - P[k]) * t, old: false };
+        }
+
+        /* ---- where the curve goes in and out of the eraser's path ---- */
+        var keep = [], from = 0, touched = false, reach = 0;
+        function cross(k, t0, f0, t1, f1) {   // the edge is between t0 and t1: close in on it
+          var m, t, f;
+          for (m = 0; m < 40 && t1 - t0 > 1e-12; m++) {
+            t = (t0 + t1) / 2; at(t); f = gap(ox, oy);
+            if ((f < 0) === (f0 < 0)) { t0 = t; f0 = f; } else { t1 = t; f1 = f; }
+          }
+          if (f0 < 0) from = k + t1;          // coming out: the piece starts here, on the outer side
+          else { if (from >= 0) keep.push([from, k + t0]); from = -1; touched = true; }
+        }
+        function look(k, t0, f0, t1, f1) {
+          var same = (f0 < 0) === (f1 < 0), span = reach * (t1 - t0), t, f;
+          // the curve moves at most `span` between the two, so it cannot get to the edge and back
+          if (same && Math.abs(f0) + Math.abs(f1) > span) return;
+          if (span < LOOK) { if (!same) cross(k, t0, f0, t1, f1); return; }
+          t = (t0 + t1) / 2; at(t); f = gap(ox, oy);
+          look(k, t0, f0, t, f);
+          look(k, t, f, t1, f1);
+        }
+        if (gap(X[0], Y[0]) < 0) { from = -1; touched = true; }
+        for (i = 0; i + 1 < n; i++) {
+          hold(i);
+          if (Math.max(p1x, c1x, c2x, p2x) < ex0 || Math.min(p1x, c1x, c2x, p2x) > ex1 ||
+              Math.max(p1y, c1y, c2y, p2y) < ey0 || Math.min(p1y, c1y, c2y, p2y) > ey1) continue;
+          v = Math.max((c1x - p1x) * (c1x - p1x) + (c1y - p1y) * (c1y - p1y),
+                       (c2x - c1x) * (c2x - c1x) + (c2y - c1y) * (c2y - c1y),
+                       (p2x - c2x) * (p2x - c2x) + (p2y - c2y) * (p2y - c2y));
+          reach = 3 * Math.sqrt(v);
+          look(i, 0, gap(p1x, p1y), 1, gap(p2x, p2y));
+        }
+        if (from >= 0) keep.push([from, n - 1]);
+        if (!touched) return null;
+
+        /* ---- is the new drawing of b->c still on top of the old line? ---- */
+        var first, last;
+        function stray(a, b, c, d) {          // a: the point before, d: the point after (or nothing)
+          var k = Math.min(Math.floor(b.u), n - 2);
+          if (b.old && c.old && (a ? a.old : k === 0) && (d ? d.old : k === n - 2)) return 0;
+          hold(k);
+          var ta = b.u - k, tb = c.u - k;
+          var lo = Math.max(0, first.u - k), hi = Math.min(1, last.u - k);
+          var e = a || b, f = d || c;
+          var hx = b.x + (c.x - e.x) * g, hy = b.y + (c.y - e.y) * g;
+          var jx = c.x - (f.x - b.x) * g, jy = c.y - (f.y - b.y) * g;
+          var m, q, t, u, nx, ny, s, ddx, ddy, d2, vv, best, worst = 0;
+          for (m = 1; m < 8; m++) {
+            t = m / 8; u = 1 - t;
+            nx = u * u * u * b.x + 3 * u * u * t * hx + 3 * u * t * t * jx + t * t * t * c.x;
+            ny = u * u * u * b.y + 3 * u * u * t * hy + 3 * u * t * t * jy + t * t * t * c.y;
+            s = ta + (tb - ta) * t; best = Infinity;
+            for (q = 0; q < 3; q++) {         // slide along the old line to the nearest place
+              at(s); ddx = nx - ox; ddy = ny - oy; d2 = ddx * ddx + ddy * ddy;
+              if (d2 < best) best = d2;
+              slope(s); vv = vx * vx + vy * vy;
+              if (vv < 1e-9) break;
+              s += (ddx * vx + ddy * vy) / vv;
+              s = s < lo ? lo : s > hi ? hi : s;
+            }
+            if (best > worst) worst = best;
+          }
+          return Math.sqrt(worst);
+        }
+
+        /* ---- put old places back in until it is ---- */
+        function mend(W, cutA, cutB) {
+          var E = [], added = 0, j, c, q, s, N, worst, at1, best, bestQ, bestN, list;
+          function bad(a, b, c, d) {
+            var tol = (cutA && b === first) || (cutB && c === last) ? TOL_END : TOL_IN;
+            var e = stray(a, b, c, d) / tol;
+            return e > 1 ? e : 0;
+          }
+          first = W[0]; last = W[W.length - 1];
+          for (j = 0; j + 1 < W.length; j++) E[j] = bad(W[j - 1], W[j], W[j + 1], W[j + 2]);
+          while (added < MOST) {
+            worst = 0; at1 = -1;
+            for (j = 0; j < E.length; j++) if (E[j] > worst) { worst = E[j]; at1 = j; }
+            if (at1 < 0) break;
+            best = Infinity; bestQ = at1; bestN = null;
+            list = added < SEARCH ? TRY.length : 1;
+            for (c = 0; c < list; c++) {
+              q = at1 + TRY[c][0];
+              if (q < 0 || q + 1 >= W.length) continue;
+              N = spot(W[q].u + (W[q + 1].u - W[q].u) * TRY[c][1]);
+              s = bad(W[q - 1], W[q], N, W[q + 1]) + bad(W[q], N, W[q + 1], W[q + 2]) - E[q];
+              if (q > 0) s += bad(W[q - 2], W[q - 1], W[q], N) - E[q - 1];
+              if (q + 2 < W.length) s += bad(N, W[q + 1], W[q + 2], W[q + 3]) - E[q + 1];
+              if (s < best) { best = s; bestQ = q; bestN = N; }
+            }
+            if (!bestN) break;
+            q = bestQ;
+            W.splice(q + 1, 0, bestN);
+            E.splice(q, 1, 0, 0);
+            for (j = Math.max(0, q - 1); j <= q + 2 && j + 1 < W.length; j++) {
+              E[j] = bad(W[j - 1], W[j], W[j + 1], W[j + 2]);
+            }
+            added++;
+          }
+        }
+
+        /* ---- the pieces ---- */
+        function crumb(u0, u1) {              // shorter than CRUMB along the curve?
+          var sum = 0, a = spot(u0), b, u = u0, next;
+          while (u < u1) {
+            next = Math.min(u1, Math.floor(u) + 1, u + 0.125);
+            if (!(next > u)) break;
+            b = spot(next);
+            sum += Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+            if (sum >= CRUMB) return false;
+            a = b; u = next;
+          }
+          return true;
+        }
+        var out = [], u0, u1, W, A, B, k0, k1, flat;
+        for (i = 0; i < keep.length; i++) {
+          u0 = keep[i][0]; u1 = keep[i][1];
+          if (crumb(u0, u1)) continue;
+          W = []; k0 = Math.ceil(u0); k1 = Math.floor(u1);
+          if (u0 > 0) {
+            A = spot(u0);
+            if (k0 < u1 && Math.abs(X[k0] - A.x) + Math.abs(Y[k0] - A.y) < NEAR) { A.u = k0; k0++; }
+            W.push(A);
+          }
+          B = null;
+          if (u1 < n - 1) {
+            B = spot(u1);
+            if (k1 > u0 && k1 >= k0 && Math.abs(X[k1] - B.x) + Math.abs(Y[k1] - B.y) < NEAR) { B.u = k1; k1--; }
+          }
+          for (v = k0; v <= k1; v++) W.push({ u: v, x: X[v], y: Y[v], p: P[v], old: true });
+          if (B) W.push(B);
+          mend(W, u0 > 0, !!B);
+          flat = [];
+          for (v = 0; v < W.length; v++) flat.push(W[v].x, W[v].y, W[v].p);
+          out.push(flat);
+        }
+        return out;
+      };
+    })();
+
+    /* ---- reading a drawn shape ----
+       Asked only when the nib has come to rest at the end of a stroke, so the
+       question is not "might this be a shape" but "which one was meant". Every
+       candidate is fitted to the whole drawing and the drawing is measured
+       against each: the average distance from it, and the worst places, as a
+       share of its size. The nearest wins if it is near enough; otherwise the
+       drawing is left exactly as it was made. (Counting corners first, as the
+       old reader did, went wrong on a tilted square, a rounded corner, or an
+       end that overshot its start.) */
+    var DEG = Math.PI / 180;
+    function far(a, b){ var x = a[0] - b[0], y = a[1] - b[1]; return Math.sqrt(x * x + y * y); }
+    function toSeg(p, a, b){
+      var dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+      var t = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0;
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      return far(p, [a[0] + t * dx, a[1] + t * dy]);
+    }
+    function evenly(P, n, closed){
+      var Q = closed ? P.concat([P[0]]) : P, i, all = 0, out = [], step, at = 0, k = 1;
+      for (i = 1; i < Q.length; i++) all += far(Q[i-1], Q[i]);
+      if (!(all > 0)) return [P[0]];
+      step = all / (closed ? n : n - 1);
+      out.push([Q[0][0], Q[0][1]]);
+      var a = Q[0], left = step;
+      while (k < Q.length && out.length < n){
+        var d = far(a, Q[k]);
+        if (d >= left && d > 0){
+          a = [a[0] + (Q[k][0] - a[0]) * left / d, a[1] + (Q[k][1] - a[1]) * left / d];
+          out.push(a); left = step;
+        } else { left -= d; a = Q[k]; k++; }
+      }
+      while (out.length < n) out.push([Q[Q.length-1][0], Q[Q.length-1][1]]);
+      return out;
+    }
+    /* how far the drawing D is from the path of corners V, and V from D */
+    function misfit(D, V, closed){
+      var n = V.length, i, j, sum = 0, all = [], m = closed ? n : n - 1;
+      for (i = 0; i < D.length; i++){
+        var best = Infinity;
+        for (j = 0; j < m; j++) best = Math.min(best, toSeg(D[i], V[j], V[(j + 1) % n]));
+        all.push(best); sum += best;
+      }
+      var W = evenly(V, 60, closed), back = 0;
+      for (i = 0; i < W.length; i++){
+        var b2 = Infinity;
+        for (j = 1; j < D.length; j++) b2 = Math.min(b2, toSeg(W[i], D[j-1], D[j]));
+        if (closed) b2 = Math.min(b2, toSeg(W[i], D[D.length-1], D[0]));
+        back += b2;
+      }
+      all.sort(function(a, b){ return a - b; });
+      return { mean: Math.max(sum / D.length, back / W.length), far: all[Math.floor(all.length * 0.95)] };
+    }
+    /* the k corners that matter most: the flattest one goes, again and again */
+    function corners(P, k, closed){
+      var V = P.slice(), i;
+      function weight(i){
+        var n = V.length, a = V[(i + n - 1) % n], b = V[i], c = V[(i + 1) % n];
+        return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+      }
+      while (V.length > k){
+        var low = Infinity, at = -1;
+        for (i = closed ? 0 : 1; i < V.length - (closed ? 0 : 1); i++){
+          var w = weight(i);
+          if (w < low){ low = w; at = i; }
+        }
+        if (at < 0) break;
+        V.splice(at, 1);
+      }
+      return V;
+    }
+    /* Each side straightened by all the points along it (not just its two ends,
+       which are the least reliable: that is where a hand rounds off or
+       overshoots), and the corners put where the straightened sides meet. */
+    function straighten(P, V){
+      var n = V.length, at = [], i, j, S = [];
+      for (i = 0; i < n; i++) at.push(P.indexOf(V[i]));
+      for (i = 0; i < n; i++){
+        var a = at[i], b = at[(i + 1) % n], len = (b - a + P.length) % P.length;
+        var skip = Math.max(1, Math.round(len * 0.16)), mx = 0, my = 0, c = 0, xx = 0, xy = 0, yy = 0, pts = [];
+        for (j = skip; j <= len - skip; j++){ var q = P[(a + j) % P.length]; pts.push(q); mx += q[0]; my += q[1]; c++; }
+        if (c < 2){ S.push(null); continue; }
+        mx /= c; my /= c;
+        pts.forEach(function(q){ xx += (q[0] - mx) * (q[0] - mx); xy += (q[0] - mx) * (q[1] - my); yy += (q[1] - my) * (q[1] - my); });
+        var t = 0.5 * Math.atan2(2 * xy, xx - yy);
+        S.push({ x: mx, y: my, a: t });
+      }
+      return V.map(function(v, i){
+        var s = S[(i + n - 1) % n], t = S[i];
+        if (!s || !t) return v;
+        var d = Math.sin(t.a - s.a);
+        if (Math.abs(d) < 0.17) return v;
+        var u = ((t.x - s.x) * Math.sin(t.a) - (t.y - s.y) * Math.cos(t.a)) / d;
+        var w = [s.x + u * Math.cos(s.a), s.y + u * Math.sin(s.a)];
+        return far(w, v) < 0.3 * Math.min(far(v, V[(i + 1) % n]), far(v, V[(i + n - 1) % n])) + 6 ? w : v;
+      });
+    }
+    function inner(V, i){                          /* the angle at a corner, in degrees */
+      var n = V.length, a = V[(i + n - 1) % n], b = V[i], c = V[(i + 1) % n];
+      var u = Math.atan2(a[1] - b[1], a[0] - b[0]) - Math.atan2(c[1] - b[1], c[0] - b[0]);
+      u = Math.abs(u) / DEG;
+      return u > 180 ? 360 - u : u;
+    }
+    /* the ellipse with the drawing's own area and spread */
+    function ellipseOf(P){
+      var A = 0, cx = 0, cy = 0, xx = 0, yy = 0, xy = 0, n = P.length, i, ox = P[0][0], oy = P[0][1];
+      for (i = 0; i < n; i++){
+        var x0 = P[i][0] - ox, y0 = P[i][1] - oy, x1 = P[(i + 1) % n][0] - ox, y1 = P[(i + 1) % n][1] - oy;
+        var c = x0 * y1 - x1 * y0;
+        A += c / 2; cx += (x0 + x1) * c / 6; cy += (y0 + y1) * c / 6;
+        xx += (x0 * x0 + x0 * x1 + x1 * x1) * c / 12; yy += (y0 * y0 + y0 * y1 + y1 * y1) * c / 12;
+        xy += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * c / 24;
+      }
+      if (Math.abs(A) < 1) return null;
+      cx /= A; cy /= A; xx = xx / A - cx * cx; yy = yy / A - cy * cy; xy = xy / A - cx * cy;
+      var half = (xx + yy) / 2, diff = Math.sqrt((xx - yy) * (xx - yy) / 4 + xy * xy);
+      if (half - diff <= 0) return null;
+      return { x: cx + ox, y: cy + oy, a: 2 * Math.sqrt(half + diff), b: 2 * Math.sqrt(half - diff),
+               t: 0.5 * Math.atan2(2 * xy, xx - yy) };
+    }
+    function ring(e, n){
+      var out = [], c = Math.cos(e.t), s = Math.sin(e.t), i;
+      for (i = 0; i < n; i++){
+        var u = Math.cos(i / n * 2 * Math.PI) * e.a, v = Math.sin(i / n * 2 * Math.PI) * e.b;
+        out.push([e.x + u * c - v * s, e.y + u * s + v * c]);
+      }
+      return out;
+    }
+    function starOf(x, y, r, t){                    /* t: where one point aims */
+      var out = [], i;
+      for (i = 0; i < 10; i++){
+        var q = i % 2 ? r * 0.381966 : r, a = t + i * 36 * DEG;
+        out.push([x + Math.cos(a) * q, y + Math.sin(a) * q]);
+      }
+      return out;
+    }
+    /* five points round a middle: do they sit like the points of a star? */
+    function starFrom(T, order){
+      var x = 0, y = 0, i, r = 0, lo = Infinity, hi = 0, c = 0, s = 0;
+      T.forEach(function(p){ x += p[0] / 5; y += p[1] / 5; });
+      for (i = 0; i < 5; i++){
+        var d = far(T[i], [x, y]); r += d / 5; lo = Math.min(lo, d); hi = Math.max(hi, d);
+        /* each point turned back to where the first should be: they must agree */
+        var a = Math.atan2(T[i][1] - y, T[i][0] - x) - i * order * 72 * DEG;
+        c += Math.cos(a) / 5; s += Math.sin(a) / 5;
+      }
+      if (hi > lo * 1.9 || Math.sqrt(c * c + s * s) < 0.94) return null;
+      var t = Math.atan2(s, c), off = ((t / DEG + 90) % 72 + 72) % 72;    /* upright: one point up */
+      if (off > 36) off -= 72;
+      if (Math.abs(off) < 9) t -= off * DEG;
+      return starOf(x, y, r, t);
+    }
+    function level(a, within){                      /* an angle brought to upright or flat */
+      var q = Math.round(a / (90 * DEG)) * 90 * DEG;
+      return Math.abs(a - q) < within * DEG ? q : a;
+    }
+
+    function readShape(pts){
+      var n = pts.length / 3, P = [], i, j;
+      for (i = 0; i < n; i++) P.push([pts[i*3], pts[i*3+1]]);
+      if (n < 2) return null;
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      P.forEach(function(p){ x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      var size = Math.max(x1 - x0, y1 - y0), wide = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      if (!(size > 6)) return null;
+      /* the nib at rest leaves a knot of points at the end: one is enough */
+      var last = P[P.length - 1], knot = Math.max(2, wide * 0.015);
+      while (P.length > 3 && far(P[P.length - 2], last) < knot) P.splice(P.length - 2, 1);
+
+      var D = evenly(P, 96, false);
+      /* ---- an arrow: one long straight run, and a barb each side of one end.
+         Asked before the ends are trimmed: its last barb is an end. ---- */
+      var arrow = arrowOf(D, wide) || arrowOf(unhook(D, true, false), wide) || arrowOf(unhook(D, false, true), wide);
+      if (arrow) return arrow;
+      var U = unhook(D, true, true);
+
+      /* ---- a line: as long as the way there, give or take a wobble ---- */
+      var first = U[0], way = 0, off = 0, span;
+      last = U[U.length-1]; span = far(first, last);
+      for (i = 0; i < U.length; i++){
+        if (i) way += far(U[i-1], U[i]);
+        off = Math.max(off, toSeg(U[i], first, last));
+      }
+      if (span > 0.93 * way && off < Math.max(2.2, span * 0.075)) return { kind: "line", V: [first, last], closed: false };
+
+      /* The rest are judged both with and without their ends trimmed: what looks
+         like a hook may be the first bit of a side, begun just before a corner. */
+      var one = roundOne(D, size, wide), two = (U.length < D.length) ? roundOne(U, size, wide) : null;
+      return (two && (!one || two.s < one.s * 0.8)) ? two : one;
+    }
+    function roundOne(D, size, wide){
+      var i, way = 0, first = D[0], last = D[D.length-1];
+      for (i = 1; i < D.length; i++) way += far(D[i-1], D[i]);
+      /* ---- a star drawn without lifting: five long strokes and four sharp
+         points between them, all bent the same way ---- */
+      var pent = pentOf(D, wide);
+      if (pent) return pent;
+      /* ---- the closed ones: the end has to come back to about where it began,
+         or run past it, and then the overlap is left out ---- */
+      var shut = far(first, last), C, cut = lap(D, wide);
+      if (!cut){
+        if (shut > 0.24 * wide || way < 2 * size) return null;
+        cut = D;
+      }
+      C = evenly(cut, 120, true);
+      var turn = 0, bent = 0;                       /* how far round, all told, and how much bending that took */
+      var K = evenly(cut, 30, true);
+      for (i = 0; i < 30; i++){
+        var a = K[i], b = K[(i + 1) % 30], c = K[(i + 2) % 30];
+        var tw = Math.atan2((b[0]-a[0])*(c[1]-b[1]) - (b[1]-a[1])*(c[0]-b[0]), (b[0]-a[0])*(c[0]-b[0]) + (b[1]-a[1])*(c[1]-b[1]));
+        turn += tw; bent += Math.abs(tw);
+      }
+      turn = Math.abs(turn) / DEG;
+      var best = null;
+      function offer(kind, V, ease){
+        if (!V) return;
+        var m = misfit(C, V, true), s = (m.mean + 0.35 * m.far) / wide * ease;
+        if (!best || s < best.s) best = { kind: kind, V: V, closed: true, s: s };
+      }
+      if (turn < 250 || turn > 470) return null;
+      var ten = corners(C, 10, true), lean = 0;
+      for (i = 0; i < 10; i++) lean += (i % 2 ? -1 : 1) * inner(ten, i);
+      if (Math.abs(lean) > 60){ /* points and dents take turns: a star's outline */
+        var m0 = [0, 0]; ten.forEach(function(p){ m0[0] += p[0] / 10; m0[1] += p[1] / 10; });
+        var ev = 0, od = 0; ten.forEach(function(p, k){ if (k % 2) od += far(p, m0); else ev += far(p, m0); });
+        var tips = ten.filter(function(p, k){ return (k % 2 === 1) === (od > ev); });
+        var ratio = Math.min(od, ev) / Math.max(od, ev);
+        if (ratio > 0.2 && ratio < 0.74){
+          var st = starFrom(tips, 1) || starFrom(tips, -1);
+          if (st) offer("star", st, 0.8);
+        }
+      }
+      /* everything below bends one way all along; an eight or a bow does not */
+      if (turn < 0.62 * bent / DEG) return (best && best.s <= 0.062) ? best : null;
+      var e = ellipseOf(C);
+      if (e){
+        if (e.b > 0.84 * e.a){ var r = Math.sqrt(e.a * e.b); offer("circle", ring({ x: e.x, y: e.y, a: r, b: r, t: 0 }, 72), 1); }
+        else if (e.b > 0.12 * e.a) offer("ellipse", ring({ x: e.x, y: e.y, a: e.a, b: e.b, t: level(e.t, 7) }, 72), 1);
+      }
+      var tri = straighten(C, corners(C, 3, true));
+      if (inner(tri, 0) > 16 && inner(tri, 1) > 16 && inner(tri, 2) > 16) offer("triangle", squareUp(tri), 1.04);
+      var four = corners(C, 4, true), quad = straighten(C, four), square = 0;
+      for (i = 0; i < 4; i++) square = Math.max(square, Math.abs(inner(quad, i) - 90));
+      if (square < 27){ var box = boxOf(quad); offer(box.kind, box.V, 1); }
+      if (square > 11 && square < 62){
+        var dia = diamondOf(quad);
+        if (dia) offer("rhombus", dia, 1.06);
+      }
+      return (best && best.s <= 0.062) ? best : null;
+    }
+    /* the little hook a nib leaves as it lands or lifts is not part of the shape */
+    function unhook(D, start, end){
+      function trim(E){
+        var n = E.length, w = Math.max(2, Math.round(n * 0.1)), run = Math.max(4, Math.round(n * 0.09)), at = 0, most = 48, j;
+        for (j = 1; j <= w && j + run < n; j++){
+          var a = Math.atan2(E[j][1] - E[0][1], E[j][0] - E[0][0]), b = Math.atan2(E[j+run][1] - E[j][1], E[j+run][0] - E[j][0]);
+          var t = Math.abs(a - b) / DEG; if (t > 180) t = 360 - t;
+          if (t > most){ most = t; at = j; }
+        }
+        return at ? E.slice(at) : E;
+      }
+      if (start) D = trim(D);
+      if (end) D = trim(D.slice().reverse()).reverse();
+      return D;
+    }
+    function pentOf(D, wide){
+      /* begun part-way along a stroke: all five points are inside the drawing */
+      if (far(D[0], D[D.length-1]) < 0.3 * wide){
+        var C = evenly(lap(D, wide) || D, 120, true), five = straighten(C, corners(C, 5, true));
+        var a5 = starFrom(five, 2) || starFrom(five, 3), m5;
+        if (a5){
+          m5 = misfit(C, [0, 4, 8, 2, 6].map(function(k){ return a5[k]; }), true);
+          if (m5.mean < 0.05 * wide) return { kind: "star", V: a5, closed: true, s: m5.mean / wide * 0.5 };
+        }
+      }
+      /* begun at a point: that one is where the first and last strokes meet */
+      var V = corners(D, 6, false), i, side = 0;
+      if (V.length < 6) return null;
+      for (i = 1; i < 5; i++){
+        var a = V[i-1], b = V[i], c = V[i+1];
+        var x = (b[0]-a[0])*(c[1]-b[1]) - (b[1]-a[1])*(c[0]-b[0]), g = inner([a, b, c], 1);
+        if (g < 12 || g > 68 || (side && (x > 0) !== (side > 0))) return null;
+        side = x;
+      }
+      var p = V[1], q = V[4], ux = V[0][0] - p[0], uy = V[0][1] - p[1], vx = V[5][0] - q[0], vy = V[5][1] - q[1];
+      var d = ux * vy - uy * vx;
+      if (Math.abs(d) < 1e-6) return null;
+      var t = ((q[0] - p[0]) * vy - (q[1] - p[1]) * vx) / d, T = [p[0] + ux * t, p[1] + uy * t];
+      if (far(T, V[0]) > 0.45 * wide || far(T, V[5]) > 0.45 * wide) return null;
+      var st = starFrom([T, V[1], V[2], V[3], V[4]], 2) || starFrom([T, V[1], V[2], V[3], V[4]], 3);
+      if (!st) return null;
+      var m = misfit(D, [0, 4, 8, 2, 6].map(function(k){ return st[k]; }), true);
+      return m.mean < 0.05 * wide ? { kind: "star", V: st, closed: true, s: m.mean / wide * 0.5 } : null;
+    }
+    /* the drawing without the part that runs on past its own beginning, or null
+       if it never comes back there */
+    function lap(D, wide){
+      var n = D.length, i, j, best = Infinity, a = 0, b = n - 1;
+      for (i = 0; i < n * 0.16; i++) for (j = Math.floor(n * 0.7); j < n; j++){
+        var d = far(D[i], D[j]) + (i + (n - 1 - j)) * wide * 0.0016;
+        if (d < best){ best = d; a = i; b = j; }
+      }
+      return best < 0.13 * wide ? D.slice(a, b + 1) : null;
+    }
+    /* a triangle with a side nearly flat or upright gets it exactly so */
+    function squareUp(T){
+      var x = 0, y = 0, lean = null, i;
+      T.forEach(function(p){ x += p[0] / 3; y += p[1] / 3; });
+      for (i = 0; i < 3; i++){
+        var q = T[(i + 1) % 3], a = Math.atan2(q[1] - T[i][1], q[0] - T[i][0]), d = level(a, 6) - a;
+        if (d && (lean === null || Math.abs(d) < Math.abs(lean))) lean = d;
+      }
+      if (!lean) return T;
+      var c = Math.cos(lean), s = Math.sin(lean);
+      return T.map(function(p){ return [x + (p[0]-x)*c - (p[1]-y)*s, y + (p[0]-x)*s + (p[1]-y)*c]; });
+    }
+    function boxOf(Q){
+      var x = 0, y = 0, c = 0, s = 0, i, L = [];
+      Q.forEach(function(p){ x += p[0] / 4; y += p[1] / 4; });
+      for (i = 0; i < 4; i++){
+        var q = Q[(i + 1) % 4], a = Math.atan2(q[1] - Q[i][1], q[0] - Q[i][0]) - i * 90 * DEG, l = far(Q[i], q);
+        var turned = a + (cross4(Q) < 0 ? i * 180 * DEG : 0);
+        L.push(l); c += Math.cos(turned) * l; s += Math.sin(turned) * l;
+      }
+      var t = level(Math.atan2(s, c), 7), w = (L[0] + L[2]) / 2, h = (L[1] + L[3]) / 2, kind = "rect";
+      if (Math.max(w, h) < 1.14 * Math.min(w, h)){ w = h = (w + h) / 2; kind = "square"; }
+      var g = cross4(Q) < 0 ? -1 : 1, C = Math.cos(t), S = Math.sin(t);
+      return { kind: kind, V: [[-w, -h*g], [w, -h*g], [w, h*g], [-w, h*g]].map(function(p){
+        return [x + (p[0]*C - p[1]*S) / 2, y + (p[0]*S + p[1]*C) / 2]; }) };
+    }
+    function cross4(Q){ return (Q[1][0]-Q[0][0])*(Q[2][1]-Q[1][1]) - (Q[1][1]-Q[0][1])*(Q[2][0]-Q[1][0]); }
+    function diamondOf(Q){
+      var L = [0, 1, 2, 3].map(function(i){ return far(Q[i], Q[(i + 1) % 4]); });
+      if (Math.max.apply(null, L) > 1.45 * Math.min.apply(null, L)) return null;
+      var x = 0, y = 0; Q.forEach(function(p){ x += p[0] / 4; y += p[1] / 4; });
+      var u = far(Q[0], Q[2]) / 2, v = far(Q[1], Q[3]) / 2;
+      var a = Math.atan2(Q[2][1] - Q[0][1], Q[2][0] - Q[0][0]), b = Math.atan2(Q[3][1] - Q[1][1], Q[3][0] - Q[1][0]);
+      var g = Math.sin(b - a) > 0 ? 1 : -1, t = level((a * 1 + (b - g * 90 * DEG - Math.round((b - g * 90 * DEG - a) / (2 * Math.PI)) * 2 * Math.PI)) / 2, 7);
+      return [[-u, 0], [0, -v*g], [u, 0], [0, v*g]].map(function(p){
+        return [x + p[0]*Math.cos(t) - p[1]*Math.sin(t), y + p[0]*Math.sin(t) + p[1]*Math.cos(t)]; });
+    }
+    /* shaft, then the head; or the head first and then the shaft */
+    function arrowOf(D, wide){
+      function one(E){
+        var tail = E[0], n = E.length, i, tip = 0, top = 0;
+        /* the shaft runs straight from the tail to the first place it doubles back */
+        for (i = 1; i < n; i++){ var d = far(tail, E[i]); if (d > top){ top = d; tip = i; } else if (d < top - 0.045 * wide) break; }
+        if (tip < n * 0.3 || tip > n * 0.88 || top < 0.62 * wide) return null;
+        var T = E[tip], ux = (T[0] - tail[0]) / top, uy = (T[1] - tail[1]) / top, bow = 0, way = 0;
+        for (i = 1; i <= tip; i++){ bow = Math.max(bow, toSeg(E[i], tail, T)); way += far(E[i-1], E[i]); }
+        if (bow > 0.075 * top || way > 1.1 * top) return null;
+        var l = 0, r = 0, lb = 0, rb = 0, ahead = 0, back = 0, backs = 0;
+        for (i = tip; i < n; i++){
+          var x = E[i][0] - T[0], y = E[i][1] - T[1], along = x * ux + y * uy, side = x * uy - y * ux;
+          ahead = Math.max(ahead, along); back = Math.max(back, -along);
+          if (side > l){ l = side; lb = -along; }
+          if (-side > r){ r = -side; rb = -along; }
+        }
+        for (i = tip + 1; i < n; i++) backs += far(E[i-1], E[i]);
+        /* a barb on each side, both pointing back, much shorter than the shaft */
+        if (l < 0.045 * top || r < 0.045 * top || ahead > 0.12 * top || back > 0.62 * top) return null;
+        if (lb < 0.02 * top || rb < 0.02 * top || Math.max(l, r) > 4.5 * Math.min(l, r)) return null;
+        if (Math.max(l, r) > 0.5 * top || backs > 2.6 * top) return null;
+        var barb = Math.max(0.09 * top, Math.min(0.42 * top, (Math.sqrt(l * l + lb * lb) + Math.sqrt(r * r + rb * rb)) / 2));
+        return { kind: "arrow", V: [tail, T], closed: false, barb: barb / top };
+      }
+      return one(D) || one(D.slice().reverse());
+    }
+
+    /* the clean shape as a stroke's points. A corner has points close to it on
+       both sides, spreading out along the side, so that the curve every build
+       draws through them stays straight along a side and sharp at a corner. */
+    function shapePts(sh, press){
+      var V = sh.V, out = [], i;
+      function put(p){ out.push(Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100, press); }
+      function side(a, b){
+        var L = far(a, b), at = [], d = 1.2, k;
+        while (d < L / 2){ at.push(d); d *= 1.9; }
+        var all = at.concat(at.slice().reverse().map(function(q){ return L - q; }));
+        for (k = 0; k < all.length; k++) if (!k || all[k] - all[k-1] > 0.5)
+          put([a[0] + (b[0] - a[0]) * all[k] / L, a[1] + (b[1] - a[1]) * all[k] / L]);
+      }
+      if (sh.kind === "circle" || sh.kind === "ellipse"){
+        V.forEach(put); put(V[0]);
+        return out;
+      }
+      if (sh.kind === "arrow"){
+        var a = Math.atan2(V[1][1] - V[0][1], V[1][0] - V[0][0]), l = sh.barb * far(V[0], V[1]);
+        var b1 = [V[1][0] - Math.cos(a - 0.5) * l, V[1][1] - Math.sin(a - 0.5) * l];
+        var b2 = [V[1][0] - Math.cos(a + 0.5) * l, V[1][1] - Math.sin(a + 0.5) * l];
+        V = [V[0], V[1], b1, V[1], b2];
+      }
+      for (i = 0; i < V.length; i++){
+        put(V[i]);
+        if (i + 1 < V.length) side(V[i], V[i+1]);
+        else if (sh.closed){ side(V[i], V[0]); put(V[0]); }
+      }
+      return out;
+    }
+    function flat(V){                               /* a line within 3 degrees of flat or upright */
+      var a = Math.atan2(V[1][1] - V[0][1], V[1][0] - V[0][0]), t = level(a, 3), l = far(V[0], V[1]);
+      return t === a ? V : [V[0], [V[0][0] + Math.cos(t) * l, V[0][1] + Math.sin(t) * l]];
+    }
+    /* What was meant, or null. press: what to draw it with. */
+    function tidy(pts, press){
+      var sh = readShape(pts);
+      if (!sh) return null;
+      if (!sh.closed) sh.V = flat(sh.V);
+      sh.pen = [pts[pts.length-3], pts[pts.length-2]];
+      sh.press = press || 0.5;
+      sh.from = sh.V.map(function(p){ return p.slice(); });
+      /* pulling the pen away makes a closed shape bigger: it grows from the
+         place on it that is farthest from the pen, which stays where it is */
+      var top = 0; sh.hold = sh.V[0];
+      sh.V.forEach(function(p){ var d = far(p, sh.pen); if (d > top){ top = d; sh.hold = p.slice(); } });
+      sh.pts = shapePts(sh, sh.press);
+      return sh;
+    }
+    /* the pen, still down, has moved by dx, dy since the shape came clean */
+    function stretch(sh, dx, dy){
+      if (!sh.closed){
+        sh.V = flat([sh.from[0], [sh.from[1][0] + dx, sh.from[1][1] + dy]]);
+        if (far(sh.V[0], sh.V[1]) < 8) return sh;
+      } else {
+        var h = sh.hold, ax = sh.pen[0] - h[0], ay = sh.pen[1] - h[1], l = ax * ax + ay * ay;
+        var f = l > 1 ? ((ax + dx) * ax + (ay + dy) * ay) / l : 1;
+        var big = Math.sqrt(l), least = 8 / Math.max(8, big);
+        f = Math.max(least, f);
+        sh.V = sh.from.map(function(p){ return [h[0] + (p[0] - h[0]) * f, h[1] + (p[1] - h[1]) * f]; });
+      }
+      sh.pts = shapePts(sh, sh.press);
+      return sh;
+    }
+
+    return { settle: settle, evenPress: evenPress, middle: middle, outline: outline,
+             cut: cutStroke, tidy: tidy, stretch: stretch };
+  })();
+  /* MG-02 pen geometry: end */
+
   /* ---- a drawing surface over a scrolling page ---- */
   /* ---- the page slides sideways as it zooms, the ink does not ----
      The sheet is centred in the scroller with `margin:0 auto`, so as zoom
@@ -9778,24 +10673,30 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       };
     };
 
-    S.ctx = function(){
-      var cv = S.canvas, r = S.scroller.getBoundingClientRect();
+    /* One dot of ink, one dot of screen.
+       The tablet has 2.25 screen pixels to a CSS pixel, so the writing area is
+       778.67 wide and starts at 107.78 — never on a whole number. The layer was
+       given the nearest whole CSS size instead, one screen pixel off its own
+       picture, and the browser quietly stretched every line to fit: sharp at the
+       left edge, half a pixel smeared by the middle of the page. So the layer is
+       laid on whole SCREEN pixels, with exactly that many in its picture, and
+       the fraction left over goes into the drawing instead. */
+    S.ctx = function(cv){
+      cv = cv || S.canvas;
+      var r = S.scroller.getBoundingClientRect();
       var dpr = window.devicePixelRatio || 1;
-      var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
-      if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
-      /* The layer sits exactly over the scroller it draws for. It was stretched
-         over the whole pane, which is the same box only while nothing shares
-         the pane: with the outline open beside the page the bitmap (sized to
-         the scroller) was pulled across both, and every stroke with it. */
-      if (name === "note"){
-        var ol = S.scroller.offsetLeft, ot = S.scroller.offsetTop;
-        var ow = S.scroller.offsetWidth, oh = S.scroller.offsetHeight;
-        if (cv._l !== ol || cv._t !== ot || cv._w !== ow || cv._h !== oh){
-          cv._l = ol; cv._t = ot; cv._w = ow; cv._h = oh;
-          cv.style.inset = "auto";
-          cv.style.left = ol + "px"; cv.style.top = ot + "px";
-          cv.style.width = ow + "px"; cv.style.height = oh + "px";
-        }
+      var l = Math.round(r.left * dpr), t = Math.round(r.top * dpr);
+      var w = Math.max(1, Math.round(r.right * dpr) - l), h = Math.max(1, Math.round(r.bottom * dpr) - t);
+      if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; cv._blank = true; }
+      /* placed over the scroller it draws for, not over the whole pane: with the
+         outline open beside the page those are two different boxes */
+      var host = cv.parentNode.getBoundingClientRect();
+      var cl = l / dpr - host.left, ct = t / dpr - host.top;
+      if (!(Math.abs(cv._l - cl) < 0.01 && Math.abs(cv._t - ct) < 0.01 && cv._w === w && cv._h === h && cv._d === dpr)){
+        cv._l = cl; cv._t = ct; cv._w = w; cv._h = h; cv._d = dpr;
+        cv.style.inset = "auto";
+        cv.style.left = cl + "px"; cv.style.top = ct + "px";
+        cv.style.width = (w / dpr) + "px"; cv.style.height = (h / dpr) + "px";
       }
       var ctx = cv.getContext("2d");
       if (!ctx) return null;
@@ -9803,6 +10704,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ctx.setTransform(dpr * z, 0, 0, dpr * z,
                        S.offX() * dpr,
                        (pad() - S.scroller.scrollTop) * dpr);
+      ctx.translate((r.left * dpr - l) / (dpr * z), (r.top * dpr - t) / (dpr * z));
+      ctx._px = dpr * z;                 /* screen pixels to a page unit */
       return ctx;
     };
     /* everything, whatever the transform: a rectangle worked out in page units
@@ -9811,8 +10714,47 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     S.wipe = function(ctx){
       ctx.save();
       if (ctx.resetTransform) ctx.resetTransform(); else ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, S.canvas.width, S.canvas.height);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
+    };
+
+    /* ---- the stroke being written has a layer of its own ----
+       It used to go straight onto the page's ink, piece by piece, as straight
+       joins; and when the pen lifted, the whole page was drawn again so that the
+       stroke could take its final shape. The line changed under your hand at
+       every lift, and the more there was on the page, the longer the pen had to
+       wait before the next stroke.
+       Now it is drawn whole, in its final shape, at every move, on a clear layer
+       above the rest. Lifting adds that one stroke to the page and clears the
+       layer. Nothing else on the page is touched. */
+    S.live = function(ahead){
+      var d = S.drawing, st = d && d.stroke;
+      if (!st){ S.liveOff(); return; }
+      if (!S.over){
+        S.over = document.createElement("canvas");
+        S.over.className = "inklayer"; S.over.id = name + "Live";
+        S.over.setAttribute("aria-hidden", "true");
+        S.canvas.parentNode.insertBefore(S.over, S.canvas.nextSibling);
+      }
+      var ctx = S.ctx(S.over);
+      if (!ctx) return;
+      S.wipe(ctx);
+      S.over._on = true;
+      drawStroke(ctx, { tool: st.tool, colour: st.colour, width: st.width,
+                        pts: d.shape ? d.shape.pts : penLine(d, ahead) }, true);
+    };
+    S.liveOff = function(){
+      if (!S.over || !S.over._on) return;
+      S.over._on = false;
+      var ctx = S.over.getContext("2d");
+      if (ctx) S.wipe(ctx);
+    };
+    /* where the page is on the screen, read once for all the reports that
+       arrive together (the pen sends several to a frame, and reading it again
+       for each made the browser lay the page out again for each) */
+    S.where = function(){
+      var r = S.scroller.getBoundingClientRect();
+      return { x: r.left + S.offX(), y: r.top - S.scroller.scrollTop + pad(), z: zoom() || 1 };
     };
 
     S.redraw = function(){
@@ -9822,7 +10764,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var ctx = S.ctx();
       if (!ctx) return;
       S.wipe(ctx);
-      visibleStrokes(S).forEach(function(s){ drawStroke(ctx, s); });
+      S.canvas._blank = false;
+      var now = S.drawing && S.drawing.stroke;     /* that one is on its own layer */
+      visibleStrokes(S).forEach(function(s){ if (s !== now) drawStroke(ctx, s); });
+      if (now || (S.over && S.over._on)) S.live();
       if (lasso.surface === S){
         if (lasso.poly) drawLasso(ctx, lasso.poly, lassoHas());
         if (lasso.draft) drawLasso(ctx, lasso.draft, false);
@@ -9842,8 +10787,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     S.queueSave = function(){
       S.dirty = true;
       clearTimeout(S.saveTimer);
-      S.saveTimer = setTimeout(S.flush, 600);
+      S.saveTimer = setTimeout(S.flushWhenUp, 600);
       markDirty();
+    };
+    /* Saving reads and writes the whole page, and used to land wherever its
+       clock ran out — often in the middle of the next word, where the line then
+       stood still for a moment. It waits for the nib to be off the glass; not
+       for ever, in case a lift was never reported. */
+    S.flushWhenUp = function(){
+      if (S.drawing && (S.waited = (S.waited || 0) + 1) < 40){
+        clearTimeout(S.saveTimer);
+        S.saveTimer = setTimeout(S.flushWhenUp, 200);
+        return;
+      }
+      S.waited = 0;
+      return S.flush();
     };
     S.flush = function(){
       clearTimeout(S.saveTimer);
@@ -9857,6 +10815,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return Promise.resolve();
       }
       S.dirty = false;
+      if (S.drawing && S.drawing.cuts) S.drawing.cuts.saved = true;
       /* Whose strokes these are is settled HERE, at the moment they are handed
          over, not later when the write actually runs — by then the surface may
          be showing a different page. */
@@ -9923,7 +10882,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       st.pts.push(p.x, p.y, strokePressure(e));
       if (typeof notePressure === "function" && e.pointerType === "pen") notePressure(e.pressure || 0);
       S.drawing = { stroke: st };
+      livePress(S.drawing, e, p.x, p.y);
       S.strokes.push(st);
+      S.live();                                  /* ink the moment the nib lands */
     };
 
     S.extend = function(e){
@@ -9968,40 +10929,39 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         evs.forEach(function(ev){ var q = S.toPage(ev); S.eraseAt(q.x, q.y); });
         return;
       }
-      autoScroll(S, e.clientY);
-      var st = S.drawing.stroke;
-      var ctx = S.ctx();
-      if (ctx){
-        ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-        ctx.strokeStyle = inkHex(st.colour);
-        if (st.tool === "marker"){ ctx.globalAlpha = 0.32; ctx.lineWidth = st.width * 4; }
-      }
-      /* The stabiliser. The point that gets drawn is pulled toward the nib
-         rather than placed on it, so the line trails your hand slightly and
-         the tremor never reaches the page in the first place. This is a
-         different thing from smoothing, which averages the samples after the
-         fact: nothing here is undone later, and corners stay corners because
-         the line still travels to every place the pen went. */
+      /* The page used to creep upwards WHILE a stroke was being written near the
+         foot of the screen, twelve pixels every sixty milliseconds: the paper
+         was pulled from under the nib and the letter came out stretched. It
+         creeps once the pen is up (creepAfter). */
+      var d = S.drawing, st = d.stroke, at = S.where();
+      d.y = e.clientY;
+      if (d.shape){ pullShape(S, d, (e.clientX - at.x) / at.z, (e.clientY - at.y) / at.z, at.z); return; }
+      /* "Steady my hand", for those who switch it on: the line trails the nib a
+         little and the tremor never reaches the page. Off, the line is under the
+         nib, and only what is finer than the nib is settled (Pen.settle). */
       var k = stabiliseK();
       evs.forEach(function(ev){
-        var q = S.toPage(ev);
-        var x = q.x, y = q.y;
-        if (k < 1 && st.pts.length >= 3){
-          var px = st.pts[st.pts.length - 3], py = st.pts[st.pts.length - 2];
-          x = px + (q.x - px) * k;
-          y = py + (q.y - py) * k;
-        }
-        st.pts.push(x, y, strokePressure(ev));
-        S.drawing.raw = { x: q.x, y: q.y, p: strokePressure(ev) };
-        if (ctx && st.pts.length >= 6) strokeSegment(ctx, st, st.pts.length - 6);
+        var qx = (ev.clientX - at.x) / at.z, qy = (ev.clientY - at.y) / at.z, x = qx, y = qy;
+        var n = st.pts.length, px = st.pts[n - 3], py = st.pts[n - 2];
+        noteGrain(d, ev, at.z);
+        if (k < 1){ x = px + (qx - px) * k; y = py + (qy - py) * k; }
+        d.raw = { x: qx, y: qy, p: livePress(d, ev, qx, qy) };
+        /* a nib resting on the glass reports the same place hundreds of times;
+           the first report after landing always counts, so that a tap (one
+           point) is still told from a very short stroke */
+        if (n > 3 && (x - px) * (x - px) + (y - py) * (y - py) < 0.02) return;
+        if (cfg.pressure === "off" || !d.even) st.pts.push(x, y, strokePressure(ev));
+        else st.pts.push(x, y, d.raw.p);
       });
-      if (ctx) ctx.restore();
+      S.live(aheadOf(S, e, at));
     };
 
     S.end = function(){
       var d = S.drawing;
       if (!d) return;
       S.drawing = null;
+      clearTimeout(d.restT);
+      S.liveOff();                               /* what stays is drawn below, before anything is shown */
       lassoBarBusy(false);
       if (d.maybeReplace){
         /* a still lift outside is dismissed by the tap-away listener.
@@ -10022,6 +10982,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       if (d.erasing){
         if (d.removed.length){ S.undo.push(tagOp({ t:"del", ss:d.removed })); S.redo = []; clearTextRedo(); S.queueSave(); }
+        if (d.cuts) endCuts(S, d.cuts);
         paintInkTools();
         return;
       }
@@ -10082,51 +11043,41 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         tapErase.id = st.id;
         if (ink.tool !== "eraser") tapErase.was = ink.tool;
       }
-      /* The stabilised line trails the nib, so on lifting it would stop short
-         of where you actually finished. The last real position is put back on
-         the end, and the stroke reaches where you meant it to. */
-      if (stabiliseK() < 1 && d.raw && st.pts.length >= 3){
-        var lx = st.pts[st.pts.length - 3], ly = st.pts[st.pts.length - 2];
-        if (Math.abs(d.raw.x - lx) > 0.5 || Math.abs(d.raw.y - ly) > 0.5){
-          st.pts.push(d.raw.x, d.raw.y, d.raw.p);
-        }
+      /* the last place the nib was, if the line stopped short of it */
+      if (d.raw && (Math.abs(d.raw.x - st.pts[st.pts.length - 3]) > 0.05 ||
+                    Math.abs(d.raw.y - st.pts[st.pts.length - 2]) > 0.05)){
+        st.pts.push(d.raw.x, d.raw.y, d.raw.p);
       }
       lastStrokeEnd = Date.now();
       if (S.name === "note") setTimeout(growForInk, 0);
-      /* Speed weighting must happen on the raw samples: simplify() drops
-         points a straight line does not need, and with them any chance to
-         vary the width along it. */
-      applySpeedWeight(st);
-      /* The shape is judged on the plain simplified stroke, never on the
-         smoothed one: smoothing exists to round corners off, which is exactly
-         what a square and a triangle are recognised BY. Detecting after it
-         meant a carefully drawn box often failed to be seen as one. */
-      var plain = C.roundPts(C.simplify(st.pts, 0.6), 1);
-      /* Smooth before simplify, never after: simplify() throws away the very
-         samples the average needs, so smoothing a simplified stroke moves the
-         few remaining points a long way and bends the line. */
-      st.pts = C.roundPts(C.simplify(C.smoothPts(st.pts, smoothStrength()), 0.6), 1);
+      if (d.even && cfg.pressure !== "off") st.flat = true;     /* this device reports no press */
+      var drawn = st.pts.slice();
+      /* What is kept is the line you saw. It used to be thinned to within 0.6 of
+         a unit after the lift — more than a screen pixel each side — which is
+         why small letters came out a little angular and changed as the pen left
+         them. Now it keeps every point the eye could tell is missing. */
+      st.pts = penKept(d);
       if (typeof paintPressure === "function") paintPressure();
       rulerSnap(st);
-      /* "hold" waits for you to rest the nib at the end, which keeps ordinary
-         handwriting safe. "always" tidies every stroke that looks like a
-         shape, the way Samsung Notes does. */
-      var mode = shapeMode();
-      if (mode !== "off" && (mode === "always" || S.heldStill)){
-        var shp = C.detectShape(plain);
-        if (shp){
-          st.pts = shp.pts; st.shaped = shp.kind;
-          if (mode === "always") hint("Tidied into a " + shp.kind + ". Undo puts it back.");
-        }
-      }
-      S.heldStill = false; S.stillAt = null;
+      learnPress(d);
+      dropBoundsOf([st]);          /* a scroll mid-stroke measured it half written */
       S.undo.push(tagOp({ t:"add", s:st })); S.redo = []; clearTextRedo();
-      S.redraw(); S.queueSave(); paintInkTools();
+      /* "always" tidies every stroke that looks like a shape as the pen lifts;
+         "hold" has already done it, under the nib, if you rested there */
+      var shape = d.shape || (shapeMode() === "always" ? shapeOf(d, drawn) : null);
+      var shown = shape ? putShape(S, st, shape) : st;
+      /* one stroke more on the page, and nothing else drawn again */
+      var ctx = S.ctx();
+      if (ctx && !S.canvas._blank) drawStroke(ctx, shown); else S.redraw();
+      S.queueSave(); paintInkTools();
+      creepAfter(S, d.y);
     };
 
     S.eraseAt = function(x, y){
       var hit = [];
       var r = eraseRadius(S.name);
+      /* "part of a stroke": what is under the ring goes, the rest stays */
+      if (ink.eraseMode === "area"){ cutAt(S, x, y, r); return; }
       S.strokes.forEach(function(s, i){
         if (ink.eraseMode === "marker" && s.tool !== "marker") return;
         if (C.strokeHit(s, x, y, r)) hit.push({ i:i, s:s });
@@ -10145,10 +11096,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       op.undoneAt = nextRedoSeq();
       if (op.t === "del" || op.t === "clear")
         S.markBack((op.ss || []).map(function(x){ return x && x.s && x.s.id; }));
-      if (op.t === "add" && op.s) S.markGone([op.s.id]);
+      if (op.t === "add") S.markGone(opIds(op));
+      if (op.t === "swap"){ S.markGone(opIds(op, "to")); S.markBack(opIds(op)); }
       S.strokes = C.revertOp(S.strokes, op);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.before);
+      lassoStillThere(S);
       S.redo.push(op); S.redraw(); S.queueSave(); paintInkTools(); paintGlobalUndo();
       if (state.noteId && S.name === "note") parkPageUndo(state.noteId);
     };
@@ -10158,10 +11111,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       op.seq = nextSeq();
       if (op.t === "del" || op.t === "clear")
         S.markGone((op.ss || []).map(function(x){ return x && x.s && x.s.id; }));
-      if (op.t === "add" && op.s) S.markBack([op.s.id]);
+      if (op.t === "add") S.markBack(opIds(op));
+      if (op.t === "swap"){ S.markGone(opIds(op)); S.markBack(opIds(op, "to")); }
       S.strokes = C.applyOp(S.strokes, op);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.after);
+      lassoStillThere(S);
       S.undo.push(op); S.redraw(); S.queueSave(); paintInkTools(); paintGlobalUndo();
       if (state.noteId && S.name === "note") parkPageUndo(state.noteId);
     };
@@ -10213,77 +11168,314 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return S;
   }
 
-  function strokeSegment(ctx, s, i){
-    var p = s.pts;
-    ctx.beginPath();
-    ctx.lineWidth = C.penWidth(s.width, (p[i+2] + p[i+5]) / 2);
-    ctx.moveTo(p[i], p[i+1]);
-    ctx.lineTo(p[i+3], p[i+4]);
-    ctx.stroke();
+  /* The outline of a stroke, kept for as long as the stroke is unchanged: a page
+     is drawn again at every step of a scroll, and working the outlines out again
+     each time was most of that. Kept beside the stroke, never on it, so nothing
+     of this can reach storage. px: screen pixels to a page unit. */
+  var outlines = (typeof WeakMap === "function") ? new WeakMap() : null;
+  function strokePath(s, px, once){
+    var q = Math.pow(2, Math.round(Math.log(px) / Math.LN2 * 4) / 4);     /* near enough is the same */
+    var g = curveStrength() / 6, r = C.pressureRange();
+    var c = (!once && outlines) ? outlines.get(s) : null;
+    if (c && c.pts === s.pts && c.n === s.pts.length && c.w === s.width && c.q === q &&
+        c.g === g && c.a === r.a && c.b === r.b) return c.path;
+    /* Never thinner on the screen than about one of its pixels: less than that
+       can only be shown as a paler line, and a pale line is what "faint" is. */
+    var least = 0.45 / q, w = s.width;
+    var m = Pen.middle(s.pts, function(p){ return Math.max(least, C.penWidth(w, p) / 2); }, g, 0.08 / q);
+    var o = Pen.outline(m, 0.08 / q), path = new Path2D(), i;
+    path.moveTo(o[0], o[1]);
+    for (i = 2; i < o.length; i += 2) path.lineTo(o[i], o[i+1]);
+    path.closePath();
+    if (!once && outlines) outlines.set(s, { pts: s.pts, n: s.pts.length, w: w, q: q, g: g, a: r.a, b: r.b, path: path });
+    return path;
   }
-  /* Draw the stroke as curves instead of straight joins.
-     Each piece runs from the midpoint of one pair of samples to the midpoint
-     of the next, bending around the sample between them. Curving through the
-     midpoints rather than the samples themselves is what makes the joins
-     seamless: consecutive pieces share an endpoint and a tangent, so there is
-     no visible corner where one ends and the next begins.
-     Smoothing (which moves points) and this (which only draws them
-     differently) are worth having together: this alone cannot remove a
-     tremor, and smoothing alone still draws faceted straight lines. */
-  function strokeCurved(ctx, s){
-    var p = s.pts, n = p.length / 3;
-    if (n < 2) return;
-    /* 0 draws the plain straight joins, 1 is a full Catmull-Rom curve, and
-       everything between is a real dial. The earlier version curved through
-       the MIDPOINTS between samples, which is why it did too much and could
-       not be turned down: the line no longer went through the places the pen
-       actually reported, so it rounded the shape of the letters as well as
-       the wobble between them. This runs the curve THROUGH every sample and
-       only bends how it arrives, which is what a strength control should
-       change. */
-    var t = curveStrength();
-    if (t <= 0){
-      for (var k = 0; k + 5 < p.length; k += 3) strokeSegment(ctx, s, k);
-      return;
-    }
-    var g = t / 6;
-    for (var i = 0; i < n - 1; i++){
-      var i0 = (i > 0 ? i - 1 : i), i3 = (i + 2 < n ? i + 2 : i + 1);
-      var x0 = p[i0*3],     y0 = p[i0*3+1];
-      var x1 = p[i*3],      y1 = p[i*3+1],     r1 = p[i*3+2];
-      var x2 = p[(i+1)*3],  y2 = p[(i+1)*3+1], r2 = p[(i+1)*3+2];
-      var x3 = p[i3*3],     y3 = p[i3*3+1];
-      ctx.beginPath();
-      ctx.lineWidth = C.penWidth(s.width, (r1 + r2) / 2);
-      ctx.moveTo(x1, y1);
-      ctx.bezierCurveTo(x1 + (x2 - x0) * g, y1 + (y2 - y0) * g,
-                        x2 - (x3 - x1) * g, y2 - (y3 - y1) * g,
-                        x2, y2);
-      ctx.stroke();
-    }
-  }
-  function drawStroke(ctx, s){
+  function drawStroke(ctx, s, once){
+    var p = s && s.pts;
+    if (!p || p.length < 3) return;
+    var px = ctx._px, col = inkHex(s.colour);
+    if (!px){ var t = ctx.getTransform(); px = Math.sqrt(t.a * t.a + t.b * t.b) || 1; }
     ctx.save();
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.strokeStyle = inkHex(s.colour);
-    if (s.tool === "pencil"){ ctx.globalAlpha = 0.55; }
-    var p = s.pts;
     if (s.tool === "marker"){
-      ctx.globalAlpha = 0.32; ctx.lineCap = "butt"; ctx.lineWidth = s.width * 4;
+      /* a felt tip has one width: one line along the same curve the pen follows */
+      ctx.globalAlpha *= 0.32; ctx.lineCap = "butt"; ctx.lineJoin = "round";
+      ctx.lineWidth = s.width * 4; ctx.strokeStyle = col;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-      for (var k = 3; k + 1 < p.length; k += 3) ctx.lineTo(p[k], p[k+1]);
+      var g = curveStrength() / 6, n = p.length / 3;
+      for (var i = 0; i < n - 1; i++){
+        var a = (i > 0 ? i - 1 : i) * 3, b = i * 3, c = b + 3, d = (i + 2 < n ? i + 2 : i + 1) * 3;
+        ctx.bezierCurveTo(p[b] + (p[c] - p[a]) * g, p[b+1] + (p[c+1] - p[a+1]) * g,
+                          p[c] - (p[d] - p[b]) * g, p[c+1] - (p[d+1] - p[b+1]) * g, p[c], p[c+1]);
+      }
       ctx.stroke();
-    } else if (p.length === 3){
-      ctx.beginPath();
-      ctx.arc(p[0], p[1], C.penWidth(s.width, p[2]) / 2, 0, Math.PI * 2);
-      ctx.fillStyle = inkHex(s.colour); ctx.fill();
-    } else if (cfg.curves === false){
-      for (var i = 0; i + 5 < p.length; i += 3) strokeSegment(ctx, s, i);
     } else {
-      strokeCurved(ctx, s);
+      if (s.tool === "pencil") ctx.globalAlpha *= 0.55;
+      ctx.fillStyle = col;
+      ctx.fill(strokePath(s, px, once));
     }
     ctx.restore();
   }
+
+  /* MG-02 the pen at work: begin */
+  /* ================= the pen at work (MG-02) =================
+     What sits between the pen's reports and the geometry above. d is the stroke
+     in hand (S.drawing); everything here reads and writes only that. */
+
+  /* ---- the press ----
+     mid is the press this hand usually writes with on this device: a running
+     middle, kept on the device (localStorage, not the notes), so that ordinary
+     writing keeps the thickness it has always had (Pen.evenPress). */
+  var penMid = 0;
+  function penMidNow(){
+    if (!penMid){
+      try { penMid = Number(localStorage.getItem("margin.penMid")) || 0; } catch (e) {}
+      if (!(penMid > 0.04 && penMid < 0.96)){
+        /* never written here with this build: ask the writing already on the page */
+        var seen = [];
+        noteSurface.strokes.forEach(function(s){
+          if (s.shaped || s.flat || s.tool !== "pen" || !s.pts) return;
+          for (var i = 2; i < s.pts.length; i += 3) if (s.pts[i] !== 0.5) seen.push(s.pts[i]);
+        });
+        seen.sort(function(a, b){ return a - b; });
+        penMid = seen.length > 60 ? Math.max(0.12, Math.min(0.75, seen[seen.length >> 1])) : 0.35;
+      }
+    }
+    return penMid;
+  }
+  function learnPress(d){
+    if (d.even || !(d.pn >= 6)) return;
+    penMid = penMidNow() + (d.ps / d.pn - penMidNow()) * 0.04;
+    try { localStorage.setItem("margin.penMid", penMid.toFixed(3)); } catch (e) {}
+  }
+  /* A mouse, and some pens sent through a second screen, report the same press
+     for ever. Then the speed of the hand stands in for it, a little: slow is
+     somewhat heavier. It is worked out as you write, so the line does not change
+     its thickness when you lift (it used to). */
+  function livePress(d, ev, x, y){
+    var raw = (typeof ev.pressure === "number" && ev.pressure > 0) ? ev.pressure : 0.5;
+    if (d.p0 == null){ d.p0 = raw; d.even = true; d.ps = 0; d.pn = 0; d.v = 0; }
+    else if (Math.abs(raw - d.p0) > 0.001) d.even = false;
+    d.ps += raw; d.pn++;
+    if (cfg.pressure === "off") return 0.5;
+    var was = d.at, now = ev.timeStamp || 0;
+    d.at = { x: x, y: y, t: now };
+    if (!d.even) return strokePressure(ev);
+    if (was && now > was.t){
+      var v = Math.sqrt((x - was.x) * (x - was.x) + (y - was.y) * (y - was.y)) / (now - was.t);
+      d.v += (Math.min(v, 1) - d.v) * 0.25;
+    }
+    return 0.5 - 0.14 * Math.min(1, d.v / 0.4);
+  }
+
+  /* ---- how coarse this pen's reports are ----
+     The tablet's own pen reports fractions of a pixel. A pen that comes through
+     a second screen may only report whole ones, and a slanted line is then a
+     flight of stairs. Seen from the reports themselves, never asked. */
+  function noteGrain(d, ev, z){
+    var dpr = window.devicePixelRatio || 1;
+    function whole(v){ return Math.abs(v - Math.round(v)) < 0.004; }
+    if (d.g == null) d.g = 1;
+    if (d.g === 1 && !(whole(ev.clientX) && whole(ev.clientY))) d.g = 2;
+    if (d.g === 2 && !(whole(ev.clientX * dpr) && whole(ev.clientY * dpr))) d.g = 0;
+    d.z = z;
+  }
+  /* "Handwriting smoothing" is how far along the line a point may look for its
+     neighbours. Zoomed in, the same hand covers less of the page, so it is
+     reckoned on the glass, not on the page. */
+  function penReach(d){
+    var z = Math.max(0.7, d.z || 1), r = 1.2 + 0.03 * Math.max(0, Math.min(50, Number(cfg.smooth) || 0));
+    if (d.g) r = Math.max(r, 3.5 / (d.g === 2 ? (window.devicePixelRatio || 1) : 1));
+    return r / z;
+  }
+  function penLine(d, ahead){
+    var p = d.stroke.pts, n = p.length;
+    if (ink.ruler && n >= 6) return [p[0], p[1], p[2], p[n-3], p[n-2], p[n-1]];
+    if (ahead && ahead.length) p = p.concat(ahead);
+    return Pen.settle(p, penReach(d), 2.5 / Math.max(0.7, d.z || 1));
+  }
+  /* what is stored: no point the eye would miss, to a hundredth of a unit */
+  function penKept(d){
+    var px = (window.devicePixelRatio || 1) * (d.z || 1);
+    return C.roundPts(C.simplify(penLine(d), Math.max(0.03, Math.min(0.12, 0.26 / px)), 0.04), 2);
+  }
+
+  /* ---- a little ahead of the nib ----
+     By the time a report has been drawn and shown, the pen has moved on. The
+     browser can say where it will be; that piece is drawn too, on the stroke's
+     own layer, and is gone at the next report. Never stored. Only straight on
+     and only as far as the pen came since the last frame, because a guess round
+     a corner is a line you did not write. */
+  function aheadOf(S, e, at){
+    var d = S.drawing, out = [], i, j;
+    if (cfg.penAhead === false || !e.getPredictedEvents || !d.raw || ink.ruler) return null;
+    var p = d.stroke.pts, n = p.length;
+    if (n < 15) return null;
+    var hx = 0, hy = 0, hl = 0;
+    for (j = n - 6; j >= 0; j -= 3){
+      hx = d.raw.x - p[j]; hy = d.raw.y - p[j+1]; hl = Math.sqrt(hx * hx + hy * hy);
+      if (hl > 2 / at.z) break;
+    }
+    if (hl < 1.2 / at.z) return null;
+    var list = e.getPredictedEvents() || [], came = d.came || 0;
+    d.came = d.last ? Math.sqrt((d.raw.x - d.last.x) * (d.raw.x - d.last.x) + (d.raw.y - d.last.y) * (d.raw.y - d.last.y)) : 0;
+    d.last = d.raw;
+    came = Math.min(Math.max(came, d.came), 9 / at.z);
+    for (i = 0; i < list.length && i < 3; i++){
+      var gx = (list[i].clientX - at.x) / at.z - d.raw.x, gy = (list[i].clientY - at.y) / at.z - d.raw.y;
+      var gl = Math.sqrt(gx * gx + gy * gy);
+      if (gl < 0.1 || gx * hx + gy * hy < 0.88 * gl * hl || gl > came) break;
+      out.push(d.raw.x + gx, d.raw.y + gy, d.raw.p);
+    }
+    return out;
+  }
+
+  /* ---- resting the nib at the end of a stroke tidies it ----
+     Resting it at the START is the eraser (armPenHold) and stays so: there has
+     to be a drawing, and one of some size, before a rest can mean this. Twice
+     the height of a capital letter is the least, so that pausing for thought at
+     the end of an o, an l or a minus sign never turns it into geometry. */
+  var TIDY_REST_MS = 500, TIDY_LEAST = 42;
+  function restAtEnd(S, e){
+    var d = S.drawing;
+    if (!d || !d.stroke || d.shape) return;
+    /* a nib resting on glass still trembles by a pixel or two, and says so
+       hundreds of times a second; only real travel starts the clock again */
+    if (d.rest && Math.abs(e.clientX - d.rest.x) <= 4 && Math.abs(e.clientY - d.rest.y) <= 4) return;
+    d.rest = { x: e.clientX, y: e.clientY };
+    clearTimeout(d.restT);
+    if (shapeMode() === "off" || ink.ruler) return;
+    d.restT = setTimeout(function(){
+      if (S.drawing !== d) return;
+      var sh = shapeOf(d, d.stroke.pts);
+      if (!sh) return;
+      d.shape = sh; d.held = d.raw || { x: d.stroke.pts[0], y: d.stroke.pts[1] };
+      S.live();
+    }, TIDY_REST_MS);
+  }
+  function shapeOf(d, pts){
+    var b = C.inkBounds([{ pts: pts }]);
+    if (!b || Math.max(b.maxX - b.minX, b.maxY - b.minY) < TIDY_LEAST) return null;
+    var press = 0, n = 0;
+    for (var i = 2; i < pts.length; i += 3){ press += pts[i]; n++; }
+    var sh = Pen.tidy(pts, Math.round(press / n * 100) / 100);
+    /* a highlighter is only ever meant to run straight */
+    return (sh && d.stroke.tool === "marker" && sh.kind !== "line") ? null : sh;
+  }
+  /* still holding: the shape follows the pen, once it has really moved */
+  function pullShape(S, d, x, y, z){
+    var dx = x - d.held.x, dy = y - d.held.y, l = Math.sqrt(dx * dx + dy * dy), slack = 6 / z;
+    if (!d.pulled && l < slack) return;
+    d.pulled = true;
+    var f = l > slack ? (l - slack) / l : 0;
+    Pen.stretch(d.shape, dx * f, dy * f);
+    S.live();
+  }
+  /* The drawing gives way to the clean shape as a step of its own, so that one
+     Undo gives the drawing back and a second one takes that away too. The shape
+     is a stroke with its own name: a copy of the page on another device can then
+     never mix the two up. */
+  function putShape(S, st, shape){
+    var c = {};
+    Object.keys(st).forEach(function(k){ c[k] = st[k]; });
+    c.id = C.newId("s"); c.pts = shape.pts; c.shaped = shape.kind;
+    swapStrokes(S, [{ i: S.strokes.indexOf(st), s: st, to: [c] }]);
+    return c;
+  }
+  /* one undo step in which strokes give way to others */
+  function swapStrokes(S, ss){
+    var op = { t: "swap", ss: ss };
+    S.markGone(opIds(op));
+    S.strokes = C.applyOp(S.strokes, op);
+    S.undo.push(tagOp(op)); S.redo = []; clearTextRedo();
+  }
+  function opIds(op, which){
+    var ids = [];
+    if (which === "to") (op.ss || []).forEach(function(x){ (x.to || []).forEach(function(s){ ids.push(s.id); }); });
+    else (op.ss || [op]).forEach(function(x){ if (x && x.s) ids.push(x.s.id); });
+    return ids;
+  }
+
+  /* ---- the eraser that takes part of a stroke ----
+     A stroke is never altered: the pieces left over are new strokes, with their
+     own names, the old one's time (so playback and replay still find them) and
+     its colour and width; the old one is marked as erased. That is what the sync
+     already understands — strokes added and strokes erased — so a page cut on one
+     device and written on by another keeps both. One rub, from the nib landing to
+     it lifting, is one step for Undo, which puts the very same strokes back. */
+  function cutAt(S, x, y, r){
+    var d = S.drawing, a = d.cutFrom || { x: x, y: y }, g = curveStrength() / 6, cut = false;
+    d.cutFrom = { x: x, y: y };
+    var next = [];
+    S.strokes.forEach(function(s, i){
+      var b = boundsOf(s), w = s.tool === "marker" ? s.width * 0.7 : C.penWidth(s.width, pressOf(s)) / 2, k = r + w;
+      if (!b || b.maxX < Math.min(a.x, x) - k || b.minX > Math.max(a.x, x) + k ||
+          b.maxY < Math.min(a.y, y) - k || b.minY > Math.max(a.y, y) + k){ next.push(s); return; }
+      var parts = Pen.cut(s.pts, a.x, a.y, x, y, k, g);
+      if (!parts){ next.push(s); return; }
+      cut = true;
+      var made = parts.map(function(p){
+        var c = {};
+        Object.keys(s).forEach(function(key){ if (key !== "shaped") c[key] = s[key]; });
+        c.id = C.newId("s"); c.pts = C.roundPts(p, 2);
+        return c;
+      });
+      var all = d.cuts || (d.cuts = { by: {}, list: [], before: S.strokes, saved: false });
+      var root = all.by[s.id];
+      if (!root){
+        root = { i: all.before.indexOf(s), s: s, to: [] };
+        all.list.push(root); root.to = made;
+        S.markGone([s.id]);
+      } else {
+        root.to = root.to.reduce(function(o, q){ return o.concat(q === s ? made : [q]); }, []);
+        /* a piece made in this same rub: only worth remembering as erased if a
+           save has already carried it off */
+        if (all.saved) S.markGone([s.id]);
+      }
+      made.forEach(function(c){ all.by[c.id] = root; next.push(c); });
+    });
+    if (!cut) return;
+    S.strokes = next;
+    S.queueRedraw();
+  }
+  function pressOf(s){
+    var n = 0, t = 0, i;
+    for (i = 2; i < s.pts.length; i += 3){ t += s.pts[i]; n++; }
+    return n ? t / n : 0.5;
+  }
+  function endCuts(S, all){
+    all.list.sort(function(a, b){ return a.i - b.i; });
+    S.undo.push(tagOp({ t: "swap", ss: all.list })); S.redo = []; clearTextRedo();
+    S.queueSave();
+  }
+
+  /* ---- the page creeps up once the pen is off it ----
+     Writing on the last lines of the screen, the page used to move up under the
+     nib. Now it waits until you have paused, and then brings the line you just
+     wrote clear of the bottom edge. */
+  var creep = 0;
+  function creepAfter(S, y){
+    clearTimeout(creep);
+    if (!cfg.autoScroll || y == null) return;
+    creep = setTimeout(function step(){
+      if (S.drawing) return;
+      var was = S.scroller.scrollTop;
+      autoScroll(S, y);
+      var by = S.scroller.scrollTop - was;
+      if (by > 0){ y -= by; creep = setTimeout(step, 64); }
+    }, 700);
+  }
+
+  /* after an undo or a redo the box may be round strokes that are gone */
+  function lassoStillThere(S){
+    if (lasso.surface !== S || !lasso.picked || !lasso.picked.length) return;
+    var on = {}, was = lasso.picked.length;
+    S.strokes.forEach(function(s){ on[s.id] = s; });
+    lasso.picked = lasso.picked.map(function(s){ return on[s.id]; }).filter(Boolean);
+    if (lasso.picked.length === was) return;
+    if (!lassoHas()) lassoClear(); else { lassoSnapBox(); placeLassoPop(); }
+  }
+  /* MG-02 the pen at work: end */
+
   function drawLasso(ctx, poly, selected){
     if (!poly || poly.length < 4) return;
     ctx.save();
@@ -10498,27 +11690,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         movePenHold(e);
         if (cfg.hoverDot){
           var nb = $("hoverNib");
-          nb.style.left = e.clientX + "px"; nb.style.top = e.clientY + "px";
+          /* moved, not re-placed: setting left and top made the browser lay the
+             page out again before the pen's own position could be read */
+          if (nb.style.left !== "0px"){ nb.style.left = "0px"; nb.style.top = "0px"; }
+          nb.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px)";
         }
       }
       if (!isPenType(e)) moveHold(e);
-      /* "Held still at the end of the stroke" used to restart its timer on
-         every single pointermove. A stylus resting on glass never stops
-         sending them — jitter of a fraction of a pixel, hundreds of times a
-         second — so the timer was cleared before it could ever finish and the
-         shape tidy could not fire at all. The clock is only restarted when
-         the nib has actually travelled somewhere. */
-      if (S.drawing && !S.drawing.lassoing && !S.drawing.moving && !S.drawing.erasing){
-        var sx = e.clientX, sy = e.clientY;
-        var far = !S.stillAt ||
-                  Math.abs(sx - S.stillAt.x) > 4 || Math.abs(sy - S.stillAt.y) > 4;
-        if (far){
-          S.stillAt = { x: sx, y: sy };
-          clearTimeout(S.stillTimer);
-          S.heldStill = false;
-          S.stillTimer = setTimeout(function(){ S.heldStill = true; }, 420);
-        }
-      }
+      if (S.drawing && S.drawing.stroke) restAtEnd(S, e);
       if (touchGesture(S, e, "move")) return;
       if (fingerPanMove(S, e)) return;
       if (!S.drawing) return;
@@ -12863,7 +14042,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     smooth: 20,        /* handwriting smoothing, per cent; 0 turns it off */
     curves: true,      /* kept so an older config still means something */
     curvePct: 60,      /* how much the joins between points are rounded */
-    stabilise: 30,     /* how far the drawn line trails the nib */
+    stabilise: 0,      /* how far the drawn line trails the nib */
+    penAhead: true,    /* draw a little ahead of the nib, so it does not seem to lag */
+    penRev: 1,         /* which of the pen's changed defaults this config has had */
     zoomMin: 50,       /* zoom limits, per cent, honoured by buttons and pinch */
     /* Stop zooming out once the sheet fits the width. Off by default: the
        desk around the page now says plainly where the paper ends, which is
@@ -12896,10 +14077,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     cfg.cfgRev = CFG_REV;
     return rev !== CFG_REV;
   }
+  /* "Steady my hand" was 30 for everybody, and the line trailed the nib and cut
+     its corners because of it. Anyone still on exactly that number never chose
+     it; it goes to 0, once. Any other number was a choice and stays. */
+  function migratePen(saved){
+    if (!saved || saved.penRev) return false;
+    if (Number(saved.stabilise) === 30) cfg.stabilise = 0;
+    cfg.penRev = 1;
+    return true;
+  }
   function loadCfg(){
     return C.getMeta("cfg", null).then(function(saved){
       if (saved) CFG_KEYS.forEach(function(k){ if (k in saved) cfg[k] = saved[k]; });
       var moved = migrateCfg(saved);
+      moved = migratePen(saved) || moved;
       applyCfg();
       if (moved) C.setMeta("cfg", cfg);
       if (cfg.lockList || cfg.lockSec || cfg.lockRail){
@@ -23896,7 +25087,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      speed must not sneak a taper back in. */
   function strokePressure(e){
     if (cfg.pressure === "off") return 0.5;
-    return (e && typeof e.pressure === "number" && e.pressure > 0) ? e.pressure : 0.5;
+    var p = (e && typeof e.pressure === "number" && e.pressure > 0) ? e.pressure : 0.5;
+    var r = C.pressureRange();
+    return Pen.evenPress(p, penMidNow(), r.a, r.b, cfg.pressure === "light" ? 0.35 : (cfg.pressure === "firm" ? 0.85 : 0.5));
   }
   function applySpeedWeight(st){
     if (cfg.pressure === "off") return;
