@@ -197,35 +197,41 @@
     m5Place(m, btn);
   }
 
-  /* ---- where the tools stand: in the row, or a pill you carry about ---- */
+  /* ---- where the tools stand: in the row, or a pill you carry about ----
+     With everything put away ("only the page") they have a place of their own, and
+     start as one dot in the corner: the page is what was asked for. */
+  function m5Hid(){ return document.body.dataset.immerse === "1"; }
+  function m5Spot(){ var p = m5.pos; return p.on || !m5Hid() ? p : (p.alone = p.alone || { x: 0, y: 0, fold: 1 }); }
+  function m5Free(){ return !!m5.pos.on || m5Hid(); }
+  function m5At(x, y){               /* the top left corner, kept as a share of the room there is */
+    var bar = $("inkTools"), p = m5Spot();
+    p.x = Math.max(0, Math.min(1, (x - 6) / Math.max(1, window.innerWidth - bar.offsetWidth - 12)));
+    p.y = Math.max(0, Math.min(1, (y - 6) / Math.max(1, window.innerHeight - bar.offsetHeight - 12)));
+    m5Paint();
+  }
   function m5Paint(){
-    var b = document.body, p = m5.pos, bar = $("inkTools"), free = !!p.on || b.dataset.immerse === "1";
-    b.classList.toggle("m5float", !!p.on);
-    b.classList.toggle("m5up", free && !!p.up);
-    b.classList.toggle("m5small", free && !!p.fold);
-    b.classList.toggle("m5fold", !free && !!p.fold);
+    var b = document.body.classList, p = m5Spot(), bar = $("inkTools"), free = m5Free();
+    b.toggle("m5float", !!m5.pos.on);
+    b.toggle("m5up", free && !!p.up);
+    b.toggle("m5small", free && !!p.fold);
+    b.toggle("m5fold", !free && !!p.fold);
     if (!free){ bar.style.left = bar.style.top = ""; return; }
-    var w = bar.offsetWidth, h = bar.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
-    if (!w) return;
-    bar.style.left = Math.round(6 + (typeof p.x === "number" ? p.x : .5) * Math.max(0, vw - w - 12)) + "px";
-    bar.style.top = Math.round(6 + (typeof p.y === "number" ? p.y : .01) * Math.max(0, vh - h - 12)) + "px";
+    if (!bar.offsetWidth) return;
+    bar.style.left = Math.round(6 + (typeof p.x === "number" ? p.x : .5) * Math.max(0, window.innerWidth - bar.offsetWidth - 12)) + "px";
+    bar.style.top = Math.round(6 + (typeof p.y === "number" ? p.y : .01) * Math.max(0, window.innerHeight - bar.offsetHeight - 12)) + "px";
   }
   function m5Fold(on){
-    var p = m5.pos, back = false, bar = $("inkTools"), was = bar.getBoundingClientRect();
+    var p = m5Spot(), back = false, bar = $("inkTools"), was = bar.getBoundingClientRect();
     p.fold = on ? 1 : 0;
     if (!on) [BARS[1], BARS[2]].forEach(function(k){ barMin[k.key] = false; if (cfg[k.key] === false){ cfg[k.key] = true; back = true; } });
     if (back){ saveCfg(); if (typeof syncBarChecks === "function") syncBarChecks(); }
     if (!on) applyBars();
     m5Face(m5.type); m5Paint();
-    if (was.width && (p.on || document.body.dataset.immerse === "1")){          /* the pill and the dot stand in the same place */
-      var vw = window.innerWidth, vh = window.innerHeight, w = bar.offsetWidth, h = bar.offsetHeight;
-      p.x = Math.max(0, Math.min(1, ((was.left + was.right > vw ? was.right - w : was.left) - 6) / Math.max(1, vw - w - 12)));
-      p.y = Math.max(0, Math.min(1, (was.top - 6) / Math.max(1, vh - h - 12)));
-      m5Paint();
-    }
+    if (was.width && m5Free())                                  /* the pill and the dot stand in the same place */
+      m5At(was.left + was.right > window.innerWidth ? was.right - bar.offsetWidth : was.left, was.top);
     m5Keep(); setTimeout(redrawAll, 40);
   }
-  function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told }; m5Keep(); m5Paint(); setTimeout(redrawAll, 40); }
+  function m5Dock(){ m5.pos = { fold: 0, told: m5.pos.told, alone: m5.pos.alone }; m5Keep(); m5Paint(); setTimeout(redrawAll, 40); }
   /* set down on top of another floating bar: move along until both can be reached */
   function m5Clear(){
     var bar = $("inkTools"), h = bar.offsetHeight, vh = window.innerHeight;
@@ -233,8 +239,7 @@
       var r = $(id) && !$(id).hidden ? $(id).getBoundingClientRect() : null, p = bar.getBoundingClientRect();
       if (!r || !r.width || p.right < r.left || p.left > r.right || p.bottom < r.top || p.top > r.bottom) return;
       var y = r.bottom + 8 + h <= vh - 6 ? r.bottom + 8 : r.top - 8 - h;
-      if (y >= 6) m5.pos.y = Math.max(0, Math.min(1, (y - 6) / Math.max(1, vh - h - 12)));
-      m5Paint();
+      if (y >= 6) m5At(p.left, y);
     });
   }
   function m5Carry(h, tap){
@@ -244,20 +249,18 @@
       if (!d) return;
       if (!d.go && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 12) return;
       d.go = true; closeFavPop(); m5Close();
-      var p = m5.pos, bar = $("inkTools"), vw = window.innerWidth, vh = window.innerHeight, dot = h === m5.dot;
-      p.on = 1; p.up = (e.clientX < 64 || e.clientX > vw - 64) ? 1 : 0;
+      if (!m5Hid()) m5.pos.on = 1;
+      var p = m5Spot(), bar = $("inkTools"), dot = h === m5.dot;
+      p.up = (e.clientX < 64 || e.clientX > window.innerWidth - 64) ? 1 : 0;
       m5Paint();
-      var w = bar.offsetWidth, hh = bar.offsetHeight;
-      p.x = Math.max(0, Math.min(1, (e.clientX - (dot || p.up ? w / 2 : 19) - 6) / Math.max(1, vw - w - 12)));
-      p.y = Math.max(0, Math.min(1, (e.clientY - (dot || !p.up ? hh / 2 : 18) - 6) / Math.max(1, vh - hh - 12)));
-      m5Paint();
+      m5At(e.clientX - (dot || p.up ? bar.offsetWidth / 2 : 19), e.clientY - (dot || !p.up ? bar.offsetHeight / 2 : 18));
     });
     function end(e){
       var was = d; d = null;
       if (!was) return;
       if (!was.go) return tap && tap();
       /* carried back to the top of the screen: it is a row again */
-      if (e.clientY < 90 && !m5.pos.up && document.body.dataset.immerse !== "1") return m5Dock();
+      if (e.clientY < 90 && !m5Hid() && !m5.pos.up) return m5Dock();
       m5Clear(); m5Keep(); m5Paint(); setTimeout(redrawAll, 40);
     }
     h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
@@ -312,7 +315,7 @@
     ib.insertBefore(m5.dot, ib.firstChild); ib.insertBefore(m5.grip, ib.firstChild);
     [m5El("i", "m5sep m5on"), m5.favs, m5El("i", "m5sep m5on")].reduce(function(at, x){ ib.insertBefore(x, at.nextSibling); return x; }, seg);
     [m5Btn("keyboard", "Type", m5Keys), m5Btn("chevron-up", "Fold the tools away", function(){ m5Fold(true); })].forEach(function(x){ ib.appendChild(x); });
-    m5Carry(m5.grip, function(){ if (m5.pos.on) m5Fold(true); else hint("Drag it to carry the tools anywhere. Drag it to the top to put them back."); });
+    m5Carry(m5.grip, function(){ if (m5Free()) m5Fold(true); else hint("Drag it to carry the tools anywhere. Drag it to the top to put them back."); });
     m5Carry(m5.dot, function(){ m5Fold(false); });
     /* the typing face */
     var ul = $("fmtUl").parentElement;

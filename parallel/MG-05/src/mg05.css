@@ -204,6 +204,12 @@
   /* only the opacity: a bar the pen falls through could never be reached again */
   body.m5.pennear .favbar:not(:hover), body.m5.pennear .favdot:not(:hover), body.m5.pennear .edgestack:not(:hover), body.m5.pennear .endkit:not(:hover), body.m5.pennear .immerseout:not(:hover){ opacity:.22 }
   body.m5 .coverband:empty{ display:none }
+  /* The last page of a notebook, drawn small because the lists are open, is shorter than
+     the screen. Without room below it the browser could not put its head at the top and
+     pulled the page above into view; when the lists then folded, the app took that page
+     for the one in hand. (It happened before with the bars folded; with two slim rows the
+     screen is always that tall.) So there is always room below the last page. */
+  @media screen{ body.m5 #paper:not(:has(> .pageend:not([hidden]) > .nextpeek:not([hidden])))::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--page-h) * var(--z,1))) } }
   /* a page you have not written on yet is an empty page: it needs no instructions (P106) */
   body.m5 #body:empty::before{ content:none }
   /* everything put away: the page, one pill, one way back */
