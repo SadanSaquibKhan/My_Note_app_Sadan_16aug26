@@ -6078,7 +6078,12 @@ var MarginCore = (function(){
       return v;
     }
     function svg(src){
-      var s = String(src || "").replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function(m, x){ return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); });
+      src = String(src || "");
+      if (/^data:image\/svg/i.test(src)) try {                                 /* the same thing packed as data */
+        var c = src.indexOf(","), d = src.slice(c + 1);
+        src = /;base64/i.test(src.slice(0, c)) ? decodeURIComponent(atob(d.replace(/\s+/g, "")).replace(/[^]/g, function(x){ return "%" + ("0" + x.charCodeAt(0).toString(16)).slice(-2); })) : decodeURIComponent(d);
+      } catch (e) { return { error: "its data cannot be read" }; }
+      var s = src.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function(m, x){ return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); });
       var re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"]*"|'[^']*'|[^'"<>])*)>|[^<]+|</g, at = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))?/g;
       var out = [], up = [], m, a, root = null, classes = false, styles = false, link = false;
       re.lastIndex = s.search(/<svg[\s>]/i); if (re.lastIndex < 0 || !/<svg[\s>]/i.test(s)) return { error: "there is no <svg> in it" };
@@ -28633,7 +28638,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var pics = [], id = activeNoteId();
     function keep(src, cap){
       var p = { cap: cap || "" };
-      if (/^data:/i.test(src)) p.blob = C.dataToBlob(src.replace(/\s+/g, ""));
+      if (/^data:(?!image\/svg)/i.test(src)) p.blob = C.dataToBlob(src.replace(/\s+/g, ""));
       else { var d = C.Md.svg(src); if (d.error) return ""; p.blob = new Blob([d.s], { type: "image/svg+xml" }); p.w = d.w; p.h = d.h; }
       if (!p.blob || !id) return "";
       pics.push(p); return '<i data-pic="' + (pics.length - 1) + '"></i>';

@@ -189,7 +189,7 @@
     var pics = [], id = activeNoteId();
     function keep(src, cap){
       var p = { cap: cap || "" };
-      if (/^data:/i.test(src)) p.blob = C.dataToBlob(src.replace(/\s+/g, ""));
+      if (/^data:(?!image\/svg)/i.test(src)) p.blob = C.dataToBlob(src.replace(/\s+/g, ""));
       else { var d = C.Md.svg(src); if (d.error) return ""; p.blob = new Blob([d.s], { type: "image/svg+xml" }); p.w = d.w; p.h = d.h; }
       if (!p.blob || !id) return "";
       pics.push(p); return '<i data-pic="' + (pics.length - 1) + '"></i>';

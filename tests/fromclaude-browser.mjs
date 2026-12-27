@@ -49,6 +49,8 @@ K.head("the text behind a Copy button:");
   const out = await call(cdp, async id => MarginCore.noteToMarkdown(await MarginCore.getNote(id)), id); K.eq("\"Save as text\" gives the table back", /\| R1 \| 4\.7k \|/.test(out) && /\$A_v = 40\$/.test(out) && /2\. measure/.test(out), out);
   K.eq("search and the page list see words, not run-together cells", / R1 4\.7k C1 10n /.test(await call(cdp, async id => " " + MarginCore.plainText((await MarginCore.getNote(id)).html) + " ", id)));
   for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 2 }); await sleep(500); K.eq("one Undo takes the whole paste back", !/Result/.test(await page()), (await page()).slice(0, 200));
+  for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key: "y", code: "KeyY", windowsVirtualKeyCode: 89, modifiers: 2 }); await sleep(600);
+  K.eq("Redo brings it again, the formulas drawn", (await look("table td")).length === 4 && await ev(cdp, `document.querySelectorAll("#body span.math .katex-html").length === 2`), (await page()).slice(0, 300));
 }
 
 K.head("ordinary words stay ordinary:");

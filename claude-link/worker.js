@@ -498,7 +498,12 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
       return v;
     }
     function svg(src){
-      var s = String(src || "").replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function(m, x){ return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); });
+      src = String(src || "");
+      if (/^data:image\/svg/i.test(src)) try {                                 /* the same thing packed as data */
+        var c = src.indexOf(","), d = src.slice(c + 1);
+        src = /;base64/i.test(src.slice(0, c)) ? decodeURIComponent(atob(d.replace(/\s+/g, "")).replace(/[^]/g, function(x){ return "%" + ("0" + x.charCodeAt(0).toString(16)).slice(-2); })) : decodeURIComponent(d);
+      } catch (e) { return { error: "its data cannot be read" }; }
+      var s = src.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function(m, x){ return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); });
       var re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"]*"|'[^']*'|[^'"<>])*)>|[^<]+|</g, at = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))?/g;
       var out = [], up = [], m, a, root = null, classes = false, styles = false, link = false;
       re.lastIndex = s.search(/<svg[\s>]/i); if (re.lastIndex < 0 || !/<svg[\s>]/i.test(s)) return { error: "there is no <svg> in it" };
@@ -1138,7 +1143,7 @@ function compose(title, content, date, id){
   const pics = [];
   let html = Md.toHtml(content, { figure: (src, cap) => {
     const name = cap ? `"${cap}"` : "number " + (pics.length + 1), pid = id("img"); let w, h, url;
-    if (/^data:/i.test(src)){
+    if (/^data:(?!image\/svg)/i.test(src)){
       /* its size stands at its beginning; only that much is unpacked */
       const m = /^data:[^;,]+;base64,([\s\S]*)$/i.exec(src), raw = m ? m[1].replace(/\s+/g, "") : ""; let z = null;
       if (/^[A-Za-z0-9+/]+={0,2}$/.test(raw) && raw.length % 4 !== 1) try { z = sizeOf(unb64(raw.slice(0, 64))) || (raw.startsWith("/9j/") ? sizeOf(unb64(raw.slice(0, 262144))) : null); } catch (e) {}

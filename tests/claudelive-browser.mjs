@@ -48,7 +48,7 @@ K.head("Claude adds, he sees it:");
 {
   const was = table();
   const content = "The noise of the first stage is $i_n = \\sqrt{2qI}$.\n\n| Stage | Gain |\n|---|---:|\n| TIA | 1 MΩ |\n| PGA | 10 |\n\n```svg Signal path\n<svg viewBox=\"0 0 400 120\"><rect x=\"10\" y=\"30\" width=\"90\" height=\"50\" fill=\"none\" stroke=\"#1a1d1b\"/><text x=\"30\" y=\"60\">TIA &rarr;</text></svg>\n```\n\n- [ ] check the pole";
-  const r = await tool("add_page", { notebook: "__test", title: "Noise <b>budget</b> & \"limits\"", content }), w = said(r), url = (/https:\S+/.exec(w) || [""])[0]; page = (/Page id (\S+?)\./.exec(w) || [])[1];
+  const r = await tool("add_page", { notebook: fx.nbId, title: "Noise <b>budget</b> & \"limits\"", content }), w = said(r), url = (/https:\S+/.exec(w) || [""])[0]; page = (/Page id (\S+?)\./.exec(w) || [])[1];
   K.eq("Claude is told that it is there, and where", !r.isError && !!page && url.includes("#/nb/" + fx.nbId + "/note/" + page), w);
   const now = table(); K.eq("not one letter of his notes has changed on the server", [...was].every(([k, v]) => now.get(k) === v) && now.size > was.size, [now.size, was.size]);
   await syncNow();
