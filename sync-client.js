@@ -820,7 +820,7 @@
   function makeEngine(o) {
     var C = o.C, now = o.now || function () { return Date.now(); };
     var me = "", ahead = 0;             /* the server's clock minus this one */
-    var st = { on: false, busy: false, err: "", errAt: 0, failN: 0, lastOk: 0, waiting: 0, pages: {}, peers: {}, sent: 0, v: 0, files: false, stuck: {}, first: true, moving: null, near: 0 };
+    var st = { on: false, busy: false, err: "", errAt: 0, failN: 0, lastOk: 0, waiting: 0, pages: {}, peers: {}, sent: 0, got: 0, v: 0, files: false, stuck: {}, first: true, moving: null, near: 0 };
     var K = {};                         /* the kv table, read at the start of every pass */
     var scanned = false, helloAt = 0, lookAt = 0, dayAt = 0, stopped = false;
 
@@ -1007,13 +1007,14 @@
             return (res.rec.kind === "image" ? glue({ ownerId: id, slot: "blob" }, info).then(function () { return glue({ ownerId: id, slot: "orig" }, info); }) : Promise.resolve()).then(function () { return owed(id); });
           }).then(function () {
             if (res.act !== "put") return;
-            info.applied++;
+            info.applied++; info.top = Math.max(num(info.top), num(row.updated_at));
+            if (st.first && ++st.got % 40 === 0) changed();
             if (store === "notes") { info.notes.push(id); if (!res.rec.deletedAt) info.check.push(res.rec); }
             else if (asset) { info.assets.push({ id: id, noteId: res.rec.noteId, kind: res.rec.kind }); if (isInk(res.rec) && res.rec.kind === "page" && !res.rec.deletedAt) return noteMoved(res.rec); if (res.rec.deletedAt && K.kept && K.kept[res.rec.noteId]) info.check.push({ id: res.rec.noteId }); }
             else if (store === "meta") info.meta.push(id);
             else { info.sections = true; if (res.rec.deletedAt && (store === "notebooks" || store === "sections")) info.books.push({ store: store, id: id }); }
           }).then(function () {
-            if (res.kept && store === "notes") { var m = K.kept || {}; m[id] = res.kept; return setkv("kept", m); }
+            if (res.kept && store === "notes") { var m = {}, o1 = K.kept || {}; Object.keys(o1).forEach(function (x) { if (now() - o1[x] < 7 * 86400000) m[x] = o1[x]; }); m[id] = res.kept; return setkv("kept", m); }
           }).then(function () {
             if (!res.other || store !== "notes" || !tidy(res.other.html)) return;
             var ver = versionOf(id, res.other, res.quiet);
@@ -1221,7 +1222,7 @@
     /* ---- sending ---- */
     function push(info, round) {
       round = round || 0;
-      var list = Object.keys(marks).map(function (k) { return marks[k]; }).filter(function (m) { var w = st.stuck[m.k]; return !w || w.n !== m.n || now() > w.t; });
+      var list = Object.keys(marks).map(function (k) { return marks[k]; }).filter(function (m) { var w = st.stuck[m.k]; return (!w || w.n !== m.n || now() > w.t) && !held(m); });
       if (!list.length || round > 6 || (!list.some(loud) && st.near && now() - num(st.quietAt) < 60000)) return Promise.resolve();
       st.quietAt = now();
       list.sort(function (x, y) { return (ORDER[x.k.split("/")[0]] || 0) - (ORDER[y.k.split("/")[0]] || 0); });
@@ -1230,6 +1231,14 @@
         var jobs = [];
         return each(some, function (m) { return prepare(m).then(function (j) { if (j) jobs.push(j); }); }).then(function () { return each(pack(jobs), function (pk) { return send(pk).then(function (rows) { refused += rows.length; return rows.length ? apply(rows, info) : null; }); }); });
       }).then(function () { return refused ? push(info, round + 1) : null; });
+    }
+    /* A full page of handwriting is half a megabyte, and it is sent whole. While you go
+       on writing on it, it goes every so often; when you pause, at once. */
+    var heavy = {}, byHand = false;
+    function held(m) {
+      var h = heavy[m.k]; if (!h || byHand || now() - parseFloat(m.n) > 4000) return false;
+      var wait = h.size < 100000 ? 0 : h.size < 300000 ? 8000 : h.size < 800000 ? 15000 : 30000;
+      return now() - h.at < wait * (o.metered && o.metered() ? 3 : 1);
     }
     function chunk(l, n) { var out = []; for (var i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; }
     function pack(jobs) { var out = [], cur = [], size = 0; jobs.forEach(function (j) { if (cur.length && size + j.size > 700000) { out.push(cur); cur = []; size = 0; } cur.push(j); size += j.size; }); if (cur.length) out.push(cur); return out; }
@@ -1275,7 +1284,7 @@
       }).then(function (a) {
         var at = {}, no = {}; (a.took || []).forEach(function (t) { at[t[0] + "/" + t[1]] = num(t[2]); }); (a.refused || []).forEach(function (r) { no[r.store + "/" + r.id] = 1; }); (a.again || []).forEach(function (k) { no[k] = 1; });
         var ok = jobs.filter(function (j) { return !no[j.m.k]; });
-        var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; return e; });
+        var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; if (j.size > 100000) heavy[e.k] = { size: j.size, at: now() }; else delete heavy[e.k]; return e; });
         return sput("entries", ents).then(function () { return sput("files", ok.map(function (j) { return j.files; }).filter(Boolean)); }).then(function () { return setkv("sent", st.sent); })
           .then(function () { return unmark(ok.map(function (j) { return j.m; })); }).then(function () { return a.refused || []; });
       }, function (e) {
@@ -1290,29 +1299,30 @@
     function bySize(rows) { return pack(rows.map(function (r) { return { r: r, size: r.body.length }; })).map(function (p) { return p.map(function (x) { return x.r; }); }); }
 
     /* "I have everything up to here": what lets the other device say "saved on both" */
-    function seen(info) {
+    function seen(info, asked) {
       if (!info.applied && K.told && now() - num(K.told) < 6 * 3600000) return Promise.resolve();
       if (K.told && !info.applied && st.near === 0) return Promise.resolve();
-      var t = serverNow(), v = { n: o.name || "other device", u: t, t: t };
+      /* not "now": what was sent after the question was asked is not in the answer */
+      var t = serverNow(), v = { n: o.name || "other device", u: Math.max(asked, Math.min(num(info.top), t + 5000)), t: t };
       return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); });
     }
 
     /* ---- one round ---- */
     function pass(opts) {
-      var info = {};
+      var info = {}, asked = 0; byHand = !!(opts && opts.hand);
       return sall("kv").then(function (l) { K = {}; l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = Math.max(st.sent, num(K.sent)); if (K.server && !st.v) st.v = 0; return loadMarks(); })
         .then(hello)
         .then(function () { return scanned ? null : scan(); })
         .then(function () { if (st.v >= 2 && K.seq != null && now() - num(K.day) > 86400000 && !dayAt) { dayAt = 1; return compare(info); } })
-        .then(function () { return pull(info); })
+        .then(function () { asked = serverNow(); return pull(info); })
         .then(function () { return tell(info); })
         .then(function () { var more = {}; return push(more).then(function () { return tell(more); }).then(function () { info.applied = num(info.applied) + num(more.applied); }); })
-        .then(function () { return seen(info); })
+        .then(function () { return seen(info, asked); })
         .then(function () { st.first = false; st.near = info.applied ? now() : st.near; if (Object.keys(st.stuck).length && !Object.keys(marks).some(function (k) { return !st.stuck[k]; }) && opts && opts.hand) { var k = Object.keys(st.stuck)[0]; st.note = st.stuck[k].e; } else st.note = ""; return info; });
     }
     function tell(info) { if (!info.applied && !(info.versions || []).length || !o.applied) return null; var i = info, copy = { applied: i.applied, notes: i.notes || [], assets: i.assets || [], meta: i.meta || [], sections: !!i.sections, versions: i.versions || [], bytes: !!i.bytes }; i.notes = []; i.assets = []; i.meta = []; i.versions = []; i.sections = false; return Promise.resolve(o.applied(copy)).catch(function (e) { if (typeof console !== "undefined") console.warn("the page could not be refreshed", e); }); }
 
-    var going = null;
+    var going = null, okAt = 0;
     function sync(opts) {
       /* asked for by hand while a round is under way: that one may have passed what was just written */
       if (going) return opts && opts.hand ? going.then(function () { return sync(opts); }) : going;
@@ -1321,7 +1331,7 @@
       st.busy = true; changed();
       var work = function () { return pass(opts || {}); };
       var p = o.locks ? o.locks.request("margin-sync", { ifAvailable: true }, function (l) { return l ? work() : { elsewhere: true }; }) : work();
-      going = p.then(function (info) { st.err = ""; st.failN = 0; if (info && !info.elsewhere) { st.lastOk = now(); C.setMeta("syncLastOk", st.lastOk); } return info; },
+      going = p.then(function (info) { st.err = ""; st.failN = 0; if (info && !info.elsewhere) { st.lastOk = now(); if (st.lastOk - okAt > 60000) { okAt = st.lastOk; C.setMeta("syncLastOk", okAt).catch(function () {}); } } return info; },
         function (e) { st.err = (e && e.message) ? e.message : String(e); st.status = e && e.status; st.errAt = now(); st.failN++; return null; })
         .then(function (info) { going = null; st.busy = false; changed(); if (!st.err && st.files) files(); return info; });
       return going;
@@ -1339,10 +1349,11 @@
     function files() {
       if (moving) return moving;
       var work = function () {
-        return Object.keys(sendQ).length || soon ? up() : gather().then(up);
+        var paid = !!(o.metered && o.metered()); st.waitWifi = paid && !soon;
+        return Object.keys(sendQ).length || soon || paid ? up().then(function () { if (paid) soon = 0; }) : gather().then(up);
       };
       moving = (o.locks ? o.locks.request("margin-files", { ifAvailable: true }, function (l) { return l ? work() : null; }) : work())
-        .then(function () { return down(); }).catch(function (e) { st.fileErr = e && e.message; }).then(function () { moving = null; soon = 1; st.moving = null; changed(); });
+        .then(function () { return down(); }).catch(function (e) { st.fileErr = e && e.message; }).then(function () { moving = null; if (!st.waitWifi) soon = 1; st.moving = null; changed(); });
       return moving;
     }
     /* everything here that carries bytes and has not been sent: looked for once per start */

@@ -415,8 +415,9 @@
   .syncword[data-state="ok"]{color:var(--rest)}
   .syncword[data-state="err"]{color:var(--warn)}
   .syncword:empty{display:none}
-  .verbar{background:var(--warnbg)}
-  .verbar .lbl{color:var(--warn)}
+  .coverband.verbar{background:var(--warnbg)}
+  .coverband.verbar[hidden]{display:none}
+  .coverband.verbar .lbl{color:var(--warn); flex:1 1 180px; white-space:normal; line-height:1.4}
   .verpage{max-height:52vh; overflow:auto; padding:14px 18px; border:1px solid var(--line, #ccc); border-radius:8px; line-height:1.6; font-size:15px; overflow-wrap:anywhere; user-select:text}
   .verpage p, .verpage div{margin:0; min-height:1.3em}
   .verpage ins{background:rgba(14,122,95,.18); text-decoration:none; border-radius:3px}
@@ -3170,9 +3171,9 @@
         <p class="hint">Use <b>Save notes</b> every day. It keeps your writing,
         handwriting and pictures, and leaves class recordings out so the file
         stays small enough to save even when you have many hours of audio.
-        Recordings stay on this device. <b>Save everything including
-        recordings</b> is only for a small library &mdash; a big audio library
-        can make that one fail.</p>
+        Or let the app do it every day by itself, below. <b>Save everything
+        including recordings</b> makes a large file &mdash; an hour of sound is
+        15 to 50 MB &mdash; and takes a while.</p>
         <p class="hint"><b>Keep both</b> never loses writing: where a page was
         edited on both devices, yours stays exactly as it is and the other
         device's copy arrives beside it, marked &ldquo;from&hellip;&rdquo; and
@@ -3509,7 +3510,10 @@ var MarginCore = (function(){
       t.objectStore(store).put(value);
       return new Promise(function(res, rej){
         t.oncomplete = function(){ wrote(store, [value]); res(value); };
-        t.onerror = function(){ rej(t.error); };
+        /* a full disk does not raise an error on the write: the browser takes the whole
+           step back ("abort"). Nobody listened for that, so the save waited for ever,
+           and every later save behind it (MG-04). */
+        t.onabort = t.onerror = function(){ rej(t.error || notWritten()); };
       });
     });
   }
@@ -3524,10 +3528,11 @@ var MarginCore = (function(){
       });
       return new Promise(function(res, rej){
         t.oncomplete = function(){ Object.keys(groups).forEach(function(name){ wrote(name, groups[name]); }); res(true); };
-        t.onerror = function(){ rej(t.error); };
+        t.onabort = t.onerror = function(){ rej(t.error || notWritten()); };
       });
     });
   }
+  function notWritten(){ return new Error("this device did not accept the write; its storage may be full"); }
   /* MG-04: sync is told what was written, once it is safely in storage. That is
      what is "waiting to be sent"; it no longer reads the whole library every
      time to find out. */
@@ -3556,7 +3561,7 @@ var MarginCore = (function(){
           if (put && !quiet) wrote(store, [put]);
           res(put || had);
         };
-        t.onabort = t.onerror = function(){ rej(bad || t.error || new Error("The write was stopped.")); };
+        t.onabort = t.onerror = function(){ rej(bad || t.error || notWritten()); };
       });
     });
   }
@@ -3569,6 +3574,13 @@ var MarginCore = (function(){
         c.onerror = function(){ rej(c.error); };
       });
     });
+  }
+  /* MG-04: the kept versions of pages: their names begin alike, so they are found
+     without reading a single stroke */
+  function allVersions(){
+    return open().then(function(db){
+      return wrap(db.transaction(["assets"], "readonly").objectStore("assets").getAll(IDBKeyRange.bound("ver_", "ver_\uffff")));
+    }).then(function(l){ return l.filter(function(v){ return v.kind === "version" && live(v) && !v.seen; }); });
   }
   function byIndex(store, index, key){
     return open().then(function(db){
@@ -5895,7 +5907,7 @@ var MarginCore = (function(){
               .then(function(r){ return keepAlive(r, t); });
           }).then(function(){ res({ rec: head, more: more }); }, rej);
         };
-        t.onabort = t.onerror = function(){ rej(t.error || new Error("The handwriting could not be written.")); };
+        t.onabort = t.onerror = function(){ rej(t.error || notWritten()); };
       });
     });
   }
@@ -6918,6 +6930,7 @@ var MarginCore = (function(){
     opts = opts || {};
     var mode = opts.mode || "newest";
     if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Margin backup."));
+    if (mode === "both" && typeof SyncCore === "undefined") return Promise.reject(new Error("A part of the app did not load. Close the app, open it again, and open the file then."));
     var inNb = (b.notebooks||[]).map(function(x){ return normalise(x, "notebook"); }).filter(Boolean);
     var inNt = (b.notes||[]).map(function(x){ return normalise(x, "note"); }).filter(Boolean);
     /* Nothing is written to the old working store any more. A file that still
@@ -7517,7 +7530,7 @@ var MarginCore = (function(){
     exportFile:exportFile, importFile:importFile, readBackupFile:readBackupFile, backupMeta:backupMeta,
     localMetaKey:localMetaKey, dumpLightMap:dumpLightMap,
     getSynced:getSynced, putSynced:putSynced, inkHasLocalExtras:inkHasLocalExtras,
-    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, joinDrawn:joinDrawn, inkSigs:inkSigs, keepVersion:keepVersion, keepAlive:keepAlive,
+    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, joinDrawn:joinDrawn, inkSigs:inkSigs, keepVersion:keepVersion, keepAlive:keepAlive, allVersions:allVersions,
     stripBlobs:stripBlobs, SYNC_STORES:SYNC_STORES,
     imageDataChunks:imageDataChunks, joinImageData:joinImageData,
     bumpImagesForSync:bumpImagesForSync, IMGDATA_CHUNK:IMGDATA_CHUNK
@@ -7725,7 +7738,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return refreshListsSoon();
     }).catch(function(e){
       state.saving = false;
-      say("Could not save: " + (e && e.message ? e.message : e));
+      say("Could not save: " + whyNot(e) + " What you wrote is still on the screen, and saving is tried again by itself.");
+      clearTimeout(saveTimer); saveTimer = setTimeout(function(){ if (state.note && state.note.id === id){ state.dirty = true; flush(); } }, 5000);
       var nx = nextWaitingSave();
       if (nx) return writeNote(nx.id, nx.patch, nx.seq, [], nx.was);
     });
@@ -10312,7 +10326,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
            which then never happened. The note's own save follows 100ms behind
            this one and reports for both. */
         paintFoot();
-      }).catch(function(e){ say("Could not save the writing: " + e.message); });
+      }).catch(function(e){ say("Could not save the handwriting: " + whyNot(e) + " It is kept here and tried again by itself."); });
     };
 
     S.begin = function(e){
@@ -11384,7 +11398,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var done = function(){ if (typeof inkWriteEnd === "function") inkWriteEnd(); };
       /* saved into what storage holds by now, not over it (MG-04) */
       var known = penKnows(noteSurface, nid, strokes);
-      var wr = C.saveInk(nid, { strokes: strokes, removed: removed || {}, restored: restored || {} }, known);
+      var wr = saveDrawn(nid, { strokes: strokes, removed: removed || {}, restored: restored || {} }, known);
       wr.then(done, done);
       return wr.then(function(w){ if (w && w.more) takeSoon(60); return C.bumpNote(nid); }).then(function(n){
         if (n && state.note && state.note.id === n.id) state.note = n;
@@ -24834,7 +24848,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      is here is everything that needs the screen: the settings, the button and its
      words, when to look for changes, and the page that is open taking in what
      arrived without the caret or the view moving. */
-  var sync = { url: "", key: "", eng: null, timer: null, due: 0, hand: false, touched: Date.now(), keyAt: 0, composing: false, lastErr: "", lastOk: 0, shown: "", wordT: null };
+  var sync = { url: "", key: "", eng: null, ready: null, copying: false, timer: null, due: 0, hand: false, touched: Date.now(), keyAt: 0, composing: false, lastErr: "", lastOk: 0, shown: "", wordT: null };
   var SYNC_HINT_URL = "https://margin-sync.khanssk89.workers.dev";
   var SYNC_REV = 2;                /* the helper this page was written for */
 
@@ -24857,7 +24871,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function syncNextWait(){
     var st = sync.eng.state, now = Date.now();
     if (st.err) return syncRetryWait(st.failN);
-    if (st.waiting) return 2500;
+    if (st.waiting > Object.keys(st.stuck).length) return 2500;
     if (document.visibilityState === "hidden") return 60000;
     var quiet = now - Math.max(sync.touched, st.near || 0);
     if (quiet < 300000) return 4000;
@@ -24926,10 +24940,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (now - p.t > 30 * 86400000 && !(p.u >= st.sent)) return;       /* not seen for a month: not waited for */
       (p.u >= st.sent ? up : behind).push(p);
     });
+    if (sync.copying) return { state: "wait", short: "making a safety copy first\u2026", long: "Before the first round of the new sync, a safety copy of everything on this device is made. It is in the Data window afterwards." };
     if (off) return { state: "wait", short: "no internet" + (n ? " \u00b7 " + many + " waiting" : ""), long: "No internet. " + (n ? many + " waiting on this device; they go out by themselves." : "Nothing is waiting.") + ago };
     if (st.err) return { state: "err", short: "not copied" + (n ? " \u00b7 " + many + " waiting" : ""), long: "Last try failed: " + st.err + "." + ago + " Notes on this device are still safe; it tries again by itself." };
     var stuck = Object.keys(st.stuck || {});
     if (n && stuck.length && stuck.length >= n) return { state: "err", short: many + " cannot be sent", long: many + " cannot be sent: " + st.stuck[stuck[0]].e + ". The rest is copied. It is safe on this device." };
+    if (st.first && st.got > 20) return { state: "wait", short: "fetching \u00b7 " + st.got + " so far", long: "The first copy from the server: " + st.got + " items so far. You can go on working." };
     if (n) return { state: "wait", short: many + " waiting", long: many + " on their way." + ago };
     if (!st.lastOk) return { state: "off", short: "", long: "Sync is on. Waiting for the first copy." };
     if (behind.length) return { state: "ok", short: "sent \u00b7 " + behind[0].n + " not yet", long: "Everything here is on the server. The " + behind[0].n + " has not fetched the newest changes yet (last seen " + C.relTime(behind[0].t) + ")." };
@@ -24948,7 +24964,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (chip){
       chip.hidden = false;
       /* turning only while something really moves; a look every few seconds is not news */
-      var busy = !!(st && st.busy && (sync.hand || st.first));
+      var busy = !!(sync.tapped || (st && (sync.hand || (st.busy && st.first))));
       chip.textContent = !syncReady() ? "Sync" : busy ? "Sync\u2026" : (w.state === "err" ? "Retry" : "Sync");
       chip.title = syncReady() ? w.long + " Tap to copy now." : "Turn on copy: paste the password in Settings.";
       chip.classList.toggle("on", w.state === "ok");
@@ -24960,7 +24976,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* "saved" is said at once; "waiting" only if it is still so a moment later */
     function put(){ word.textContent = w.short; word.setAttribute("data-state", w.state); word.title = w.long; sync.shown = w.state; }
     clearTimeout(sync.wordT);
-    if (w.state === "wait" && sync.shown !== "wait" && navigator.onLine !== false) sync.wordT = setTimeout(paintSyncWord, 2200); else put();
+    if (w.state === "wait" && sync.shown !== "wait" && navigator.onLine !== false && !sync.copying && !(st && st.first && st.got > 20)) sync.wordT = setTimeout(paintSyncWord, 2200); else put();
     function paintSyncWord(){ w = syncWords(); put(); }
   }
   function fillSyncFields(){
@@ -24975,10 +24991,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       makeSync();
       if (!sync.eng || !sync.url || !sync.key){ fillSyncFields(); return; }
       sync.eng.state.lastOk = Number(r[2]) || 0;
-      return sync.eng.kv("seeded").catch(function(){ return 1; }).then(function(done){
-        return done ? null : safetyCopy("before the first round of the new sync", true);
-      }).then(function(){ return sync.eng.start(); }).then(fillSyncFields);
+      return startSync().then(fillSyncFields);
     });
+  }
+  /* The first time this sync runs on a device, a safety copy of everything here is
+     made before it touches anything. A tap on Sync meanwhile waits for it. */
+  function startSync(){
+    sync.ready = sync.eng.kv("seeded").catch(function(){ return 1; }).then(function(done){
+      if (done) return null;
+      sync.copying = true; paintSync();
+      return safetyCopy("before the first round of the new sync", true);
+    }).then(function(){ sync.copying = false; return sync.eng.start(); }).then(paintSync);
+    return sync.ready;
   }
   function saveSyncCreds(){
     var url = ($("syncUrl") && $("syncUrl").value || "").trim().replace(/\/+$/, "");
@@ -25002,7 +25026,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return;
       }
       /* another server: nothing is known of what is on it, so everything is compared again */
-      return (other ? sync.eng.forget() : Promise.resolve()).then(function(){ return sync.eng.start(); }).then(function(){ return syncOnce(true); }).then(function(){
+      return (other ? sync.eng.forget() : Promise.resolve()).then(startSync).then(function(){ return syncOnce(true); }).then(function(){
         say(sync.lastErr ? "Could not reach the server: " + sync.lastErr + ". Notes on this device are still safe."
                          : "Sync can reach the server. Notes copy in the background from now on.");
       });
@@ -25016,7 +25040,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!hand && navigator.onLine === false){ paintSync(); scheduleSync(15000); return Promise.resolve(); }
     if (hand){ sync.hand = true; paintSync(); }
     var first = hand ? Promise.resolve(flush()).then(function(){ return state.savingP; }) : Promise.resolve();
-    return first.catch(function(){}).then(function(){ return sync.eng.sync({ hand: !!hand }); }).then(function(info){
+    return first.catch(function(){}).then(function(){ return sync.ready; }).then(function(){ return sync.eng.sync({ hand: !!hand }); }).then(function(info){
       if (hand) sync.hand = false;
       paintSync();
       if (!sync.filesAt && sync.eng.state.files) sync.eng.kv("files").then(function(t){ sync.filesAt = t || Date.now(); });
@@ -25093,6 +25117,26 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (known){ var all = C.inkSigs(strokes); Object.keys(known).forEach(function(k){ if (all[k] == null) all[k] = known[k]; }); S.known = all; }
     return known;
   }
+  /* Handwriting that storage would not take is not forgotten, not even when the page
+     is turned: it is offered again until it is in. */
+  var owedInk = {}, owedT = null;
+  function saveDrawn(id, data, known){
+    return C.saveInk(id, data, known).then(function(w){ delete owedInk[id]; return w; }, function(e){
+      owedInk[id] = { data: data, known: known };
+      clearTimeout(owedT); owedT = setTimeout(payInk, 5000);
+      throw e;
+    });
+  }
+  function payInk(){
+    var id = Object.keys(owedInk)[0]; if (!id) return;
+    var o = owedInk[id];
+    C.saveInk(id, o.data, o.known).then(function(){ if (owedInk[id] === o) delete owedInk[id]; payInk(); }, function(){ clearTimeout(owedT); owedT = setTimeout(payInk, 10000); });
+  }
+  function whyNot(e){
+    var m = (e && e.message) || String(e || "");
+    if ((e && e.name === "QuotaExceededError") || /quota|storage may be full|disk/i.test(m)) return "the storage of this device is full.";
+    return m + (/[.!?]$/.test(m) ? "" : ".");
+  }
   document.addEventListener("compositionstart", function(){ sync.composing = true; sync.keyAt = Date.now(); }, true);
   document.addEventListener("compositionend", function(){ sync.composing = false; sync.keyAt = Date.now(); }, true);
   document.addEventListener("input", function(){ sync.keyAt = sync.touched = Date.now(); }, true);
@@ -25111,6 +25155,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var takeT = null, taking = null;
   function takeSoon(ms){ clearTimeout(takeT); takeT = setTimeout(takeIn, ms == null ? 250 : ms); }
   function takeIn(){
+    if (typeof SyncCore === "undefined" || SyncCore.REV !== SYNC_REV) return;
     if (taking) return taking.then(function(){ takeSoon(60); });
     if (pageHeld()) return takeSoon();
     var jobs = [];
@@ -25330,7 +25375,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Kept when both devices rewrote the very same words: the newer is on the page,
      the other one is here, whole, until you say you are done with it. */
   function whoWrote(id){ if (id === C.deviceId()) return "this " + deviceName(); var p = sync.eng && sync.eng.state.peers[id]; return p ? "the " + p.n : "the other device"; }
-  function versionsOf(noteId){ return C.assetsFor(noteId).then(function(l){ return l.filter(function(a){ return a.kind === "version" && !a.seen; }).sort(function(x, y){ return y.at - x.at; }); }); }
+  function versionsOf(noteId){ return C.allVersions().then(function(l){ return l.filter(function(a){ return a.noteId === noteId; }).sort(function(x, y){ return y.at - x.at; }); }); }
   function clockWord(t){ var d = new Date(t), today = new Date(); return (d.toDateString() === today.toDateString() ? "" : d.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + ", ") + (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes(); }
   function paintVersions(){
     var bar = $("verBar"), id = state.view === "note" && state.note ? state.note.id : null;
@@ -25341,10 +25386,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!state.note || state.note.id !== id) return;
       bar.hidden = !l.length; bar.textContent = "";
       if (!l.length) return;
-      var t = document.createElement("span"); t.className = "lbl"; t.style.flex = "1 1 auto";
+      var t = document.createElement("span"); t.className = "lbl";
       t.textContent = "Both devices changed the same words here. The newest is on the page; the other version, from " + whoWrote(l[0].from) + " at " + clockWord(l[0].at) + (l.length > 1 ? " (and " + (l.length - 1) + " more)" : "") + ", is kept.";
       var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Look at it"; b.onclick = function(){ openVersion(l[0]); };
-      bar.appendChild(t); bar.appendChild(b);
+      bar.appendChild(b); bar.appendChild(t);        /* the button first: a narrow page cuts off the end of the row */
     });
   }
   function openVersion(v){
@@ -25373,7 +25418,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paintVerList(){
     var box = $("verList"); if (!box) return;
     var all = [], names = {};
-    C.eachRecord("assets", function(a){ if (a.kind === "version" && !a.seen && !a.deletedAt) all.push(a); }).then(function(){ return C.allNotes({ includeDeleted: true }); }).then(function(l){
+    C.allVersions().then(function(l){ all = l; return C.allNotes({ includeDeleted: true }); }).then(function(l){
       l.forEach(function(n){ names[n.id] = C.displayTitle(n); });
       box.textContent = "";
       all.sort(function(x, y){ return y.at - x.at; });
@@ -25399,6 +25444,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var st = sync.eng && sync.eng.state;
     if (!syncReady() || !st || !st.lastOk) el.textContent = "";
     else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
+    else if (st.waitWifi) el.textContent = "Recordings and older pictures are waiting for Wi-Fi.";
     else el.textContent = "File store: " + (st.used ? (Math.round(st.used / 107374182.4) / 10) + " of " : "up to ") + Math.round(st.limit / 1073741824) + " GB" + (st.used ? " used" : "") + ". It stops by itself before the free part is full. Recordings go out on Wi-Fi only, and are fetched when you first play them.";
   }
   if ($("setSoundSync")) $("setSoundSync").addEventListener("change", function(){ cfg.soundSync = this.value; saveCfg(); if (sync.eng) sync.eng.resend(); scheduleSync(300); });
@@ -25407,13 +25453,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!syncReady()) return say(sync.url && sync.key ? syncWords().long : "Paste the server address and password first, then Save and test.");
     syncOnce(true).then(function(){ say(syncWords().long); });
   });
-  if ($("syncChip")) $("syncChip").addEventListener("click", function(){
+  if ($("syncChip")) $("syncChip").addEventListener("click", tapSync);
+  function tapSync(){
+    /* tapped while the app is still opening: it is not "off", it is not there yet */
+    if (!sync.loaded){ sync.tapped = true; $("syncChip").setAttribute("data-state", "busy"); return; }
+    sync.tapped = false;
     if (!syncReady()) return sync.url && sync.key ? say(syncWords().long) : openSyncSettings();
     syncOnce(true).then(function(){
       if (sync.lastErr) say("Could not copy: " + sync.lastErr + ". Notes on this device are still safe.");
       else hint(syncWords().long);
     });
-  });
+  }
   if ($("syncWord")) $("syncWord").addEventListener("click", function(){ say(syncWords().long); });
   if ($("verClose")) $("verClose").addEventListener("click", function(){ $("verDlg").close(); });
   document.addEventListener("visibilitychange", function(){
@@ -25576,7 +25626,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     setTimeout(function(){ backupCheck(); storageCheck(); }, 900);
     setTimeout(function(){ if (typeof recoverRecordings === "function") recoverRecordings(); }, 2500);
     setTimeout(checkViewport, 2600);
-    return loadSyncCreds().then(function(){ scheduleSync(8000); });
+    return loadSyncCreds().then(function(){ sync.loaded = true; if (sync.tapped) return tapSync(); scheduleSync(3000); });
   }).catch(function(e){
     var msg = (e && e.message) ? e.message : String(e);
     if (e && e.code === "BLOCKED") showBlocked(msg);

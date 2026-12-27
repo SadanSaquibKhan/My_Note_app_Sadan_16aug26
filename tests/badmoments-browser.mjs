@@ -5,7 +5,7 @@
    anything, and how often the server is asked when nobody does anything.
    Run: node tests/browser-run.mjs badmoments      BAD_ONLY=day,closed,... for some
    MARGIN_SYNCSRV=<folder> another server     MARGIN_OLDAPP=<url> also an old build */
-import { startSyncServer } from "./_syncserver.mjs"; import { openDevice, dumpAll } from "./_twodev.mjs"; import { kit, sleep } from "./_browser.mjs";
+import { startSyncServer } from "./_syncserver.mjs"; import { openDevice, dumpAll } from "./_twodev.mjs"; import { kit, sleep, line } from "./_browser.mjs";
 const T = kit(), only = (process.env.BAD_ONLY || "").split(",").filter(Boolean), want = k => !only.length || only.includes(k);
 const srv = await startSyncServer({ workerPath: process.env.MARGIN_SYNCSRV ? process.env.MARGIN_SYNCSRV + "/worker.js" : new URL("../sync-server/worker.js", import.meta.url).pathname });
 let A, B; const both = [];
@@ -40,7 +40,7 @@ try {
   if (want("day")) {
     T.head("a day in aeroplane mode on both, both used, the app closed and opened in between:");
     const p = await book("Flight"); await A.offline(true); await B.offline(true);
-    await A.caret("line 4 the quick brown fox"); await A.type(" MORNINGTAB", 5); await A.approach(); const g = await A.call(function () { const r = document.getElementById("paper").getBoundingClientRect(); return { x: r.left + 200, y: r.top + 300 }; }); await A.pen([[g.x, g.y], [g.x + 60, g.y + 10], [g.x + 120, g.y]].map(q => ({ x: q[0], y: q[1] }))).catch(() => {}); await sleep(1500);
+    await A.caret("line 4 the quick brown fox"); await A.type(" MORNINGTAB", 5); await A.approach(); const g = await A.call(function () { const r = document.getElementById("paper").getBoundingClientRect(); return { x: r.left + 200, y: r.top + 300 }; }); await A.pen(line(g.x, g.y, g.x + 160, g.y + 20, 10)); await sleep(1500);
     await B.caret("line 16 the quick brown fox"); await B.type(" MORNINGLAP", 5); await sleep(900);
     const made = async (d, t) => d.call(async function (nb, t) { const C = MarginCore; const n = await C.createNote(nb, t, null); await C.saveNote(n.id, { html: "<p>written in the air: " + t + "</p>" }); return n.id; }, p.nb, t);
     const n1 = await made(A, "FromTablet"), n2 = await made(B, "FromLaptop");
@@ -48,7 +48,7 @@ try {
     await A.open(p.nb, p.n); await B.open(p.nb, p.n);
     await A.caret("line 4 the"); await A.type(" EVENINGTAB", 5); await sleep(900); await B.caret("line 18 the"); await B.type(" EVENINGLAP", 5); await sleep(900);
     await A.offline(false); await B.offline(false); await settle(3);
-    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) { T.eq(n + ": everything both wrote that day is on the page", (await Promise.all(["MORNINGTAB", "MORNINGLAP", "EVENINGTAB", "EVENINGLAP"].map(w => has(d, p.n, w)))).every(Boolean)); T.eq(n + ": the pages made in the air are there", await has(d, n1, "FromTablet") && await has(d, n2, "FromLaptop")); }
+    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) { T.eq(n + ": everything both wrote that day is on the page", (await Promise.all(["MORNINGTAB", "MORNINGLAP", "EVENINGTAB", "EVENINGLAP"].map(w => has(d, p.n, w)))).every(Boolean)); T.eq(n + ": the pages made in the air are there, and what the pen drew", await has(d, n1, "FromTablet") && await has(d, n2, "FromLaptop") && ((await d.ink(p.n)) || {}).n === 1, await d.ink(p.n)); }
     const df = await differ(); T.eq("the two devices hold exactly the same", !df.length, df.slice(0, 5));
     for (const d of [A, B]) { await d.setSkew(0); await d.reload(); }
   }
@@ -82,19 +82,24 @@ try {
   }
 
   if (want("full")) {
-    T.head("the tablet's storage is full:");
-    const p = await book("Full"); const origin = await A.ev("location.origin");
+    T.head("the tablet's storage is full, every write to the notes is refused:");
+    const p = await book("Full");
+    /* the way a full disk really looks to the app: the write seems to go, then the
+       browser takes the whole step back */
+    await A.ev(`(function(){ const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function(){ const r = put.apply(this, arguments), t = this.transaction; if (window.__full && t.db.name === "margin") Promise.resolve().then(() => { try { t.abort(); } catch (e) {} }); return r; }; window.__full = true; })()`);
+    const msg = () => A.ev(`document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`);
     await B.caret("line 3 the quick brown fox"); await B.type(" WHILEFULL", 5); await sleep(900); await B.sync();
-    const used = await A.ev("navigator.storage.estimate().then(e => e.usage)");
-    await A.cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: Math.max(1, Math.floor(used * .5)) });
-    await A.caret("line 8 the quick brown fox"); await A.type(" TYPEDWHENFULL", 5); await sleep(1600); await A.sync({ quiet: true });
+    await A.caret("line 8 the quick brown fox"); await A.type(" TYPEDWHENFULL", 5); await sleep(1600);
     T.eq("what was typed is still on the screen", await sees(A, "TYPEDWHENFULL"));
-    const lamp = await A.ev(`document.body.dataset.save`), msg = await A.ev(`(document.getElementById("toast") || document.querySelector(".toast") || {}).textContent || ""`), stored = await has(A, p.n, "TYPEDWHENFULL");
-    T.eq("it is either stored, or the app does not claim that it is", stored || lamp !== "saved", { stored, lamp, msg });
-    await A.cdp.send("Storage.overrideQuotaForOrigin", { origin });
-    await A.caret("line 8 the"); await A.type(" more", 5); await sleep(1500); await settle(2);
-    T.eq("with room again: the tablet's words are stored and on the laptop", await has(A, p.n, "TYPEDWHENFULL") && await has(B, p.n, "TYPEDWHENFULL"));
-    T.eq("and the laptop's words, which could not be written then, are on the tablet", await has(A, p.n, "WHILEFULL"));
+    T.eq("the app does not claim that it is saved, and says why", await A.ev(`document.body.dataset.save`) !== "saved" && /storage of this device is full/.test(await msg()), [await A.ev(`document.body.dataset.save`), await msg()]);
+    await A.addStrokes(p.n, ["never"]).catch(() => {}); await A.approach(); const g = await A.call(function () { const r = document.getElementById("paper").getBoundingClientRect(); return { x: r.left + 200, y: r.top + 420 }; });
+    await A.pen(line(g.x, g.y, g.x + 160, g.y + 20, 10)); await sleep(1500);
+    await A.sync({ quiet: true });
+    await A.ev(`window.__full = false`); await sleep(7500);
+    T.eq("with room again it is saved by itself, without another key", await has(A, p.n, "TYPEDWHENFULL"));
+    await settle(2);
+    T.eq("it is on the laptop, and the laptop's words, refused before, are on the tablet", await has(B, p.n, "TYPEDWHENFULL") && await has(A, p.n, "WHILEFULL"), [await has(B, p.n, "TYPEDWHENFULL"), await has(A, p.n, "WHILEFULL")]);
+    T.eq("so is the stroke drawn while nothing could be written", ((await A.ink(p.n)) || {}).n === 1 && ((await B.ink(p.n)) || {}).n === 1, [await A.ink(p.n), await B.ink(p.n)]);
   }
 
   if (want("pics")) {
@@ -130,6 +135,7 @@ try {
     await A.close(); A = await openDevice("tablet"); await A.syncOn(srv.url); await settle(2); await A.open(p.nb, p.n);
     T.eq("the tablet updated: everything is there", await has(A, p.n, "NEWBUILD") && await has(A, p.n, "OLDBUILD"));
   }
-  T.eq("no errors in either window", !(A.errors.length + B.errors.length), A.errors.concat(B.errors).slice(0, 3));
+  const errs = A.errors.concat(B.errors).filter(e => !/did not accept the write/.test(e));      /* those are the full disk above, refused on purpose */
+  T.eq("no errors in either window", !errs.length, errs.slice(0, 3));
 } catch (e) { T.eq("the suite ran to its end", false, e.stack || String(e)); }
 finally { try { if (A) await A.close(); if (B) await B.close(); } catch {} await srv.close(); T.done(); process.exit(process.exitCode || 0); }
