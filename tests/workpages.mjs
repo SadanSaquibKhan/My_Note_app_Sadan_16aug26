@@ -15,6 +15,11 @@
 
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
+const grab = (name) => {
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}[ \\t]*(?=\\n)")) ||
+            html.match(new RegExp("\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  return m ? m[0] : "";
+};
 let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
 
@@ -156,8 +161,24 @@ eq("relink moves the notebook, the drawer, the order and the name",
    /function relinkWorkingHere[\s\S]{0,900}notebookId: target\.notebookId/.test(html) &&
    /function relinkWorkingHere[\s\S]{0,900}sectionId:  sec \? sec\.id : null/.test(html) &&
    /function relinkWorkingHere[\s\S]{0,900}title:      C\.workingName\(target/.test(html));
+/* The real relinkWorkingHere, run: the old page's marker comes off and one
+   goes on for this page, however far down the function that happens. */
+const pins = [];
+try {
+  const ok = v => Promise.resolve(v);
+  new Function("prac", "state", "C", "dropWorkPin", "ensureWorkPin", "paintWorkPins",
+               "paintPracHead", "markDirty", "flush", "hint", "say",
+               grab("relinkWorkingHere") + "\nrelinkWorkingHere();")(
+    { rec: { id:"pr1", worksFor:"old" } }, { note: { id:"new", notebookId:"b1" } },
+    { practicePages: () => ok([]), ensureWorkingSection: () => ok({ id:"sc" }),
+      saveNote: (id, patch) => ok({ id, ...patch }), workingName: () => "w1" },
+    (page, id) => { pins.push("off " + page + " " + id); return ok(); },
+    id => pins.push("on " + id),
+    () => {}, () => {}, () => {}, () => {}, () => {}, () => pins.push("failed"));
+  await new Promise(r => setTimeout(r, 0));
+} catch (e) { pins.push("threw " + e.message); }
 eq("and leaves a marker on the page it now belongs to",
-   /function relinkWorkingHere[\s\S]{0,900}ensureWorkPin\(id\)/.test(html));
+   pins.join("; ") === "off old pr1; on pr1");
 
 console.log("erasing a page for good actually erases it:");
 /* A working page's legacy row is keyed by the page's own id, while its noteId
@@ -208,9 +229,32 @@ eq("and a skipped page does not eat a page number",
 eq("sections are numbered among the ordinary ones only",
    /function planSecPageNames[\s\S]*?sectionNumber\(g\.section, ordinaryIndex\)/.test(html));
 
+/* Runs the app's own upgrade() on a pretend database and returns what it made,
+   as "store" and "store.index" names. `had` is what the database already held. */
+const upgraded = (oldVersion, had) => {
+  const made = new Set(had);
+  const store = (s) => ({
+    indexNames: { contains: i => made.has(s + "." + i) },
+    createIndex: i => made.add(s + "." + i), deleteIndex: i => made.delete(s + "." + i),
+    openCursor: () => ({})
+  });
+  const db = { objectStoreNames: { contains: s => made.has(s) },
+               createObjectStore: s => { made.add(s); return store(s); } };
+  try {
+    new Function("db", "v", "tx", grab("upgrade") + grab("migrate1to2") + "\nupgrade(db, v, tx);")
+      (db, oldVersion, { objectStore: store });
+  } catch (e) { return new Set(); }
+  return made;
+};
+const dbVersion = Number((html.match(/var DB_VERSION = (\d+)/) || [])[1]);
 console.log("looking one up does not walk the whole database:");
 eq("there is an index for it", /createIndex\("by_works", "worksFor"\)/.test(html));
-eq("the schema moved up for it", /var DB_VERSION = 5/.test(html));
+/* by_works arrived with v5. Below that, an existing database never runs the
+   upgrade, and the lookup asks for an index that is not there. */
+eq("the schema moved up for it", dbVersion >= 5);
+eq("and the upgrade step really adds it to a v4 database",
+   upgraded(4, ["meta", "notebooks", "notes", "assets", "practices"]).has("notes.by_works"));
+eq("a fresh database gets it too", upgraded(0, []).has("notes.by_works"));
 eq("an existing database has the index added rather than created",
    /oldVersion >= 1 && oldVersion < 5[\s\S]*?createIndex\("by_works"/.test(html));
 eq("the lookup uses the index", /byIndex\("notes", "by_works", noteId\)/.test(html));

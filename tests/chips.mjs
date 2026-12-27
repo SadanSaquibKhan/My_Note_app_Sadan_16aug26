@@ -1,5 +1,10 @@
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
+const grab = (name) => {
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}[ \\t]*(?=\\n)")) ||
+            html.match(new RegExp("\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  return m ? m[0] : "";
+};
 let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
 const has = re => re.test(html);
@@ -48,12 +53,25 @@ eq("a frame loop keeps re-aiming at the newest target",
 eq("a genuinely far seek goes straight to the page the finger points at",
    has(/chipLand = \{ id: place\.note\.id, frac: place\.frac \};\s*\n    if \(typeof openPage === "function"\) openPage\(place\.note, true\);/));
 eq("only one page load is in flight at a time",
-   has(/function chipLoading\(\)\{/) &&
-   has(/chipDrag\.pendingId && chipDrag\.pendingId !== visualNoteId\(\)/) &&
    has(/if \(chipLoading\(\)\) return;/));
+/* The real chipLoading, run. The old bug: a page that never mounted left
+   pendingId set for the rest of the drag, so the view sat frozen while the
+   chip's number went on moving. */
+const loading = (age, mounted) => {
+  const drag = { pendingId:"nt2", lastSeek: 100000 - age };
+  try {
+    const said = new Function("chipDrag", "visualNoteId", "Date",
+      (html.match(/var CHIP_LOAD_LOST_MS = \d+;/) || [""])[0] + grab("chipLoading") +
+      "\nreturn chipLoading();")(drag, () => mounted, { now: () => 100000 });
+    return said + " " + drag.pendingId;
+  } catch (e) { return "threw " + e.message; }
+};
+eq("a load still in the air holds the next one back", loading(100, "nt1") === "true nt2");
+eq("a load that has arrived is cleared", loading(100, "nt2") === "false null");
+eq("a load in the air too long is written off", loading(5000, "nt1") === "false null");
 eq("the same target is not asked for twice",
    has(/if \(chipDrag\.pendingId === place\.note\.id\) return;/));
-eq("the nothing-until-you-let-go path is gone", !/chipDrag\.pending/.test(html));
+eq("the nothing-until-you-let-go path is gone", !/chipDrag\.pending\b/.test(html));
 eq("releasing resolves the final target before clearing the drag",
    has(/chipSeek\(true\);\s*\n        chipDrag = null; pageTagDrag = null;/));
 

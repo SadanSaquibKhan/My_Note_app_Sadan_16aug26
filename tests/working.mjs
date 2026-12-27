@@ -9,6 +9,11 @@
 import fs from "fs";
 
 const html = fs.readFileSync(process.argv[2] || "index.html", "utf8");
+const grab = (name) => {
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}[ \\t]*(?=\\n)")) ||
+            html.match(new RegExp("\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  return m ? m[0] : "";
+};
 let bad = 0;
 const eq = (label, condition) => {
   console.log((condition ? "  ok   " : "  FAIL ") + label);
@@ -78,8 +83,38 @@ eq("working HTML goes through the same runtime-markup scrubber as a normal note"
    /figure\.imgblock|\.lit|span\.math/.test(span("function serializeHost", "function serializeBody") +
                                                span("function serialiseHost", "function serializeBody") +
                                                span("function serializeEditor", "function serializeBody")));
-eq("the all-working view orders by parent page, then sheet number, with orphans last",
-   /parentOrder|pageOrder|sourceOrder|orphan/i.test(practiceAll) && /workOrder/.test(practiceAll));
+/* The real practiceAll, run on sample records: it is the order that matters,
+   not what its variables are called. */
+let listed = "";
+try {
+  const note = (id, extra) => ({id, notebookId:"b1", html:"x", title:id, ...extra});
+  const stores = {
+    /* stored out of order, and a binned parent counts as no parent */
+    notes: [
+      note("orphan", {worksFor:"gone", workOrder:0}),
+      note("p9w1",  {worksFor:"p9", workOrder:0}),
+      note("p2w2",  {worksFor:"p2", workOrder:1}),
+      note("p9", {navOrder:2, createdAt:2, title:"S1P9"}),
+      note("p2", {navOrder:1, createdAt:1, title:"S1P2"}),
+      note("p2w1",  {worksFor:"p2", workOrder:0}),
+      note("binned", {navOrder:0, deletedAt:5}),
+      note("binw1", {worksFor:"binned", workOrder:0}),
+      note("q1", {notebookId:"b2", navOrder:1}),
+      note("q1w1",  {notebookId:"b2", worksFor:"q1", workOrder:0})
+    ],
+    notebooks: [{id:"b2", order:2, name:"B"}, {id:"b1", order:1, name:"A"}],
+    assets: [], sections: []
+  };
+  const run = new Function("getAll", "plainText", "displayTitle",
+    html.match(/var DRAWER_KINDS[^;]*;/)[0] +
+    ["live", "isDrawer", "drawerSectionIds", "isDrawerPage", "ordinaryPages", "splitSeries",
+     "sortPages", "notesBySection", "isWorkingPage", "practiceAll"].map(grab).join("") +
+    "\nreturn practiceAll();");
+  const out = await run(s => Promise.resolve(stores[s]), h => h || "", n => n.title);
+  listed = out.map(x => x.practice.id).join(",");
+} catch (e) { listed = "threw: " + e.message; }
+eq("the all-working view orders by parent page, then sheet number, with orphans last (" + listed + ")",
+   /^p2w1,p2w2,p9w1,q1w1,(orphan,binw1|binw1,orphan)$/.test(listed));
 
 console.log("duplicate, delete and restore never cross the old-store boundary:");
 eq("duplicating a page creates child notes and remaps worksFor to the copied parent",

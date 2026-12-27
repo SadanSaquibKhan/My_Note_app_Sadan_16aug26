@@ -16,6 +16,11 @@
 
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2] || "index.html", "utf8");
+const grab = (name) => {
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}[ \\t]*(?=\\n)")) ||
+            html.match(new RegExp("\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  return m ? m[0] : "";
+};
 let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
 
@@ -104,7 +109,20 @@ eq("and is coloured by it",
 console.log("a short note is not named like a working sheet:");
 /* S2P3w1 says exactly what a working sheet is for. For a note written about
    pages 2 to 4 it was a lie — it read S1P5w2. */
-eq("it is named as a short note", /\("Short note " \+ \(prac\.idx \+ 1\)\)/.test(html));
+/* The real header painter, run on the third short note of four. */
+const head = {};
+try {
+  const els = {};
+  new Function("prac", "state", "C", "$", "paintPracSource",
+               grab("sheetPageName") + grab("paintPracHead") + "\npaintPracHead();")(
+    { kind:"summary", idx:2, pages:[1,2,3,4] }, { note:{ id:"n" } },
+    { workingName: () => "S1P5w2" },
+    id => els[id] || (els[id] = { querySelector: () => head }),
+    () => {});
+  head.page = els.pracPage.textContent;
+} catch (e) { head.page = "threw: " + e.message; }
+eq("it is named as a short note",
+   /^Short note 3\b/.test(head.page) && !/S1P5w2/.test(head.page) && head.textContent === "SHORT NOTE");
 eq("and points back at the first page it covers",
    /if \(!src && rec && Array\.isArray\(rec\.covers\) && rec\.covers\.length\)/.test(html));
 eq("the way back is the header itself", /el\.classList\.add\("goback"\);/.test(html));
