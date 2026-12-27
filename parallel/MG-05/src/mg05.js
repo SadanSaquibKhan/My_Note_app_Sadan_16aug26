@@ -11,24 +11,25 @@
      device only (localStorage), because a tablet and a laptop want different places. */
   var m5 = { on: false, type: false, pos: {}, popOf: null, popWas: null, menuOf: null, held: 0 };
   var M5_KEY = "margin-m5";
-  /* id, icon, and the few words that say what it is */
+  /* id, icon, the few words that say what it is, and (if it can do more) what the pen is told when it rests on it */
   var M5_NAMES = {
     chromeHome: ["house", "Home"], chromeNew: ["plus", "Open another notebook"], backBtn: ["arrow-left", "Back"],
-    gUndo: ["undo-2", "Undo"], gRedo: ["redo-2", "Redo"], recBtn: ["mic", "Record"], pracBtn: ["notebook-pen", "Working sheet"],
+    gUndo: ["undo-2", "Undo", "Undo. Hold: keep going"], gRedo: ["redo-2", "Redo", "Redo. Hold: keep going"], recBtn: ["mic", "Record"], pracBtn: ["notebook-pen", "Working sheet"],
     sumBtn: ["sticky-note", "Short notes"], switchBtn: ["search", "Go to any page"], syncChip: ["refresh-cw", "Sync now"],
     starBtn: ["star", "Star"], markBtn: ["bookmark", "Bookmark"], pinBtn: ["pin", "Pin to top"], outlineBtn: ["list-tree", "Outline"],
     jumpTop: ["arrow-up-to-line", "Top of the page"], jumpBottom: ["arrow-down-to-line", "End of the page"], replayBtn: ["history", "Watch it redraw"],
     srcBadge: ["link", "Linked pages"], lockBtn: ["lock", "Lock the zoom"], immerseBtn: ["eye-off", "Only the page"], fullScrBtn: ["maximize", "Full screen"],
     themeBtn: ["moon", "Dark paper"], topTabsBtn: ["panel-top", "Notebook tabs"], captureBtn: ["square-pen", "Quick note"],
     dataBtn: ["archive", "Backup and data"], setBtn: ["settings", "Settings"], helpBtn: ["circle-question-mark", "Keyboard help"],
-    tool_pen: ["pen", "Pen"], tool_pencil: ["pencil", "Pencil"], tool_marker: ["highlighter", "Marker"], tool_eraser: ["eraser", "Eraser"], tool_lasso: ["lasso", "Lasso"],
+    tool_pen: ["pen", "Pen", "Pen. Tap again: colour, thickness"], tool_pencil: ["pencil", "Pencil", "Pencil. Tap again: colour, thickness"], tool_marker: ["highlighter", "Marker", "Marker. Tap again: colour, thickness"],
+    tool_eraser: ["eraser", "Eraser", "Eraser. Tap again: kind, size"], tool_lasso: ["lasso", "Lasso", "Lasso. Tap again: box or free"],
     rulerBtn: ["ruler", "Ruler"], fmtBold: ["bold", "Bold"], fmtItalic: ["italic", "Italic"], fmtUnder: ["underline", "Underline"], fmtStrike: ["strikethrough", "Strike through"],
     fmtSup: ["superscript", "Raised"], fmtSub: ["subscript", "Lowered"], fmtUl: ["list", "Bullets"], fmtOl: ["list-ordered", "Numbers"], fmtTodo: ["square-check-big", "Tick box"],
     fmtH1: ["heading-1", "Title"], fmtH2: ["heading-2", "Heading"], fmtH3: ["heading-3", "Small heading"], fmtBody: ["pilcrow", "Plain text"], fmtClear: ["remove-formatting", "Clear the styling"],
     imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], mathBtn: ["sigma", "Formula"],
     calloutBtn: ["message-square-quote", "Callout"], codeBtn: ["code", "Code"], linkBtn: ["link", "Link"], quoteBtn: ["quote", "Quote"], ruleBtn: ["minus", "Line across"],
     foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"],
-    edgeList: ["file-text", "Pages"], edgeSec: ["layers", "Sections"], edgeRail: ["notebook", "Notebooks"]
+    edgeList: ["file-text", "Pages", "Pages. Hold: stay open"], edgeSec: ["layers", "Sections", "Sections. Hold: stay open"], edgeRail: ["notebook", "Notebooks", "Notebooks. Hold: stay open"]
   };
   /* what stands in the two rows; the rest is one tap further, behind the dots or a second tap */
   var M5_ROW = ["noteTitle", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn", "switchBtn", "syncChip", "saveState",
@@ -37,9 +38,10 @@
 
   function m5El(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
   function m5Ico(el, name){ if (el){ el.setAttribute("data-i", name); el.style.setProperty("--ico", "var(--i-" + name + ")"); } return el; }
-  function m5Btn(name, label, fn, cls){
+  function m5Btn(name, label, fn, cls){                     /* a label that ends in dots opens a menu */
     var b = m5El("button", (cls || "m5btn") + " m5on");
-    b.type = "button"; b.title = label; b.setAttribute("aria-label", label); m5Ico(b, name);
+    b.type = "button"; if (/\u2026$/.test(label)){ label = label.slice(0, -1); b.setAttribute("aria-haspopup", "menu"); }
+    b.title = label; b.setAttribute("aria-label", label); m5Ico(b, name);
     b.addEventListener("mousedown", function(e){ e.preventDefault(); });          /* the caret stays where it was */
     b.addEventListener("click", function(e){ e.preventDefault(); fn(b); });
     return b;
@@ -67,7 +69,7 @@
     var el = $(id), n = M5_NAMES[id];
     if (!el || el.hidden) return null;                       /* put away in Settings: it stays away */
     var b = m5El("button", "m5item" + (m5Is(el) ? " on" : ""), words || n[1]);
-    b.type = "button"; b.disabled = !!el.disabled; b.style.setProperty("--ico", "var(--i-" + (id === "themeBtn" && document.body.classList.contains("dark") ? "sun" : n[0]) + ")");
+    b.type = "button"; b.disabled = !!el.disabled; b.setAttribute("data-for", id); b.style.setProperty("--ico", "var(--i-" + (id === "themeBtn" && document.body.classList.contains("dark") ? "sun" : n[0]) + ")");
     b.addEventListener("click", function(){ m5Close(); el.click(); });
     return b;
   }
@@ -146,7 +148,7 @@
     if (!m5.favs) return;
     m5.favs.textContent = "";
     presets.forEach(function(p, i){
-      var b = m5El("button", "m5fav"); b.type = "button"; b.title = m5PenName(p) + ". Hold to keep the pen in hand here."; b.innerHTML = m5PenSvg(p);
+      var b = m5El("button", "m5fav"); b.type = "button"; b.title = m5PenName(p) + ". Hold: keep the pen in hand here"; b.innerHTML = m5PenSvg(p);
       b.addEventListener("click", function(){
         if (Date.now() - m5.held < 700) return;
         if (b.getAttribute("aria-pressed") === "true"){ if (m5.popWas !== b) openFavPop(b, ink.tool); return; }
@@ -268,6 +270,7 @@
 
   /* ---- which face the second row shows ---- */
   function m5Face(type){
+    if (type && !m5.type) m5.since = Date.now();
     m5.type = !!type;
     document.body.classList.toggle("m5type", (m5.type || barFolded(BARS[2])) && !barFolded(BARS[1]));
   }
@@ -295,36 +298,39 @@
     tools.id = "m5Tools"; m5.top = top; m5.tools = tools;
     first.parentNode.insertBefore(top, first);
     m5.lists = m5Btn("panel-left", "Lists", m5Lists); m5.lists.classList.add("m5side");
-    m5.pen = m5Btn("pen", "Show the pen's tools", function(){ m5Fold(false); }, "m5btn m5pen");
-    m5.ins = m5Btn("paperclip", "Put something on the page", function(b){ m5Open(b, m5Insert); }, "m5btn m5page");
-    m5.more = m5Btn("ellipsis", "Everything else", function(b){ m5Open(b, m5More); });
+    m5.pen = m5Btn("pen", "Pen tools", function(){ m5Fold(false); }, "m5btn m5pen");
+    m5.ins = m5Btn("paperclip", "Insert\u2026", function(b){ m5Open(b, m5Insert); }, "m5btn m5page");
+    m5.more = m5Btn("ellipsis", "More\u2026", function(b){ m5Open(b, m5More); });
     [m5.lists, first, bar, m5.ins, head, m5.pen, m5.more].forEach(function(x){ top.appendChild(x); });
     shell.parentNode.insertBefore(tools, shell);
     tools.appendChild(fb); tools.appendChild(ib);
 
-    Object.keys(M5_NAMES).forEach(function(id){ m5Ico($(id), M5_NAMES[id][0]); });
+    Object.keys(M5_NAMES).forEach(function(id){
+      var e = $(id), n = M5_NAMES[id];
+      m5Ico(e, n[0]); e.title = n[2] || n[1]; e.removeAttribute("data-help"); if (!e.textContent.trim() || /^[^a-z]*$/i.test(e.textContent)) e.setAttribute("aria-label", n[1]);
+    });
     M5_ROW.forEach(function(id){
       for (var e = $(id); e && e !== top && e !== bar && e !== head && e !== ib && e !== fb; e = e.parentElement) e.classList.add("m5on");
     });
 
     /* the pen's face */
-    m5.grip = m5Btn("grip-vertical", "Carry the tools anywhere", function(){}, "m5grip");
-    m5.dot = m5Btn("pen", "Open the pen's tools", function(){}, "m5btn m5dot");
+    m5.grip = m5Btn("grip-vertical", "Move the tools", function(){}, "m5grip");
+    m5.dot = m5Btn("pen", "Pen tools", function(){}, "m5btn m5dot");
     m5.favs = m5El("span", "m5favs m5on");
     var seg = $("tool_pen").parentElement;
     ib.insertBefore(m5.dot, ib.firstChild); ib.insertBefore(m5.grip, ib.firstChild);
     [m5El("i", "m5sep m5on"), m5.favs, m5El("i", "m5sep m5on")].reduce(function(at, x){ ib.insertBefore(x, at.nextSibling); return x; }, seg);
-    [m5Btn("keyboard", "Type", m5Keys), m5Btn("chevron-up", "Fold the tools away", function(){ m5Fold(true); })].forEach(function(x){ ib.appendChild(x); });
+    [m5Btn("keyboard", "Type", m5Keys), m5Btn("chevron-up", "Fold away", function(){ m5Fold(true); })].forEach(function(x){ ib.appendChild(x); });
     m5Carry(m5.grip, function(){ if (m5Free()) m5Fold(true); else hint("Drag it to carry the tools anywhere. Drag it to the top to put them back."); });
     m5Carry(m5.dot, function(){ m5Fold(false); });
     /* the typing face */
     var ul = $("fmtUl").parentElement;
-    fb.insertBefore(m5Btn("type", "Size of the words", function(b){ m5Open(b, m5Style); }), $("fmtBold").parentElement);
-    fb.insertBefore(m5Btn("pen", "Back to the pen", m5Pen), fb.firstChild);
-    fb.insertBefore(m5Btn("palette", "Colour and highlight", function(b){ m5Open(b, m5Colours); }), ul);
+    fb.insertBefore(m5Btn("type", "Text size\u2026", function(b){ m5Open(b, m5Style); }), $("fmtBold").parentElement);
+    fb.insertBefore(m5Btn("pen", "Pen", m5Pen), fb.firstChild);
+    fb.insertBefore(m5Btn("palette", "Colour\u2026", function(b){ m5Open(b, m5Colours); }), ul);
     fb.insertBefore(m5El("i", "m5sep m5on"), ul);
     fb.insertBefore(m5El("i", "m5sep m5on"), $("findBtn"));
-    [m5Btn("ellipsis", "More for words", function(b){ m5Open(b, m5TypeMore); }), m5El("span", "m5grow m5on"), m5Btn("chevron-up", "Fold the tools away", function(){ m5Fold(true); })].forEach(function(x){ fb.appendChild(x); });
+    [m5Btn("ellipsis", "More\u2026", function(b){ m5Open(b, m5TypeMore); }), m5El("span", "m5grow m5on"), m5Btn("chevron-up", "Fold away", function(){ m5Fold(true); })].forEach(function(x){ fb.appendChild(x); });
 
     /* menus: closed by the next touch anywhere else, by Escape, and by a page turn */
     m5.menu = m5El("div", "m5menu"); m5.menu.id = "m5Menu"; m5.menu.hidden = true; document.body.appendChild(m5.menu);
@@ -360,13 +366,23 @@
     eye.observe(live, { attributes: true, attributeFilter: ["hidden"] }); eye.observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
 
     /* the few places in the app this has to hear about */
-    var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint;
+    var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint, tabs = setChromeTabs, seen = penDetected;
     openFavPop = function(b, t){ pop(b, t); if (b && b.closest && b.closest("#inkTools")) m5Dress(b, t); };
     buildPresets = function(){ pens(); m5Favs(); };
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
     setMode = function(k){ mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
-    setImmerse = function(on){ imm(on); m5Close(); m5Paint(); };
+    setImmerse = function(on){ imm(on); document.body.classList.remove("m5tabs"); m5Close(); m5Paint(); };
+    /* The pen over the page means writing. The app asks that only when the pen ARRIVES, so
+       a pen that had never quite left (it is given 1.6 seconds) stayed in the typing tools. */
+    penDetected = function(e){ if (m5.type && ink.penNear && Date.now() - m5.since > 1200) ink.penNear = false; seen(e); };
+    /* only the page: the shortcuts bar can still call the notebook tabs, for this once */
+    setChromeTabs = function(on){
+      if (!m5Hid()) return tabs(on);
+      if (!cfg.chromeTabs) tabs(true);
+      var out = document.body.classList.toggle("m5tabs"); if ($("jumpTabs")) $("jumpTabs").setAttribute("aria-pressed", out ? "true" : "false");
+      setTimeout(redrawAll, 40);
+    };
     applyBars = function(){ bars(); m5Face(m5.type); };
     /* the lists fold every time the pen comes near; it is said once, not every time */
     hint = function(msg){
