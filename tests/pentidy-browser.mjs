@@ -36,6 +36,9 @@ const starPts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 46 : 12
 const KINDS = [
   ["line",     ["line"],            path([[180, 300], [470, 372]])],
   ["circle",   ["circle"],          oval(CX, CY, 105, 105)],
+  /* "when I make a curve and then hold there for some time the pen, then it also auto improves" (27 Dec 2026) */
+  ["an S-shaped curve", ["curve"],  Array.from({ length: 70 }, (_, i) => { const t = i / 69, w = wob(i, 2.5); return [170 + 320 * t + w[0], 330 + 95 * Math.sin(t * Math.PI * 2) + w[1]]; })],
+  ["a bow",    ["curve"],           Array.from({ length: 50 }, (_, i) => { const a = Math.PI * (1.12 + .76 * i / 49), w = wob(i, 2.5); return [330 + 160 * Math.cos(a) + w[0], 420 + 160 * Math.sin(a) + w[1]]; })],
   ["ellipse",  ["ellipse"],         oval(CX, CY, 150, 75)],
   ["square",   ["square"],          poly(CX, CY, [[-95, -95], [95, -95], [95, 95], [-95, 95]])],
   ["square turned 30 degrees", ["square"], poly(CX, CY, turned(130, 30))],

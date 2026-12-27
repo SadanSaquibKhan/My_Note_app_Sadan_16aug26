@@ -570,16 +570,22 @@
   .pageend-line{
     position:relative; background:var(--slab); border-top:1px solid var(--rule);
     border-bottom:1px solid var(--rule);
-    margin:0; height:26px; display:flex; align-items:center; justify-content:center;
+    margin:0; height:var(--join,12px); overflow:hidden; display:flex; align-items:center; justify-content:center;
     /* never narrower than the paper it divides: zoomed in, the paper is wider
        than the screen and the join has to run on across it */
     min-width:var(--page-w);
   }
   .pageend-line span{
     background:transparent; padding:0;
-    font-family:var(--mono); font-size:10px; letter-spacing:.16em;
+    font-family:var(--mono); font-size:var(--join-text,9px); line-height:1; letter-spacing:.16em;
     color:var(--ink-2);
   }
+  body.thinjoin .pageend-line:not(.secjoin) span{display:none}
+  /* Where a new section begins the line is the blue bar with its name. It is the
+     line itself, so it is there from both sides and is still there when the
+     page below it has become the one in hand. Never too thin to be read. */
+  .pageend-line.secjoin{height:max(var(--join,12px), 24px); background:var(--live); border-color:var(--live)}
+  .pageend-line.secjoin span{font-size:11px; color:var(--panel); text-transform:uppercase; letter-spacing:.12em}
   .pageend.last .pageend-line{background:transparent}
   .nextpeek{padding:0}
   .nextpeek[hidden]{display:none}
@@ -633,8 +639,6 @@
   .prevpeek-body a.ilink.ext::after, .nextpeek-body a.ilink.ext::after{content:" \2197"; font-size:.8em; opacity:.6}
   .prevpeek-body span.anchor, .nextpeek-body span.anchor{display:inline-block; color:var(--live); font-size:.85em; padding:0 2px; vertical-align:super; cursor:default;}
   .prevpeek-body span.anchor.flash, .nextpeek-body span.anchor.flash{background:var(--live-soft); border-radius:2px}
-  .prevpeek-body span.pracpin::before, .nextpeek-body span.pracpin::before{content:"\25E7"}
-  .prevpeek-body span.pracpin::after, .nextpeek-body span.pracpin::after{content:attr(data-name)}
   .prevpeek-body span.anchor.autoanchor.flash, .nextpeek-body span.anchor.autoanchor.flash{background:var(--live-soft)}
   .prevpeek-body span.pracpin:hover, .nextpeek-body span.pracpin:hover{background:var(--live-soft); border-radius:2px}
   .prevpeek-body .lit, .nextpeek-body .lit{background:var(--live-soft); border-radius:3px}
@@ -1014,12 +1018,6 @@
   body.lefty .secchip{right:auto; left:40px}
   body.lefty .bookchip{right:auto; left:8px}
 
-  .secjoinlab{
-    flex:none; text-align:center; padding:10px 12px;
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em;
-    text-transform:uppercase; color:var(--panel); background:var(--live);
-  }
-  .prevpeek.secjoin, .nextpeek.secjoin{box-shadow:0 0 0 3px var(--live)}
   /* at the foot of a page: carry on, or make room to carry on */
   .endkit{
     position:fixed; right:16px; bottom:16px; z-index:74;
@@ -1079,7 +1077,7 @@
      proportions of the sheet it came from, so an A4 page reads as A4 and a
      wide slide as a slide. No border, no selected state, no cursor change:
      it should feel like the page rather than something sitting on it. */
-  #body figure.imgblock.pdfpage, #pracText figure.imgblock.pdfpage{
+  #body figure.imgblock.pdfpage, #pracText figure.imgblock.pdfpage, .prevpeek-body figure.imgblock.pdfpage, .nextpeek-body figure.imgblock.pdfpage{
     width:100% !important; margin:0 0 var(--lead); border-color:transparent;
     line-height:0; pointer-events:none;
   }
@@ -1095,7 +1093,7 @@
   body.pdfpaper #body p:last-child{margin:0}
 
   /* a locked picture says so, and stops taking the drag itself */
-  #body figure.imgblock.locked, #pracText figure.imgblock.locked{border-color:var(--rule); border-style:dashed}
+  #body figure.imgblock.locked, #pracText figure.imgblock.locked, .prevpeek-body figure.imgblock.locked, .nextpeek-body figure.imgblock.locked{border-color:var(--rule); border-style:dashed}
   #body figure.imgblock.locked img, #pracText figure.imgblock.locked img{pointer-events:none}
   #body figure.imgblock.locked::after, #pracText figure.imgblock.locked::after{
     content:"\1F512"; position:absolute; top:4px; right:6px;
@@ -1103,7 +1101,7 @@
   }
   /* A PDF page is locked too, but it should not wear the padlock or the
      dashed edge — it is the page. Stated after .locked so it wins. */
-  #body figure.imgblock.pdfpage.locked, #pracText figure.imgblock.pdfpage.locked{border-style:solid; border-color:transparent}
+  #body figure.imgblock.pdfpage.locked, #pracText figure.imgblock.pdfpage.locked, .prevpeek-body figure.imgblock.pdfpage.locked, .nextpeek-body figure.imgblock.pdfpage.locked{border-style:solid; border-color:transparent}
   #body figure.imgblock.pdfpage.locked::after, #pracText figure.imgblock.pdfpage.locked::after{content:none}
   #body figure.imgblock.pdfpage.on, #pracText figure.imgblock.pdfpage.on{border-color:transparent; box-shadow:none}
   /* the picture being moved, and the line showing where it will land */
@@ -1391,7 +1389,7 @@
      own, so plainText(), the note preview, search and the Markdown export all
      see nothing — the rough working stays out of the clean note, which is the
      whole point of the practice space. */
-  #body span.pracpin{
+  #body span.pracpin, .prevpeek-body span.pracpin, .nextpeek-body span.pracpin{
     display:inline-flex; align-items:center; gap:6px;
     min-height:28px; padding:3px 10px 3px 8px; margin:0 4px;
     border:2px solid var(--live); border-radius:16px;
@@ -1400,17 +1398,17 @@
     cursor:pointer; vertical-align:middle;
     user-select:none; -webkit-user-select:none;
   }
-  #body span.pracpin::before{content:"\25E7"; font-size:14px}
-  #body span.pracpin::after{content:attr(data-name)}
+  #body span.pracpin::before, .prevpeek-body span.pracpin::before, .nextpeek-body span.pracpin::before{content:"\25E7"; font-size:14px}
+  #body span.pracpin::after, .prevpeek-body span.pracpin::after, .nextpeek-body span.pracpin::after{content:attr(data-name)}
   #body span.pracpin.on{background:var(--live); color:var(--panel)}
   /* warm for rough working, cool for a short note — the same pairing the two
      papers use, so the marker and the sheet it opens match */
-  #body span.pracpin[data-kind="working"]{color:#8a6d3b}
-  #body span.pracpin[data-kind="summary"]{color:#2f6f9f}
-  #body span.pracpin[data-kind="summary"]::before{content:"\2637"}
+  #body span.pracpin[data-kind="working"], .prevpeek-body span.pracpin[data-kind="working"], .nextpeek-body span.pracpin[data-kind="working"]{color:#8a6d3b}
+  #body span.pracpin[data-kind="summary"], .prevpeek-body span.pracpin[data-kind="summary"], .nextpeek-body span.pracpin[data-kind="summary"]{color:#2f6f9f}
+  #body span.pracpin[data-kind="summary"]::before, .prevpeek-body span.pracpin[data-kind="summary"]::before, .nextpeek-body span.pracpin[data-kind="summary"]::before{content:"\2637"}
   /* an anchor Margin dropped itself, so a way back can be exact: no glyph,
      but still a real box for the jump to scroll to */
-  #body span.anchor.autoanchor{font-size:0; padding:0; color:transparent}
+  #body span.anchor.autoanchor, .prevpeek-body span.anchor.autoanchor, .nextpeek-body span.anchor.autoanchor{font-size:0; padding:0; color:transparent}
   #body span.anchor.autoanchor.flash{background:var(--live-soft)}
   #body span.pracpin:hover{background:var(--live-soft); border-radius:2px}
   .filechip{
@@ -1648,9 +1646,9 @@
      .prevpeek-body too: one set of rules, so exchanging one for the other
      cannot move anything. */
   .pracstill, .pracjoin{zoom:var(--z,1)}
-  .pracjoin{margin:0 auto; background:transparent; border:0; height:30px}
+  .pracjoin{margin:0 auto; background:transparent; border:0}
   .pracjoin span{
-    letter-spacing:.02em; font-size:13px; font-family:inherit; color:var(--ink);
+    letter-spacing:.02em; font-size:calc(var(--join-text,9px) + 1px); font-family:inherit; color:var(--ink);
     max-width:92%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
   .pracpeek{padding:18px 16px 28px; text-align:center}
@@ -2990,6 +2988,11 @@
           </select>
         </div>
         <div class="field">
+          <label for="setJoinGap">Line between two pages <b id="joinGapOut"></b></label>
+          <input type="range" id="setJoinGap" min="2" max="40" step="1">
+          <p class="hint">How thick it is: in the main notes, the working pages and the short notes. Below 10 it carries no page number.</p>
+        </div>
+        <div class="field">
           <label for="setFontSize">Text size <b id="fontSizeOut"></b></label>
           <input type="range" id="setFontSize" min="13" max="24" step="1">
           <label for="setLineHeight">Line spacing <b id="lineHeightOut"></b></label>
@@ -3228,6 +3231,9 @@
   </button>
   <button type="button" id="jumpOpen" aria-label="Open notebooks" title="Notebooks open now" data-help="Shows every notebook you have open, so you can jump between them.">▤</button>
   <button type="button" id="jumpPlaces" aria-label="Sections and bookmarks" title="Sections and bookmarks" data-help="Shows this notebook's sections and every bookmarked page, so you can jump without opening the side list.">⚑</button>
+  <button type="button" id="jumpPage" aria-label="Only the page" title="Only the page: put every bar of Margin away. Tap again to bring them back." aria-pressed="false" data-help="Puts every bar of Margin away, so that only your page is left. Tap it again to bring them back.">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 3.5h10v17H7zM10 8h4M10 11.5h4M10 15h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
   <button type="button" id="jumpFull" aria-label="Full screen" title="Full screen — fill the screen and hide the browser bars. Tap to turn on or off." aria-pressed="false" data-help="Fills the screen and hides the browser tabs and bars. Tap again to bring them back. While it is on it re-fills the screen the next time you touch, after you have left to another app and come back.">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
@@ -10380,7 +10386,143 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* The rest are judged both with and without their ends trimmed: what looks
          like a hook may be the first bit of a side, begun just before a corner. */
       var one = roundOne(D, size, wide), two = (U.length < D.length) ? roundOne(U, size, wide) : null;
-      return (two && (!one || two.s < one.s * 0.8)) ? two : one;
+      return ((two && (!one || two.s < one.s * 0.8)) ? two : one) || curveOf(U, wide);
+    }
+    /* ---- a curve: what was drawn open and bending softly, without its tremble ----
+       The fewest pieces of one smooth line that still go where the hand went: a
+       bow takes one, an S two or three, a wave one or two for each rise. A real
+       corner, or more than two and a half turns, is writing and stays as drawn. */
+    function curveOf(D, wide){
+      if (far(D[0], D[D.length-1]) < 0.12 * wide) return null;
+      var N = 97, E = evenly(D, N, false), i, k, pass;
+      for (pass = 0; pass < 2; pass++) E = E.map(function(p, j){
+        if (!j || j === N - 1) return p;
+        return [(E[j-1][0] + 2 * p[0] + E[j+1][0]) / 4, (E[j-1][1] + 2 * p[1] + E[j+1][1]) / 4];
+      });
+      function bend(j, w){
+        var ax = E[j][0] - E[j-w][0], ay = E[j][1] - E[j-w][1], bx = E[j+w][0] - E[j][0], by = E[j+w][1] - E[j][1];
+        return Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / DEG;
+      }
+      /* Looked at from close by: a corner is as sharp there as from farther off, the
+         top of a narrow wave is not. Never closer than 3 units, or it is the tremble. */
+      var way = 0, keep = E, M = 289;
+      for (i = 1; i < D.length; i++) way += far(D[i-1], D[i]);
+      var near = Math.max(3, Math.round(Math.max(0.012 * way, 3) / (way / (M - 1))));
+      E = evenly(D, M, false);
+      for (pass = 0; pass < Math.min(20, Math.round(0.22 * near * near)); pass++) E = E.map(function(p, j){
+        if (!j || j === M - 1) return p;
+        return [(E[j-1][0] + 2 * p[0] + E[j+1][0]) / 4, (E[j-1][1] + 2 * p[1] + E[j+1][1]) / 4];
+      });
+      for (i = Math.max(18, 2 * near); i < M - Math.max(18, 2 * near); i++){
+        var b1 = Math.abs(bend(i, near));
+        if (b1 > 52 && Math.abs(bend(i, 2 * near)) < 1.6 * b1) return null;
+      }
+      E = keep;
+      var all = 0;
+      for (i = 4; i < N - 4; i += 4) all += Math.abs(bend(i, 4));
+      if (all > 1250) return null;
+      /* a line that crosses itself is a letter, an eight or a knot */
+      for (i = 0; i < N - 4; i++) for (k = i + 3; k < N - 1; k++) if (crossing(E[i], E[i+1], E[k], E[k+1])) return null;
+      /* part of a circle is made exactly that */
+      var ring1 = arcOf(E, wide);
+      if (ring1) return { kind: "curve", V: ring1, closed: false, s: 0 };
+      for (k = 1; k <= 14; k++){
+        var B = splineFit(E, k);
+        if (!B) return null;
+        if (B.mean <= Math.max(0.9, 0.011 * wide) && B.far <= Math.max(3, 0.036 * wide)) return { kind: "curve", V: B.V, closed: false, s: B.mean / wide };
+      }
+      return null;
+    }
+    function crossing(a, b, c, d){
+      function w(p, q, r){ return (q[0]-p[0])*(r[1]-p[1]) - (q[1]-p[1])*(r[0]-p[0]); }
+      return w(a, b, c) * w(a, b, d) < 0 && w(c, d, a) * w(c, d, b) < 0;
+    }
+    function arcOf(E, wide){
+      /* least squares, Kasa's way: x2 + y2 = 2ax + 2by + c */
+      var n = E.length, mx = 0, my = 0, i;
+      E.forEach(function(p){ mx += p[0] / n; my += p[1] / n; });
+      var A = [[0,0,0],[0,0,0],[0,0,0]], R = [0,0,0];
+      E.forEach(function(p){
+        var x = p[0] - mx, y = p[1] - my, v = [2 * x, 2 * y, 1], q = x * x + y * y, a, b;
+        for (a = 0; a < 3; a++){ R[a] += v[a] * q; for (b = 0; b < 3; b++) A[a][b] += v[a] * v[b]; }
+      });
+      var z = solve(A, [R]);
+      if (!z) return null;
+      var cx = z[0][0], cy = z[0][1], r = Math.sqrt(z[0][2] + cx * cx + cy * cy), off = 0, most = 0;
+      if (!(r < 6 * wide)) return null;
+      E.forEach(function(p){ var d = Math.abs(Math.sqrt((p[0]-mx-cx)*(p[0]-mx-cx) + (p[1]-my-cy)*(p[1]-my-cy)) - r); off += d / n; most = Math.max(most, d); });
+      if (off > Math.max(0.8, 0.008 * wide) || most > Math.max(2.4, 0.024 * wide)) return null;
+      var turn = 0, was = null, from = 0, V = [];
+      for (i = 0; i < n; i++){
+        var t = Math.atan2(E[i][1] - my - cy, E[i][0] - mx - cx);
+        if (was === null) from = t;
+        else { var d = t - was; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; turn += d; }
+        was = t;
+      }
+      if (Math.abs(turn) > 340 * DEG) return null;
+      var m = Math.max(12, Math.min(90, Math.round(Math.abs(turn) * r / 6)));
+      for (i = 0; i <= m; i++){ var u = from + turn * i / m; V.push([mx + cx + r * Math.cos(u), my + cy + r * Math.sin(u)]); }
+      return V;
+    }
+    /* a smooth line of k pieces laid through the points as closely as it can,
+       beginning and ending where they do */
+    function splineFit(E, k){
+      var n = E.length, c = k + 3, T = [], i, j, pass, P = null, U = E.map(function(p, q){ return q / (n - 1); });
+      for (i = 0; i < c + 4; i++) T.push(Math.max(0, Math.min(k, i - 3)) / k);
+      function row(u){                             /* the weight of each handle at u */
+        var N = [], a, d, r;
+        for (a = 0; a < c + 3; a++) N.push(u >= T[a] && (u < T[a+1] || (u === 1 && T[a+1] === 1 && T[a] < 1)) ? 1 : 0);
+        for (d = 1; d <= 3; d++) for (a = 0; a < c + 3 - d; a++){
+          r = 0;
+          if (T[a+d] > T[a]) r += (u - T[a]) / (T[a+d] - T[a]) * N[a];
+          if (T[a+d+1] > T[a+1]) r += (T[a+d+1] - u) / (T[a+d+1] - T[a+1]) * N[a+1];
+          N[a] = r;
+        }
+        return N.slice(0, c);
+      }
+      function at(u){ var w = row(u), x = 0, y = 0; for (var a = 0; a < c; a++){ x += w[a] * P[a][0]; y += w[a] * P[a][1]; } return [x, y]; }
+      for (pass = 0; pass < 4; pass++){
+        var m = c - 2, A = [], X = [], Y = [];
+        for (i = 0; i < m; i++){ A.push([]); X.push(0); Y.push(0); for (j = 0; j < m; j++) A[i].push(0); }
+        for (var q = 1; q < n - 1; q++){
+          var w = row(U[q]), x = E[q][0] - w[0] * E[0][0] - w[c-1] * E[n-1][0], y = E[q][1] - w[0] * E[0][1] - w[c-1] * E[n-1][1];
+          for (i = 0; i < m; i++) if (w[i+1]){ X[i] += w[i+1] * x; Y[i] += w[i+1] * y; for (j = 0; j < m; j++) A[i][j] += w[i+1] * w[j+1]; }
+        }
+        var z = solve(A, [X, Y]);
+        if (!z) return P ? done() : null;
+        P = [E[0]];
+        for (i = 0; i < m; i++) P.push([z[0][i], z[1][i]]);
+        P.push(E[n-1]);
+        /* each point is asked again how far along the line it lies */
+        var L = [], M = 6 * n;
+        for (i = 0; i <= M; i++) L.push(at(i / M));
+        for (q = 1, j = 0; q < n - 1; q++){
+          var lo = Math.max(0, Math.round((U[q] - 0.08) * M)), hi = Math.min(M, Math.round((U[q] + 0.08) * M)), top = Infinity, best = U[q];
+          for (i = lo; i <= hi; i++){ var d2 = far(L[i], E[q]); if (d2 < top){ top = d2; best = i / M; } }
+          U[q] = Math.max(U[q-1], best);
+        }
+      }
+      return done();
+      function done(){
+        var V = [], M = 400, way = 0, i, last = null, step, sum = 0, most = 0;
+        for (i = 0; i <= M; i++) V.push(at(i / M));
+        E.forEach(function(p){ var t = Infinity; for (i = 0; i <= M; i++) t = Math.min(t, far(p, V[i])); sum += t / E.length; most = Math.max(most, t); });
+        for (i = 1; i <= M; i++) way += far(V[i-1], V[i]);
+        step = Math.max(12, Math.min(160, Math.round(way / 6)));
+        return { V: evenly(V, step, false), mean: sum, far: most };
+      }
+    }
+    /* A x = b for each b, by elimination */
+    function solve(A, bs){
+      var n = A.length, i, j, k, M = A.map(function(r, a){ return r.concat(bs.map(function(b){ return b[a]; })); });
+      for (i = 0; i < n; i++){
+        var top = i;
+        for (j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[top][i])) top = j;
+        if (Math.abs(M[top][i]) < 1e-9) return null;
+        var t = M[i]; M[i] = M[top]; M[top] = t;
+        for (j = 0; j < n; j++) if (j !== i){ var f = M[j][i] / M[i][i]; if (f) for (k = i; k < M[j].length; k++) M[j][k] -= f * M[i][k]; }
+      }
+      return bs.map(function(b, c){ return M.map(function(r, a){ return r[n + c] / r[a]; }); });
     }
     function roundOne(D, size, wide){
       var i, way = 0, first = D[0], last = D[D.length-1];
@@ -10578,6 +10720,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         V.forEach(put); put(V[0]);
         return out;
       }
+      if (sh.kind === "curve"){ V.forEach(put); return out; }
       if (sh.kind === "arrow"){
         var a = Math.atan2(V[1][1] - V[0][1], V[1][0] - V[0][0]), l = sh.barb * far(V[0], V[1]);
         var b1 = [V[1][0] - Math.cos(a - 0.5) * l, V[1][1] - Math.sin(a - 0.5) * l];
@@ -10599,7 +10742,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function tidy(pts, press){
       var sh = readShape(pts);
       if (!sh) return null;
-      if (!sh.closed) sh.V = flat(sh.V);
+      if (!sh.closed && sh.kind !== "curve") sh.V = flat(sh.V);
       sh.pen = [pts[pts.length-3], pts[pts.length-2]];
       sh.press = press || 0.5;
       sh.from = sh.V.map(function(p){ return p.slice(); });
@@ -10612,7 +10755,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     /* the pen, still down, has moved by dx, dy since the shape came clean */
     function stretch(sh, dx, dy){
-      if (!sh.closed){
+      if (sh.kind === "curve"){
+        /* its beginning stays, its end follows the pen, and it keeps its form */
+        var a = sh.from[0], b = sh.from[sh.from.length-1], ux = b[0] - a[0], uy = b[1] - a[1], l2 = ux * ux + uy * uy;
+        if (l2 < 64) return sh;
+        var vx = ux + dx, vy = uy + dy, re = (vx * ux + vy * uy) / l2, im = (vy * ux - vx * uy) / l2;
+        if (Math.sqrt(vx * vx + vy * vy) < 8) return sh;
+        sh.V = sh.from.map(function(p){ var x = p[0] - a[0], y = p[1] - a[1]; return [a[0] + x * re - y * im, a[1] + x * im + y * re]; });
+      } else if (!sh.closed){
         sh.V = flat([sh.from[0], [sh.from[1][0] + dx, sh.from[1][1] + dy]]);
         if (far(sh.V[0], sh.V[1]) < 8) return sh;
       } else {
@@ -11571,7 +11721,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the height of a capital letter is the least (42 pixels, 9 mm on the glass at
      any zoom), so that pausing for thought at the end of an o, an l or a minus
      sign never turns it into geometry. */
-  var TIDY_REST_MS = 500, TIDY_LEAST = 42;
+  var TIDY_REST_MS = 500, TIDY_LEAST = 42, CURVE_LEAST = 64;
   function restAtEnd(S, e){
     var d = S.drawing;
     if (!d || !d.stroke || d.shape) return;
@@ -11595,6 +11745,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var press = 0, n = 0;
     for (var i = 2; i < pts.length; i += 3){ press += pts[i]; n++; }
     var sh = Pen.tidy(pts, Math.round(press / n * 100) / 100);
+    /* the tail of a large letter is a curve too: a curve has to be larger than writing */
+    if (sh && sh.kind === "curve" && Math.max(b.maxX - b.minX, b.maxY - b.minY) < CURVE_LEAST / (d.z || 1)) return null;
     /* a highlighter is only ever meant to run straight */
     return (sh && d.stroke.tool === "marker" && sh.kind !== "line") ? null : sh;
   }
@@ -15153,6 +15305,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     backupGap: 1,
     defaultZoom: 1,
     pageFlow: true,    /* scrolling past the end carries on to the next page */
+    joinGap: 12,       /* the line between two pages, in pixels at 100 %; it was 26, and 30 on a sheet */
     fastTurn: true,    /* a page reached by scrolling is mounted from memory, not re-read */
     tapGrow: true,     /* double-tap near the foot to add half a sheet */
     lassoPopOff: null, /* {dx, dy} of the lasso bar from the catch */
@@ -15168,7 +15321,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     holdEraseMode: "spring",  /* "spring": erase while held, pen back on lift.
                                  "latch":  the hold turns it on and off */
     holdEraseMs: 650,     /* how long that hold has to be */
-    favBar: false,     /* the floating favourites bar */
+    favBar: true,      /* the floating favourites bar */
     railMin: true,     /* notebooks column starts collapsed */
     secMin: false,     /* sections column starts open */
     listMin: false,    /* pages column starts open */
@@ -15245,6 +15398,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function loadCfg(){
     return C.getMeta("cfg", null).then(function(saved){
       if (saved) CFG_KEYS.forEach(function(k){ if (k in saved) cfg[k] = saved[k]; });
+      barsOfThisDevice();
       var moved = migrateCfg(saved);
       moved = migratePen(saved) || moved;
       applyCfg();
@@ -15262,7 +15416,27 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("inkPinRow")) $("inkPinRow").hidden = !on;
     if ($("inkPinOut")) $("inkPinOut").textContent = on ? "(fixed at " + (Math.round(ink.pin * 10) / 10) + ")" : "";
   }
+  /* Whether the two floating bars are up, and where they stand, belongs to the
+     device in your hand. It was part of the one settings record all devices
+     share, so shrinking or hiding a bar on the laptop took it off the tablet at
+     the next sync, which looked as if a new build had lost it. The first time a
+     device comes here both are up; from then on only your hand changes that. */
+  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos"];
+  function keepBars(){
+    var b = {};
+    BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
+    try { localStorage.setItem("margin-bars", JSON.stringify(b)); } catch (e){}
+  }
+  function barsOfThisDevice(){
+    var b = null;
+    try { b = JSON.parse(localStorage.getItem("margin-bars")); } catch (e){}
+    if (b) BAR_KEYS.forEach(function(k){ if (k in b) cfg[k] = b[k]; });
+    else { cfg.favBar = cfg.jumpBar = true; cfg.favMin = cfg.jumpMin = false; keepBars(); }
+    /* both ways to fill the screen are on the shortcuts bar */
+    if ((cfg.favTools || []).indexOf("immerse") >= 0) cfg.favTools = cfg.favTools.filter(function(k){ return k !== "immerse"; });
+  }
   function saveCfg(){
+    keepBars();
     ink.hideLists = cfg.collapseOnWrite;
     applyCfg();
     if (typeof noteCfgTouched === "function") noteCfgTouched();
@@ -15272,6 +15446,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.documentElement.style.setProperty("--body-size", cfg.fontSize + "px");
     document.documentElement.style.setProperty("--lead", cfg.lineHeight + "px");
     ink.hideLists = cfg.collapseOnWrite;
+    var join = Math.max(2, Math.min(40, Number(cfg.joinGap) || 12));
+    document.documentElement.style.setProperty("--join", join + "px");
+    document.documentElement.style.setProperty("--join-text", Math.max(7, Math.min(13, join - 3)) + "px");
+    document.body.classList.toggle("thinjoin", join < 10);      /* no room for a page number */
     applyTemplate(cfg.template);
     document.body.classList.toggle("keepfoot", cfg.keepFoot === true);
     if (typeof applyBars === "function") applyBars();
@@ -15453,6 +15631,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setPenAway").value = cfg.penAway;
     $("setFontSize").value = cfg.fontSize;
     $("setLineHeight").value = cfg.lineHeight;
+    $("setJoinGap").value = cfg.joinGap;
+    $("joinGapOut").textContent = cfg.joinGap + " px";
     $("setTemplate").value = cfg.template;
     $("setInput").value = ink.input;
     $("penAwayOut").textContent = (cfg.penAway / 1000).toFixed(1) + "s";
@@ -15885,6 +16065,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       $("fontSizeOut").textContent = cfg.fontSize + "px";
       saveCfg(); setTimeout(redrawAll, 30);
     });
+    $("setJoinGap").addEventListener("input", function(){
+      /* the page in hand stays where it is while the line above it grows or shrinks */
+      var sheet = document.querySelector("#paper .sheet"), was = sheet ? sheet.getBoundingClientRect().top : 0;
+      cfg.joinGap = Number(this.value);
+      $("joinGapOut").textContent = cfg.joinGap + " px";
+      saveCfg();
+      /* two frames later: Chrome mostly holds the page in place by itself, and only
+         what it left over is put right here */
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        if (sheet) $("paper").scrollTop += sheet.getBoundingClientRect().top - was;
+        redrawAll();
+      }); });
+      if (prac.open) sheetRefit();
+    });
     $("setLineHeight").addEventListener("input", function(){
       cfg.lineHeight = Number(this.value);
       $("lineHeightOut").textContent = cfg.lineHeight + "px";
@@ -16069,7 +16263,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var FAV_ORDER = FAV_PENS.map(function(p){ return p.key; }).concat(
                   ["pen","pencil","marker","eraser","lasso","lassobox","ruler",
                    "img","cam","pdf","rec","prac","mark","star",
-                   "addpage","insert","focus","immerse","lock","undo","redo"]);
+                   "addpage","insert","focus","lock","undo","redo"]);
 
   /* what each favourite is for, in a sentence, for the hover help */
   var FAV_HELP = {
@@ -16113,7 +16307,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function placeFavBar(){
     var el = $("favBar");
     if (!el || el.hidden) return;
-    var p = cfg.favPos || { x: 8, y: Math.round((window.innerHeight || 768) * 0.28) };
+    var p = cfg.favPos || { x: 34, y: Math.round((window.innerHeight || 768) * 0.28) };
     /* always re-clamped: a position saved on the laptop would otherwise land
        off-screen on the tablet */
     p = favClamp(p.x, p.y);
@@ -16142,7 +16336,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     host.style.setProperty("--fav-size", (Number(cfg.favSize) || 42) + "px");
     if (dot){
       dot.hidden = off || cfg.favMin !== true;
-      var p = cfg.favPos || { x: 8, y: Math.round((window.innerHeight || 768) * 0.28) };
+      var p = cfg.favPos || { x: 34, y: Math.round((window.innerHeight || 768) * 0.28) };
       dot.style.left = Math.max(4, Math.min(p.x, (window.innerWidth || 1024) - 52)) + "px";
       dot.style.top = Math.max(4, Math.min(p.y, (window.innerHeight || 768) - 52)) + "px";
     }
@@ -21545,8 +21739,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the favourites bar carries this too, and it is the only way back out
        once every other bar has gone, so it has to show which way it is */
     if (typeof paintFavBar === "function") paintFavBar();
+    var jp = $("jumpPage");      /* the way in and the way back, beside the full screen of the browser */
+    if (jp){ jp.classList.toggle("on", !!on); jp.setAttribute("aria-pressed", on ? "true" : "false"); }
     setTimeout(redrawAll, 60);
   }
+  if ($("jumpPage")) $("jumpPage").addEventListener("click", function(){ setImmerse(document.body.dataset.immerse !== "1"); });
   if ($("simpleBarBtn")) $("simpleBarBtn").addEventListener("click", function(){
     if (typeof toggleSimpleBars === "function") toggleSimpleBars();
   });
@@ -23518,7 +23715,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       $("prevPeekPage").style.minHeight = "";
       $("prevPeekLabel").textContent = "start of the first page";
       box.classList.add("thin");
-      box.classList.remove("secjoin");
+      markSectionJoin(box.querySelector(".pageend-line"), null, null);
       box.hidden = false;
     } else {
       $("prevPeekBody").innerHTML = previewHtml(pageSrcHtml(prev));
@@ -23536,7 +23733,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       box.hidden = false;
       $("prevPeekInk").setAttribute("data-for", prev.id);
       paintPeekInk("prevPeekInk", prev.id);
-      markSectionJoin(box, state.note, prev);
+      markSectionJoin(box.querySelector(".pageend-line"), prev, state.note);
     }
     /* the band changes how far down the page starts, so anything already
        drawn has to be repainted against the new offset */
@@ -23553,6 +23750,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var peek = $("nextPeek");
     if (!next){
       $("pageEndLabel").textContent = "last page";
+      markSectionJoin(box.querySelector(".pageend-line"), null, null);
       box.classList.add("last");
       peek.hidden = true;
       return;
@@ -23574,7 +23772,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     peek.hidden = false;
     $("nextPeekInk").setAttribute("data-for", next.id);
     paintPeekInk("nextPeekInk", next.id);
-    markSectionJoin(peek, state.note, next);
+    markSectionJoin(box.querySelector(".pageend-line"), state.note, next);
   }
 
   /* The first time you scroll into a neighbour this session, its ink depth
@@ -24524,22 +24722,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     (state.sections || []).forEach(function(s){ if (s.id === n.sectionId) hit = s; });
     return hit;
   }
-  function markSectionJoin(el, from, to){
-    if (!el) return;
-    var a = sectionOfNote(from), b = sectionOfNote(to);
+  function markSectionJoin(line, above, below){
+    if (!line) return;
+    var a = above && sectionOfNote(above), b = below && sectionOfNote(below);
     var join = !!(a && b && a.id !== b.id);
-    el.classList.toggle("secjoin", join);
-    var lab = el.querySelector(".secjoinlab");
-    if (!join){ if (lab) lab.hidden = true; return; }
-    if (!lab){
-      lab = document.createElement("div");
-      lab.className = "secjoinlab";
-      el.insertBefore(lab, el.firstChild);
-    }
-    lab.hidden = false;
-    var nm = (b && typeof C.sectionDisplayName === "function")
-      ? C.sectionDisplayName(b, 0) : ((b && b.name) || "Section");
-    lab.textContent = nm + "  ·  new section";
+    line.classList.toggle("secjoin", join);
+    if (!join) return;
+    var nm = (typeof C.sectionDisplayName === "function") ? C.sectionDisplayName(b, 0) : (b.name || "Section");
+    line.querySelector("span").textContent = nm + "  \u00B7  new section  \u00B7  " + ((below.title || "").trim() || C.displayTitle(below));
   }
   function neighbourPage(dir){
     var list = pageOrder();
