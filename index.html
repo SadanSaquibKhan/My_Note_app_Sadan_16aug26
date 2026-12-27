@@ -1637,7 +1637,7 @@
   .pracstill, .pracjoin{zoom:var(--z,1)}
   .pracjoin{margin:0 auto; background:transparent; border:0; height:30px}
   .pracjoin span{letter-spacing:.02em; font-size:13px; font-family:inherit; color:var(--ink)}
-  .pracpeek{padding:18px 16px 40vh; text-align:center}
+  .pracpeek{padding:18px 16px 28px; text-align:center}
   .pracpeek[hidden]{display:none}
   .pracpeek-head{font-size:13px; color:var(--ink-2); padding:0 0 10px}
   .pracpeek-add{background:var(--panel); min-height:44px; padding:0 18px; font-family:inherit; font-size:14px; letter-spacing:0; text-transform:none}
@@ -8480,6 +8480,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.allNotes = snap.all; state.counts = snap.counts;
       state.starred = snap.starred; state.weak = snap.weak; state.marks = snap.marks || [];
       state.trash = r[3]; state.prac = r[4];
+      /* a sheet page deleted, or brought back, from the lists */
+      if (prac.open && prac.pages.some(function(q){ return !state.notes.some(function(n){ return n.id === q.id; }); })) sheetStale();
       indexAssets();
       paintNotebooks(); paintSections(); paintTrashRow(); paintNotes(); paintCrumbs(); paintRecent();
       paintTabs();
@@ -11965,6 +11967,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     sheet.style.height = "";
     var px = sheetHeightFor(s, prac.custom);
     if (px != null) sheet.style.height = px + "px";
+    prac.win = window.innerWidth + "x" + window.innerHeight;
     document.body.dataset.prac = prac.open ? s : "";
     ["strip","half","full"].forEach(function(k){
       var b = $("snap_" + k);
@@ -12141,6 +12144,26 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the second reaches the first. That is the whole point of them. */
   function sheetRun(kind, nbId){
     return kind === "summary" ? C.summaryRun(nbId) : C.workingRun(nbId);
+  }
+  /* Pages with nothing on them are passed over: every press of Practice on a
+     page without working starts one, and scrolling through a dozen empty sheets
+     is not reading your notes. They stay in the notebook and in its drawer;
+     the one asked for, and any that belong to the page you are on, are here
+     even when blank. Whether a page has handwriting is asked of storage, and a
+     page that cannot be asked is shown. */
+  function sheetPages(kind, nbId, id){
+    var here = state.note && state.note.id;
+    return sheetRun(kind, nbId).then(function(list){
+      return Promise.all(list.map(function(r){
+        if (r.id === id || r.worksFor === here) return true;
+        if ((r.covers || []).some(function(c){ return c && c.noteId === here; })) return true;
+        if (C.plainText(r.html) || /<(figure|img|table|hr|input|svg)|data-(img|file|tex)|class="(math|filechip|audioblock)/.test(r.html || "")) return true;
+        return C.workInk(r.id).then(function(k){ return !!(k.strokes && k.strokes.length); }, function(){ return true; });
+      })).then(function(keep){
+        var out = list.filter(function(r, i){ return keep[i]; });
+        return out.length ? out : list;
+      });
+    });
   }
 
   /* ---- what a page of the sheet is about ---- */
@@ -12377,10 +12400,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!prac.open || sheetDrag) return;
     var sheet = $("pracSheet"), was = parseFloat(sheet.style.height) || 0;
     var px = sheetHeightFor(prac.snap, prac.custom);
+    /* turned, or a window of another size: a new layout altogether, and there the
+       line at the top of the sheet is what stays */
+    var win = window.innerWidth + "x" + window.innerHeight, turned = prac.win && prac.win !== win;
+    prac.win = win;
     if (px == null || Math.abs(px - was) < 1) return;
     sheet.classList.add("sizing");
     sheet.style.height = px + "px";
-    if (was) $("pracPaper").scrollTop -= px - was;
+    if (was && !turned) $("pracPaper").scrollTop -= px - was;
     sheetRoom();
     clearHead();
     afterLayout(function(){ if (!sheetDrag) sheet.classList.remove("sizing"); });
@@ -12743,6 +12770,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
     } else {
       prac.pages.forEach(function(r, k){ if (r.worksFor === here) group.push(k); });
+      if (!group.length){
+        /* none for this page: the nearest one before it */
+        var rank = sheetMap().rank, me = rank[here], best = -1;
+        prac.pages.forEach(function(r){ var q = rank[r.worksFor]; if (q != null && me != null && q <= me && q > best) best = q; });
+        prac.pages.forEach(function(r, k){ if (best >= 0 && rank[r.worksFor] === best) group.push(k); });
+      }
     }
     if (!group.length) group = [0];
     /* where you were on it last time, if that is one of them */
@@ -12757,7 +12790,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.note) return Promise.resolve();
     var seq = ++pracSeq, nbId = state.note.notebookId;
     clearTimeout(prac.followT);
-    return flushPractice().then(function(){ return sheetRun(kind, nbId); }).then(function(list){
+    return flushPractice().then(function(){ return sheetPages(kind, nbId, id); }).then(function(list){
       if (seq !== pracSeq || !state.note || state.note.notebookId !== nbId) return;
       var same = prac.open && prac.kind === kind && prac.nbId === nbId && list.length === prac.pages.length &&
                  list.every(function(r, i){ return prac.pages[i].id === r.id; });
@@ -13096,7 +13129,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (pracSurface.drawing || pracSurface.dirty || pracSurface.loading || pan.on || prac.pinching ||
           Date.now() - (ink.lastPenAt || 0) < 1500 || document.activeElement === $("pracText")) return sheetStale();
       var seq = pracSeq, kind = prac.kind, nbId = prac.nbId;
-      flushPractice().then(function(){ return sheetRun(kind, nbId); }).then(function(list){
+      flushPractice().then(function(){ return sheetPages(kind, nbId, prac.rec && prac.rec.id); }).then(function(list){
         if (seq !== pracSeq || !prac.open || prac.kind !== kind || pracSurface.drawing || pracSurface.dirty) return;
         var id = prac.rec && prac.rec.id, y = prac.rec ? ($("pracPaper").scrollTop - sheetPad()) / sheetZoom() : 0;
         if (serializeHost($("pracText")) !== prac.base) return sheetStale();   /* typed meanwhile */
@@ -13139,7 +13172,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         ensureWorkPin(prac.rec.id, null, null, "working");
     });
   });
-  $("pracKindWork").addEventListener("click", function(){ if (prac.kind !== "working") openPractice(null, "working"); });
+  $("pracKindWork").addEventListener("click", function(){ if (prac.kind !== "working") openSheet("working", null); });
   $("pracKindSum").addEventListener("click", function(){ if (prac.kind !== "summary") openSheet("summary", null); });
   $("pracClose").addEventListener("click", closePractice);
   $("pracPrev").addEventListener("click", function(){ gotoPracPage(prac.idx - 1); });
