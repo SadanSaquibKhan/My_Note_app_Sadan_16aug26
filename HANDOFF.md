@@ -353,12 +353,12 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- The other chats are paused, app unchanged except MG-04. **One at a time, in this order:**
-  **MG-05 first** (the user's choice, 27 Dec, 21:01: "I'll be more interested in this interface thing"; its part A, the writing
-  screen, is b214; parts B to E, the side lists, home, Settings and the rest, are not started), then
-  **MG-04, which must be finished before his main notes go into the app** ("I have not started putting all the
-  main notes"), then MG-03, MG-06. **MG-07** (Claude reads and writes the notes directly, "really important") is prepared
-  on `claude/mg07-claude-link` and can come right after MG-05: it only reads and adds. Each merges the newest `main` into its branch before it builds.
+- The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
+  a time, in this order:** **MG-07** (Claude reads and writes the notes directly, "really important"; prepared on
+  `claude/mg07-claude-link`; it only reads and adds), then **MG-04, which must be finished before his main notes go into the
+  app** ("I have not started putting all the main notes"), then **MG-05 again** (its part A, the writing screen, is b214; parts B
+  to E, the side lists, home, Settings and the rest, are not started), then MG-03, MG-06. Each merges the newest `main` into
+  its branch before it builds.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
