@@ -1,0 +1,11 @@
+  /* MG-07 from Claude: begin ====
+     Tables, and the line that says a page came from Claude. By class, not by place,
+     so that a table looks the same on the page, in the pages above and below, on the
+     sheets and on paper. Its lines are drawn over the cells and take no room: a row is
+     exactly as high as a line of the page, and the ruling goes on underneath in step. */
+  table.mdt{border-collapse:separate; border-spacing:0; margin:0 0 var(--lead); max-width:100%; line-height:var(--lead); outline:1px solid var(--rule); outline-offset:-1px}
+  table.mdt th, table.mdt td{height:var(--lead); padding:0 10px; text-align:left; vertical-align:top; overflow-wrap:break-word; box-shadow:inset -1px -1px 0 var(--rule)}
+  table.mdt th{font-weight:650; background:var(--slab)}
+  table.mdt .ar{text-align:right; font-variant-numeric:tabular-nums} table.mdt .ac{text-align:center}
+  .fromclaude{font-family:var(--mono); font-size:11px; letter-spacing:.05em; color:var(--ink-2)}
+  /* MG-07 from Claude: end ==== */

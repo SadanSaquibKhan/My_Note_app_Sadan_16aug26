@@ -5,6 +5,7 @@
        Md.toHtml(text)     Markdown -> the page's own markup
        Md.fromHtml(html)   the page's own markup -> Markdown
        Md.looks(text)      is this text Markdown, or only words?
+       Md.svg(text)        a drawing, made fit to be shown as a picture
      No page, no screen and no storage in here. The app uses it when something
      is pasted and when a page is saved as text; the small server through which
      Claude reads and adds pages (claude-link/worker.js) carries the very same
@@ -426,6 +427,58 @@
       return blocks(parse(String(html)).k, opt || {}).join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
     }
 
-    return { toHtml: toHtml, fromHtml: fromHtml, looks: looks, esc: esc };
+    /* ---------------- drawings (SVG) ----------------
+       A drawing is shown as a picture, and a picture must be flawless XML: one
+       "&nbsp;" and nothing is seen. So: names of signs become the signs, whatever
+       could run or reach out is left out, the size is written on it, and it gets a
+       white ground, or black lines would vanish on the dark paper.
+       Answer: { s: the drawing, w, h } or { error: what is wrong with it }. */
+    var SIGNS = { nbsp:160, mdash:8212, ndash:8211, hellip:8230, times:215, divide:247, deg:176, micro:181, middot:183, plusmn:177, minus:8722, rarr:8594, larr:8592,
+      uarr:8593, darr:8595, harr:8596, le:8804, ge:8805, ne:8800, asymp:8776, infin:8734, radic:8730, sum:8721, int:8747, part:8706, nabla:8711, prop:8733, sup1:185, sup2:178, sup3:179,
+      frac12:189, frac14:188, alpha:945, beta:946, gamma:947, delta:948, epsilon:949, eta:951, theta:952, kappa:954, lambda:955, mu:956, nu:957, pi:960, rho:961, sigma:963,
+      tau:964, phi:966, chi:967, psi:968, omega:969, Gamma:915, Delta:916, Theta:920, Lambda:923, Pi:928, Sigma:931, Phi:934, Psi:936, Omega:937, bull:8226, prime:8242,
+      lsquo:8216, rsquo:8217, ldquo:8220, rdquo:8221, copy:169, reg:174, ohm:937 };
+    function svg(src){
+      var s = String(src || "").replace(/<\?xml[\s\S]*?\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/gi, "").trim(), m = /<svg[\s>]/i.exec(s);
+      if (!m) return { error: "there is no <svg> in it" };
+      s = s.slice(m.index); var end = s.lastIndexOf("</svg>"); if (end < 0) return { error: "it does not end with </svg>" }; s = s.slice(0, end + 6);
+      s = s.replace(/<(script|foreignObject|iframe|object|embed|audio|video)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<(script|foreignObject|iframe|object|embed)\b[^>]*\/>/gi, "")
+        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/\s(xlink:href|href)\s*=\s*("(?!#|data:image\/)[^"]*"|'(?!#|data:image\/)[^']*')/gi, "").replace(/@import[^;]*;?/gi, "")
+        .replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, function(x, e){ return /^(amp|lt|gt|quot|apos)$/.test(e) ? x : (Object.prototype.hasOwnProperty.call(SIGNS, e) ? "&#" + SIGNS[e] + ";" : e); })
+        .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
+      /* does every tag that opens also close? A browser forgives that in a page, not in a picture. */
+      var up = [], re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"<]*"|'[^'<]*'|[^'"<>])*)(\/?)>|</g, t, bad = "";
+      while ((t = re.exec(s)) && !bad){
+        if (!t[2]) bad = "a < that is not the start of a tag, near \"" + s.slice(t.index, t.index + 40) + "\"";
+        else if (t[1]){ if (up.pop() !== t[2]) bad = "</" + t[2] + "> closes something that is not open"; }
+        else {
+          var a = t[3].replace(/\/\s*$/, ""), left = a.replace(/[\w:.-]+\s*=\s*("[^"]*"|'[^']*')/g, "").trim(), seen = {};
+          if (left) bad = "an attribute without quotes in <" + t[2] + ">: " + left.slice(0, 40);
+          (a.match(/[\w:.-]+(?=\s*=)/g) || []).forEach(function(n){ if (seen[n] === 1 && !bad && new RegExp("(^|\\s)" + n + "\\s*=[\\s\\S]*\\s" + n + "\\s*=").test(a.replace(/"[^"]*"|'[^']*'/g, '""'))) bad = "the attribute " + n + " stands twice in <" + t[2] + ">"; seen[n] = 1; });
+          if (!/\/\s*$/.test(t[3]) && !t[4]) up.push(t[2]);
+        }
+      }
+      if (!bad && up.length) bad = "<" + up[up.length - 1] + "> is never closed";
+      if (bad) return { error: bad };
+      var head = /^<svg((?:"[^"]*"|'[^']*'|[^'">])*)>/i.exec(s); if (!head) return { error: "its first tag cannot be read" };
+      var nd = { a: head[1] }, vb = attr(nd, "viewBox").trim().split(/[\s,]+/).map(Number), len = function(x){ x = /^\s*([\d.]+)\s*(px)?\s*$/.exec(x); return x ? Number(x[1]) : 0; };
+      if (vb.length !== 4 || !vb.every(function(x){ return isFinite(x); }) || !(vb[2] > 0 && vb[3] > 0)) vb = null;
+      var w = len(attr(nd, "width")), h = len(attr(nd, "height"));
+      if (vb){ if (!w && !h){ w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
+      if (!w || !h){ w = w || 640; h = h || 400; }
+      if (!vb) vb = [0, 0, w, h];
+      var up2 = Math.max(1, 480 / w); w = Math.round(w * up2); h = Math.round(h * up2);               /* a small one is drawn larger: it stays sharp */
+      var rest = head[1].replace(/\s(width|height|viewBox)\s*=\s*("[^"]*"|'[^']*')/gi, "");
+      if (!/\sxmlns\s*=/.test(rest)) rest = ' xmlns="http://www.w3.org/2000/svg"' + rest;
+      if (/xlink:/.test(s) && !/xmlns:xlink/.test(rest)) rest += ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+      return { s: "<svg" + rest + ' width="' + w + '" height="' + h + '" viewBox="' + vb.join(" ") + '"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>' + s.slice(head[0].length), w: w, h: h };
+    }
+    /* the page's picture block, as the app writes it; it is at most as wide as it needs to be */
+    function picture(id, w, h, cap){
+      return '<figure class="imgblock" contenteditable="false" data-img="' + esc(id) + '" data-pct="' + Math.max(35, Math.min(100, Math.round((w || 722) / 7.22))) + '" data-align="left"' +
+        (w && h ? ' data-ar="' + (w / h).toFixed(4) + '"' : "") + (cap ? ' data-cap="' + esc(cap) + '"' : "") + "></figure>";
+    }
+
+    return { toHtml: toHtml, fromHtml: fromHtml, looks: looks, esc: esc, svg: svg, picture: picture };
   })();
   /* MG-07 words: end */
