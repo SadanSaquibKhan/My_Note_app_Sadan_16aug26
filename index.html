@@ -23,6 +23,7 @@
        papers you can tell apart at a glance without either of them looking
        like a page that has been greyed out. */
     --ground-work:#fffaf0;
+    --edge-work:#d8a63e;
     --ground-short:#f3f8ff;
     /* Beyond the edge of the sheet is desk, not page. The two had been the
        same colour, so zooming out produced a wide expanse that looked like it
@@ -61,6 +62,7 @@
     --ground:#151917;
     /* the same two steps, taken up from --field rather than down from it */
     --ground-work:#1c1815;
+    --edge-work:#a67c2a;
     --ground-short:#151c24;
     --desk:#0a0c0b;
     --panel:#1e2321;
@@ -1342,8 +1344,8 @@
   #playPos{flex:1 1 120px; accent-color:var(--live)}
   .rowsub mark{background:var(--hl-yellow); color:var(--ink); border-radius:2px; padding:0 1px}
   .pracgrip{
-    flex:none; height:14px; cursor:ns-resize; display:flex; align-items:center; justify-content:center;
-    background:var(--tint); touch-action:none;
+    flex:none; height:16px; cursor:ns-resize; display:flex; align-items:center; justify-content:center;
+    background:var(--panel); touch-action:none;
   }
   .pracgrip::after{content:""; width:44px; height:4px; border-radius:2px; background:var(--rule)}
   .keys{width:100%; border-collapse:collapse; font-size:13.5px}
@@ -1542,15 +1544,13 @@
     transition:height .22s ease, transform .28s ease;
   }
   .pracsheet.off{transform:translateY(110%); pointer-events:none}
-  /* A short note arrives from the top and leaves the same way. Sliding it down
-     would take it right across the page you are reading. */
-  .pracsheet[data-dock="top"]{
-    top:0; bottom:auto;
-    border-top:none; border-bottom:2px solid var(--live);
-    box-shadow:0 14px 40px var(--shadow);
-  }
-  .pracsheet[data-dock="top"].off{transform:translateY(-110%)}
-  .pracsheet[data-kind="summary"] .paper.prac > .sheet.prac{--field:var(--ground-short)}
+  /* being pulled by its grip: it is where the finger is, not on its way there */
+  .pracsheet.sizing{transition:none}
+  /* warm for rough working, cool for a short note: the paper, the bar and the
+     edge all say which of the two it is */
+  .pracsheet[data-kind="working"]{border-top-color:var(--edge-work)}
+  .paper.prac{--field:var(--ground-work)}
+  .pracsheet[data-kind="summary"] .paper.prac{--field:var(--ground-short)}
   .pracsheet[hidden]{display:none}
   /* The state lives on the sheet itself, with its dock beside it. On body it
      could only ever describe one sheet, so a top dock and a bottom dock could
@@ -1565,78 +1565,83 @@
   .shortstrip[data-state="strip"]{height:132px}
   .pracsheet[data-state="full"]{height:calc(100vh - 46px)}
   .pracsheet[data-state="half"]{height:52vh}
-  /* a folded header keeps the name and the counter and drops the rest */
-  .prachead.folded > *{display:none}
-  .prachead.folded > .pracmark,
-  .prachead.folded > .pracwhere,
-  .prachead.folded > .pracpage,
-  .prachead.folded > .grow,
-  .prachead.folded > #pracFold,
-  .prachead.folded > #pracClose{display:inline-flex}
+  /* folded, the bar is gone and the grip above it is what brings it back. It
+     used to leave the name behind and take away everything you could press,
+     the button that unfolds it included. */
+  .prachead.folded{display:none}
   .foldchev{padding:4px 7px; min-height:26px; font-size:11px}
-  .prachead.folded .foldchev{transform:rotate(-90deg)}
   /* a sheet docked at the top leaves the way it arrived */
   .shortstrip[data-dock="top"].off{transform:translateY(-110%); pointer-events:none}
   .shortstrip{transition:height .22s ease, transform .28s ease}
-  /* the rail of sheets you have open but put away */
+  /* the last sheets you put away: two small tabs at the foot, no more */
   .dockrail{
-    position:fixed; left:0; right:0; bottom:0; z-index:39;
-    display:flex; gap:6px; padding:4px 10px; background:var(--panel);
-    border-top:1px solid var(--rule); overflow-x:auto; white-space:nowrap;
+    position:fixed; left:12px; bottom:0; z-index:39; max-width:60vw;
+    display:flex; gap:6px; white-space:nowrap; pointer-events:none;
   }
   .dockrail[hidden]{display:none}
   .dockrail .docktab{
-    flex:0 0 auto; font-size:11px; padding:4px 10px; border-radius:6px 6px 0 0;
-    border:1px solid var(--rule); border-bottom:none; background:var(--bg);
-    color:var(--ink); cursor:pointer; font-family:var(--mono);
+    flex:0 0 auto; font-size:12px; padding:7px 14px; min-height:32px; border-radius:10px 10px 0 0;
+    border:1px solid var(--rule); border-bottom:none; background:var(--panel);
+    color:var(--ink); cursor:pointer; pointer-events:auto; box-shadow:0 -4px 14px var(--shadow);
   }
-  .dockrail .docktab.on{background:var(--live-soft); font-weight:600}
+  .dockrail .docktab[data-kind="working"]{border-top:2px solid var(--edge-work)}
+  .dockrail .docktab[data-kind="summary"]{border-top:2px solid var(--live)}
+  /* one row, whatever the width: what does not fit is behind the three dots */
   .prachead{
-    flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
-    padding:8px 12px; border-bottom:1px solid var(--rule); background:var(--tint);
+    flex:none; display:flex; align-items:center; gap:6px; flex-wrap:nowrap;
+    padding:0 10px 5px; min-height:45px; border-bottom:1px solid var(--rule); background:var(--panel);
   }
-  .prachead .grow{flex:1}
-  .prachead .ghost{padding:7px 9px; min-height:32px}
-  .prachead .segmented button{padding:7px 10px; font-size:11px}
-  .pracmark{font-family:var(--mono); font-size:9.5px; letter-spacing:.2em; color:var(--live); flex:none}
-  .pracwhere{font-size:12px; color:var(--ink-2); max-width:34vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .prachead .grow{flex:1 1 0; min-width:0}
+  .prachead .ghost{padding:0 10px; min-width:40px; min-height:40px; border-color:transparent; background:transparent; flex:none}
+  .prachead .ghost:hover:not(:disabled){background:var(--live-soft)}
+  .prachead .ghost:disabled{opacity:.3}
+  .prachead .ghost svg{display:block}
+  .prackind{flex:none; display:inline-flex; padding:3px; border-radius:11px; background:var(--slab)}
+  .prackind button{
+    border:0; background:transparent; min-height:34px; padding:0 12px; border-radius:8px;
+    font-size:13px; color:var(--ink-2); white-space:nowrap;
+  }
+  .prackind button[aria-pressed="true"]{background:var(--panel); color:var(--ink); font-weight:600; box-shadow:0 1px 3px var(--shadow)}
+  .pracsheet[data-state="full"] #snap_full, .pracsheet:not([data-state="full"]) #snap_half{display:none}
+  .pracmark{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .pracwhere{
+    font-size:13px; color:var(--ink-2); flex:0 1 auto; min-width:0; min-height:34px; padding:0 10px;
+    display:inline-flex; align-items:center; border-radius:8px; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .pracwhere:empty{display:none}
+  .pracmenu .holditem .on{float:right; color:var(--live); font-weight:600}
+  .pracmenu .holditem .off{float:right; color:var(--ink-2)}
+  @media (max-width:560px){ .prackind button{padding:0 8px} .pracpage{display:none} }
   /* the source page is gone: say so where the name would have been, and make
      it obviously tappable rather than a dead label */
   .pracwhere.relink{color:var(--warn, #c2410c); cursor:pointer; text-decoration:underline dotted; font-weight:600}
-  .pracwhere.goback{color:var(--live); cursor:pointer; font-weight:600}
+  .pracwhere.goback{color:var(--live); background:var(--live-soft); font-weight:600}
   /* a drawer row in the section list is a drawer, not Sec 3 */
   #sectionList .row.drawerrow .rowtitle{font-style:italic; opacity:.85}
   #sectionList .row.drawerrow .swatch{border-radius:3px}
-  .pracpage{font-family:var(--mono); font-size:10px; letter-spacing:.1em; color:var(--ink-2); flex:none}
+  .pracpage{font-size:13px; font-variant-numeric:tabular-nums; color:var(--ink-2); flex:none; min-width:34px; text-align:center}
   .paper.prac{background:var(--desk); overflow-y:auto; -webkit-overflow-scrolling:touch}
-  /* The band you scroll into at the foot of a sheet page. It sits INSIDE the
-     sheet's own scroller, so the native scroll reaches it with no gesture
-     plumbing at all — the same shape as the peek bands between ordinary pages,
-     and it carries .prevpeek-body so the next page's words are laid out by the
-     very rules the live page uses. A band that lays out even slightly
-     differently puts a step in the join, which is the whole thing being
-     avoided. */
-  .pracpeek{zoom:var(--z,1); padding:0 0 24px; background:var(--desk)}
+  /* ---- the pages of a sheet, one under the other ----
+     The sheet has a scale of its own (--z on its scroller), so everything
+     below that is zoomed by --z follows the sheet and not the main page. A page
+     that is not in hand carries .peekpage and .prevpeek-body, the very classes
+     the bands between main pages carry, and the page in hand carries
+     .prevpeek-body too: one set of rules, so exchanging one for the other
+     cannot move anything. */
+  .pracstill, .pracjoin{zoom:var(--z,1)}
+  .pracjoin{margin:0 auto; background:transparent; border:0; height:30px}
+  .pracjoin span{letter-spacing:.06em; font-size:12px; font-family:inherit}
+  .pracpeek{padding:18px 16px 40vh; text-align:center}
   .pracpeek[hidden]{display:none}
-  .pracpeek-head{
-    font-family:var(--mono); font-size:10px; letter-spacing:.16em;
-    text-transform:uppercase; color:var(--ink-2);
-    padding:10px 16px 8px; border-top:1px dashed var(--rule);
-  }
-  .pracpeek-body{opacity:.7; padding:0 16px}
-  .pracpeek-add{margin:2px 16px 0}
-  .paper.prac > .sheet.prac{--field:var(--ground-work)}
-  .sheet.prac{
-    max-width:var(--page-w); margin:0 auto;
-    padding:0 clamp(14px,4.5%,44px) 24px; zoom:var(--z,1);
-  }
+  .pracpeek-head{font-size:13px; color:var(--ink-2); padding:0 0 10px}
+  .pracpeek-add{background:var(--panel); min-height:44px; padding:0 18px}
+  .sheet.prac{position:relative}
   #pracText{
-    min-height:var(--page-h); outline:none; font-size:16px; line-height:var(--lead);
+    min-height:var(--page-h); outline:none; font-size:var(--body-size); line-height:var(--lead);
     padding-top:calc(var(--lead) - 5px); padding-bottom:20vh;
     word-wrap:break-word; color:var(--ink);
   }
-  #pracText p{margin:0 0 var(--lead)}
-  #pracText h1,#pracText h2,#pracText h3{font-family:var(--display); margin:var(--lead) 0 0; line-height:var(--lead)}
   #pracText:empty::before{content:attr(data-placeholder); color:var(--ink-2); opacity:.75}
 
   body[data-focus="1"] .rail, body[data-focus="1"] .list, body[data-focus="1"] .sec{display:none}
@@ -1728,7 +1733,8 @@
      and scrolls sideways like paper under a magnifier. */
   :root{--page-w:794px; --page-h:1500px; --page-pad:35.73px}
   .sheet{width:var(--page-w); max-width:none; margin:0 auto; padding:0 var(--page-pad) 24px; zoom:var(--z,1)}
-  .sheet.prac{width:auto}
+  /* room to bring the foot of the last page up from under an open sheet */
+  #paper::after{content:""; display:block; height:var(--under-sheet,0px)}
   @media print{ .sheet{width:auto; max-width:var(--page-w); padding:0 clamp(14px,4.5%,44px) 24px} }
   #body{
     min-height:var(--page-h); outline:none; font-size:16px; line-height:var(--lead);
@@ -2527,34 +2533,41 @@
   </div>
 
   <section class="pracsheet" id="pracSheet" hidden aria-label="Practice space">
-    <div class="pracgrip" id="pracGrip" title="Drag to resize"></div>
+    <div class="pracgrip" id="pracGrip" title="Drag to make the sheet taller or shorter. Tap to fold its bar away or bring it back."></div>
     <div class="prachead" id="pracHead">
       <span class="pracmark">ROUGH WORKING</span>
+      <span class="prackind" role="group" aria-label="Which sheet">
+        <button type="button" id="pracKindWork" aria-pressed="true" title="Rough working and derivations">Working</button>
+        <button type="button" id="pracKindSum" aria-pressed="false" title="Short notes about your pages">Short notes</button>
+      </span>
       <span class="pracwhere" id="pracWhere"></span>
       <span class="grow"></span>
-      <button class="ghost" id="pracPrev" aria-label="Previous page">&lsaquo;</button>
-      <span class="pracpage" id="pracPage">Page 1 of 1</span>
-      <button class="ghost" id="pracNext" aria-label="Next page">&rsaquo;</button>
+      <button class="ghost" id="pracPrev" aria-label="Previous page" title="The page before">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="pracpage" id="pracPage">1/1</span>
+      <button class="ghost" id="pracNext" aria-label="Next page" title="The page after">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="ghost" id="pracAdd">+ Page</button>
-      <button class="ghost" id="pracDup" title="Copy this page">Copy</button>
-      <span class="segmented">
-        <button type="button" id="pracFold" class="foldchev" title="Fold this header away">&#9662;</button>
-        <button type="button" id="snap_strip" aria-pressed="false" title="A readable strip">Strip</button>
-        <button type="button" id="snap_half" aria-pressed="true">Half</button>
-        <button type="button" id="snap_full" aria-pressed="false">Full</button>
-      </span>
-      <button class="ghost" id="pracClose">Close</button>
+      <button class="ghost" id="snap_half" aria-pressed="true" aria-label="Half the screen" title="Half the screen: the main notes show above">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="ghost" id="snap_full" aria-pressed="false" aria-label="Whole screen" title="The whole screen">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="ghost" id="pracMore" aria-label="More" title="More">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg></button>
+      <button class="ghost" id="pracClose" aria-label="Close" title="Put the sheet away">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
     </div>
     <div class="pagewrap">
       <div class="paper prac" id="pracPaper">
-        <div class="sheet prac">
-          <div id="pracText" contenteditable="true" spellcheck="false"
-               data-placeholder="Work it out here. None of this reaches the clean note."></div>
+        <div class="pracrun" id="pracRun">
+          <div class="sheet prac" id="pracLive" hidden>
+            <div class="prevpeek-body" id="pracText" contenteditable="true" spellcheck="false"
+                 data-placeholder="Work it out here. None of this reaches the clean note."></div>
+          </div>
         </div>
         <div class="pracpeek" id="pracPeek" hidden>
           <div class="pracpeek-head" id="pracPeekHead"></div>
-          <button class="ghost pracpeek-add" id="pracPeekAdd" hidden>+ Add a page here</button>
-          <div class="prevpeek-body pracpeek-body" id="pracPeekBody"></div>
+          <button class="ghost pracpeek-add" id="pracPeekAdd">+ Add a page here</button>
         </div>
       </div>
       <canvas class="inklayer" id="pracInk"></canvas>
@@ -3208,6 +3221,12 @@
 </div>
 <div class="holdmenu" id="imgMenu" hidden></div>
 <div class="holdmenu" id="holdMenu" hidden></div>
+<div class="holdmenu pracmenu" id="pracMenu" hidden>
+  <button type="button" class="holditem" id="pracFollow">Main notes follow <span id="pracFollowIs"></span></button>
+  <button type="button" class="holditem" id="pracDup">Copy this page</button>
+  <button type="button" class="holditem" id="snap_strip">Make the sheet a thin strip</button>
+  <button type="button" class="holditem" id="pracFold">Fold this bar away</button>
+</div>
 <button class="immerseout" id="immerseOut" title="Show the bars again" aria-label="Show the bars again" hidden>Show the tools</button>
 
 <script id="core">
@@ -4574,6 +4593,64 @@ var MarginCore = (function(){
         return (a.createdAt||0) - (b.createdAt||0);
       });
       return run;
+    });
+  }
+
+  /* ---- which main pages each short note stands for (b212) ----
+     A short note is started on a page and goes on until the next one is
+     started. Written on page 3, with the next one written on page 6, the first
+     stands for 3, 4 and 5: nothing has to be ticked off or filed for that, and
+     nothing is stored for it. The last one stands for the pages it names, and
+     is "open": nothing has been started after it yet.
+
+     run    the short notes, in order (summaryRun)
+     order  the ids of the notebook's own pages, in reading order
+     Each answer is null (nothing it was about is here any more) or
+     { from, to, open, at } — places in `order`; `at` are the pages it names. */
+  function coverSpans(run, order){
+    var rank = {};
+    (order || []).forEach(function(id, i){ rank[id] = i; });
+    var spans = (run || []).map(function(n){
+      var at = [];
+      ((n && n.covers) || []).forEach(function(c){
+        if (c && rank[c.noteId] != null && at.indexOf(rank[c.noteId]) < 0) at.push(rank[c.noteId]);
+      });
+      at.sort(function(a, b){ return a - b; });
+      return at.length ? { from: at[0], to: at[at.length - 1], open: true, at: at } : null;
+    });
+    spans.forEach(function(s){
+      if (!s) return;
+      var next = null;
+      spans.forEach(function(o){ if (o && o.from > s.from && (next == null || o.from < next)) next = o.from; });
+      if (next != null){ s.open = false; s.to = next - 1; }
+    });
+    return spans;
+  }
+
+  /* ---- every working page in a notebook, in the order of their pages (b212) ----
+     The counterpart of summaryRun, and asked for in the same breath: scrolling
+     from one page's rough work into the next page's, as in any notebook. A
+     working page whose own page has been deleted keeps its writing and goes to
+     the end, where it can be found and re-linked. */
+  function workingRun(notebookId){
+    if (!notebookId) return Promise.resolve([]);
+    return Promise.all([getAll("notes"), getAll("sections")]).then(function(r){
+      var here = r[0].filter(function(n){ return live(n) && n.notebookId === notebookId; });
+      var secs = (r[1] || []).filter(function(x){ return x.notebookId === notebookId; });
+      var rank = {}, flat = [];
+      notesBySection(ordinaryPages(here, secs), secs).forEach(function(g){
+        if (isDrawer(g.section)) return;
+        flat = flat.concat(g.notes);
+      });
+      flat.forEach(function(n, i){ rank[n.id] = i; });
+      return here.filter(isWorkingPage).sort(function(a, b){
+        var ra = rank[a.worksFor], rb = rank[b.worksFor];
+        if (ra == null) ra = Infinity;
+        if (rb == null) rb = Infinity;
+        if (ra !== rb) return ra < rb ? -1 : 1;
+        return (a.worksFor === b.worksFor ? (a.workOrder||0) - (b.workOrder||0) : 0) ||
+               (a.createdAt||0) - (b.createdAt||0);
+      });
     });
   }
 
@@ -7064,6 +7141,7 @@ var MarginCore = (function(){
     createNote:createNote, getNote:getNote, notesIn:notesIn, allNotes:allNotes,
     starredNotes:starredNotes, saveNote:saveNote, counts:counts, duplicateNote:duplicateNote,
     getPractice:getPractice, savePractice:savePractice, practicesFor:practicesFor,
+    workingRun:workingRun, coverSpans:coverSpans,
     deleteNote:deleteNote, deleteNotebook:deleteNotebook,
     restoreNote:restoreNote, restoreNotebook:restoreNotebook,
     trash:trash, purgeItem:purgeItem, emptyTrash:emptyTrash, purgeExpired:purgeExpired,
@@ -8177,12 +8255,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       } catch (e) { /* audio is a nicety; opening the page is not */ }
       if (!lightOn) C.markRevised(state.note.id);
       if (!$("outlinePane").hidden) paintOutline();
-      /* The working sheet belongs to the page you were on, so it goes when
-         that page does. The Strip does not: a short note covers several pages,
-         and walking between exactly those pages is when you most want it to
-         stay up. Its snap state is left alone here on purpose — only the
-         sheet, whose kind !== "summary", is closed. */
-      if (prac.open) closePractice();
+      /* A sheet stays open while you turn the pages above it (b212). It used to
+         shut at every turn, because it held the working of one page only; it
+         holds the whole notebook's now, and walking through the pages a short
+         note is about is exactly when you want to see it. It goes when the
+         notebook does. */
+      if (prac.open) sheetMainTurned();
       /* If this is the page the notebook was left on, put the scroll back
          where it was. Any other page opens at the top, as you would expect. */
       /* Not while scrolling into this page. Arriving by scroll already has a
@@ -8515,6 +8593,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
            you are reading a summary that covers several pages, so walking
            between those pages is exactly when you want it to stay up */
         if (typeof paintShortStrip === "function") paintShortStrip();
+        /* no page on the screen, no sheet over it */
+        if (prac.open && (!state.note || state.view !== "note")) closePractice();
         if (r.workId && typeof openPracticeById === "function") openPracticeById(r.workId);
         /* the layout may have changed which panes are on screen */
         if (typeof paintEdge === "function") paintEdge();
@@ -9656,7 +9736,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      of the paper from then on. Until it is pinned this returns exactly what it
      always did, so no page draws differently because of this build. */
   function inkInset(scroller){
-    if (scroller && scroller.id === "paper" && typeof ink === "object" && ink &&
+    if (scroller && (scroller.id === "paper" || scroller.id === "pracPaper") && typeof ink === "object" && ink &&
         typeof ink.pin === "number" && isFinite(ink.pin)) return ink.pin;
     return sheetInsetAtOne(scroller);
   }
@@ -9700,9 +9780,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      moved the ink twice as far as the paper the moment it could.) */
   function sheetDrift(scroller){
     if (!scroller) return 0;
-    var sheet = scroller.querySelector(".sheet");
+    /* a sheet has several pages in it and a scale of its own: the one in hand */
+    var own = scroller.id === "pracPaper";
+    var sheet = own ? $("pracLive") : scroller.querySelector(".sheet");
     if (!sheet) return 0;
-    var z = (typeof zoomOf === "function" ? zoomOf() : (state && state.zoom)) || 1;
+    var z = own ? sheetZoom() : ((typeof zoomOf === "function" ? zoomOf() : (state && state.zoom)) || 1);
     var pr = scroller.getBoundingClientRect();
     var sr = sheet.getBoundingClientRect();
     var here = sr.left - pr.left;              /* where it is, on screen */
@@ -9743,7 +9825,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
     };
 
-    function zoom(){ return (name === "note") ? state.zoom : 1; }
+    function zoom(){ return (name === "note") ? state.zoom : sheetZoom(); }
 
     /* How far down the scroller this page actually starts.
        The tail of the previous page is shown above the writing so the two
@@ -9753,15 +9835,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        here, in the canvas transform, in the cull, and in the scroll memory.
        Measured live rather than cached — a stale value would put ink in the
        wrong place and then save it there. */
-    function pad(){ return (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0; }
+    function pad(){
+      if (S.name === "note" && typeof prevPad === "function") return prevPad();
+      /* a sheet's pages stand one under the other: the same sum, for the one in hand */
+      return S.name === "practice" ? sheetPad() : 0;
+    }
+    S.pad = pad;
 
-    /* Screen x of page x = 0, from the scroller's left edge. The note's page
-       scrolls sideways when zoomed in and its sheet's rectangle already says
-       so; a working sheet never does, and keeps the sum it has always used. */
-    S.offX = function(){
-      var d = sheetDrift(S.scroller);
-      return (name === "note") ? d : d - S.scroller.scrollLeft;
-    };
+    /* Screen x of page x = 0, from the scroller's left edge. The page scrolls
+       sideways when zoomed in and its rectangle already says so. */
+    S.offX = function(){ return sheetDrift(S.scroller); };
     /* the part of the page on screen, in page units — one answer for clearing,
        culling and anything else that asks */
     S.viewBox = function(){
@@ -10336,11 +10419,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return !!e && (e.pointerType === "pen" || e.pointerType === "eraser");
   }
   function mayDraw(e){
-    /* The working sheet is still fetching what is already on this page. A
-       stroke drawn now would be wiped the moment that arrives, so the pen is
-       refused for the fraction of a second it takes. */
+    /* A sheet page whose handwriting could not be read at all: a stroke drawn
+       now could only be saved over what is there, so the pen is refused. While
+       it is merely still arriving, what you write is kept and joined on. */
     if (ink.active === "practice" && typeof pracSurface !== "undefined" &&
-        pracSurface && pracSurface.loading) return false;
+        pracSurface && pracSurface.refused) return false;
     /* a live lasso catch: the pen can move or drop it. A finger only
        moves if it lands on the catch — otherwise it must still scroll. */
     if (ink.tool === "lasso" && typeof lassoHas === "function" && lassoHas()){
@@ -10489,6 +10572,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (typeof hint === "function") hint("That page is still opening — write again.");
         return;
       }
+      /* in a sheet the page under the nib is always there to be taken up */
+      if (S.name === "practice" && sheetTurnUnder(e) < 0) return;
       if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
       document.body.classList.add("drawing");
       S.begin(e);
@@ -11004,6 +11089,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* Something outside this window changed the pages: nothing kept is trusted. */
   function warmDropAll(){
+    if (typeof sheetStale === "function" && prac && prac.open) sheetStale();
     warm.ink = {};
     var old = warm.img; warm.img = {};
     setTimeout(function(){
@@ -11716,7 +11802,35 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      need the room. It opens straight into the pen with no formatting chrome,
      and nothing in it ever reaches the clean note, its preview, or search. */
 
-  var prac = { open: false, snap: "half", pages: [], idx: 0, rec: null, saveTimer: null };
+  /* ---- one long sheet, and the page of it that is in hand (b212) ----
+     The sheet used to hold ONE page at a time, with a preview of the next under
+     it: you could scroll on but never back, the page went blank for a moment at
+     every turn, and turning a page of the main notes shut the whole thing.
+
+     Now every page of the run is in the sheet, one under the other, exactly as
+     the pages of a notebook are. Scrolling is only scrolling: nothing is
+     loaded, nothing moves, nothing jumps, in either direction. One of the pages
+     is "in hand" (#pracLive): the pen, the keyboard, undo, the lasso and the
+     pictures act on that one. The others are still pictures of themselves, laid
+     out by the same rules. Whichever page you scroll to, touch or write on
+     becomes the one in hand, in place, without anything moving on the screen.
+
+     And the main notes follow. A short note stands for the pages from where it
+     was started up to where the next one was started; scroll the short notes to
+     the one about pages 6 to 8 and the notes above turn to page 6. */
+  var prac = { open: false, snap: "half", kind: "working", nbId: null,
+               pages: [], idx: 0, rec: null, saveTimer: null,
+               z: 1, zr: 1, base: null, slots: {}, ink: {}, undoBy: {}, map: null };
+
+  /* Every write to a sheet page waits for the one before it. A save of the words
+     and a save of the strokes both read the page's record, change it and put it
+     back; run side by side, the second quietly undid the first. */
+  var sheetWrites = Promise.resolve();
+  function sheetWrite(id, what){
+    var run = sheetWrites.then(function(){ return C.savePractice(id, what); });
+    sheetWrites = run.then(function(){}, function(){});
+    return run;
+  }
 
   var pracSurface = makeSurface("practice", {
     scroller: $("pracPaper"), canvas: $("pracInk"),
@@ -11727,7 +11841,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          switch A to B, and A's ink was written onto B. */
       var owner = pracSurface.owner;
       if (!owner) return Promise.resolve();
-      return C.savePractice(owner, { strokes: strokes, removed: removed || {}, restored: restored || {} });
+      return sheetWrite(owner, { strokes: strokes, removed: removed || {}, restored: restored || {} });
     }
   });
   wireSurface(pracSurface);
@@ -11743,6 +11857,53 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       requestAnimationFrame(function(){ requestAnimationFrame(go); });
     }
     setTimeout(go, 120);
+  }
+
+  /* ---- the sheet has a scale of its own ----
+     It used to borrow the main page's zoom for its words and none at all for
+     its handwriting: with the main page at 40% the sheet was a strip down the
+     middle of the screen, its words were tiny, and the ink you wrote beside
+     them was full size. A sheet page is the same width as any page (794 units)
+     and fills the sheet, no larger than life; its ink is part of it and scales
+     with it. At 100% this is exactly where every stroke already written on a
+     sheet has always been drawn, so nothing stored changes. */
+  function sheetZoom(){ return (typeof prac === "object" && prac && prac.z) || 1; }
+  function sheetFitZoom(){
+    var p = $("pracPaper"), w = p ? p.clientWidth : 0;
+    return w > 0 ? Math.min(1, w / pageW()) : 1;
+  }
+  /* how far down the sheet's scroller the page in hand starts */
+  function sheetPad(){
+    var p = $("pracPaper"), s = $("pracLive");
+    if (!p || !s || !s.isConnected) return 0;
+    return s.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop;
+  }
+  function setSheetZoom(z, atY){
+    var p = $("pracPaper");
+    if (!p || !(z > 0)) return;
+    /* what is at this height of the sheet stays at this height */
+    var y = (atY == null) ? 0 : atY, slot = null, u = 0, i = sheetUnder(p.getBoundingClientRect().top + y);
+    if (prac.pages[i]) slot = prac.slots[prac.pages[i].id];
+    if (slot) u = (p.getBoundingClientRect().top + y - slot.el.getBoundingClientRect().top) / (prac.z || 1);
+    prac.z = z;
+    p.style.setProperty("--z", String(z));
+    noteSlotHeights();
+    if (slot) sheetScrollBy(slot.el.getBoundingClientRect().top + u * z - (p.getBoundingClientRect().top + y));
+    Object.keys(prac.slots).forEach(function(id){ prac.slots[id].drawn = null; });
+  }
+  function fitSheet(){
+    var z = Math.round(sheetFitZoom() * (prac.zr || 1) * 1e4) / 1e4;
+    if (Math.abs(z - prac.z) < 0.0005 && $("pracPaper").style.getPropertyValue("--z")) return false;
+    setSheetZoom(z);
+    return true;
+  }
+  /* a correction to the scroll that a finger already on the sheet must not feel */
+  function sheetScrollBy(d){
+    var p = $("pracPaper");
+    if (!p || Math.abs(d) < 0.25) return;
+    var was = p.scrollTop;
+    p.scrollTop = was + d;
+    if (typeof pan === "object" && pan && pan.on && pan.S === pracSurface) pan.top += p.scrollTop - was;
   }
 
   var SHEET_STATES = ["hidden", "strip", "half", "full"];
@@ -11778,57 +11939,66 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (SHEET_STATES.indexOf(s) < 0) s = "half";
     prac.snap = s;
     var sheet = $("pracSheet");
-    /* The dock is what the sheet IS — rough working comes up from the bottom —
-       and the state is only how much of it you are showing. Keeping them as
-       two attributes on the sheet means a top dock and a bottom dock can both
-       be open without any selector having to know about the other. */
-    /* The dock IS the kind: rough working comes up from the bottom, a short
-       note down from the top, so you know which you are looking at before
-       reading a word of it. */
+    /* Both kinds come up from the bottom (b212). A short note used to come down
+       from the top, which put it over the tabs and every tool, with its own
+       buttons underneath them. Which kind it is, is said by its colour, by the
+       two names at its top, and by nothing you have to learn. */
     sheet.setAttribute("data-kind", prac.kind || "working");
-    sheet.setAttribute("data-dock", (prac.kind === "summary") ? "top" : "bottom");
+    sheet.setAttribute("data-dock", "bottom");
     sheet.setAttribute("data-state", prac.open ? s : "hidden");
     /* Cleared first, then set from one calculation. It began as CSS keyed off
        the state attribute, which is tidier to read and did not work: the height
        stayed exactly the same in all four states however specific the selector
        was made. Working out the pixels here instead settles it, matches how the
        Strip has always sized itself, and means a hand-dragged height is simply
-       this tab's number rather than a fifth state fighting a stylesheet. */
+       a number rather than a fifth state fighting a stylesheet. */
     sheet.style.height = "";
-    var tabH = dockTabFor(prac.rec && prac.rec.id);
-    var px = sheetHeightFor(s, tabH && tabH.customHeight);
+    var px = sheetHeightFor(s, prac.custom);
     if (px != null) sheet.style.height = px + "px";
     document.body.dataset.prac = prac.open ? s : "";
     ["strip","half","full"].forEach(function(k){
       var b = $("snap_" + k);
       if (b) b.setAttribute("aria-pressed", s === k ? "true" : "false");
     });
-    /* Half is short, so its header folds itself out of the way; Full has room,
-       so it opens expanded. Either can still be folded by hand afterwards. */
-    if (!prac.foldTouched) setPracFold(s === "half" || s === "strip");
     var tab = dockTabFor(prac.rec && prac.rec.id);
     if (tab) tab.state = s;
     saveDockTabs();
-    afterLayout(function(){ pracSurface.redraw(); noteSurface.redraw(); });
+    sheetRoom();
+    afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
+  }
+  /* The foot of the last page can be scrolled clear of the sheet lying over it.
+     Nothing at all while no sheet is open. */
+  function sheetRoom(){
+    var p = $("paper");
+    if (!p) return;
+    var h = 0;
+    if (prac.open){
+      var pr = p.getBoundingClientRect();
+      h = Math.max(0, Math.round(pr.bottom - (window.innerHeight - (parseFloat($("pracSheet").style.height) || 0))));
+    }
+    p.style.setProperty("--under-sheet", h + "px");
   }
 
+  /* The bar at the top of the sheet folds away to its grip, and a tap on the
+     grip brings it back. */
   function setPracFold(on){
     var h = $("pracHead");
     if (!h) return;
     h.classList.toggle("folded", !!on);
+    prac.folded = !!on;
     var t = dockTabFor(prac.rec && prac.rec.id);
     if (t) t.folded = !!on;
   }
   $("pracFold").addEventListener("click", function(){
     prac.foldTouched = true;
     setPracFold(!$("pracHead").classList.contains("folded"));
+    hint("Tap the line at the top of the sheet to bring its bar back.");
   });
 
-  /* ---- the sheets you have open ----
-     One physical sheet, up to three remembered places. A tab holds which page
-     it was showing and where you were on it, so coming back to one lands you
-     where you left rather than at the top — and so a restart can put the same
-     three back. */
+  /* ---- the places you have been in the sheets ----
+     Up to three remembered places. Each holds which page it was and where you
+     were on it, so coming back lands you where you left rather than at the top,
+     and so a restart can put the same ones back. */
   /* Three, and the reason is not arithmetic: a fourth row turns the rail into
      another list to read, and the whole point of it is to be glanceable. */
   var MAX_DOCK_TABS = 3;
@@ -11840,43 +12010,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function rememberDockTab(rec, kind){
     if (!rec || !rec.id) return null;
+    var had = dockTabFor(rec.id);
     prac.tabs = (prac.tabs || []).filter(function(t){ return t.id !== rec.id; });
     var tab = {
       id: rec.id, kind: kind || "working",
-      dock: (kind === "summary") ? "top" : "bottom",
+      dock: "bottom",
       pageId: rec.worksFor || null,
       sourceId: rec.worksFor || null,
-      state: prac.snap || "half",
-      scrollTop: 0, scrollLeft: 0, folded: false, customHeight: 0
+      state: prac.snap || "half", name: sheetName(rec),
+      scrollTop: had ? had.scrollTop : 0, scrollLeft: 0, folded: !!prac.folded, customHeight: prac.custom || 0
     };
     prac.tabs.push(tab);
     /* three is the point: more than that and the rail is another list to read */
     if (prac.tabs.length > MAX_DOCK_TABS) prac.tabs = prac.tabs.slice(-MAX_DOCK_TABS);
-    saveDockTabs();
-    paintDockRail();
     return tab;
   }
   function captureSheetPlace(){
     var t = dockTabFor(prac.rec && prac.rec.id);
     var p = $("pracPaper");
     if (!t || !p) return;
-    t.scrollTop = p.scrollTop;
+    /* from the top of its own page, in the page's own units */
+    t.scrollTop = Math.round((p.scrollTop - sheetPad()) / sheetZoom());
     t.scrollLeft = p.scrollLeft;
-  }
-  /* Only after the words, the pictures and the ink are all in, and the browser
-     has laid them out. Restoring earlier is worse than not restoring at all: an
-     empty host is short, so a saved place is clamped to nearly nothing, and no
-     amount of pictures arriving later puts it back. */
-  function restoreSheetPlace(tab, guardId){
-    if (!tab) return;
-    afterLayout(function(){
-      if (!prac.rec || prac.rec.id !== guardId) return;
-      var p = $("pracPaper");
-      if (!p) return;
-      p.scrollLeft = tab.scrollLeft || 0;
-      p.scrollTop = tab.scrollTop || 0;
-      pracSurface.redraw();
-    });
   }
   function saveDockTabs(){
     try { C.setMeta("dockTabs", prac.tabs || []); } catch (e){}
@@ -11902,147 +12057,621 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
     }).catch(function(){});
   }
+  /* The last working page and the last short note you closed, as two small tabs
+     at the foot of the screen — the way back when every bar is hidden. It used
+     to be a bar across the whole foot of the page, there for good once a sheet
+     had been opened. */
   function paintDockRail(){
     var rail = $("dockRail");
     if (!rail) return;
-    var tabs = (prac.tabs || []).filter(function(t){ return t && t.id; });
-    if (!tabs.length){ rail.hidden = true; return; }
+    var last = {};
+    (prac.tabs || []).forEach(function(t){ if (t && t.id) last[t.kind === "summary" ? "summary" : "working"] = t; });
+    var tabs = ["working", "summary"].map(function(k){ return last[k]; }).filter(Boolean);
+    if (!tabs.length || prac.open){ rail.hidden = true; return; }
     rail.hidden = false;
     rail.textContent = "";
     tabs.forEach(function(t){
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "docktab" + (prac.rec && prac.rec.id === t.id ? " on" : "");
-      b.textContent = t.name || (t.kind === "summary" ? "Summary" : "Working");
+      b.className = "docktab";
+      b.setAttribute("data-kind", t.kind || "working");
+      b.textContent = t.name || (t.kind === "summary" ? "Short note" : "Working");
       b.title = "Come back to this sheet where you left it";
-      /* the same foldchev chevron the toolbars use, so a folded sheet reads the
-         same way a folded bar does rather than inventing a second language */
-      if (t.folded) b.classList.add("foldchev");
       b.addEventListener("click", function(){ openPracticeById(t.id); });
       rail.appendChild(b);
     });
   }
 
-  /* Only the newest open may finish. The ink is fetched now rather than read
-     off the record, so a second open started while the first is still waiting
-     would otherwise paint the sheet you left over the one you asked for. */
+  /* Only the newest open may finish. The pages are fetched, so a second open
+     started while the first is still waiting would otherwise paint the sheet
+     you left over the one you asked for. */
   var pracSeq = 0;
 
   /* ---- one sheet, two kinds ----
      Rough working and a short note are the same thing in different clothes: a
      real page in a drawer, opened over the notes it belongs to. The only
-     differences worth having are the edge it arrives from, the colour of its
-     paper, and which pages it lists.
+     differences worth having are the colour of its paper and which pages it
+     lists — and both list EVERY page of their kind in the notebook, in the
+     order of the pages they are about. So one written on P2 about pages 2 to 4
+     and another written on P5 about 5 to 8 are one run, and scrolling back from
+     the second reaches the first. That is the whole point of them. */
+  function sheetRun(kind, nbId){
+    return kind === "summary" ? C.summaryRun(nbId) : C.workingRun(nbId);
+  }
 
-     Working lists the sheets of the page you are on, because that is what rough
-     working is for. A short note lists **every short note in the notebook**, in
-     the order of what they cover — so one written on P2 about pages 2 to 4 and
-     another written on P5 about 5 to 8 are one run, and scrolling back from the
-     second reaches the first. That is the whole point of them. */
-  function sheetPageList(kind, note){
-    if (kind === "summary") return C.summaryRun(note.notebookId);
-    return C.practicePages(note.id).then(function(list){
-      if (list.length) return list;
-      return C.getPractice(note.id, { create:true }).then(function(p){ return [p]; });
+  /* ---- what a page of the sheet is about ---- */
+  function mainPages(){
+    var l = (typeof pageOrder === "function") ? pageOrder() : [];
+    return l.filter(function(n){ return n && !n.working; });
+  }
+  function mainPage(id){
+    var m = sheetMap();
+    return (id && m.rank[id] != null) ? m.order[m.rank[id]] : null;
+  }
+  /* the notebook's pages in order, and which of them each short note stands for:
+     worked out once for everything that asks within the same moment */
+  function sheetMap(){
+    var m = prac.map;
+    if (m && m.pages === prac.pages && Date.now() - m.at < 120) return m;
+    var order = mainPages(), byId = {};
+    order.forEach(function(n, i){ byId[n.id] = i; });
+    m = { pages: prac.pages, at: Date.now(), order: order, rank: byId,
+          spans: C.coverSpans(prac.pages, order.map(function(n){ return n.id; })) };
+    prac.map = m;
+    return m;
+  }
+  /* S1P6–P8 rather than S1P6–S1P8 when the section is the same one */
+  function spanWords(from, to){
+    var a = C.displayTitle(from);
+    if (!to || to.id === from.id) return a;
+    var b = C.displayTitle(to), x = C.splitSecPage ? C.splitSecPage(a) : null, y = C.splitSecPage ? C.splitSecPage(b) : null;
+    if (x && y && x.s === y.s && a === "S" + x.s + "P" + x.p && b === "S" + y.s + "P" + y.p) b = "P" + y.p;
+    return a + "\u2013" + b;
+  }
+  /* { home: the main page it leads to, words: what to call its pages, has(id) } */
+  function sheetAbout(rec){
+    var none = { home: null, words: "", has: function(){ return false; } };
+    if (!rec) return none;
+    if (rec.worksFor){
+      var m = mainPage(rec.worksFor);
+      if (!m) return none;
+      return { home: m, words: C.displayTitle(m), has: function(id){ return id === m.id; } };
+    }
+    var at = -1, map = sheetMap(), order = map.order;
+    prac.pages.forEach(function(r, i){ if (r.id === rec.id) at = i; });
+    var span = at < 0 ? C.coverSpans([rec], order.map(function(n){ return n.id; }))[0] : map.spans[at];
+    if (!span) return none;
+    var ids = {};
+    for (var i = span.from; i <= span.to; i++) if (order[i]) ids[order[i].id] = 1;
+    span.at.forEach(function(k){ if (order[k]) ids[order[k].id] = 1; });
+    var words = spanWords(order[span.from], order[span.to]) + (span.open && span.to < order.length - 1 ? " on" : "");
+    return { home: order[span.from], words: words, has: function(id){ return !!ids[id]; } };
+  }
+  function sheetName(rec){
+    if (!rec) return "";
+    var i = -1, k = 0;
+    prac.pages.forEach(function(r, j){ if (r.id === rec.id) i = j; });
+    if (!rec.worksFor) return i < 0 ? "Short note" : "Short note " + (i + 1);
+    /* S1P3w2: the page it was started from, then which of its sheets */
+    for (var j = 0; j < i; j++) if (prac.pages[j].worksFor === rec.worksFor) k++;
+    if (i < 0) k = rec.workOrder || 0;
+    var parent = mainPage(rec.worksFor);
+    return parent ? C.workingName(parent, k) : (rec.title || "Working");
+  }
+  function sheetPageName(i){ return sheetName(prac.pages[i]); }
+
+  /* ---- the pages, one under the other ---- */
+
+  /* The element you write in is one and the same for good: it is only ever
+     moved, from page to page, and waits here out of sight when none is in hand. */
+  function parkLive(){
+    var host = $("pracRun"), live = $("pracLive");
+    if (!host || !live) return;
+    live.hidden = true;
+    if (host.firstChild !== live) host.insertBefore(live, host.firstChild);
+  }
+  function buildRun(){
+    var host = $("pracRun"), live = $("pracLive");
+    parkLive();
+    while (live.nextSibling) host.removeChild(live.nextSibling);
+    prac.slots = {}; prac.map = null;
+    prac.pages.forEach(function(rec){
+      var el = document.createElement("div");
+      el.className = "pracslot";
+      el.setAttribute("data-page", rec.id);
+      var join = document.createElement("div");
+      join.className = "pageend-line pracjoin";
+      var lab = document.createElement("span");
+      join.appendChild(lab);
+      el.appendChild(join);
+      host.appendChild(el);
+      var slot = prac.slots[rec.id] = { el: el, lab: lab, page: null, body: null, cv: null, drawn: null, filled: false };
+      stillOf(rec, slot);
+    });
+    paintJoins();
+    if (prac.ro) prac.ro.disconnect();
+    watchSheet();
+  }
+  function paintJoins(){
+    prac.pages.forEach(function(rec, i){
+      var slot = prac.slots[rec.id];
+      if (!slot) return;
+      var about = sheetAbout(rec), name = sheetPageName(i);
+      slot.lab.textContent = name + (rec.worksFor || !about.words ? "" : "  \u00B7  " + about.words);
+    });
+  }
+  /* A page that is not in hand: a still of itself, laid out by the very rules
+     the page in hand uses, so changing one for the other moves nothing. */
+  function stillOf(rec, slot){
+    var page = document.createElement("div");
+    page.className = "peekpage pracstill";
+    var body = document.createElement("div");
+    body.className = "prevpeek-body";
+    body.style.minHeight = Math.round(pageHeightOf(rec.id)) + "px";
+    body.innerHTML = previewHtml(rec.html || "");
+    var cv = document.createElement("canvas");
+    cv.className = "peekink";
+    page.appendChild(body); page.appendChild(cv);
+    slot.page = page; slot.body = body; slot.cv = cv; slot.drawn = null; slot.filled = false;
+    var live = $("pracLive");
+    if (live.parentNode === slot.el){ slot.el.insertBefore(page, live); parkLive(); }
+    else slot.el.appendChild(page);
+    return page;
+  }
+  /* its pictures and its maths, only once it is anywhere near the screen */
+  function fillStill(slot){
+    if (!slot.body || slot.filled) return;
+    slot.filled = true;
+    if (typeof renderMath === "function") renderMath(slot.body);
+    Array.prototype.forEach.call(slot.body.querySelectorAll("figure.imgblock"), function(fig){
+      fig.style.width = (fig.getAttribute("data-pct") || 70) + "%";
+      if (fig.getAttribute("data-free") === "1") applyImagePlace(fig);
+      var id = fig.getAttribute("data-img");
+      if (!id) return;
+      fig.textContent = "";
+      var im = reserveBox(fig), had = imgKept(id);
+      if (had){ reserveBox(fig, had.w, had.h, im); im.src = had.url; return; }
+      C.getAsset(id).then(function(a){
+        if (!a || !a.blob || !fig.isConnected) return;
+        var k = imgKept(id) || imgKeep(id, a);
+        reserveBox(fig, a.w, a.h, im);
+        im.src = k.url;
+      }).catch(function(){});
     });
   }
 
-  function openPractice(page, kind){
-    if (!state.note) return Promise.resolve();
-    prac.kind = kind || prac.kind || "working";
-    var seq = ++pracSeq;
-    return sheetPageList(prac.kind, state.note).then(function(list){
-      if (seq !== pracSeq) return;
-      prac.pages = list;
-      prac.idx = Math.max(0, Math.min(list.length - 1, page == null ? 0 : page));
-      prac.rec = list[prac.idx];
-      prac.open = true;
-      var sheet = $("pracSheet");
-      sheet.hidden = false;
-      sheet.classList.add("off");
-      /* afterLayout rather than two raw animation frames: some webviews never
-         deliver one, and the sheet then stayed off-screen for ever */
-      afterLayout(function(){ sheet.classList.remove("off"); });
-      setSnap(prac.snap === "full" ? "full" : "half");
-      $("pracText").innerHTML = prac.rec.html || "";
-      /* Blank first, fill when it arrives. A working page keeps its ink in a
-         record of its own now, exactly as an ordinary page does, so it lands a
-         moment after the words — and without the blanking, the sheet you just
-         closed shows its strokes on the one you just opened. */
-      pracSurface.strokes = [];
-      pracSurface.removed = {};
-      pracSurface.restored = {};
-      var mounting = prac.rec.id;
-      var tab = dockTabFor(mounting) || rememberDockTab(prac.rec, "working");
-      if (tab && tab.name == null){
-        tab.name = (typeof C.workingName === "function" && state.note)
-          ? C.workingName(state.note, prac.idx) : "Working";
-      }
-      loadPracInk(mounting, seq).then(function(){
-        /* the place comes back only once the words, the pictures and the ink
-           have all arrived and been laid out */
-        restoreSheetPlace(tab, mounting);
+  /* ---- the handwriting of the pages that are not in hand ----
+     Read once and kept while the sheet is open, so scrolling reads nothing. A
+     page that has just been put down is kept as it was put down, which is newer
+     than storage while its save is on the way. */
+  function sheetInkNow(id){
+    var k = id && prac.ink[id];
+    return (k && k.strokes) ? k : null;
+  }
+  function sheetInkLoad(id){
+    var have = prac.ink[id];
+    if (have && have.strokes) return Promise.resolve(have);
+    if (have && have.p) return have.p;
+    var wait = {};
+    prac.ink[id] = wait;
+    /* never read past a write of this window's own that is still on its way */
+    wait.p = sheetWrites.then(function(){ return C.workInk(id); }).then(function(k){
+      var got = { strokes: k.strokes || [], removed: k.removed || {}, restored: k.restored || {} };
+      if (prac.ink[id] === wait) prac.ink[id] = got;
+      return got;
+    });
+    wait.p.catch(function(){ if (prac.ink[id] === wait) delete prac.ink[id]; });
+    return wait.p;
+  }
+  function paintStill(id){
+    var s = prac.slots[id], p = $("pracPaper");
+    if (!s || !s.cv || !p) return;
+    var k = sheetInkNow(id);
+    if (!k){
+      sheetInkLoad(id).then(function(){ if (prac.slots[id] === s) paintStill(id); }, function(){});
+      return;
+    }
+    var z = sheetZoom(), dpr = window.devicePixelRatio || 1;
+    var r = s.page.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    /* as wide as the sheet, not as the paper: the page in hand shows strokes that
+       run off the paper's edge, and they must not go out when it is put down */
+    var side = Math.max(0, r.left - pr.left), w = r.width + 2 * side;
+    var key = [Math.round(w * dpr), Math.round(r.height * dpr), z, inkInset(p), document.body.classList.contains("dark")].join("|");
+    if (s.drawn === key) return;
+    s.drawn = key;
+    s.cv.style.left = (-side / z) + "px";
+    s.cv.style.right = "auto";
+    s.cv.style.width = (w / z) + "px";
+    s.cv.width = Math.round(w * dpr); s.cv.height = Math.round(r.height * dpr);
+    var ctx = s.cv.getContext("2d");
+    if (!ctx) return;
+    /* the same sum the page in hand uses (sheetDrift), from this canvas's edge */
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, (side - inkInset(p) * z) * dpr, 0);
+    k.strokes.forEach(function(st){ drawStroke(ctx, st); });
+  }
+  /* Near pages are drawn, far ones give their memory back. */
+  function tendStills(){
+    if (!prac.open) return;
+    var p = $("pracPaper"), pr = p.getBoundingClientRect(), h = Math.max(200, pr.height);
+    prac.pages.forEach(function(rec){
+      var s = prac.slots[rec.id];
+      if (!s || !s.page) return;
+      var r = s.el.getBoundingClientRect();
+      var gap = Math.max(0, r.top - pr.bottom, pr.top - r.bottom);
+      if (gap < h * 1.5){ fillStill(s); paintStill(rec.id); }
+      else if (gap > h * 4 && s.drawn){ s.drawn = null; s.cv.width = s.cv.height = 1; }
+    });
+  }
+  /* colours or pen settings changed: every still is drawn again */
+  function repaintStills(){
+    Object.keys(prac.slots).forEach(function(id){ prac.slots[id].drawn = null; });
+    tendStills();
+  }
+
+  /* A picture arriving in a page above the one you are reading must not push it
+     down, and a sheet that changes size is fitted and drawn again — in the same
+     frame, before anything is painted. */
+  function noteSlotHeights(){
+    Object.keys(prac.slots).forEach(function(id){
+      var s = prac.slots[id];
+      s.h = s.el.getBoundingClientRect().height;
+    });
+  }
+  function sheetSized(){
+    if (!prac.open) return;
+    fitSheet();
+    tendStills();
+    pracSurface.redraw();
+  }
+  function watchSheet(){
+    if (typeof ResizeObserver !== "function") return;
+    if (!prac.ro) prac.ro = new ResizeObserver(function(entries){
+      if (!prac.open || prac.pinching) return;
+      var top = $("pracPaper").getBoundingClientRect().top, d = 0;
+      entries.forEach(function(en){
+        if (en.target === $("pracPaper")) return;
+        var s = prac.slots[en.target.getAttribute("data-page")];
+        if (!s || s.el !== en.target) return;
+        var r = en.target.getBoundingClientRect(), was = s.h;
+        s.h = r.height;
+        if (was == null || Math.abs(r.height - was) < 0.5) return;
+        /* all of it is above the top edge: what is below it moves back up */
+        if (r.top + was <= top + 1) d += r.height - was;
       });
-      paintDockRail();
-      pracSurface.undo = []; pracSurface.redo = [];
+      sheetScrollBy(d);
+      sheetSized();
+    });
+    prac.ro.observe($("pracPaper"));
+    Object.keys(prac.slots).forEach(function(id){ prac.ro.observe(prac.slots[id].el); });
+    noteSlotHeights();
+  }
+
+  /* which page of the run is at this height of the screen */
+  function sheetUnder(y){
+    var at = -1;
+    for (var i = 0; i < prac.pages.length; i++){
+      var s = prac.slots[prac.pages[i].id];
+      if (!s) continue;
+      var r = s.el.getBoundingClientRect();
+      if (at < 0 || y >= r.top) at = i;
+      if (y < r.bottom) break;
+    }
+    return at;
+  }
+
+  /* ---- taking a page up, putting a page down ---- */
+
+  /* The page in hand goes back to being a still. Its words and strokes are
+     captured in this same turn, under its own name; what follows cannot reach
+     them. Returns the promise of their being in storage. */
+  function sheetPutDown(){
+    var rec = prac.rec, S = pracSurface;
+    if (!rec) return Promise.resolve();
+    var id = rec.id;
+    if (typeof lasso === "object" && lasso && lasso.surface === S && typeof lassoClear === "function") lassoClear();
+    if ($("pracText").querySelector("figure.imgblock.on") && typeof deselectImage === "function") deselectImage();
+    /* a typed change is only noted for Undo after a short pause: noted now */
+    var hist = histFor(id);
+    if (hist.timer){
+      clearTimeout(hist.timer); hist.timer = null;
+      var act = ink.active; ink.active = "practice";
+      snapText();
+      ink.active = act;
+    }
+    captureSheetPlace();
+    var done = flushPractice();
+    clearTimeout(S.saveTimer);
+    if (S.loading){
+      /* put down before its handwriting had arrived: what was written on it in
+         that moment is joined on to what storage holds, in the queue, and
+         whoever reads this page next reads it after that */
+      var early = S.strokes;
+      if (early.length){
+        done = sheetWrites = sheetWrites.then(function(){ return C.workInk(id); }).then(function(k){
+          return C.savePractice(id, { strokes: (k.strokes || []).concat(early), removed: k.removed || {}, restored: k.restored || {} });
+        }).then(function(){}, function(e){ say("Could not save the last strokes on that sheet: " + ((e && e.message) || e)); });
+        delete prac.ink[id];
+      }
+    } else {
+      prac.ink[id] = { strokes: S.strokes, removed: S.removed || {}, restored: S.restored || {} };
+    }
+    prac.undoBy[id] = { undo: S.undo, redo: S.redo };
+    /* nothing is in hand now, so a save that somehow arrives late has no page
+       to write to rather than writing to whichever one is taken up next */
+    prac.rec = null; prac.base = null;
+    S.owner = null; S.loading = false; S.drawing = null; S.dirty = false;
+    S.strokes = []; S.removed = {}; S.restored = {}; S.undo = []; S.redo = [];
+    if (prac.slots[id]){
+      stillOf(rec, prac.slots[id]);
+      fillStill(prac.slots[id]);
+      paintStill(id);
+    }
+    return done;
+  }
+
+  /* Page i of the run becomes the page in hand, where it is. */
+  function sheetTakeUp(i){
+    var rec = prac.pages[i], slot = rec && prac.slots[rec.id];
+    if (!slot) return false;
+    if (prac.rec && prac.rec.id === rec.id){ prac.idx = i; return true; }
+    var host = $("pracText"), live = $("pracLive");
+    var was = slot.el.getBoundingClientRect().top;
+    sheetPutDown();
+    prac.idx = i; prac.rec = rec;
+    host.innerHTML = rec.html || "";
+    host.style.minHeight = Math.round(pageHeightOf(rec.id)) + "px";
+    live.hidden = false;
+    if (slot.page) slot.el.replaceChild(live, slot.page); else slot.el.appendChild(live);
+    slot.page = slot.body = slot.cv = null; slot.drawn = null; slot.filled = false;
+    hydrateSheet();
+    prac.base = serializeHost(host);
+    var hist = histFor(rec.id);
+    if (hist.last == null) hist.last = prac.base;
+    var u = prac.undoBy[rec.id];
+    pracSurface.undo = (u && u.undo) || []; pracSurface.redo = (u && u.redo) || [];
+    loadPracInk(rec.id, pracSeq);
+    sheetScrollBy(slot.el.getBoundingClientRect().top - was);
+    slot.h = slot.el.getBoundingClientRect().height;
+    pracSurface.redraw();
+    rememberDockTab(rec, prac.kind);
+    paintPracHead(); paintInkTools();
+    if (typeof paintWorkPins === "function") paintWorkPins();
+    return true;
+  }
+
+  /* The nib, or a tap, on a page that is not in hand takes it up first: the
+     stroke then belongs to the page it is drawn on. 0 when it already was. */
+  function sheetTurnUnder(e){
+    if (!prac.open || !prac.pages.length) return 0;
+    var i = sheetUnder(e.clientY);
+    if (i < 0 || (prac.rec && prac.pages[i].id === prac.rec.id)) return 0;
+    return sheetTakeUp(i) ? 1 : -1;
+  }
+
+  /* The page you have scrolled to is the page in hand: the one a little above
+     the middle of the sheet, with some slack so a hand resting on the line does
+     not change it back and forth. */
+  function checkSheetPage(){
+    if (!prac.open || !prac.pages.length || prac.pinching) return;
+    if (pracSurface.drawing) return;
+    if (typeof lasso === "object" && lasso && lasso.surface === pracSurface && lassoHas()) return;
+    var pr = $("pracPaper").getBoundingClientRect();
+    var y = pr.top + pr.height * 0.45, slack = pr.height * 0.05;
+    var i = sheetUnder(y);
+    if (i < 0) return;
+    if (prac.rec && prac.pages[i].id === prac.rec.id) return;
+    var slot = prac.rec && prac.slots[prac.rec.id];
+    if (slot){
+      var r = slot.el.getBoundingClientRect();
+      if (y >= r.top - slack && y <= r.bottom + slack) return;
+      /* a page being typed in keeps the keyboard while any of it can be seen */
+      if (document.activeElement === $("pracText") && r.bottom > pr.top + 40 && r.top < pr.bottom - 40) return;
+    }
+    if (sheetTakeUp(i) && Date.now() > (prac.quiet || 0)) followSoon();
+  }
+  var sheetTick = 0;
+  $("pracPaper").addEventListener("scroll", function(){
+    if (!prac.open) return;
+    prac.scrolledAt = Date.now();
+    if (sheetTick) return;
+    var done = false;
+    function go(){
+      if (done) return;
+      done = true; sheetTick = 0;
+      checkSheetPage();
+      tendStills();
+    }
+    sheetTick = 1;
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(go);
+    setTimeout(go, 32);              /* some webviews never deliver a frame */
+  }, { passive: true });
+
+  /* put a page of the run at the top of the sheet, or where you were on it */
+  function sheetGoTo(i, y){
+    if (!sheetTakeUp(i)) return;
+    var p = $("pracPaper");
+    if (typeof stopGlide === "function") stopGlide();
+    prac.quiet = Date.now() + 500;     /* this scroll is ours, not yours */
+    p.scrollLeft = 0;
+    p.scrollTop = Math.max(0, Math.round(sheetPad() + (y || 0) * sheetZoom()));
+    tendStills();
+    pracSurface.redraw();
+  }
+  function gotoPracPage(i){
+    if (i < 0 || i >= prac.pages.length) return;
+    sheetGoTo(i);
+    followSoon(0);
+  }
+
+  /* ---- the main notes follow ----
+     Only when YOU move the sheet — by scrolling it to another page or with its
+     arrows — and only once it has come to rest. If the page showing in the main
+     notes is already one of the pages this sheet is about, it stays exactly
+     where it is. */
+  function followSoon(ms){
+    clearTimeout(prac.followT);
+    prac.followT = setTimeout(followNow, ms == null ? 240 : ms);
+  }
+  function followNow(){
+    if (!prac.open || !prac.rec || !state.note || state.view !== "note") return;
+    if (typeof cfg === "object" && cfg && cfg.sheetFollow === false) return;
+    if (pan.on || glide.raf || prac.pinching || pracSurface.drawing || noteSurface.drawing ||
+        Date.now() - (prac.scrolledAt || 0) < 160 || (typeof swapping === "function" && swapping())) return followSoon(140);
+    var about = sheetAbout(prac.rec);
+    if (!about.home || about.has(state.note.id)) return;
+    mainTo(about.home.id);
+  }
+  /* the main notes, at the head of this page, with the sheet left as it is */
+  function mainTo(id){
+    var n = mainPage(id);
+    if (!n || (state.note && state.note.id === id)) return;
+    chipLand = { id: id, frac: 0 };
+    openPage(n, true);
+  }
+  /* A page of the main notes has been turned under an open sheet. The sheet
+     stays: walking through exactly those pages is when you want it. */
+  function sheetMainTurned(){
+    if (prac.nbId !== state.nbId || (state.note && prac.pages.some(function(r){ return r.id === state.note.id; }))){
+      closePractice();
+      return;
+    }
+    paintPracHead();
+  }
+
+  /* ---- opening ---- */
+
+  /* The page to open at when none was named: the one about the page you are on. */
+  function sheetBest(){
+    var here = state.note && state.note.id, group = [], i;
+    if (prac.kind === "summary"){
+      var spans = sheetMap().spans, from = -1;
+      var at = sheetMap().rank[here];
+      if (at == null) at = -1;
+      prac.pages.forEach(function(r, k){
+        if ((r.covers || []).some(function(c){ return c && c.noteId === here; })) group.push(k);
+      });
+      if (!group.length){
+        spans.forEach(function(s){ if (s && s.from <= at && s.from > from) from = s.from; });
+        spans.forEach(function(s, k){ if (s && s.from === from) group.push(k); });
+      }
+    } else {
+      prac.pages.forEach(function(r, k){ if (r.worksFor === here) group.push(k); });
+    }
+    if (!group.length) group = [0];
+    /* where you were on it last time, if that is one of them */
+    var tabs = prac.tabs || [];
+    for (i = tabs.length - 1; i >= 0; i--)
+      for (var g = 0; g < group.length; g++)
+        if (prac.pages[group[g]] && prac.pages[group[g]].id === tabs[i].id) return group[g];
+    return group[0];
+  }
+
+  function openSheet(kind, id){
+    if (!state.note) return Promise.resolve();
+    var seq = ++pracSeq, nbId = state.note.notebookId;
+    clearTimeout(prac.followT);
+    return flushPractice().then(function(){ return sheetRun(kind, nbId); }).then(function(list){
+      if (seq !== pracSeq || !state.note || state.note.notebookId !== nbId) return;
+      var same = prac.open && prac.kind === kind && prac.nbId === nbId && list.length === prac.pages.length &&
+                 list.every(function(r, i){ return prac.pages[i].id === r.id; });
+      var fresh = !prac.open;
+      if (!same){
+        sheetPutDown();
+        prac.kind = kind; prac.nbId = nbId;
+        prac.pages = list; prac.idx = 0; prac.ink = {};
+        prac.open = true;
+        var sheet = $("pracSheet");
+        sheet.hidden = false;
+        if (fresh){
+          sheet.classList.add("off");
+          /* afterLayout rather than two raw animation frames: some webviews never
+             deliver one, and the sheet then stayed off-screen for ever */
+          afterLayout(function(){ sheet.classList.remove("off"); });
+        }
+        setSnap(prac.snap === "full" ? "full" : "half");
+        if (typeof applyTemplate === "function") applyTemplate(cfg.template);
+        buildRun();
+        fitSheet();
+      }
+      var at = -1;
+      prac.pages.forEach(function(r, i){ if (id && r.id === id) at = i; });
+      if (at < 0) at = sheetBest();
+      if (prac.pages.length){
+        var tab = dockTabFor(prac.pages[at].id);
+        sheetGoTo(at, tab ? tab.scrollTop : 0);
+      }
       ink.active = "practice";
-      hydrateSheet();
-      if (typeof applyTemplate === "function") applyTemplate(cfg.template);
       if (ink.mode === "type") setMode("auto");    /* ink-first, as intended */
       $("inkTools").hidden = false;
-      paintPracHead();
-      if (typeof ensureWorkPin === "function") ensureWorkPin(prac.rec.id);
+      paintPracHead(); paintPracEnd(); paintDockRail(); paintPracBadge();
+      saveDockTabs();
       if (typeof paintWorkPins === "function") paintWorkPins();
-      setTimeout(function(){ pracSurface.redraw(); }, 60);
       paintInkTools();
-      paintPracPeek();
+    });
+  }
+  /* the page-th working page of the page you are on, or the page-th short note */
+  function openPractice(page, kind){
+    if (!state.note) return Promise.resolve();
+    kind = kind || prac.kind || "working";
+    var note = state.note;
+    if (kind === "summary") return C.summaryRun(note.notebookId).then(function(run){
+      return openSheet(kind, run[page || 0] && run[page || 0].id);
+    });
+    if (note.worksFor) return openSheetPage(note.id);
+    return C.practicePages(note.id).then(function(list){
+      if (list.length) return list;
+      return C.getPractice(note.id, { create:true }).then(function(p){ return p ? [p] : []; });
+    }).then(function(list){
+      return openSheet(kind, page == null ? null : (list[Math.min(list.length - 1, page)] || {}).id);
     });
   }
 
   function closePractice(){
-    captureSheetPlace();
-    return flushPractice().then(function(){
-      prac.open = false;
-      prac.turning = false;
-      clearTimeout(prac.turnGuard);
-      paintPracPeek();
-      saveDockTabs();
-      paintDockRail();
-      /* nothing is mounted now, so a save that somehow arrives late has no
-         page to write to rather than writing to whichever one is open */
-      pracSurface.owner = null;
-      pracSurface.loading = false;
-      ink.active = "note";
-      document.body.dataset.prac = "";
-      var sheet = $("pracSheet");
-      if (sheet){
-        sheet.classList.add("off");
-        /* Stamped with the open it belongs to. Close one sheet and open another
-           inside the animation and the first one's timer arrived afterwards and
-           hid the sheet that had just appeared. */
-        var era = ++pracSeq;
-        setTimeout(function(){
-          if (era !== pracSeq) return;
-          sheet.hidden = true;
-          sheet.classList.remove("off");
-        }, 280);
-      }
-      paintPracBadge();
-      if (typeof paintWorkPins === "function") paintWorkPins();
-      paintInkTools();
-      setTimeout(function(){ noteSurface.redraw(); }, 280);
-    });
+    if (!prac.open) return Promise.resolve();
+    var era = ++pracSeq;
+    clearTimeout(prac.followT);
+    if ($("pracMenu")) $("pracMenu").hidden = true;
+    var done = sheetPutDown();
+    prac.open = false;
+    saveDockTabs();
+    paintDockRail();
+    ink.active = "note";
+    document.body.dataset.prac = "";
+    sheetRoom();
+    var sheet = $("pracSheet");
+    if (sheet){
+      sheet.classList.add("off");
+      /* Stamped with the open it belongs to. Close one sheet and open another
+         inside the animation and the first one's timer arrived afterwards and
+         hid the sheet that had just appeared. */
+      setTimeout(function(){
+        if (era !== pracSeq) return;
+        sheet.hidden = true;
+        sheet.classList.remove("off");
+        prac.pages = []; prac.ink = {};
+        buildRun();
+        if (prac.ro) prac.ro.disconnect();
+      }, 280);
+    }
+    paintPracBadge();
+    if (typeof paintWorkPins === "function") paintWorkPins();
+    paintInkTools();
+    setTimeout(function(){ noteSurface.redraw(); }, 280);
+    return done;
   }
 
+  /* ---- saving ----
+     Only what has changed. The sheet used to be written out whole every time
+     anything asked for a save — closing it, a page turned under it, the sync
+     every 45 seconds — so merely looking at a page stamped its handwriting as
+     newly written and sent all of it to the other device again. */
   function flushPractice(){
-    /* Both clocks, not one. The words are on prac.saveTimer and the ink is on
-       the surface's own; clearing only the first left a stroke save in flight
-       across a page switch, free to land on the wrong page. */
     clearTimeout(prac.saveTimer);
-    if (pracSurface){ clearTimeout(pracSurface.saveTimer); pracSurface.dirty = false; }
-    if (!prac.rec) return Promise.resolve();
-    var id = prac.rec.id;
-    var what = { html: serializeHost($("pracText")) };
+    if (!prac.rec) return sheetWrites;
+    var rec = prac.rec, id = rec.id, S = pracSurface, what = {}, any = false;
+    var html = serializeHost($("pracText"));
+    if (html !== prac.base){ what.html = html; any = true; }
     /* b211 — handwriting is written out only when it is known to be this
        sheet's own, and all of it. A sheet opens with an empty list and its
        real handwriting arrives a moment later; a save in that moment (closing
@@ -12050,44 +12679,51 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        wrote the empty list over the real one, and the sheet's handwriting was
        gone. The page had this protection from b208; the sheet did not. The
        words are still saved; the ink is left exactly as storage has it. */
-    if (pracSurface && !pracSurface.loading && pracSurface.owner === id){
-      what.strokes = pracSurface.strokes;
-      what.removed = pracSurface.removed || {};
-      what.restored = pracSurface.restored || {};
+    if (S && S.dirty && !S.loading && S.owner === id){
+      clearTimeout(S.saveTimer); S.dirty = false;
+      what.strokes = S.strokes;
+      what.removed = S.removed || {};
+      what.restored = S.restored || {};
+      any = true;
     }
-    return C.savePractice(id, what)
-             .then(function(r){
-               if (prac.rec && prac.rec.id === id) prac.rec = r;
-               /* and back into the run, which is what the band below the page
-                  previews. The list was fetched when the sheet opened, so
-                  without this the next page is shown as it was then — write a
-                  line on it, come back a page, and the band says it is empty. */
-               for (var i = 0; i < prac.pages.length; i++)
-                 if (prac.pages[i] && prac.pages[i].id === id) prac.pages[i] = r;
-               if (prac.open) paintPracPeek();
-             })
-             .catch(function(){});
+    if (!any) return sheetWrites;
+    prac.base = html;
+    rec.html = html;                 /* the still made of this page shows it as it is now */
+    return sheetSave(id, what, 0);
+  }
+  /* A write that storage refused is offered again, and said out loud if it goes
+     on being refused. It used to be dropped without a word. */
+  function sheetSave(id, what, tries){
+    return sheetWrite(id, what).then(function(r){
+      prac.pages.forEach(function(p, i){
+        if (!r || p.id !== id) return;
+        /* the newest record, with the newest words this window knows of */
+        r.html = p.html;
+        prac.pages[i] = r;
+        if (prac.rec && prac.rec.id === id) prac.rec = r;
+      });
+    }, function(e){
+      if (tries >= 4) { say("Could not save the sheet: " + ((e && e.message) || e)); return; }
+      return new Promise(function(res){ setTimeout(res, 400 * (tries + 1)); }).then(function(){ return sheetSave(id, what, tries + 1); });
+    });
   }
 
-  function sheetPageName(i){
-    if (prac.kind === "summary") return "Short note " + (i + 1);
-    return (typeof C.workingName === "function" && state.note)
-      ? C.workingName(state.note, i) : ("w" + (i + 1));
-  }
-
+  /* ---- the bar at the top of the sheet ---- */
   function paintPracHead(){
-    /* A working sheet is named after the page it hangs off — S2P3w1 — because
-       that is the only thing that says what it is for. A short note is not
-       hanging off one page, it is written about a stretch of them, so that
-       name would be a lie: it said S1P5w2 for a note covering pages 2 to 4. */
-    var name = sheetPageName(prac.idx);
-    /* the sheet says which kind it is, because it is the same sheet either way */
+    var sum = prac.kind === "summary", n = prac.pages.length;
     var mark = $("pracSheet") && $("pracSheet").querySelector(".pracmark");
-    if (mark) mark.textContent = (prac.kind === "summary") ? "SHORT NOTE" : "ROUGH WORKING";
-    $("pracPage").textContent = name + "  ·  " + (prac.idx + 1) + "/" + prac.pages.length;
+    if (mark) mark.textContent = sum ? "SHORT NOTE" : "ROUGH WORKING";
+    $("pracKindWork").setAttribute("aria-pressed", sum ? "false" : "true");
+    $("pracKindSum").setAttribute("aria-pressed", sum ? "true" : "false");
+    $("pracPage").textContent = n ? (prac.idx + 1) + "/" + n : "0";
+    $("pracPage").title = prac.rec ? sheetName(prac.rec) + " \u2014 " + (prac.idx + 1) + " of " + n + " in this notebook" : "";
     $("pracPrev").disabled = prac.idx <= 0;
-    $("pracNext").disabled = prac.idx >= prac.pages.length - 1;
-    paintPracSource(name);
+    $("pracNext").disabled = prac.idx >= n - 1;
+    var here = state.note && C.displayTitle(state.note);
+    $("pracAdd").textContent = "+ Page";
+    $("pracAdd").title = sum ? "A new short note, starting at " + here + " (the page above)"
+                             : "A new working page for " + here + " (the page above)";
+    paintPracSource(sheetName(prac.rec));
   }
 
   /* A working page whose source page has been deleted is not broken, and must
@@ -12097,36 +12733,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paintPracSource(name){
     var el = $("pracWhere");
     if (!el) return;
-    el.classList.remove("relink");
+    el.classList.remove("relink", "goback", "here");
     el.onclick = null;
-    /* A working sheet points back at the one page it belongs to. A short note
-       points back at the first page it covers, and the Covers band inside it
-       lists the rest — one tap out for the common case, the choice still there
-       when you want it. */
+    el.textContent = ""; el.title = "";
     var rec = prac.rec;
-    var src = rec && rec.worksFor;
-    if (!src && rec && Array.isArray(rec.covers) && rec.covers.length){
-      for (var ci = 0; ci < rec.covers.length && !src; ci++){
-        var ref = rec.covers[ci];
-        if (ref && ref.noteId) src = ref.noteId;
-      }
-    }
-    var parent = src ? ((state.notes || []).filter(function(n){
-      return n.id === src && !n.deletedAt;
-    })[0] || null) : null;
-    if (parent){
-      /* Tapping where it came from is the way back. It is the same gesture as
-         the marker that opened it, in reverse, so there is nothing new to
-         learn and no extra control in a header that is already short. */
-      el.classList.add("goback");
+    if (!rec) return;
+    var about = sheetAbout(rec);
+    if (about.home){
+      var on = !!(state.note && about.has(state.note.id));
+      el.textContent = (rec.worksFor ? name : "for " + about.words);
+      el.classList.add(on ? "here" : "goback");
+      el.title = (rec.worksFor ? "Working for " : "The short note for ") + about.words + ". Tap to go there in the main notes.";
       el.onclick = function(){
-        closePractice();
-        if (state.note && state.note.id === parent.id) return;
+        /* Tapping what it is about is the way there, and the sheet stays open:
+           only a sheet that covers everything makes room first. */
+        if (prac.snap === "full") setSnap("half");
+        if (state.note && state.note.id === about.home.id) return;
         pushBackTrail();
-        go({ nbId: parent.notebookId, noteId: parent.id });
+        mainTo(about.home.id);
       };
+      return;
     }
-    if (src && !parent){
+    if (rec.worksFor){
       el.textContent = "Source missing \u2014 Relink";
       el.title = "The page this working was started from is gone. " +
                  "Tap to hang it off the page you have open instead.";
@@ -12134,8 +12762,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.onclick = relinkWorkingHere;
       return;
     }
-    el.textContent = parent ? ("\u2190 " + C.displayTitle(parent)) : name;
-    el.title = parent ? ("Go to " + C.displayTitle(parent)) : "";
+    el.textContent = name;
+    el.title = "None of the pages this short note was about is here any more. The note itself is kept.";
   }
 
   /* Re-linking has to move the page, not just repoint it. Changing worksFor
@@ -12176,7 +12804,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var id = prac.rec.id;
     var wasFor = prac.rec.worksFor;
     var target = state.note;
-    C.practicePages(target.id).then(function(siblings){
+    flushPractice().then(function(){ return C.practicePages(target.id); }).then(function(siblings){
       return C.ensureWorkingSection(target.notebookId).then(function(sec){
         return C.saveNote(id, {
           worksFor:   target.id,
@@ -12196,37 +12824,49 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* put a marker on the page it now belongs to, so it can be found again */
       if (typeof ensureWorkPin === "function") ensureWorkPin(id);
       if (typeof paintWorkPins === "function") paintWorkPins();
-      paintPracHead();
       markDirty(); flush();
       hint("Working page re-linked to this page.");
+      /* it has a new place in the run now */
+      return openSheet("working", id);
     }).catch(function(){ say("Could not re-link that working page."); });
   }
 
-  /* Fetch a working page's ink and put it on the surface, but only if that is
-     still the page being looked at by the time it arrives. Both guards matter:
-     seq catches a newer open, the id catches a page turn inside the sheet. */
+  /* Fetch a page's ink and put it on the surface, but only if that is still the
+     page being looked at by the time it arrives. Both guards matter: seq
+     catches a newer open, the id catches a page turn inside the sheet. */
   function loadPracInk(id, seq){
-    /* Held shut until the ink is actually installed. The sheet used to accept
-       the pen the moment it appeared, while its ink was still being fetched —
-       so on a slow tablet a stroke drawn straight away showed up, and then
-       vanished for good the instant the fetch resolved and replaced the whole
-       array underneath it. */
-    pracSurface.loading = true;
-    pracSurface.owner = id;
-    return C.workInk(id).then(function(k){
-      if (seq !== pracSeq) return;
-      if (!prac.rec || prac.rec.id !== id) return;
-      pracSurface.strokes = k.strokes;
-      pracSurface.removed = k.removed;
-      pracSurface.restored = k.restored;
-      pracSurface.loading = false;
+    var S = pracSurface, k = sheetInkNow(id);
+    S.owner = id; S.refused = false;
+    if (k){
+      /* in hand already, as it is for every page you can see: nothing is read */
+      S.loading = false;
+      S.strokes = k.strokes; S.removed = k.removed || {}; S.restored = k.restored || {};
       loadPracInk.tries = 0;
-      pracSurface.redraw();
+      return Promise.resolve();
+    }
+    /* Not in hand yet. What is written in the moment before it arrives is kept
+       in a list of its own and joined on when it does — the pen used to be
+       refused, which felt like a nib that did not write. Nothing is saved until
+       then (S.loading holds the save), so the page's real handwriting cannot be
+       replaced by this short list. */
+    if (S.loading !== id){ S.strokes = []; S.removed = {}; S.restored = {}; }
+    S.loading = id;
+    return sheetInkLoad(id).then(function(got){
+      if (seq !== pracSeq) return;
+      if (!prac.rec || prac.rec.id !== id || S.loading !== id) return;
+      var early = S.strokes;
+      S.strokes = early.length ? got.strokes.concat(early) : got.strokes;
+      S.removed = got.removed;
+      S.restored = got.restored;
+      S.loading = false;
+      loadPracInk.tries = 0;
+      S.redraw();
+      if (early.length) S.queueSave();
     }).catch(function(){
       /* b211 — a fetch that failed used to open the sheet for writing with an
          EMPTY list, and the next save then made the loss permanent. It is
-         tried again; if the handwriting still cannot be read the pen stays
-         refused on this sheet (nothing is written over what storage holds)
+         tried again; if the handwriting still cannot be read the pen is
+         refused on this page (nothing is written over what storage holds)
          and the sheet says so. Closing and reopening tries afresh. */
       if (seq !== pracSeq || !prac.rec || prac.rec.id !== id) return;
       var tries = (loadPracInk.tries = (loadPracInk.tries || 0) + 1);
@@ -12238,189 +12878,88 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return;
       }
       loadPracInk.tries = 0;
+      S.refused = true;
       if (typeof say === "function") say("This sheet's handwriting could not be read just now. Close the sheet and open it again — nothing has been changed.");
     });
   }
 
-  /* Arriving by scrolling off the end of a page means the top of the next one
-     is where you were heading. Putting a remembered place back instead drops
-     you into the middle of a page you have not read a word of yet — which is
-     right when you pick a page out of the rail, and wrong when you simply
-     kept scrolling. */
-  function landSheetTop(guardId){
-    afterLayout(function(){
-      if (!prac.rec || prac.rec.id !== guardId) return;
-      var p = $("pracPaper");
-      if (!p) return;
-      p.scrollTop = 0;
-      p.scrollLeft = 0;
-      pracSurface.redraw();
-      armPracPeek();
-      prac.turning = false;
-    });
-  }
-
   /* Everything a page needs turning from stored markup into a page you can
-     use. Written out once because the two ways into a sheet - opening it and
-     turning to another of its pages - had drifted apart: one hydrated the
-     pictures, the other hydrated the pictures and nothing else, and NEITHER
-     ever rendered the maths. A formula written in a working sheet stayed as
-     the raw text you typed, on the page and in every reopening of it. */
+     use: pictures, attached files, maths. */
   function hydrateSheet(){
     var el = $("pracText");
     if (!el) return;
-    if (typeof hydrateImages === "function") hydrateImages();
-    if (typeof hydrateFiles === "function") hydrateFiles();
+    /* this page's pictures only, and from the addresses already in use: asking
+       for all of them made every picture of the main page blink as well */
+    if (typeof hydrateImages === "function")
+      hydrateImages({ keep: true, only: Array.prototype.slice.call(el.querySelectorAll("figure.imgblock")) });
+    if (el.querySelector(".filechip") && typeof hydrateFiles === "function") hydrateFiles();
     if (typeof renderMath === "function") renderMath(el);
   }
 
-  function gotoPracPage(i, atTop){
-    if (i < 0 || i >= prac.pages.length) return;
-    /* Where you were on the sheet you are leaving, captured before anything
-       asynchronous starts. Read afterwards it is already the new sheet's
-       scroll position, and the old one is simply gone. */
-    captureSheetPlace();
-    flushPractice().then(function(){
-      prac.idx = i;
-      prac.rec = prac.pages[i];
-      var mounting = prac.rec.id;
-      $("pracText").innerHTML = prac.rec.html || "";
-      pracSurface.strokes = [];
-      pracSurface.removed = {};
-      pracSurface.restored = {};
-      var tab = dockTabFor(mounting) || rememberDockTab(prac.rec, "working");
-      loadPracInk(mounting, pracSeq).then(function(){
-        if (atTop) landSheetTop(mounting); else restoreSheetPlace(tab, mounting);
-      });
-      pracSurface.undo = []; pracSurface.redo = [];
-      hydrateSheet();
-      pracSurface.redraw();
-      paintPracHead(); paintInkTools(); paintDockRail(); paintPracPeek();
-    });
-  }
-
-  /* ---- scrolling off the end of one sheet page onto the next ----
-     The pages of a sheet are a run, so reaching the foot of one should reach
-     the head of the next the way it does between ordinary pages, rather than
-     stopping dead until a button is found. The band below the page carries the
-     next page's words; scroll it more than PRAC_TURN of the way up the sheet
-     and the page turns. That is the same line the finger crosses between
-     ordinary pages, on purpose, so the two feel like one thing.
-
-     At the end of the run the band holds an OFFER, not a page. It must never
-     make one by itself: a stray blank working page every time you overscroll
-     is far worse than reaching for a button once. */
-  var PRAC_TURN = 0.60;
-
-  function peekCover(){
-    var band = $("pracPeek"), p = $("pracPaper");
-    if (!band || band.hidden || !p) return 0;
-    var pr = p.getBoundingClientRect(), br = band.getBoundingClientRect();
-    if (!pr.height) return 0;
-    return Math.max(0, Math.min(1, (pr.bottom - br.top) / pr.height));
-  }
-  /* Counted on the CROSSING, never on the state. A page shorter than the sheet
-     has its band in view the moment it mounts, and a rule that asked "is the
-     band showing" each scroll event would turn that page the instant you
-     touched it — and then the next, and the next, all the way to the end of the
-     run. So the band's coverage is remembered, and only a move from below the
-     line to above it counts. */
-  function armPracPeek(){ prac.peekWas = peekCover(); }
-
-  function paintPracPeek(){
-    var band = $("pracPeek");
-    if (!band) return;
-    var head = $("pracPeekHead"), body = $("pracPeekBody"), add = $("pracPeekAdd");
-    band.hidden = !prac.open;
-    if (!prac.open){ if (body) body.innerHTML = ""; return; }
-    var nxt = prac.pages[prac.idx + 1];
-    band.classList.toggle("end", !nxt);
-    if (nxt){
-      if (head) head.textContent = "Next  " + sheetPageName(prac.idx + 1) + "  keep scrolling";
-      if (add) add.hidden = true;
-      if (body){
-        body.hidden = false;
-        body.innerHTML = (typeof previewHtml === "function")
-          ? previewHtml(nxt.html || "") : "";
-      }
-    } else {
-      if (head) head.textContent = (prac.kind === "summary")
-        ? "End of the short notes in this notebook"
-        : "End of the working for this page";
-      if (add) add.hidden = false;
-      if (body){ body.hidden = true; body.innerHTML = ""; }
-    }
-    /* tall enough to be scrolled properly into view, so the crossing is a
-       deliberate pull rather than something a stray flick can trip */
-    var p = $("pracPaper");
-    if (p) band.style.minHeight = Math.max(200, Math.round(p.clientHeight * 0.9)) + "px";
-    armPracPeek();
-  }
-
-  /* One frame at a time, with a clock behind it. Some webviews never deliver
-     an animation frame at all - the reason afterLayout exists a few hundred
-     lines up - and a page turn that simply stops happening on those is far
-     worse than one that measures a little more often than it needs to. */
-  var pracTurnTick = 0;
-  function queuePracTurn(){
-    if (pracTurnTick) return;
-    var done = false;
-    function go(){
-      if (done) return;
-      done = true; pracTurnTick = 0;
-      checkPracTurn();
-    }
-    pracTurnTick = 1;
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(go);
-    setTimeout(go, 32);
-  }
-  $("pracPaper").addEventListener("scroll", function(){
-    if (prac.open) queuePracTurn();
-  }, { passive: true });
-
-  function checkPracTurn(){
+  /* ---- something changed the pages from outside this window ----
+     Another device, another tab, an import. Nothing kept in hand is trusted: the
+     stills are read again, and so is the page in hand unless you are in the
+     middle of something on it — written back as it stood, it would have taken
+     out whatever had just arrived. */
+  function sheetStale(){
     if (!prac.open) return;
-    /* Two rectangles is not much, but it is two rectangles on every frame of
-       every scroll, and for almost all of them the band is nowhere near. The
-       scroller's own numbers answer "could it even be close" without asking
-       the layout engine for anything new. */
-    var p = $("pracPaper");
-    if (p && (p.scrollHeight - p.scrollTop - p.clientHeight) > p.clientHeight * 1.5){
-      prac.peekWas = 0;
-      return;
-    }
-    var now = peekCover();
-    var was = (prac.peekWas == null) ? now : prac.peekWas;
-    prac.peekWas = now;
-    if (prac.turning) return;
-    if (was >= PRAC_TURN || now < PRAC_TURN) return;
-    if (prac.idx + 1 >= prac.pages.length) return;
-    prac.turning = true;
-    /* the same shape as the page handover: a guard, in case the save the turn
-       waits on never comes back, so a sheet can never be left unable to turn */
-    clearTimeout(prac.turnGuard);
-    prac.turnGuard = setTimeout(function(){ prac.turning = false; }, 2500);
-    gotoPracPage(prac.idx + 1, true);
+    clearTimeout(prac.staleT);
+    prac.staleT = setTimeout(function(){
+      if (!prac.open) return;
+      if (pracSurface.drawing || pracSurface.dirty || pracSurface.loading || pan.on || prac.pinching ||
+          Date.now() - (ink.lastPenAt || 0) < 1500 || document.activeElement === $("pracText")) return sheetStale();
+      var seq = pracSeq, kind = prac.kind, nbId = prac.nbId;
+      flushPractice().then(function(){ return sheetRun(kind, nbId); }).then(function(list){
+        if (seq !== pracSeq || !prac.open || prac.kind !== kind || pracSurface.drawing || pracSurface.dirty) return;
+        var id = prac.rec && prac.rec.id, y = prac.rec ? ($("pracPaper").scrollTop - sheetPad()) / sheetZoom() : 0;
+        if (serializeHost($("pracText")) !== prac.base) return sheetStale();   /* typed meanwhile */
+        sheetPutDown();
+        prac.pages = list; prac.idx = 0; prac.ink = {};
+        buildRun();
+        var at = -1;
+        list.forEach(function(r, i){ if (r.id === id) at = i; });
+        if (list.length) sheetGoTo(Math.max(0, at), at < 0 ? 0 : y);
+        paintPracHead(); paintPracEnd();
+      }).catch(function(){});
+    }, 700);
+  }
+
+  /* ---- the end of the run is an OFFER, not a page ----
+     It must never make one by itself: a stray blank page every time you
+     overscroll is far worse than reaching for a button once. */
+  function paintPracEnd(){
+    var band = $("pracPeek"), sum = prac.kind === "summary";
+    if (!band) return;
+    band.hidden = !prac.open;
+    var here = state.note ? C.displayTitle(state.note) : "";
+    $("pracPeekHead").textContent = !prac.pages.length
+      ? (sum ? "No short notes in this notebook yet" : "No working in this notebook yet")
+      : (sum ? "End of the short notes in this notebook" : "End of the working in this notebook");
+    $("pracPeekAdd").textContent = sum ? "+ Short note for " + here : "+ Working page for " + here;
   }
 
   $("pracPeekAdd").addEventListener("click", function(){ addSheetPage(); });
 
   $("pracBtn").addEventListener("click", function(){
     if (!state.note) return;
-    if (prac.open){ closePractice(); return; }
+    if (prac.open && prac.kind === "working"){ closePractice(); return; }
     /* Says which kind out loud. prac.kind is remembered between opens so that
        turning pages inside a sheet stays in that sheet — which meant this
        button inherited whichever kind was last open, and pressing Practice
        after reading a short note opened another short note. */
-    openPractice(0, "working").then(function(){
-      if (prac.rec) ensureWorkPin(prac.rec.id, null, null, "working");
+    openPractice(null, "working").then(function(){
+      if (prac.open && prac.rec && state.note && prac.rec.worksFor === state.note.id)
+        ensureWorkPin(prac.rec.id, null, null, "working");
     });
   });
+  $("pracKindWork").addEventListener("click", function(){ if (prac.kind !== "working") openPractice(null, "working"); });
+  $("pracKindSum").addEventListener("click", function(){ if (prac.kind !== "summary") openSheet("summary", null); });
   $("pracClose").addEventListener("click", closePractice);
   $("pracPrev").addEventListener("click", function(){ gotoPracPage(prac.idx - 1); });
   $("pracNext").addEventListener("click", function(){ gotoPracPage(prac.idx + 1); });
   /* One way to add a page, used by the button and by reaching the end of the
-     last one. Which kind it makes follows the sheet you are in. */
+     last one. Which kind it makes follows the sheet you are in; which page it
+     is about is the page showing in the main notes, and the button says so. */
   function addSheetPage(){
     if (!state.note) return Promise.resolve();
     var kind = prac.kind || "working";
@@ -12433,11 +12972,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return C.addPracticePage(parent.id);
     }).then(function(made){
       if (made && typeof ensureWorkPin === "function") ensureWorkPin(made.id, null, null, kind);
-      return sheetPageList(kind, parent).then(function(list){
-        var at = list.length - 1;
-        list.forEach(function(r, i){ if (made && r.id === made.id) at = i; });
-        return openPractice(at, kind);
-      });
+      return openSheet(kind, made && made.id);
     }).then(function(){
       return C.practiceSummary();
     }).then(function(m){
@@ -12457,6 +12992,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     prac.saveTimer = setTimeout(flushPractice, 700);
   });
   $("pracText").addEventListener("pointerdown", function(){ ink.active = "practice"; });
+  $("pracText").addEventListener("focus", function(){ ink.active = "practice"; });
+  /* typing in the notes above an open sheet: undo and the tools act there */
+  $("body").addEventListener("focus", function(){ ink.active = "note"; });
   /* The note saves when it loses focus; a sheet only had its 700ms timer, so
      the last few letters of a line could still be in the air when you touched
      something else. */
@@ -12480,7 +13018,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   function paintPracBadge(){
     var has = state.prac && state.note && state.prac[state.note.id];
-    $("pracBtn").classList.toggle("on", !!(has && has.used) || prac.open);
+    $("pracBtn").classList.toggle("on", !!(has && has.used) || (prac.open && prac.kind === "working"));
+    if ($("sumBtn")) $("sumBtn").classList.toggle("on", !!prac.open && prac.kind === "summary");
     $("pracBtn").textContent = has && has.pages > 1 ? "Practice " + has.pages : "Practice";
   }
 
@@ -12832,6 +13371,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     tapErase: true,       /* double-tap the nib to toggle the eraser */
     penButtonErase: true, /* the pen's side button erases */
     penBtnMode: "hold",   /* "hold": while it is held, as in Samsung Notes. "toggle": press on, press off */
+    sheetFollow: true,    /* the main notes turn to the page the sheet is about, as you scroll the sheet */
     dblType: true,        /* two finger-taps open the keyboard */
     cfgRev: 0,            /* which one-time setting migrations have been done */
     holdErase: true,      /* hold the nib down to reach the eraser */
@@ -14474,7 +15014,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return zoomOf(lasso && lasso.surface);
   }
   function zoomOf(S){
-    if (S && S.name === "practice") return 1;
+    if (S && S.name === "practice") return sheetZoom();
     return (state && state.zoom) || 1;
   }
   function lassoBarBusy(on){
@@ -14495,12 +15035,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function pageToClient(S, x, y){
     var r = S.scroller.getBoundingClientRect();
     var z = zoomOf(S) || 1;
-    var padv = (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0;
+    var padv = S.pad ? S.pad() : 0;
     /* the same origin the ink uses. These two helpers measured from the
        scroller's edge instead, which is the same place only at an unzoomed
        100% — so a lasso drawn round a typed block missed it by the ink inset
        whenever the page was across a wide screen. */
-    var ox = (S.name === "note" && S.offX) ? S.offX() : -S.scroller.scrollLeft;
+    var ox = S.offX ? S.offX() : -S.scroller.scrollLeft;
     return {
       clientX: x * z + ox + r.left,
       clientY: y * z - S.scroller.scrollTop + padv + r.top
@@ -14511,8 +15051,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var er = el.getBoundingClientRect();
     var sr = S.scroller.getBoundingClientRect();
     var z = zoomOf(S) || 1;
-    var padv = (S.name === "note" && typeof prevPad === "function") ? prevPad() : 0;
-    var ox = (S.name === "note" && S.offX) ? S.offX() : -S.scroller.scrollLeft;
+    var padv = S.pad ? S.pad() : 0;
+    var ox = S.offX ? S.offX() : -S.scroller.scrollLeft;
     return {
       minX: (er.left - sr.left - ox) / z,
       minY: (er.top - sr.top + S.scroller.scrollTop - padv) / z,
@@ -16126,6 +16666,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- keyboard out of the way while the pen is in use ---- */
   function setTypingEnabled(on){
+    /* the sheet's page and the main page are typed in by one rule */
+    var t = $("pracText");
+    if (t){
+      if (!on && document.activeElement === t) t.blur();
+      t.setAttribute("contenteditable", on ? "true" : "false");
+    }
     var b = $("body");
     if (!b) return;
     if (on){
@@ -16512,7 +17058,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        pictures to be read again — after a crop, an insert, a sync — and gets
        exactly that; what is read replaces what was kept. */
     var keep = !!(opts && opts.keep);
-    var figs = Array.prototype.slice.call(document.querySelectorAll("#body figure.imgblock, #pracText figure.imgblock"));
+    var figs = (opts && opts.only) || Array.prototype.slice.call(document.querySelectorAll("#body figure.imgblock, #pracText figure.imgblock"));
     return Promise.all(figs.map(function(fig){
       var id = fig.getAttribute("data-img");
       /* Nested figures used to live inside a "missing" placeholder; rewriting
@@ -17113,7 +17659,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (imgAct.grip){
       /* the left-hand grips grow the picture when dragged outward, so the
          gesture matches the side you took hold of */
-      var host = $("body").getBoundingClientRect().width || 600;
+      var host = (imgAct.fig.closest("#pracText") || $("body")).getBoundingClientRect().width || 600;
       var dir = (imgAct.grip === "nw" || imgAct.grip === "sw") ? -1 : 1;
       var pct = Math.round(imgAct.pct0 + (dx * dir / host) * 200);
       pct = Math.max(15, Math.min(100, pct));
@@ -17121,7 +17667,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       imgAct.fig.style.width = pct + "%";
     } else {
       /* moved, not reordered: it follows the finger in both directions */
-      var host = $("body").getBoundingClientRect();
+      var inSheet = imgAct.fig.closest("#pracText");
+      var host = (inSheet || $("body")).getBoundingClientRect();
       if (!imgAct.lifted){
         /* first movement lifts it out of the text flow, at exactly the place
            it is already sitting, so it does not jump as it comes loose */
@@ -17131,7 +17678,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         imgAct.fig.setAttribute("data-free", "1");
         imgAct.lifted = true;
       }
-      var z = state.zoom || 1;
+      var z = (inSheet ? sheetZoom() : state.zoom) || 1;
       var nx = ((e.clientX - imgAct.offX - host.left) / Math.max(1, host.width)) * 100;
       var ny = (e.clientY - imgAct.offY - host.top) / z;
       nx = Math.max(-2, Math.min(98, nx));
@@ -17409,7 +17956,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (!p.note) return;
         flush();
         go({ nbId: p.note.notebookId, noteId: p.note.id });
-        setTimeout(function(){ openPractice(p.practice.workOrder || 0, "working"); }, 400);
+        setTimeout(function(){ openPracticeById(p.practice.id); }, 400);
       });
       host.appendChild(b);
     });
@@ -17951,8 +18498,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      silently means something different as soon as another page is added. */
   function workNameForId(pracId){
     if (!state.note || !pracId) return "w";
-    var list = (state.workByNote && state.workByNote[state.note.id]) ||
-               (prac.pages || []);
+    /* a page of the run that is open knows its own name, short notes included */
+    if (prac.open) for (var r = 0; r < prac.pages.length; r++)
+      if (prac.pages[r].id === pracId) return sheetName(prac.pages[r]);
+    if (String(pracId).indexOf("sm") === 0) return "Short note";
+    var list = (state.workByNote && state.workByNote[state.note.id]) || [];
     for (var i = 0; i < list.length; i++){
       if ((list[i].id || list[i]) === pracId)
         return (typeof C.workingName === "function") ? C.workingName(state.note, i) : ("w" + (i + 1));
@@ -18011,6 +18561,33 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     paintDockRail();
   }
 
+  /* The notebook a sheet page belongs to, with one of its pages on the screen:
+     a sheet lies over a page, never over a list or over another notebook. */
+  function sheetBook(rec){
+    function ready(){
+      return state.view === "note" && !!state.note && state.note.notebookId === rec.notebookId &&
+             state.note.id !== rec.id && $("body").dataset.noteId === state.note.id;
+    }
+    if (ready()) return Promise.resolve(true);
+    var to = rec.worksFor || (rec.covers && rec.covers[0] && rec.covers[0].noteId) || null;
+    return (to ? C.getNote(to) : Promise.resolve(null)).then(function(n){
+      if (n && !n.deletedAt && n.notebookId === rec.notebookId) return n;
+      /* its own page is gone: any page of that notebook will do to lie over */
+      return C.notesIn(rec.notebookId).then(function(l){ return C.ordinaryPages(l, state.nbId === rec.notebookId ? state.sections : [])[0] || null; });
+    }).then(function(n){
+      if (!n || n.worksFor || C.isSummaryPage(n)){ say("The page it was written for is no longer there."); return false; }
+      go({ nbId: rec.notebookId, noteId: n.id });
+      return new Promise(function(res){
+        var until = Date.now() + 5000;
+        (function look(){
+          if (ready()) return res(true);
+          if (Date.now() > until) return res(false);
+          setTimeout(look, 60);
+        })();
+      });
+    });
+  }
+
   function openPracticeById(id){
     if (!id) return Promise.resolve();
     /* Resolved by the sheet's OWN id. It used to search only the sheets of the
@@ -18024,42 +18601,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         say("That working page is no longer there.");
         return;
       }
-      /* b211 — a short note is not "a working page with no owner". It hangs
-         off no single page (it covers a run of them), so it has no worksFor —
-         and this refused every one of them: tapping a short note's marker on
-         the page, or its tab at the foot of the screen, said it was "no longer
-         there" and threw the tab away. It opens as the sheet it is. */
-      if (!rec.worksFor){
-        captureSheetPlace();
-        return flushPractice().then(function(){
-          if (state.note && state.note.notebookId === rec.notebookId) return null;
-          var first = rec.covers && rec.covers[0] && rec.covers[0].noteId;
-          if (!first) return null;
-          go({ nbId: rec.notebookId, noteId: first });
-          return new Promise(function(res){ setTimeout(res, 420); });
-        }).then(function(){ return openSummaryAt(rec.id); });
-      }
-      /* Save the sheet being replaced, and keep where you were on it, BEFORE
-         the record underneath it changes. The tab path skipped both, so a
-         stroke drawn a moment earlier could be written under the new owner. */
-      captureSheetPlace();
-      return flushPractice().then(function(){
-        if (state.note && state.note.id === rec.worksFor) return null;
-        /* the sheet belongs to another page: go to that page first, or it
-           would open over notes it has nothing to do with */
-        go({ nbId: rec.notebookId, noteId: rec.worksFor });
-        return new Promise(function(res){ setTimeout(res, 420); });
-      }).then(function(){
-        return C.practicePages(rec.worksFor);
-      }).then(function(list){
-        var i = -1;
-        list.forEach(function(pp, k){ if (pp.id === id) i = k; });
-        if (i < 0){
-          forgetDockTab(id);
-          say("That working page is no longer there.");
-          return;
-        }
-        return openPractice(i, rec.worksFor ? "working" : "summary");
+      /* A short note has no owner of its own (it is about a run of pages) and
+         opens as the sheet it is, exactly as a working page does. The sheet
+         first, at this very page; then the main notes come to the page it is
+         about, unless one of its pages is showing already. */
+      return sheetBook(rec).then(function(there){
+        if (!there) return;
+        return openSheet(rec.worksFor ? "working" : "summary", id).then(function(){
+          if (!prac.open || !prac.rec || prac.rec.id !== id) return;
+          var about = sheetAbout(prac.rec);
+          if (about.home && state.note && !about.has(state.note.id)) mainTo(about.home.id);
+        });
       });
     }).catch(function(){});
   }
@@ -18365,10 +18917,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.textContent = bits.join(" \u00B7 ");
       el.title = "Written about this page. Tap to open.";
       el.onclick = function(){
-        /* the badge raises the Strip rather than navigating: reading the short
-           note should not cost you the page you are writing on */
-        if (sums && typeof paintShortStrip === "function") paintShortStrip(true);
-        else if (typeof openPractice === "function") openPractice(0, "working");
+        /* the sheet opens over the page you are on, at the one about this page */
+        if (sums) openSheet("summary", null);
+        else openPractice(null, "working");
       };
     }).catch(function(){});
   }
@@ -18458,34 +19009,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Open whichever sheet a page belongs to, at that page. A search result is
      the page that matched, so landing on the page it hangs off shows you
      everything except the words you searched for. */
-  function openSheetPage(id){
-    if (!id) return Promise.resolve();
-    return C.getNote(id).then(function(rec){
-      if (!rec || rec.deletedAt){ say("That page is no longer there."); return; }
-      if (rec.worksFor) return openPracticeById(id);
-      if (!C.isSummaryPage(rec)) return;
-      /* A short note is written ABOUT a stretch of pages rather than hanging
-         off one, so it opens over the first page it covers. */
-      var first = (rec.covers && rec.covers[0]) || null;
-      return (first ? C.resolveCover(first) : Promise.resolve(null)).then(function(src){
-        var goTo = src && src.note && src.note.id;
-        if (!goTo || (state.note && state.note.id === goTo)) return openSummaryAt(id);
-        go({ nbId: rec.notebookId, noteId: goTo });
-        return new Promise(function(res){ setTimeout(res, 420); }).then(function(){
-          return openSummaryAt(id);
-        });
-      });
-    }).catch(function(){});
-  }
+  function openSheetPage(id){ return openPracticeById(id); }
 
-  function openSummaryAt(noteId){
-    if (!state.note) return Promise.resolve();
-    return C.summaryRun(state.note.notebookId).then(function(run){
-      var at = 0;
-      run.forEach(function(r, i){ if (noteId && r.id === noteId) at = i; });
-      return openPractice(at, "summary");
-    });
-  }
+  function openSummaryAt(noteId){ return openSheet("summary", noteId); }
 
   /* Opening a short note opens a sheet now, exactly as rough working does. It
      used to navigate away from the page you were summarising — which took the
@@ -18494,8 +19020,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.note) return;
     var src = state.note.id;
     if (C.isSummaryPage(state.note)) return say("You are already in a short note.");
-    flush().then(function(){ return C.summariesFor(src); }).then(function(list){
-      if (list.length) return openSummaryAt(list[0].id);
+    if (prac.open && prac.kind === "summary"){ closePractice(); return; }
+    /* The notebook's short notes, at the one this page belongs to. A new one is
+       made here only when there are none at all; after that the sheet itself
+       offers it ("+ Page"), and says for which page — tapping the button on
+       page 4 of a note that covers 3 to 5 used to start a second one. */
+    flush().then(function(){ return C.summaryRun(state.note.notebookId); }).then(function(list){
+      if (list.length) return openSummaryAt(null);
       var spot = anchorHere("summed here");
       markDirty();
       return flush().then(function(){
@@ -19482,7 +20013,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      is working perfectly. It is a setting now, and its floor is well clear of
      a stroke's own width. */
   function eraseRadius(surfaceName){
-    var z = (surfaceName === "note" ? state.zoom : 1) || 1;
+    var z = (surfaceName === "note" ? state.zoom : sheetZoom()) || 1;
     var base = Number(cfg.eraserSize);
     if (!isFinite(base) || base <= 0) base = 22;
     return (ink.eraseMode === "area" ? base * 1.8 : base) / z;
@@ -20894,6 +21425,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* re-draw both neighbours' handwriting against their current size */
   function repaintPeekInk(){
+    if (typeof repaintStills === "function" && prac && prac.open) repaintStills();
     ["prevPeekInk", "nextPeekInk"].forEach(function(id){
       var cv = document.getElementById(id);
       if (cv) paintPeekInk(id, cv.getAttribute("data-for"));
@@ -21794,8 +22326,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!n || !n.id || !state.note || state.view !== "note" || !state.nbId) return false;
     if (n.notebookId && n.notebookId !== state.nbId) return false;
     if (n.id === state.noteId && n.id === $("body").dataset.noteId) return false;
-    /* a sheet is up over the page: the full path knows how to close it */
-    if (typeof prac === "object" && prac && prac.open) return false;
     if (n.working || String(n.id).indexOf("w:") === 0) return false;
     if (!pageById(n.id)) return false;                 /* not in the reading order */
     if (parseHash().view !== "note") return false;
@@ -22206,9 +22736,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function visibleStrokes(S){
     /* the note's own surface can be docked over; a sheet's surface cannot */
     var r = (S.name === "note") ? usablePageViewport() : S.scroller.getBoundingClientRect();
-    var z = (S.name === "note" ? state.zoom : 1) || 1;
+    var z = (S.name === "note" ? state.zoom : zoomOf(S)) || 1;
     /* the same band the drawing code allows for, so culling agrees with it */
-    var off = (S.name === "note") ? prevPad() : 0;
+    var off = (S.name === "note") ? prevPad() : (S.pad ? S.pad() : 0);
     /* from where page x = 0 actually is, not from the scroll offset: the two
        differ by the ink inset, and by the centring margin when zoomed out */
     var x0 = -(S.offX ? S.offX() : -S.scroller.scrollLeft) / z - 40, y0 = (S.scroller.scrollTop - off) / z - 40;
@@ -22223,12 +22753,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- 22. the practice sheet should be draggable, and collapse to a tab ---- */
   var sheetDrag = null;
   $("pracGrip").addEventListener("pointerdown", function(e){
-    sheetDrag = { y: e.clientY, h: $("pracSheet").getBoundingClientRect().height };
+    sheetDrag = { y: e.clientY, h: $("pracSheet").getBoundingClientRect().height, moved: false };
     try { $("pracGrip").setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
   });
   $("pracGrip").addEventListener("pointermove", function(e){
     if (!sheetDrag) return;
+    if (!sheetDrag.moved && Math.abs(e.clientY - sheetDrag.y) < 6) return;    /* a tap, so far */
+    sheetDrag.moved = true;
+    $("pracSheet").classList.add("sizing");
     /* Clamped to the room this dock actually has, not the whole window: with a
        Strip across the top, dragging the bottom sheet to the full window height
        covered the page entirely and left nothing to work against. */
@@ -22238,8 +22771,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var most = Math.max(120, ph - (room.topInset || 0) - 60);
     var h = Math.max(46, Math.min(most, sheetDrag.h + (sheetDrag.y - e.clientY)));
     $("pracSheet").style.height = h + "px";
-    /* A hand-dragged height is this tab's override of Half, not a fifth state
-       that everything else then has to know about. */
+    /* A hand-dragged height is an override of Half, for every page of the
+       sheet, not a fifth state that everything else then has to know about. */
+    prac.custom = h; prac.snap = "half";
+    $("pracSheet").setAttribute("data-state", "half");
+    sheetRoom();
     var dt = dockTabFor(prac.rec && prac.rec.id);
     if (dt) dt.customHeight = h;
   });
@@ -22249,12 +22785,39 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(evt){
     $("pracGrip").addEventListener(evt, function(){
       if (!sheetDrag) return;
+      var tapped = evt === "pointerup" && !sheetDrag.moved;
       sheetDrag = null;
+      $("pracSheet").classList.remove("sizing");
+      if (tapped){ prac.foldTouched = true; setPracFold(!$("pracHead").classList.contains("folded")); }
       saveDockTabs();
-      afterLayout(function(){ pracSurface.redraw(); noteSurface.redraw(); });
+      afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
     });
   });
   $("snap_strip").addEventListener("click", function(){ setSnap("strip"); });
+  /* ---- the sheet's three dots ---- */
+  function closePracMenu(){ if ($("pracMenu")) $("pracMenu").hidden = true; }
+  $("pracMore").addEventListener("click", function(){
+    var m = $("pracMenu"), r = $("pracMore").getBoundingClientRect();
+    if (!m.hidden){ m.hidden = true; return; }
+    $("pracFollowIs").textContent = cfg.sheetFollow === false ? "off" : "on";
+    $("pracFollowIs").className = cfg.sheetFollow === false ? "off" : "on";
+    m.hidden = false;
+    var h = m.offsetHeight, w = m.offsetWidth;
+    m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
+    m.style.top = (r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+  });
+  document.addEventListener("pointerdown", function(e){
+    if ($("pracMenu").hidden || (e.target.closest && e.target.closest("#pracMenu, #pracMore"))) return;
+    closePracMenu();
+  }, true);
+  ["pracDup", "snap_strip", "pracFold"].forEach(function(id){ $(id).addEventListener("click", closePracMenu); });
+  $("pracFollow").addEventListener("click", function(){
+    closePracMenu();
+    cfg.sheetFollow = cfg.sheetFollow === false;
+    saveCfg();
+    hint(cfg.sheetFollow ? "The main notes follow as you scroll the sheet." : "The main notes stay where they are while you scroll the sheet.");
+    if (cfg.sheetFollow) followSoon(0);
+  });
 
   /* ---- 23. marks in the note list for what a note actually holds ---- */
   function noteMarks(n){
@@ -23034,9 +23597,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        record of its own now, so src.strokes is simply not there any more and
        the copy was coming out blank. Pictures are cloned rather than shared,
        or cropping the copy would crop the original with it. */
+    var made = null, about = sheetAbout(src).home || state.note;
     flushPractice()
-      .then(function(){ return C.addPracticePage(state.note.id); })
+      .then(function(){
+        return src.worksFor ? C.addPracticePage(about.id) : C.createSummaryFor(about.id, null);
+      })
       .then(function(p){
+        made = p;
         var html = serializeHost($("pracText"));
         var body = {
           strokes: JSON.parse(JSON.stringify(pracSurface.strokes || [])),
@@ -23055,8 +23622,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           });
         });
       })
-      .then(function(){ return openPractice(prac.pages.length, "working"); })
-      .then(function(){ hint("Working page copied."); });
+      .then(function(){ return openSheet(src.worksFor ? "working" : "summary", made.id); })
+      .then(function(){ hint("Page copied. This is the copy."); });
   });
 
 
@@ -23960,7 +24527,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        fights it into a shiver. So BANK the finger's travel and keep tracking
        speed; finishHandover adds the banked travel in one write, AFTER it has
        anchored, and the normal branch (rebased below) carries on from there. */
-    if (typeof handover === "object" && handover && (handover.busy || handover.pending)){
+    /* (the main page's turns only: a sheet under the finger scrolls on) */
+    if (S.name === "note" && typeof handover === "object" && handover && (handover.busy || handover.pending)){
       var by = e.clientY - (pan.py == null ? e.clientY : pan.py);
       var bx = e.clientX - (pan.px == null ? e.clientX : pan.px);
       handover.fingerPanY = (handover.fingerPanY || 0) + by;
@@ -23992,7 +24560,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        shiver/jump you see when you let go right at a join. Hand the throw to the
        re-anchor via glideCarry; it starts a damped glide once the page is
        settled (the same path a fling-into-a-swap already uses). */
-    if (typeof handover === "object" && handover && (handover.busy || handover.pending)){
+    if (pan.S && pan.S.name === "note" && typeof handover === "object" && handover && (handover.busy || handover.pending)){
       handover.glideCarry = { S: pan.S, vx: pan.vx, vy: pan.vy };
       return true;
     }
