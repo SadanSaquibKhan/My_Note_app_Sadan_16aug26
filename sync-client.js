@@ -762,11 +762,27 @@
       createdAt: t, lastEdited: t, deletedAt: null, editedOn: r.editedOn || null };
   }
 
+  /* ---- the envelope ----
+     A small list first (what, whose, how long each is), then the contents one after
+     the other, just as they are. The free server has ten milliseconds of thinking
+     time for a request; this way it reads the list and never has to unpack a page. */
+  function frame(head, rows) {
+    var list = JSON.stringify(Object.assign({}, head, { rows: rows.map(function (r) { var o = {}; for (var k in r) if (has(r, k) && k !== "body") o[k] = r[k]; o.n = r.body.length; return o; }) }));
+    return list.length + "\n" + list + rows.map(function (r) { return r.body; }).join("");
+  }
+  function readAnswer(t) {
+    var i = t.slice(0, 12).indexOf("\n");
+    if (i < 1 || !/^\d+$/.test(t.slice(0, i))) return t ? JSON.parse(t) : {};
+    var n = Number(t.slice(0, i)), h = JSON.parse(t.slice(i + 1, i + 1 + n)), p = i + 1 + n;
+    (h.rows || []).forEach(function (r) { r.body = t.slice(p, p += r.n); delete r.n; });
+    return h;
+  }
+
   /* ---- 5. a page too big for one row ----
      The database takes two million bytes a row. A page of handwriting above that
      goes in parts, all sent together; whoever receives them puts them back
      together before looking at any of it. */
-  var PART = 1500000;
+  var PART = 1200000;
   function splitRow(row) {
     var body = JSON.stringify(row.body);
     if (body.length <= PART || !row.body || !Array.isArray(row.body.strokes)) return [row];
@@ -804,7 +820,8 @@
        indexedDB  for a small database of its own, "margin-sync": what the two
                   sides last agreed on, what is waiting, how far it has read.
                   Losing it loses no note: everything is then compared again.
-       fetch(path, { method, body, raw, type }) -> answer; throws { status }
+       fetch(path, { method, body, text, raw, bytes }) -> readAnswer(its text), or
+                  the bytes; throws { status }
        locks      navigator.locks, so that two windows do not sync at once
        now()      this device's clock
        name       "tablet", "laptop": how the other one will call this device
@@ -1162,7 +1179,7 @@
     function pull2(info) {
       if (K.seq == null) return compare(info);
       return ask("/changes?after=" + num(K.seq) + "&" + dev()).then(function (a) {
-        return apply(a.records, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
+        return apply(a.rows, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
       });
     }
     /* The first time, and once a day: the list of everything there, without its
@@ -1172,7 +1189,7 @@
       function page(after) {
         return ask("/index?after=" + after).then(function (a) {
           top = Math.max(top, num(a.next));
-          (a.rows || []).forEach(function (r) { there[r[0] + "/" + r[1]] = [num(r[2]), r[3]]; });
+          (a.list || []).forEach(function (r) { there[r[0] + "/" + r[1]] = [num(r[2]), r[3]]; });
           return a.more ? page(num(a.next)) : null;
         });
       }
@@ -1195,7 +1212,7 @@
       }).then(function () {
         var groups = []; want.sort(function (x, y) { return (ORDER[x.split("/")[0]] || 0) - (ORDER[y.split("/")[0]] || 0); });
         for (var i = 0; i < want.length; i += 40) groups.push(want.slice(i, i + 40));
-        function get(keys) { return !keys.length ? null : ask("/get", { method: "POST", body: { keys: keys } }).then(function (a) { return apply(a.records, info).then(function () { return (a.rest || []).length ? get(a.rest) : null; }); }); }
+        function get(keys) { return !keys.length ? null : ask("/get", { method: "POST", body: { keys: keys } }).then(function (a) { return apply(a.rows, info).then(function () { return (a.rest || []).length ? get(a.rest) : null; }); }); }
         return each(groups, get);
       }).then(function () { return setkv("seq", Math.max(num(K.seq), top)); }).then(function () { return setkv("day", now()); });
     }
@@ -1276,17 +1293,17 @@
       var tails = [], heads = [];
       jobs.forEach(function (j) { j.rows.slice(1).forEach(function (r) { tails.push(r); }); j.extra.forEach(function (r) { tails.push(r); }); heads.push(j); });
       return each(bySize(tails), function (l) {
-        if (st.v >= 2) return ask("/rows", { method: "POST", body: { device: me, rows: l.map(function (r) { return { store: r.store, id: r.id, was: -1, deleted: r.deleted, body: r.body }; }) } });
+        if (st.v >= 2) return ask("/rows", { method: "POST", text: frame({ device: me }, l.map(function (r) { return { store: r.store, id: r.id, was: -1, deleted: r.deleted, body: r.body }; })) });
         return ask("/push", { method: "POST", body: { records: l } });
       }).then(function () {
-        if (st.v >= 2) return ask("/rows", { method: "POST", body: { device: me, rows: heads.map(function (j) { var r = j.rows[0]; return { store: r.store, id: r.id, was: j.out.was, deleted: r.deleted, body: r.body }; }) } });
+        if (st.v >= 2) return ask("/rows", { method: "POST", text: frame({ device: me }, heads.map(function (j) { var r = j.rows[0]; return { store: r.store, id: r.id, was: j.out.was, deleted: r.deleted, body: r.body }; })) });
         return ask("/push", { method: "POST", body: { records: heads.map(function (j) { return j.rows[0]; }) } });
       }).then(function (a) {
-        var at = {}, no = {}; (a.took || []).forEach(function (t) { at[t[0] + "/" + t[1]] = num(t[2]); }); (a.refused || []).forEach(function (r) { no[r.store + "/" + r.id] = 1; }); (a.again || []).forEach(function (k) { no[k] = 1; });
+        var at = {}, no = {}; (a.took || []).forEach(function (t) { at[t[0] + "/" + t[1]] = num(t[2]); }); (a.rows || []).forEach(function (r) { no[r.store + "/" + r.id] = 1; }); (a.again || []).forEach(function (k) { no[k] = 1; });
         var ok = jobs.filter(function (j) { return !no[j.m.k]; });
         var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; if (j.size > 100000) heavy[e.k] = { size: j.size, at: now() }; else delete heavy[e.k]; return e; });
         return sput("entries", ents).then(function () { return sput("files", ok.map(function (j) { return j.files; }).filter(Boolean)); }).then(function () { return setkv("sent", st.sent); })
-          .then(function () { return unmark(ok.map(function (j) { return j.m; })); }).then(function () { return a.refused || []; });
+          .then(function () { return unmark(ok.map(function (j) { return j.m; })); }).then(function () { return a.rows || []; });
       }, function (e) {
         /* 5xx or "too large": find the one that is in the way and let the others through */
         if (!e || !(e.status === 500 || e.status === 413 || e.status === 400)) throw e;
@@ -1447,7 +1464,7 @@
     REV: REV, canon: canon, hash: hash, same: same, tokens: tokens, balanced: balanced,
     splitBlocks: splitBlocks, normBlock: normBlock, normHtml: normHtml, matchLists: match, htmlWithin: htmlWithin,
     mergeHtml: mergeHtml, essence: essence, print: print, merge3: merge3, mergeInk3: mergeInk3, inkStamps: inkStamps,
-    covers: covers, most: most, readBody: readBody, clean: clean, reconcile: reconcile, outgoing: outgoing,
+    frame: frame, readAnswer: readAnswer, covers: covers, most: most, readBody: readBody, clean: clean, reconcile: reconcile, outgoing: outgoing,
     versionOf: versionOf, makeEngine: makeEngine, pairLists: pair, isBlock: function (tag) { return !!BLOCK[String(tag).toLowerCase()]; }, splitRow: splitRow, joinRows: joinRows, CFG_HERE: CFG_HERE
   };
 });

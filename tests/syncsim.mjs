@@ -29,9 +29,9 @@ export async function makeDevice(name, srv, o = {}) {
   const now = () => Date.now() + d.skew;
   const f = async (p, q = {}) => {
     if (d.offline) throw new Error("Failed to fetch");
-    const r = await fetch(srv.url + p, { method: q.method || "GET", headers: { "x-margin-key": "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.body ? JSON.stringify(q.body) : undefined });
+    const r = await fetch(srv.url + p, { method: q.method || "GET", headers: { "x-margin-key": "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
     if (q.bytes && r.ok) return r.arrayBuffer();
-    const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch {}
+    const t = await r.text(); let j = {}; try { j = S.readAnswer(t); } catch (e) { if (r.ok) throw e; }
     if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { status: r.status });
     return j;
   };

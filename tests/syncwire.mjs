@@ -89,7 +89,7 @@ eq("eraseAt records gone ids",
 eq("lasso delete records gone ids",
    /S\.markGone\(Object\.keys\(ids\)\)/.test(html));
 eq("page save writes removed",
-   /C\.saveInk\(nid, \{ strokes: strokes, removed: removed \|\| \{\}/.test(html));
+   /saveDrawn\(nid, \{ strokes: strokes, removed: removed \|\| \{\}/.test(html));
 eq("page load reads removed",
    /* b208: the read goes through the pages kept in hand; the erasure map
       still travels with the strokes on both halves of that */

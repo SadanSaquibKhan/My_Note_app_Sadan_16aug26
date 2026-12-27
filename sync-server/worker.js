@@ -16,7 +16,9 @@
                                  is missed because a clock was wrong.
      GET  /index?after=          the list of what is here, without the contents
      POST /get   { keys }        the contents of those
-     POST /rows  { device, rows:[{store,id,was,deleted,body}] }
+     POST /rows  { device, rows:[{store,id,was,deleted}] } + the contents
+                                 (in the envelope below; so are the answers of
+                                 /changes, /get and /rows)
                                  writes a row only if it is still the one the
                                  device last saw (`was`). Otherwise nothing is
                                  written and the row as it is comes back, so two
@@ -40,6 +42,23 @@ const json = (obj, status = 200) =>
     status,
     headers: { "content-type": "application/json", ...CORS },
   });
+
+/* The envelope of version 2: the length of a small list, the list, and then the
+   contents one after the other, just as they are stored. A page is never unpacked
+   here: the free plan gives a request ten milliseconds of thinking time. */
+const framed = (obj, rows) => {
+  const list = JSON.stringify({ ...obj, rows: rows.map(({ body, ...r }) => ({ ...r, n: body.length })) });
+  return new Response(list.length + "\n" + list + rows.map((r) => r.body).join(""), { headers: { "content-type": "text/plain; charset=utf-8", ...CORS } });
+};
+const unframed = (t) => {
+  const i = t.slice(0, 12).indexOf("\n"), n = Number(t.slice(0, i));
+  if (i < 1 || !(n >= 2)) throw new Error("this request is not in the version 2 envelope");
+  const h = JSON.parse(t.slice(i + 1, i + 1 + n));
+  let p = i + 1 + n;
+  for (const r of h.rows || []) r.body = t.slice(p, (p += Number(r.n) || 0));
+  if (p !== t.length) throw new Error("the request arrived incomplete");
+  return h;
+};
 
 const PAGE_BYTES = 600000;      // the most one answer carries (always at least one row)
 const GB = 1073741824;
@@ -78,7 +97,7 @@ const text = (b) => (typeof b === "string" ? b : JSON.stringify(b || {}));
 
 /* The contents of these rows, as many as fit; the rest are named. */
 async function fetchRows(DB, keys) {
-  if (!keys.length) return { records: [], rest: [] };
+  if (!keys.length) return { rows: [], rest: [] };
   const at = (sql) => keys.map(([s, i]) => DB.prepare(sql).bind(s, i));
   const sizes = await DB.batch(at("SELECT LENGTH(body) AS n FROM records WHERE store = ? AND id = ?"));
   const take = [], rest = [];
@@ -88,9 +107,9 @@ async function fetchRows(DB, keys) {
     if (!r) return;
     if (!take.length || (!rest.length && sum + r.n <= PAGE_BYTES)) { take.push(k); sum += r.n; } else rest.push(k[0] + "/" + k[1]);
   });
-  if (!take.length) return { records: [], rest };
+  if (!take.length) return { rows: [], rest };
   const got = await DB.batch(take.map(([s, i]) => DB.prepare(`SELECT ${COLS} FROM records WHERE store = ? AND id = ?`).bind(s, i)));
-  return { records: got.map((g) => g.results && g.results[0]).filter(Boolean), rest };
+  return { rows: got.map((g) => g.results && g.results[0]).filter(Boolean), rest };
 }
 const cut = (k) => { const i = String(k).indexOf("/"); return [String(k).slice(0, i), String(k).slice(i + 1)]; };
 
@@ -177,24 +196,24 @@ export default {
         const rows = any
           ? (await env.DB.prepare(`SELECT ${COLS} FROM records WHERE seq > ? AND seq <= ? AND (device IS NULL OR device <> ?) ORDER BY seq ASC`).bind(after, next, device).all()).results
           : [];
-        return json({ now, records: rows || [], next, more: full || (list || []).length === 500 });
+        return framed({ now, next, more: full || (list || []).length === 500 }, rows || []);
       }
 
       if (path === "/index" && req.method === "GET") {
         const { results } = await env.DB.prepare("SELECT store,id,updated_at,device,seq FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 5000").bind(arg("after")).all();
         const l = results || [];
-        return json({ now, rows: l.map((r) => [r.store, r.id, r.updated_at, r.device]), next: l.length ? l[l.length - 1].seq : arg("after"), more: l.length === 5000 });
+        return json({ now, list: l.map((r) => [r.store, r.id, r.updated_at, r.device]), next: l.length ? l[l.length - 1].seq : arg("after"), more: l.length === 5000 });
       }
 
       if (path === "/get" && req.method === "POST") {
         const in_ = await req.json();
         const got = await fetchRows(env.DB, (Array.isArray(in_ && in_.keys) ? in_.keys : []).slice(0, 100).map(cut));
-        return json({ now, ...got });
+        return framed({ now, rest: got.rest }, got.rows);
       }
 
       if (path === "/rows" && req.method === "POST") {
-        const in_ = await req.json();
-        const rows = (Array.isArray(in_ && in_.rows) ? in_.rows : []).filter((r) => r && r.store && r.id);
+        const in_ = unframed(await req.text());
+        const rows = (in_.rows || []).filter((r) => r && r.store && r.id && r.body);
         const stmt = env.DB.prepare(
           `INSERT INTO records (store,id,updated_at,deleted,device,body,seq)
            VALUES (?1,?2,?3,?4,?5,?6,${NEXT})
@@ -216,7 +235,7 @@ export default {
           if (t) took.push([t.store, t.id, t.updated_at]); else no.push([String(r.store), String(r.id)]);
         });
         const back = await fetchRows(env.DB, no);
-        return json({ ok: true, now, took, refused: back.records, again: back.rest });
+        return framed({ ok: true, now, took, again: back.rest }, back.rows);       // the rows it would not write over, as they are
       }
 
       if (path.startsWith("/files/")) return await files(req, env, path.slice(7), url, now);

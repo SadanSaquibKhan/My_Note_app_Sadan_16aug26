@@ -192,6 +192,25 @@ try {
       T.eq(n + ": the page the laptop wrote on is kept, with its handwriting", r && !r.deletedAt && r.html.indexOf("WRITTENAFTER") >= 0 && k && k.n === 2, { deleted: r && r.deletedAt, ink: k && k.n }); }
   }
 
+  if (want("sheet")){
+    T.head("the same working sheet open on both:");
+    const p = await page("Sheet", 6);
+    const open = async d => { await d.ev(`document.getElementById("pracBtn").click()`); await d.wait(`document.getElementById("pracSheet").hidden === false && !!document.getElementById("pracText")`, "sheet open"); await sleep(900); };
+    const type = async (d, w) => { await d.call(function(){ var t = document.getElementById("pracText"); t.setAttribute("contenteditable", "true"); t.focus(); var s = getSelection(); s.selectAllChildren(t); s.collapseToEnd(); }); await d.type(w); await sleep(1200); };
+    const text = d => d.ev(`document.getElementById("pracText").innerText.replace(/\u00a0/g, " ")`);
+    await open(A); await type(A, "first line of the sheet"); await settle(1);
+    const work = await A.call(async function(id){ return (await MarginCore.allNotes()).filter(function(n){ return n.worksFor === id; }).map(function(n){ return n.id; }); }, p.n);
+    await open(B); T.eq("the laptop opens the sheet the tablet made, not a second one", (await text(B)).indexOf("first line of the sheet") >= 0 && (await B.call(async function(id){ return (await MarginCore.allNotes()).filter(function(n){ return n.worksFor === id; }).length; }, p.n)) === 1, [work, await text(B)]);
+    await type(B, " LAPSHEET"); await B.sync(); await A.sync(); await sleep(700);
+    T.eq("typed on the laptop's sheet, it is on the tablet's open sheet", (await text(A)).indexOf("LAPSHEET") >= 0, await text(A));
+    await type(A, " TABSHEET"); await settle(2);
+    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) T.eq(n + " has both, on the sheet and in storage", (await text(d)).indexOf("LAPSHEET") >= 0 && (await text(d)).indexOf("TABSHEET") >= 0 && await has(d, work[0], "LAPSHEET") && await has(d, work[0], "TABSHEET"), await text(d));
+    await A.addStrokes(work[0], ["sheetink"]); await settle(1);
+    T.eq("a stroke drawn on it arrives", (await B.ink(work[0]) || {}).n === 1);
+    for (const d of [A, B]) await d.ev(`document.getElementById("pracBtn").click()`);
+    await sleep(600); await settle(1); T.eq("closing the sheet on both takes nothing away", (await A.ink(work[0]) || {}).n === 1 && await has(A, work[0], "LAPSHEET") && await has(B, work[0], "TABSHEET"));
+  }
+
   T.eq("no errors in either window", !A.errors.length && !B.errors.length, [A.errors.slice(0, 3), B.errors.slice(0, 3)]);
 } catch (e) { T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
 finally { if (A) await A.close(); if (B) await B.close(); await srv.close(); T.done(); process.exit(process.exitCode || 0); }

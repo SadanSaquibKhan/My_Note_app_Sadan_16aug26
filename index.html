@@ -24898,13 +24898,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var t = cut ? setTimeout(function(){ cut.abort(); }, (opts.raw || opts.bytes) ? 180000 : 60000) : 0;
     return fetch(sync.url + path, {
       method: opts.method || "GET", cache: "no-store", signal: cut ? cut.signal : undefined,
-      headers: { "x-margin-key": sync.key, "content-type": opts.raw ? "application/octet-stream" : "application/json" },
-      body: opts.raw ? opts.raw : opts.body != null ? JSON.stringify(opts.body) : undefined
+      headers: { "x-margin-key": sync.key, "content-type": opts.raw ? "application/octet-stream" : opts.text != null ? "text/plain" : "application/json" },
+      body: opts.raw ? opts.raw : opts.text != null ? opts.text : opts.body != null ? JSON.stringify(opts.body) : undefined
     }).then(function(res){
       if (opts.bytes && res.ok) return res.arrayBuffer();
       return res.text().then(function(t){
         var j = null;
-        try { j = t ? JSON.parse(t) : {}; } catch (e) { j = {}; }
+        try { j = SyncCore.readAnswer(t); } catch (e) { if (res.ok) throw new Error("the server's answer arrived damaged"); j = {}; }
         if (!res.ok){ var bad = new Error((j && j.error) || ("HTTP " + res.status)); bad.status = res.status; throw bad; }
         return j;
       });
