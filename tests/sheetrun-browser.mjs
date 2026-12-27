@@ -133,10 +133,10 @@ try {
     return "missing"; }, tag, y);
   await sleep(1200);
   await bring("N3", 1);
-  const kinds = new Set(); let bad = 0, asked = 0;
+  const kinds = new Set(), pages = new Set(); let bad = 0, asked = 0;
   const stepY = Math.min(110, Math.round((await look()).h * .28));      /* a sideways screen shows little of the sheet at a time */
-  for (let k = 0; k < Math.ceil(1760 / stepY); k++){ for (const r of S.sums.slice(1, 4)){ const a = await inkAt(r.tag, r.y); if (a === "missing") bad++; if (a === "live" || a === "still"){ kinds.add(a); asked++; } } await drag(-stepY, { settle: 60 }); }
-  T.eq("scrolled past slowly, every page's ink is on the screen where its page is", asked > 3 && bad === 0, { asked, bad, kinds: [...kinds] });
+  for (let k = 0; k < Math.ceil(1760 / stepY); k++){ for (const r of S.sums.slice(1, 4)){ const a = await inkAt(r.tag, r.y); if (a === "missing") bad++; if (a === "live" || a === "still"){ kinds.add(a); pages.add(r.tag); asked++; } } await drag(-stepY, { settle: 60 }); }
+  T.eq("scrolled past slowly, every page's ink is on the screen where its page is", pages.size === 3 && bad === 0, { asked, bad, pages: [...pages], kinds: [...kinds] });
 
   T.head("typing, bold and undo act on the sheet:");
   await bring("N2", -1); await sleep(500);

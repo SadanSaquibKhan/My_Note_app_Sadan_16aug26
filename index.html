@@ -13630,22 +13630,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var el = $(id);
       if (!el) return;
       if (el.style.marginTop) el.style.marginTop = "";
+      if (el.style.marginLeft) el.style.marginLeft = "";
       if (!on || el.hidden) return;
       var r = el.getBoundingClientRect();
       if (!r.width || r.bottom <= top - 4 || r.top >= foot) return;
       var up = r.bottom - top + 6, down = foot - r.top + 6;
       if (r.top - up >= 44) el.style.marginTop = -up + "px";
       else if (r.bottom + down <= window.innerHeight - 4) el.style.marginTop = down + "px";
+      else {
+        /* no room above it or below it (held sideways, every bar up, the sheet
+           pulled up to full): into the empty middle of the sheet's bar */
+        var a = $("pracWhere").getBoundingClientRect().right + 8, b = $("pracPrev").getBoundingClientRect().left - 8;
+        if (b - a >= r.width) el.style.marginLeft = Math.round((r.left + r.width / 2 > window.innerWidth / 2 ? b - r.width : a) - r.left) + "px";
+      }
     });
   }
   /* a hand on one of them: it starts from where it is seen */
   document.addEventListener("pointerdown", function(e){
     if (!prac.open || !e.target.closest) return;
     var el = e.target.closest("#favBar, #favDot, #jumpBar, #jumpDot");
-    if (!el || !el.style.marginTop || !e.target.closest("#favGrip, #jumpGrip, #favDot, #jumpDot")) return;
+    if (!el || !(el.style.marginTop || el.style.marginLeft) || !e.target.closest("#favGrip, #jumpGrip, #favDot, #jumpDot")) return;
     var r = el.getBoundingClientRect();
-    el.style.marginTop = "";
-    el.style.top = r.top + "px";
+    el.style.marginTop = el.style.marginLeft = "";
+    el.style.top = r.top + "px"; el.style.left = r.left + "px";
   }, true);
 
   /* The bar at the top of the sheet folds away to its grip, and a tap on the
