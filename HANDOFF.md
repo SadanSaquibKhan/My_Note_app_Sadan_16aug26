@@ -329,17 +329,22 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- `claude/mg01-sheets-eraser` (MG-01) — short notes and working pages as one long scroll,
-  the main notes following. Being built; asks for the user's word before it goes live.
-- `claude/mg02-pen` @ `792411e` (MG-02, paused) — pen feel, hold-to-tidy shapes with the
-  star, part-eraser, lasso undo. **Ready to merge, needs the user's word first** (it changes
-  the pen's core). Merges by itself with b211. Text for these files is in `parallel/MG-02.md`.
+- **`claude/mg01-pen-sheets` = b212, READY, waits for the user's word "push"** (MG-01): short notes and
+  working pages as one long scroll with the main notes following (`claude/mg01-sheets-eraser`), joined with
+  MG-02's pen (`claude/mg02-pen` @ `792411e`: feel, hold-to-tidy shapes, part-eraser, lasso undo). It rebuilds
+  the sheet's scrolling and the pen's core, so it is not released without him. No migration. To release:
+  fast-forward `main` to it. **Start new work on the app from this branch, not from `main`.**
+- The other four chats are paused, app unchanged except MG-04. **One at a time, in this order:**
+  MG-04, MG-05, MG-03, MG-06.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
   so it needs the user's word and a backup.
 - `claude/mg05-interface` @ `ee90e92` (MG-05, paused) — app unchanged so far; plan, measurements, photo tools.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
+  Its first point is answered: `lightturn` at 779 x 1244, 2.25 passes on b211 on a quiet machine (the one
+  failure was seen while 13 helpers were running).
+- MG-05's "Enter in a Settings box moves all handwriting" is repaired in b212.
 
 
 1. **On arrival:** read this file top to bottom, then read `AGENTS.md`

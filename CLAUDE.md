@@ -56,6 +56,12 @@ bounded batch of feature work without asking each time ("you have full
 permission till all 80% are done, don't ask again"). That was scoped to that
 one batch, not a permanent override of normal judgment about risky actions.
 
+**How much usage Margin may take (27 Dec 2026).** His words: "consuming roughly say 50-60% usage of the 5 hour,
+then that work I can do … But work more than that, I will not do it in this account." So: **one Margin chat at
+a time**, no helpers unless one clearly saves more than it reads (13 to 15 started together hit the limit in about
+five minutes), a push after every step, and stop at a finished point instead of starting the next big thing. What is
+left waits for his other account or for spare usage; because it is pushed, either account can go on.
+
 ## How to verify a change without a device
 
 This is the most important working pattern in this project. Since no one on
