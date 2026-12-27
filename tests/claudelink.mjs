@@ -92,7 +92,7 @@ console.log("both ways of asking:");
   eq("a heading that does not fit the letter is refused", (await rpc("tools/list", { _meta: meta }, M)).status === 400);
   const u = await rpc("tools/list", { _meta: { "io.modelcontextprotocol/protocolVersion": "2030-01-01" } }, { "mcp-protocol-version": "2030-01-01" }); eq("an unknown version is told which ones there are", u.status === 400 && u.j.error.code === -32022 && u.j.error.data.supported.length === 4);
   const note = await go("/mcp", { method: "POST", headers: { authorization: "Bearer " + slip }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) }); eq("a message that wants no answer gets none", note.status === 202);
-  const l = (await rpc("tools/list", {})).j.result.tools; eq("every tool says that it only reads, or that it destroys nothing", l.length >= 6 && l.every(t => t.annotations.destructiveHint === false && typeof t.annotations.readOnlyHint === "boolean" && t.title && t.description.length < 1000), l.map(t => t.name));
+  const l = (await rpc("tools/list", {})).j.result.tools; eq("every tool says that it only reads, or that it destroys nothing", l.length === 7 && l.every(t => t.annotations.destructiveHint === false && typeof t.annotations.readOnlyHint === "boolean" && t.title && t.description.length < 1000), l.map(t => t.name));
 }
 
 console.log("what Claude finds:");
@@ -144,6 +144,57 @@ console.log("the same order as in the app:");
 
 console.log("after all that:");
 eq("not one letter of the notes has changed", everything() === before);
+
+console.log("a new page from Claude:");
+{
+  const all = () => sync.db.prepare("SELECT * FROM records ORDER BY store, id").all(), was = new Map(all().map(r => [r.store + "/" + r.id, JSON.stringify(r)]));
+  const fresh = () => all().filter(r => !was.has(r.store + "/" + r.id)).map(r => ({ ...r, body: JSON.parse(r.body) })), kept = () => { const now = new Map(all().map(r => [r.store + "/" + r.id, JSON.stringify(r)])); return [...was].every(([k, v]) => now.get(k) === v); };
+  const settle = () => { for (const r of all()) was.set(r.store + "/" + r.id, JSON.stringify(r)); };
+  const tools = async () => (await rpc("tools/list", {})).j.result.tools.map(t => t.name);
+  eq("it is offered when the sign-in allowed it", (await tools()).includes("add_page"));
+  const SVG = '<svg viewBox="0 0 300 120"><title>Loop &mdash; gain</title><rect x="10" y="10" width="80" height="40" fill="none" stroke="black"/><text x="20" y="35">TIA &amp; R&nbsp;f</text><script>alert(1)</script></svg>';
+  const md = "The **noise** is $i_n = \\sqrt{2qI}$, see [the sheet](https://example.com) and [bad](javascript:alert(1)).\n\n| Part | Value |\n|---|---:|\n| R1 | 4.7k |\n\n- [ ] solder\n- [x] measure\n\n```svg The loop\n" + SVG + "\n```\n\n<img src=x onerror=alert(1)>\n\n![A dot](" + PX + ")\n\n```python\nfor i in x:\n    go(i)\n```";
+  const t0 = Date.now(), r = await call("add_page", { notebook: "optics", title: "Noise of the first stage", content: md }), w = said(r), f = fresh(), one = k => f.filter(x => x.store === k);
+  eq("it says where the page is, and gives its address", !r.isError && /Optics & light › From Claude/.test(w) && /#\/nb\/nb_o\/note\/nt_/.test(w) && /2 figures/.test(w), w);
+  eq("a page, a section \"From Claude\" for it, two pictures and their pieces: nothing else", one("notes").length === 1 && one("sections").length === 1 && one("assets").length === 2 && one("imgdata").length === 2 && f.length === 6, f.map(x => x.store + " " + x.id));
+  eq("not one letter of what was there has changed", kept());
+  const pg = one("notes")[0], h = pg.body.html, sc = one("sections")[0].body;
+  eq("the page says that it is from Claude, and the day", /^<p class="fromclaude">From Claude · \d+ [A-Z][a-z]{2} \d{4}<\/p><h1>Noise of the first stage<\/h1>/.test(h) && pg.body.tags.join() === "from-claude", h.slice(0, 120));
+  eq("table, formula, ticks and code are the app's own", /<table class="mdt">/.test(h) && /data-tex="i_n = \\sqrt\{2qI\}"/.test(h) && /<li class="todo done">/.test(h) && /<pre>for i in x:\n {4}go\(i\)<\/pre>/.test(h), h);
+  eq("nothing in it can run", !/<img|<script|href="javascript|<[^>]+\son[a-z]+=/i.test(h) && /&lt;img src=x/.test(h), h);
+  const figs = [...h.matchAll(/data-img="([^"]+)"/g)].map(m => m[1]), bytes = id => one("imgdata").filter(x => x.body.assetId === id).sort((a, b) => a.body.i - b.body.i).map(x => x.body.data).join("");
+  const svg = Buffer.from(bytes(figs[0]).split(",")[1], "base64").toString(); eq("each figure is on the page, with its picture; the drawing is whole and has no script", figs.length === 2 && one("assets").every(a => figs.includes(a.id) && a.body.noteId === pg.id && a.body.kind === "image" && a.body.w > 0) && /^<svg/.test(svg) && /Loop &#8212; gain/.test(svg) && !/script/.test(svg) && bytes(figs[1]) === PX, svg.slice(0, 200));
+  /* the shape of the app's own records: the same names in them, nothing missing */
+  const fields = (fn, extra) => { const m = app.match(new RegExp("function " + fn + "\\([\\s\\S]*?\\n  \\}"))[0].replace(/\/\*[\s\S]*?\*\//g, ""); return [...m.slice(m.indexOf("putOne(")).matchAll(/[\{,]\s*(\w+)\s*:/g)].map(x => x[1]).filter(x => x !== "blob").sort().join(); };
+  const got = o => Object.keys(o).sort().join(); eq("a page, a section and a picture look like the app's own records", got(pg.body) === fields("createNote") && got(sc) === fields("createSection") && got(one("assets")[0].body) === fields("createImage"), [got(pg.body), fields("createNote"), got(sc), fields("createSection"), got(one("assets")[0].body), fields("createImage")]);
+  const im = new Function("IMG_SLOTS", "IMGDATA_CHUNK", app.match(/function imageChunkId\([\s\S]*?\n  \}/)[0] + app.match(/function imageRevision\([\s\S]*?\n  \}/)[0] + app.match(/function imageSlotChunks\([\s\S]*?\n  \}/)[0] + "\nreturn imageSlotChunks;")({ blob: 1, orig: 1 }, 40000);
+  const same = figs.every(id => { const want = im(id, "blob", bytes(id), pg.updated_at, "claude"), have = one("imgdata").filter(x => x.body.assetId === id).sort((a, b) => a.body.i - b.body.i); const flat = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])); return want.length === have.length && want.every((x, i) => x.id === have[i].id && flat(x.body) === flat(have[i].body)); });
+  eq("the pieces of a picture are the ones the app would make", same);
+  eq("stamped now, by \"claude\", so that every device fetches it", f.every(x => x.device === "claude" && x.updated_at >= t0 && x.updated_at <= Date.now() && !x.deleted));
+  const pulled = (await (await fetch(sync.url + "/pull?device=tab&since=" + (t0 - 1), { headers: { "x-margin-key": KEY } })).json()).records; eq("... and a device that asks for what is new gets all of it", f.every(x => pulled.some(y => y.id === x.id && y.store === x.store)), pulled.map(x => x.id));
+  const back = await call("read_page", { page: pg.id }); eq("read back: the same words", /\| R1 \| 4\.7k \|/.test(said(back)) && /\$i_n = \\sqrt\{2qI\}\$/.test(said(back)) && /- \[x\] measure/.test(said(back)) && /The loop/.test(said(back)), said(back).slice(0, 700));
+  settle();
+  const again = await call("add_page", { notebook: "optics", title: "Noise of the first stage", content: md }); eq("sent twice, it is there once", !again.isError && /already there/.test(said(again)) && fresh().length === 0, said(again));
+  const two = await call("add_page", { notebook: "nb_o", title: "Second", content: "# Second\n\nwords" }), f2 = fresh(); eq("the next one goes into the same section, and has one heading, not two", !two.isError && f2.length === 1 && f2[0].body.sectionId === sc.id && (f2[0].body.html.match(/<h1>/g) || []).length === 1, f2.map(x => x.body)); settle();
+  const lasers = await call("add_page", { notebook: "Optics", section: "2", title: "Into Lasers", content: "x" }); eq("a section by its number", !lasers.isError && fresh()[0].body.sectionId === "sc_2", said(lasers)); settle();
+  const no = async (name, args, re) => { const r = await call("add_page", args); eq(name, r.isError === true && re.test(said(r)) && fresh().length === 0, said(r)); };
+  await no("a notebook that is not there: it says which there are", { notebook: "Chemistry", title: "t", content: "x" }, /no notebook called "Chemistry"[\s\S]*Circuits/);
+  await no("a section that is not there: the same", { notebook: "Optics", section: "Mirrors", title: "t", content: "x" }, /no section called "Mirrors"[\s\S]*Lasers/);
+  await no("a drawing with a fault: it says which, and adds nothing", { notebook: "Optics", title: "t", content: "a\n\n```svg Bad\n<svg viewBox=\"0 0 9 9\"><g><rect/></svg>\n```" }, /drawing "Bad"[\s\S]*Nothing was added/);
+  await no("a picture that is not one: the same", { notebook: "Optics", title: "t", content: "![Broken](data:image/png;base64,AAAA)" }, /picture "Broken" cannot be read/);
+  await no("nothing to add", { notebook: "Optics", title: "t", content: "  " }, /content is empty/); await no("no title", { notebook: "Optics", title: " ", content: "x" }, /needs a title/);
+  const nb = await call("add_page", { notebook: "Chemistry", make_new: true, title: "First", content: "x" }), f3 = fresh(); eq("a new notebook, when he asked for one", !nb.isError && f3.map(x => x.store).sort().join() === "notebooks,notes,sections" && f3.find(x => x.store === "sections").body.isDefault === true && /Chemistry/.test(said(await call("list_notebooks"))), said(nb)); settle();
+  const nb2 = await call("add_page", { notebook: "chemistry", make_new: true, section: "Acids", title: "Next", content: "x" }), f4 = fresh(); eq("asked for again, it is the same one; a new section in it", !nb2.isError && f4.map(x => x.store).sort().join() === "notes,sections" && f4[0].body.notebookId === f3.find(x => x.store === "notebooks").id, said(nb2)); settle();
+  /* a device whose clock runs an hour ahead has written last: a page stamped "now" would be missed */
+  await push([["notes", "nt_ahead", { notebookId: "nb_o", title: "Ahead", html: "<p>x</p>" }, Date.now() + 3600000]]); settle();
+  await call("add_page", { notebook: "Optics", title: "Late", content: "x" }); const late = fresh(); eq("one clock runs ahead: the page is still newer than what that device looks back to", late.length === 1 && late[0].updated_at > Date.now() + 3600000 - 120000, late.map(x => x.updated_at - Date.now())); settle();
+  const big = "![Big](data:image/png;base64," + Buffer.concat([Buffer.from(PX.split(",")[1], "base64").subarray(0, 33), Buffer.alloc(900000, 7)]).toString("base64") + ")", bg = await call("add_page", { notebook: "Optics", title: "Big", content: big }), pcs = fresh().filter(x => x.store === "imgdata"); eq("a big picture goes in pieces the server takes", !bg.isError && pcs.length === 31 && pcs.every(x => x.body.data.length <= 40000 && x.body.n === 31), pcs.length + said(bg)); settle();
+  eq("a long name can be searched for", !(await call("read_page", { page: "a name that is much longer than fifty letters because titles sometimes are" })).content[0].text.includes("LIKE") && /No typed text/.test(said(await call("find", { words: "averyveryveryveryveryveryveryveryveryveryveryverylongword" }))));
+  eq("after all this, what was there before is as it was", (() => { const n = new Map(all().map(r => [r.store + "/" + r.id, JSON.stringify(r)])); return [...was].every(([k, v]) => n.get(k) === v) && JSON.parse(before).every(r => n.get(r.store + "/" + r.id) === JSON.stringify(r)); })());
+  /* a sign-in without "it may also add new pages" */
+  const all2 = slip, f0 = await form(); f0.delete("add"); const lo = new URL((await go("/authorize", { method: "POST", body: f0 })).headers.get("location")); slip = (await (await token({ grant_type: "authorization_code", code: lo.searchParams.get("code"), redirect_uri: REDIR, client_id: "c1", code_verifier: verifier })).json()).access_token;
+  eq("signed in for reading only: no such tool, and calling it does nothing", !(await tools()).includes("add_page") && (await tools()).length >= 6 && /error/.test(JSON.stringify((await rpc("tools/call", { name: "add_page", arguments: { notebook: "Optics", title: "x", content: "y" } })).j)) && fresh().length === 0); slip = all2;
+}
 
 console.log("switching off:");
 {

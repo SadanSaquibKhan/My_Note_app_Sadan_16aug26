@@ -19,7 +19,7 @@
      /authorize, /token …  the sign-in
      /                     a page for people: is it running, and "switch off"
    Settings (plain variables, all optional): READ=0 or ADD=0 switch one half off;
-   TIMEZONE (default Asia/Kolkata).
+   UTC_OFFSET is the clock in minutes from Greenwich (330 = India, the default).
 
    The free plan gives a request ten milliseconds of thinking time. So the database
    does the looking-through (json_extract and friends), this file draws one or two
@@ -667,6 +667,8 @@ function warmUp(rounds){
     L.main.concat(L.short, L.work).forEach(x => { n += pageLine(x, env).length + place(x, [book]).length; });
     n += byName(L.main, "S1P2", x => x.title).length;
   }
+  const page2 = "The **gain** is $A = 1$ and $5, see [a](https://x.y) & `b`.\n\n## Part\n\n| a | b |\n|:--|--:|\n| 1 | *2* |\n\n1. one\n   - in\n2. two\n\n- [ ] x\n- [x] y\n\n> [!NOTE]\n> z\n\n$$x^2$$\n\n```js\nf(1) // <\n```\n\n```svg Cap\n<svg viewBox=\"0 0 9 9\"><!-- c --><g>" + '<text x="1" y="2" fill="none">a &rarr; b</text>'.repeat(12) + "</g></svg>\n```\n";
+  for (let i = 0; i < 25; i++) n += compose("T", page2 + i, "1 Jan 2026", k => k + "_" + i).pics.reduce((a, x) => a + x.url.length, 0);
   return n;
 }
 
@@ -730,6 +732,7 @@ function day(ms, env){ const d = new Date(ms + 60000 * (Number(env.UTC_OFFSET) |
 function when(ms, env){ if (!ms) return "?"; const d = new Date(ms + 60000 * (Number(env.UTC_OFFSET) || 330)); return day(ms, env) + " " + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()); }
 const parseJson = (t, d) => { if (typeof t !== "string") return t == null ? d : t; try { return JSON.parse(t); } catch (e) { return d; } };
 const rows = r => (r && r.results) || [];
+const low = s => String(s).replace(/[A-Z]/g, c => c.toLowerCase());      /* as the database's lower(): plain letters only */
 
 /* ==================== the database ====================
    `records` belongs to the sync server: here it is read, and new rows are put in. */
@@ -823,7 +826,7 @@ function pageLine(n, env, more){
 /* ==================== what Claude can ask for ==================== */
 async function listNotebooks(env){
   const DB = env.DB, books = await notebooks(DB);
-  if (!books.length) return "There are no notebooks on the server yet. In Margin: Settings, Backup and sync, then press Sync once.";
+  if (!books.length) return "There are no notebooks on the server yet. In Margin: Settings, Backups and menus: type the sync address and the password, then press Sync once.";
   const r = await DB.batch([
     DB.prepare(`SELECT ${J("notebookId", "nb")}, ${J("sectionId", "sec")}, SUM(json_extract(b, '$.worksFor') IS NULL AND json_extract(b, '$.covers') IS NULL) AS n, COUNT(*) AS c, MAX(json_extract(b, '$.lastEdited')) AS edited FROM ${LIVE("notes")} GROUP BY 1, 2`),
     DB.prepare("SELECT MAX(updated_at) AS at FROM records"),
@@ -877,20 +880,20 @@ async function recentPages(env, a){
 async function find(env, a){
   const q = String(a.words || "").trim(); if (!q) throw new Say("Say which words to look for.");
   const books = await notebooks(env.DB), book = a.notebook ? pickNotebook(books, a.notebook) : null, w = q.split(/\s+/).slice(0, 8);
-  const like = x => "%" + x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\%_]/g, "\\$&") + "%";
-  const H = "(COALESCE(title, '') || ' ' || COALESCE(html, '') || ' ' || COALESCE(tags, ''))";
-  const r = await env.DB.prepare(`SELECT id, title, nb, sec, works, covers, edited, tags, substr(html, MAX(1, instr(lower(html), lower(?1)) - 500), 1400) AS head FROM
-      (SELECT id, ${PAGE}, ${J("html")}, ${J("tags")} FROM ${LIVE("notes")})
-    WHERE (?2 IS NULL OR nb = ?2) AND ${w.map((x, i) => `${H} LIKE ?${i + 3} ESCAPE '\\'`).join(" AND ")}
-    ORDER BY (title LIKE ?3 ESCAPE '\\') DESC, edited DESC LIMIT 60`).bind(w[0].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), book && book.id, ...w.map(like)).all();
+  /* instr, not LIKE: D1 takes patterns of at most 50 bytes. Title and tags are written the way the page's markup is, so one search serves both. */
+  const asHtml = x => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const r = await env.DB.prepare(`SELECT id, title, nb, sec, works, covers, edited, tags, substr(html, MAX(1, instr(lower(html), ?1) - 500), 1400) AS head FROM
+      (SELECT *, lower(replace(replace(replace(COALESCE(title, '') || ' ' || COALESCE(tags, ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')) AS name FROM (SELECT id, ${PAGE}, ${J("html")}, ${J("tags")} FROM ${LIVE("notes")}))
+    WHERE (?2 IS NULL OR nb = ?2) AND ${w.map((x, i) => `(instr(name, ?${i + 3}) > 0 OR instr(lower(html), ?${i + 3}) > 0)`).join(" AND ")}
+    ORDER BY instr(name, ?3) > 0 DESC, edited DESC LIMIT 60`).bind(low(asHtml(w[0])), book && book.id, ...w.map(x => low(asHtml(x)))).all();
   const lw = w.map(x => x.toLowerCase()), hits = [];
   for (const n of rows(r)){
     if (!books.some(b => b.id === n.nb)) continue;
     n.covers = parseJson(n.covers, null);
     /* the window may begin in the middle of a tag */
-    const t = plain(String(n.head || "").replace(/^[^<>]*>/, "")), low = t.toLowerCase(), inName = (String(n.title || "") + " " + String(n.tags || "")).toLowerCase();
-    if (!lw.some(x => low.includes(x) || inName.includes(x))) continue;             /* it was only in the page's markup */
-    const at = Math.max(0, ...lw.map(x => low.indexOf(x)).filter(i => i >= 0).slice(0, 1)), s = Math.max(0, at - 70);
+    const t = plain(String(n.head || "").replace(/^[^<>]*>/, "")), tl = t.toLowerCase(), inName = (String(n.title || "") + " " + String(n.tags || "")).toLowerCase();
+    if (!lw.some(x => tl.includes(x) || inName.includes(x))) continue;             /* it was only in the page's markup */
+    const at = Math.max(0, ...lw.map(x => tl.indexOf(x)).filter(i => i >= 0).slice(0, 1)), s = Math.max(0, at - 70);
     hits.push(`${hits.length + 1}. ${pageName(n)} · id ${n.id} · in ${place(n, books)} · ${when(n.edited, env)}${t ? `\n   ${s ? "…" : ""}${t.slice(s, s + 230)}${s + 230 < t.length ? "…" : ""}` : ""}`);
     if (hits.length >= 25) break;
   }
@@ -915,7 +918,7 @@ async function whichPage(env, what, nbName){
     throw new Say(`There is no page called "${q}" in ${book.name}. list_pages shows its pages.`);
   }
   if (num) throw new Say(`Page ${num[1]} of which notebook? The notebooks: ${books.map(b => b.name).join(", ")}.`);
-  const r = await DB.prepare(`SELECT id, ${PAGE}, substr(json_extract(b, '$.html'), 1, 200) AS head FROM ${LIVE("notes")} WHERE json_extract(b, '$.title') LIKE ? ESCAPE '\\' LIMIT 200`).bind("%" + q.replace(/[\\%_]/g, "\\$&") + "%").all();
+  const r = await DB.prepare(`SELECT id, ${PAGE}, substr(json_extract(b, '$.html'), 1, 200) AS head FROM ${LIVE("notes")} WHERE instr(lower(json_extract(b, '$.title')), ?) > 0 LIMIT 200`).bind(low(q)).all();
   const hit = byName(rows(r).map(fix).filter(n => books.some(b => b.id === n.nb)), q, n => n.title);
   if (hit.length === 1) return { id: hit[0].id, books };
   if (!hit.length) throw new Say(`There is no page called "${q}". Try find, recent_pages or list_pages.`);
@@ -1067,6 +1070,97 @@ async function readSection(env, a){
   return out;
 }
 
+/* ==================== a new page from Claude ====================
+   New rows with new names, in the shape the app itself writes (createNote, createSection,
+   createImage, imageSlotChunks in index.html). The app takes them in at its next sync like
+   a page made on his other device. All rows go in together or none does. */
+const APP = "https://sadansaquibkhan.github.io/My_Note_app_Sadan_16aug26/", ME = "claude";
+function newId(p){ const u = crypto.getRandomValues(new Uint8Array(10)); return p + "_" + Date.now().toString(36) + Array.from(u, x => (x % 36).toString(36)).join(""); }
+/* how large a picture is: written in its first bytes */
+function sizeOf(u){
+  const be = i => (u[i] << 8) | u[i + 1];
+  if (u[0] === 137 && u[1] === 80) return { t: "image/png", w: be(18), h: be(22) };
+  if (u[0] === 71 && u[1] === 73) return { t: "image/gif", w: u[6] | (u[7] << 8), h: u[8] | (u[9] << 8) };
+  if (u[0] === 255 && u[1] === 216) for (let i = 2; i + 9 < u.length; ){ if (u[i] !== 255){ i++; continue; } const m = u[i + 1]; if (m >= 192 && m <= 207 && m !== 196 && m !== 200 && m !== 204) return { t: "image/jpeg", w: be(i + 7), h: be(i + 5) }; i += 2 + (m === 255 ? -1 : be(i + 2)); }
+  if (u[0] === 82 && u[8] === 87){ const k = String.fromCharCode(u[12], u[13], u[14], u[15]);
+    if (k === "VP8X") return { t: "image/webp", w: 1 + (u[24] | (u[25] << 8) | (u[26] << 16)), h: 1 + (u[27] | (u[28] << 8) | (u[29] << 16)) };
+    if (k === "VP8L") return { t: "image/webp", w: 1 + (((u[22] & 63) << 8) | u[21]), h: 1 + (((u[24] & 15) << 10) | (u[23] << 2) | (u[22] >> 6)) };
+    return { t: "image/webp", w: (u[26] | (u[27] << 8)) & 16383, h: (u[28] | (u[29] << 8)) & 16383 }; }
+  return null;
+}
+/* the page's markup and its pictures; id(kind) gives a new name */
+function compose(title, content, date, id){
+  const pics = [];
+  let html = Md.toHtml(content, { figure: (src, cap) => {
+    const name = cap ? `"${cap}"` : "number " + (pics.length + 1), pid = id("img"); let w, h, url;
+    if (/^data:/i.test(src)){
+      /* its size stands at its beginning; only that much is unpacked */
+      const m = /^data:[^;,]+;base64,([\s\S]*)$/i.exec(src), raw = m ? m[1].replace(/\s+/g, "") : ""; let z = null;
+      if (/^[A-Za-z0-9+/]+={0,2}$/.test(raw) && raw.length % 4 !== 1) try { z = sizeOf(unb64(raw.slice(0, 64))) || (raw.startsWith("/9j/") ? sizeOf(unb64(raw.slice(0, 262144))) : null); } catch (e) {}
+      if (!z || !(z.w > 0 && z.h > 0)) throw new Say(`The picture ${name} cannot be read (PNG, JPEG, WebP and GIF work, whole and unchanged). Nothing was added.`);
+      if (raw.length > 1800000) throw new Say(`The picture ${name} is too big (over 1.3 MB). Make it smaller. Nothing was added.`);
+      w = z.w; h = z.h; url = "data:" + z.t + ";base64," + raw;
+    } else {
+      const d = Md.svg(src); if (d.error) throw new Say(`The drawing ${name} would not show, because its SVG has a fault: ${d.error}. Nothing was added. Correct it and send the page again.`);
+      w = d.w; h = d.h; url = "data:image/svg+xml;base64," + b64(enc.encode(d.s));
+    }
+    pics.push({ id: pid, w, h, url }); return Md.picture(pid, w, h, cap);
+  } });
+  if (!/^\s*<h[12]>/.test(html)) html = `<h1>${Md.esc(title)}</h1>` + html;
+  html = `<p class="fromclaude">From Claude · ${date}</p>` + html;
+  if (html.length > 900000) throw new Say("That is too much for one page. Make several pages of it.");
+  return { html, pics };
+}
+async function addPage(env, a){
+  const DB = env.DB, title = String(a.title || "").replace(/\s+/g, " ").trim().slice(0, 140), content = String(a.content || "");
+  if (!a.notebook) throw new Say("Say which notebook the page goes into (list_notebooks shows them).");
+  if (!title) throw new Say("The page needs a title.");
+  if (!content.trim()) throw new Say("There is nothing to put on the page: content is empty.");
+  if (content.length > 4000000) throw new Say("That is too much for one page. Make several pages of it.");
+  await prepare(DB);
+  const books = await notebooks(DB); let book = null, fresh = false;
+  /* make_new: the notebook or section is made if there is none of exactly this name */
+  if (a.make_new && !books.some(b => b.id === a.notebook || norm(b.name) === norm(a.notebook))) fresh = true; else book = pickNotebook(books, a.notebook);
+
+  /* the same page sent twice (a lost answer, a second try) is added once */
+  const mark = "added:" + u64(await sha([book ? book.id : a.notebook, a.section || "", title, content].join("\u0000"))), was = rows(await DB.prepare("SELECT v FROM claude_info WHERE k = ?").bind(mark).all())[0], old = was && parseJson(was.v, null);
+  if (old && Date.now() - old.at < 900000) return `This page is already there: "${title}", id ${old.id} (added ${when(old.at, env)}). Nothing was added a second time.`;
+
+  /* The app fetches what is newer than the newest thing it has seen, with two minutes
+     to spare. If a device's clock runs ahead, a page stamped "now" could be missed. */
+  const top = rows(await DB.prepare("SELECT MAX(updated_at) AS at FROM records").all())[0], t = Math.max(Date.now(), ((top && top.at) || 0) - 90000);
+  const put = [], add = (store, id, o) => put.push([store, id, JSON.stringify(o)]);
+  const born = { createdAt: t, lastEdited: t, deletedAt: null, editedOn: ME };
+  let sec = null, secName = "";
+  if (fresh){
+    book = { id: newId("nb"), name: String(a.notebook).trim().slice(0, 80), sections: [] };
+    add("notebooks", book.id, { id: book.id, name: book.name, colour: "blue", groupId: null, order: t, ...born });
+    sec = newId("sc"); secName = "Sec1"; add("sections", sec, { id: sec, notebookId: book.id, name: "Sec1", colour: "slate", kind: null, isDefault: true, order: 0, ...born });
+  } else {
+    const want = String(a.section || "").replace(/\s+/g, " ").trim().slice(0, 80) || "From Claude", vis = visible(book);
+    let s = vis.find(x => x.id === want || norm(x.name) === norm(want));
+    if (!s && a.section && !a.make_new) s = pickSection(book, want);
+    if (s){ sec = s.id; secName = sectionName(s, vis.indexOf(s)); }
+    else { sec = newId("sc"); secName = want; add("sections", sec, { id: sec, notebookId: book.id, name: want, colour: "blue", kind: null, isDefault: false, order: t, ...born }); }
+  }
+
+  const id = newId("nt"), { html, pics } = compose(title, content, day(Date.now(), env), newId);
+  add("notes", id, { id, notebookId: book.id, sectionId: sec, chunkId: null, navOrder: t, title, html, tags: ["from-claude"], pinned: false, starred: false, ...born, deletedVia: null });
+  for (const p of pics){
+    add("assets", p.id, { id: p.id, noteId: id, kind: "image", w: p.w, h: p.h, pct: 70, ...born });
+    const n = Math.ceil(p.url.length / 40000);
+    for (let i = 0; i < n; i++) add("imgdata", p.id + ":" + i, { ownerId: p.id, slot: "blob", i, n, present: true, rev: t + "@" + ME, data: p.url.slice(i * 40000, (i + 1) * 40000), assetId: p.id });
+  }
+  const all = [];
+  for (let i = 0; i < put.length; i += 20){
+    const l = put.slice(i, i + 20);
+    all.push(DB.prepare("INSERT INTO records (store, id, updated_at, deleted, device, body) VALUES " + l.map((x, k) => `(?${3 * k + 3}, ?${3 * k + 4}, ?1, 0, ?2, ?${3 * k + 5})`).join(", ")).bind(t, ME, ...l.flat()));
+  }
+  all.push(DB.prepare("INSERT OR REPLACE INTO claude_info (k, v) VALUES (?, ?)").bind(mark, JSON.stringify({ id, at: Date.now() })), DB.prepare("DELETE FROM claude_info WHERE k LIKE 'added:%' AND json_extract(v, '$.at') < ?").bind(Date.now() - 86400000));
+  await DB.batch(all);                                              /* all of it, or none */
+  return `Added the page "${title}"${pics.length ? ` with ${pics.length} figure${pics.length === 1 ? "" : "s"}` : ""} to ${book.name} › ${secName}${fresh ? " (a new notebook)" : ""}. Page id ${id}.\nIt shows up in Margin at the next sync: within a minute if Margin is open, otherwise when he opens it (or presses the Sync button). Then this opens it: ${APP}#/nb/${book.id}/note/${id}`;
+}
+
 /* ==================== the tools, as Claude sees them ==================== */
 const S = (d, more) => Object.assign({ type: "string", description: d }, more), N = d => ({ type: "integer", description: d });
 const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -1091,6 +1185,10 @@ const TOOLS = [
   { name: "read_section", title: "Read a section or a run of pages", annotations: READS, run: readSection,
     description: "Reads several Margin pages of one notebook one after the other, as many as fit; the answer says how to go on. Give a section, or from and to (page numbers in the notebook), or both.",
     inputSchema: { type: "object", properties: { notebook: S(BOOK), section: S("The section (name or number)"), from: N("First page (its number in the notebook)"), to: N("Last page (its number in the notebook)"), part: N("Go on from this part of the first page") }, required: ["notebook"] } },
+  { name: "add_page", title: "Add a page", adds: true, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run: addPage,
+    description: "Adds one new page to a Margin notebook. It never changes or deletes anything he has. Write the page as Markdown in content: headings, lists, - [ ] tick boxes, tables, formulas ($…$ in a line, $$…$$ on a line of its own), code, quotes. Figures: draw them as SVG in a block that starts with ```svg and, after the word svg, its caption (no Mermaid). A figure made by code: save it as SVG, or as a small PNG, JPEG or WebP (under 45 kB) and put it in as ![caption](data:image/png;base64,…). Pictures on the web cannot be fetched. The page is marked \"From Claude\" with the date by itself. He sees it at Margin's next sync, within a minute if it is open.",
+    inputSchema: { type: "object", properties: { notebook: S("The notebook: its name (or part of it) or its id. If he did not say which, ask him, or take the one of his last page and tell him"), title: S("A short title for the page"), content: S("The page, as Markdown"),
+      section: S("The section to put it in (name or number). Leave it out for the section \"From Claude\", which is made if it is not there"), make_new: { type: "boolean", description: "true: if there is no notebook, or no section, of exactly this name, make it. Only if he asked for a new one" } }, required: ["notebook", "title", "content"] } },
 ];
 const HOW = `Margin is the user's own note app: notebooks, in them sections, in them pages. Most of it is handwriting, which you get as pictures.
 You can read everything. You can add new pages if add_page is offered. You can never change or delete a page of his; if he asks for that, say so and offer to add a new page instead.
@@ -1240,7 +1338,7 @@ async function authorize(req, env, url){
   return html(`<h1>Let ${who === "Claude" ? "Claude" : who} use your Margin notes?</h1><p>It will be able to <b>read all your notes</b>. It can never change or delete anything.</p>
 <form method="post" action="/authorize">${FIELDS.map(k => `<input type="hidden" name="${k}" value="${safe(f[k])}">`).join("")}
 <div class="c"><input type="checkbox" id="add" name="add" value="1" ${say && !q.get("add") ? "" : "checked"}><label for="add" style="margin:0">It may also <b>add new pages</b></label></div>
-<label for="p">Your Margin password <small>(the same as in Margin: Settings, Backup and sync)</small></label><input type="password" id="p" name="password" autocomplete="current-password" autofocus required>
+<label for="p">Your Margin password <small>(the sync password: in Margin it stands in Settings, Backups and menus)</small></label><input type="password" id="p" name="password" autocomplete="current-password" autofocus required>
 ${say ? `<p class="bad">${safe(say)}</p>` : ""}<button>Allow</button></form><p><small>This page is your own server. The password stays here; ${who === "Claude" ? "Claude" : "the program"} never sees it. Afterwards you go back to <b>${safe(new URL(f.redirect_uri).host)}</b>.</small></p>`, say ? 401 : 200);
 }
 const DAY = 86400000;
