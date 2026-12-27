@@ -34,8 +34,15 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b212 — LIVE on `main` since 27 Dec 2026, 21:05** (chats MG-01 and MG-02, Claude app;
-  the user pressed Data → Save notes and said "you should push"). Two things, asked for on 27 Dec:
+- Current build: **b213** (chat MG-01, Claude app). If `main` still shows b212, it waits on the branch
+  `claude/mg01-b213` for the user's word "push". Small things he asked for on 27 Dec, 22:05: the line between two pages is
+  thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
+  the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
+  and each device keeps its own; both full screens on the shortcuts bar; the page chips keep off a sheet's Close button.
+  *Stored data: not touched, no migration* (one new setting; b212 opens everything). **The way back:**
+  `git revert --no-edit a8cf7fc..HEAD` and push.
+- **b212 — live since 27 Dec 2026, 21:03** (chats MG-01 and MG-02, Claude app; the user pressed Data → Save notes and
+  said "you should push"). Two things, asked for on 27 Dec:
   1. **Short notes and working pages scroll like a notebook, and the main notes follow.** Every short note of the
      notebook lies on one sheet, one under the other (working pages too). Come to rest on the short note for pages
      6 to 8 and the main notes turn to page 6. What a page can do, a sheet page can do. See "Sheets" in `AGENTS.md`.
@@ -342,7 +349,8 @@ only thing they share, so the repo is the memory.**
 - The other four chats are paused, app unchanged except MG-04. **One at a time, in this order:**
   **MG-05 next** (the user's choice, 27 Dec, 21:01: "I'll be more interested in this interface thing"), then
   **MG-04, which must be finished before his main notes go into the app** ("I have not started putting all the
-  main notes"), then MG-03, MG-06. Each merges the newest `main` (b212) into its branch before it builds.
+  main notes"), then MG-03, MG-06. **MG-07** (Claude reads and writes the notes directly, "really important") is prepared
+  on `claude/mg07-claude-link` and can come right after MG-05: it only reads and adds. Each merges the newest `main` (b212) into its branch before it builds.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
 - `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
   merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
@@ -519,6 +527,8 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b213** `@@HASH@@` - **thin adjustable line between pages; the section bar stays; no switch of look at a page turn; clean curves; both floating bars up; both full screens on one bar; Close is free.** *Does this touch stored data? Is there a migration?* **No and no.** New setting `cfg.joinGap`; the bars' place is kept per device in the browser. A curve made clean is a new stroke with `shaped: "curve"`, as the other shapes are. Tests: `joins-browser.mjs` new, 19 / 0 (b212: 5 passed); `pengeo.mjs` 30 / 0 (b212: 24 / 6). @@TESTS@@ — *Claude, MG-01*
 
 - **b212** `644df9c` (the sheets and the pen, joined; branch `claude/mg01-pen-sheets`) - **short notes and working pages are one long scroll each and the main notes follow ("when I scroll, then automatically the main notes should also jump"); the pen of MG-02.** *Does this touch stored data? Is there a migration?* **No migration; no record changes shape.** New settings only: `cfg.sheetFollow`, `cfg.cutSize`, `cfg.penAhead`, `cfg.penRev`. A stroke that is cut, tidied, moved, resized or recoloured becomes a new stroke and the old id is marked as erased, as the eraser always did. Looking at a sheet no longer writes anything (b210 re-saved its ink at every close). Also: the held-finger menu, quotes, callouts and maths go into the sheet you are on (they went into the page above); a sheet page can be deleted; Enter in a box of Settings no longer moves the handwriting. Tests: `sheetrun-browser.mjs` new, 51 / 0 (b210: 4 passed, 13 failed, did not reach the end); `penline`, `pentidy`, `pencut`, `penlasso` new. Browser suites on this very build: all fourteen upright (779 x 1244, 2.25) and at the default size, ten held sideways: 1,149 checks, 0 failed (the four pen suites draw off a sideways screen and are not run there). Not tried: the real tablet and pen. — *Claude, MG-01 with MG-02*
 

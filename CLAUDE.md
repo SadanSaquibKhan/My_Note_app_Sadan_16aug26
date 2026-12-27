@@ -587,6 +587,23 @@ when I scroll, then automatically the main notes should also jump".
 - Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
   `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
+### The line between two pages, and the floating bars (b213)
+
+- **`--join` is the only thickness.** `cfg.joinGap` (2 to 40, 12 by default; it was 26, and 30 on a sheet) sets it in
+  `applyCfg` for the main notes, the working pages and the short notes. Nothing in the scrolling code may count on a
+  number: everything is measured from the page. Under 10 the line carries no page number (`body.thinjoin`).
+- **A new section's blue bar IS that line** (`.pageend-line.secjoin`, never under 24), in both bands
+  (`markSectionJoin(line, above, below)`). It used to hang at the head of a band and went with the band at every turn.
+- **A page looks the same beside the page in hand as it does in hand.** Every `#body X{...}` rule needs its
+  `.prevpeek-body X, .nextpeek-body X` in the same line; a missing one is a jump or a sudden change of look at the turn
+  (the short-notes shortcut was one, and pages of an imported PDF were another).
+- **Whether `#favBar` and `#jumpBar` are up, and where, belongs to the device** (`BAR_KEYS`, `localStorage["margin-bars"]`,
+  read in `loadCfg`, written in `saveCfg`). `cfg` is one record for all devices, so a bar put away on the laptop used to
+  vanish from the tablet at the next sync. A device that has no such record starts with both up.
+- **Both ways to fill the screen are on the shortcuts bar** (`#jumpPage` = only the page, `#jumpFull` = the browser's full
+  screen). The favourites bar carries tools only.
+- Tests: `joins-browser.mjs` (19 checks; b212 passes 5).
+
 ### The pen (b212, by MG-02)
 
 The geometry is one block of pure functions, `Pen`, between "MG-02 pen geometry: begin" and "end";
@@ -601,6 +618,9 @@ what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pe
   screen pixel). The old 0.6 units was more than a pixel and is why small letters looked angular.
 - Outlines are kept beside the stroke in a WeakMap (`strokePath`), keyed on the points array itself: give a changed stroke
   a new `pts` array. The neighbours' are worked out in the quiet (`outlineAhead`).
+- **Curves (b213):** an open drawing of 64 px or more that bends softly comes out as one clean curve (`curveOf` in the
+  pen geometry: part of a circle if it is one, otherwise the fewest pieces of a smooth line that still go where the hand
+  went). A real corner, a line that crosses itself, or more than three and a half turns is writing and stays as drawn.
 - Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
   glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
 - A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).

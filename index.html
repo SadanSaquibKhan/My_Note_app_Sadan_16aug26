@@ -16304,10 +16304,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return { x: Math.max(4, Math.min(x, vw - w - 4)),
              y: Math.max(4, Math.min(y, vh - h - 4)) };
   }
+  /* Never moved by hand yet: at the left edge, above the three arrows, where it
+     hides the least of a line's beginning. Too little height for that (held
+     sideways, or every bar up): beside the arrows. */
+  function defaultFavPos(){
+    var el = $("favBar"), h = (el && el.offsetHeight) || 432, a = $("edgeStack"), p = $("paper");
+    var top = p ? p.getBoundingClientRect().top + 6 : 48, vh = window.innerHeight || 768;
+    var arrows = a && !a.hidden ? a.getBoundingClientRect().top : vh / 2 - 82;
+    if (arrows - h - 8 >= top) return { x: 4, y: Math.round(arrows - h - 8) };
+    return { x: 34, y: Math.round(Math.max(top, vh * 0.28)) };
+  }
   function placeFavBar(){
     var el = $("favBar");
     if (!el || el.hidden) return;
-    var p = cfg.favPos || { x: 34, y: Math.round((window.innerHeight || 768) * 0.28) };
+    var p = cfg.favPos || defaultFavPos();
     /* always re-clamped: a position saved on the laptop would otherwise land
        off-screen on the tablet */
     p = favClamp(p.x, p.y);
@@ -16336,7 +16346,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     host.style.setProperty("--fav-size", (Number(cfg.favSize) || 42) + "px");
     if (dot){
       dot.hidden = off || cfg.favMin !== true;
-      var p = cfg.favPos || { x: 34, y: Math.round((window.innerHeight || 768) * 0.28) };
+      var p = cfg.favPos || defaultFavPos();
       dot.style.left = Math.max(4, Math.min(p.x, (window.innerWidth || 1024) - 52)) + "px";
       dot.style.top = Math.max(4, Math.min(p.y, (window.innerHeight || 768) - 52)) + "px";
     }

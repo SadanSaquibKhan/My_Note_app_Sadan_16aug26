@@ -12,7 +12,7 @@
    Run: node tests/browser-run.mjs joins */
 import { openTab, makeFixture, openNote, touchDrag, call, ev, sleep, kit } from "./_browser.mjs";
 const T = kit();
-const tab = await openTab({ width: 779, height: 1244, dpr: 1 });
+const tab = await openTab({ width: 779, height: 1244, dpr: 1, bars: true });
 const cdp = tab.cdp;
 const click = id => call(cdp, function(id){ const e = document.getElementById(id); if (!e) return false; e.click(); return true; }, id);
 
@@ -34,7 +34,7 @@ try {
     return ["#prevPeek", "#pageEnd"].map(q => { const e = document.querySelector(q + " .pageend-line"), r = e.getBoundingClientRect(), box = document.querySelector(q);
       const blue = [...box.querySelectorAll(".pageend-line, .secjoinlab")].filter(x => x.offsetHeight && /new section/i.test(x.textContent));
       const b = blue[0] && blue[0].getBoundingClientRect();
-      return { h: +(r.height / z).toFixed(1), top: Math.round(r.top), text: e.textContent.trim(), blue: b ? { text: blue[0].textContent.trim(), top: Math.round(b.top), h: +(b.height / z).toFixed(1) } : null }; }); });
+      return { h: +(r.height / z).toFixed(1), top: Math.round(r.top), text: e.textContent.trim(), blue: b ? { text: blue[0].textContent.trim(), top: Math.round(b.top), foot: Math.round(b.bottom), h: +(b.height / z).toFixed(1) } : null }; }); });
   const chip = () => call(cdp, function(){ const e = [...document.querySelectorAll("#paper span.pracpin")].filter(e => e.offsetWidth)[0]; if (!e) return null;
     const z = MarginDiag.zoom().z, r = e.getBoundingClientRect(), c = getComputedStyle(e); return { where: e.closest("#body") ? "in hand" : "beside", look: [Math.round(r.width / z), Math.round(r.height / z), c.color, c.borderTopColor, c.backgroundColor, getComputedStyle(e, "::before").content, c.fontSize].join(" ") }; });
   const drag = async (dy, hold = 100) => { await touchDrag(cdp, { x: X, y0: Y, y1: Y + dy, steps: 8, stepMs: 12, hold }); await sleep(180); };
@@ -68,7 +68,7 @@ try {
   await until(async () => (await at()) === 4, -70); await sleep(700);
   const b = (await lines())[0];
   T.eq("and is still there, the same, once the new section's page is in hand", !!b.blue && !!a.blue && b.blue.text === a.blue.text && b.blue.h === a.blue.h && b.blue.top > 0 && b.blue.top < box.h, [a.blue, b.blue]);
-  T.eq("right above that page", !!b.blue && Math.abs(b.blue.top + b.blue.h - (await head())) < 6, [b.blue, await head()]);
+  T.eq("right above that page", !!b.blue && Math.abs(b.blue.foot - (await head())) < 6, [b.blue, await head()]);
   await until(async () => (await at()) === 3, 70); await sleep(700); const c = (await lines())[1];
   T.eq("going back up it stays too", !!c.blue && c.blue.top > 0 && c.blue.top < box.h, c.blue);
 
@@ -80,6 +80,8 @@ try {
   T.head("the two floating bars:");
   const bars = () => call(cdp, function(){ return ["favBar", "jumpBar"].map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return !e.hidden && r.width > 20 && r.left >= 0 && r.right <= innerWidth && r.top >= 0; }).join(); });
   T.eq("both are up on a device that never touched them", (await bars()) === "true,true", await bars());
+  const clash = await call(cdp, function(){ const r = id => document.getElementById(id).getBoundingClientRect(), a = r("favBar"), b = r("edgeStack"), c = r("jumpBar"), hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; return [hit(a, b), hit(a, c), a.bottom <= innerHeight, Math.round(a.left), Math.round(a.top)]; });
+  T.eq("neither lies on the other, on the three arrows, or off the screen", !clash[0] && !clash[1] && clash[2], clash);
   /* the settings of another device arrive, where both were put away */
   await call(cdp, async function(){ const C = MarginCore, c = await C.getMeta("cfg", null) || {}; await C.setMeta("cfg", Object.assign({}, c, { favBar: false, jumpBar: false, favMin: true, jumpMin: true, favPos: { x: 1800, y: 40 }, joinGap: 20 })); });
   await openNote(cdp, fx, 0); l = await lines();
