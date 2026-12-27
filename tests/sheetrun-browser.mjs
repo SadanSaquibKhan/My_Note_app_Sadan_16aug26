@@ -124,7 +124,9 @@ try {
     const first = [...document.querySelectorAll('#pracPaper [data-lm="' + tag + '-1"]')][0]; if (!first) return null;
     const host = first.closest("#pracLive, .sheet.prac, .peekpage, .pracpeek"); if (!host) return null;
     const r = host.getBoundingClientRect(), z = r.width / 794, pr = document.getElementById("pracPaper").getBoundingClientRect();
-    const sx = r.left + 300 * z, sy = r.top + y * z; if (sy < pr.top + 4 || sy > pr.bottom - 4) return "off";
+    /* handwriting that is not fixed to the paper keeps its distance from the sheet's edge, as on the main page: held sideways it sits left of the paper */
+    const inset = Math.max(0, (pr.width - 794) / 2);
+    const sx = r.left + (300 - inset) * z, sy = r.top + y * z; if (sy < pr.top + 4 || sy > pr.bottom - 4) return "off";
     const cvs = [host.querySelector("canvas"), document.getElementById("pracInk")].filter(Boolean);
     for (const cv of cvs){ const c = cv.getBoundingClientRect(); if (!c.width) continue; const px = Math.round((sx - c.left) * cv.width / c.width), py = Math.round((sy - c.top) * cv.height / c.height);
       if (px < 2 || py < 2 || px > cv.width - 3 || py > cv.height - 3) continue; const d = cv.getContext("2d").getImageData(px - 2, py - 2, 5, 5).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) return cv.id === "pracInk" ? "live" : "still"; }
@@ -192,12 +194,12 @@ try {
   T.eq("closed and opened again, it is where it was left", !!again && Math.abs(again.y - mark.y) < 4, [mark && [mark.k, Math.round(mark.y)], again && Math.round(again.y), s2.tags]);
 
   T.head("two fingers:");
-  s = await look(); const mid = s.t + s.h * 0.5;
+  s = await look(); const mid = s.t + s.h * 0.5, mz0 = await ev(cdp, `window.MarginDiag.zoom().z`);
   const under = s.seen.reduce((a, o) => (!a || Math.abs(o.y - s.h * 0.5) < Math.abs(a.y - s.h * 0.5)) ? o : a, null);
   await pinch(cdp, { cx: s.l + s.w / 2, cy: mid, d0: 140, d1: 230, steps: 24, stepMs: 12, hold: 60 }); await sleep(500);
   let g = await look(); let u2 = under && g.seen.find(o => o.k === under.k);
   T.eq("a pinch makes the sheet larger, about the fingers", !!u2 && u2.h > under.h * 1.3 && Math.abs((u2.y - g.h / 2) - (under.y - s.h / 2) * (u2.h / under.h)) < 12, [under && [under.k, under.h, Math.round(under.y)], u2 && [u2.h, Math.round(u2.y)]]);
-  T.eq("and leaves the main page's size alone", (await call(cdp, function(){ return window.MarginDiag.zoom().z; })) > 0.95 && (await call(cdp, function(){ return window.MarginDiag.zoom().z; })) < 1.01);
+  const mz1 = await ev(cdp, `window.MarginDiag.zoom().z`); T.eq("and leaves the main page's size alone", mz0 > 0 && Math.abs(mz1 - mz0) < 0.002, [mz0, mz1]);
   await pinch(cdp, { cx: s.l + s.w / 2, cy: mid, d0: 230, d1: 140, steps: 24, stepMs: 12, hold: 60 }); await sleep(500);
   g = await look(); u2 = under && g.seen.find(o => o.k === under.k);
   T.eq("and back", !!u2 && Math.abs(u2.h - under.h) < 1.5, [under && under.h, u2 && u2.h]);
