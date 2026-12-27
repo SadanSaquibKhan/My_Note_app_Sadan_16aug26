@@ -34,15 +34,16 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b214** (chat MG-05 built it, MG-01 joined it with b213). If `main` still shows b212 or b213, it waits on
-  the branch `claude/mg01-b214` for the user's word. **The writing screen is new: two slim rows instead of seven.** Upright the
+- Current build: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
+  user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
+  `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
   page starts at 95 px (it was 351) and has 92 % of the screen (72 %). Row 1: lists, home, the notebooks' tabs, the page's name,
   undo, recording, sheets, search, three dots (everything else). Row 2: the tools, for the pen or for typing, whichever is in
   use; it can be carried to another place or folded. Repaired on the way: opening the LAST page of a notebook upright could
   leave the page above in hand, and what was written went there. *Stored data: not touched, no migration.* **The way back to
   b213:** `git checkout 1040509 -- index.html sw.js`, `python tests/bump.py . 215`, commit those two files, push.
   Side lists, home and Settings still look as before: parts B, C and D of `parallel/MG-05.md`.
-- **b213** (chat MG-01, Claude app). Small things he asked for on 27 Dec, 22:05: the line between two pages is
+- **b213 — went live together with b214** (chat MG-01, Claude app). Small things he asked for on 27 Dec, 22:05: the line between two pages is
   thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
   the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
   and each device keeps its own; both full screens on the shortcuts bar; the page chips keep off a sheet's Close button.
