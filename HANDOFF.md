@@ -47,8 +47,10 @@ That's it. Everything it needs to catch up is in those two files.
   thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
   the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
   and each device keeps its own; both full screens on the shortcuts bar; the page chips keep off a sheet's Close button.
-  *Stored data: not touched, no migration* (one new setting; b212 opens everything). **The way back:**
-  `git revert --no-edit a8cf7fc..HEAD` and push.
+  *Stored data: not touched, no migration* (one new setting; b212 opens everything). **The way back to b212:**
+  `git checkout a8cf7fc -- index.html sw.js`, `python tests/bump.py . 215`, commit those two files, push. (The `git revert`
+  lines of the older builds below no longer work, because branches were merged in between. The same three steps do, with the
+  commit of the build you want: b211 = `dfb2a3f`, b210 = `90f3851`.)
 - **b212 — live since 27 Dec 2026, 21:03** (chats MG-01 and MG-02, Claude app; the user pressed Data → Save notes and
   said "you should push"). Two things, asked for on 27 Dec:
   1. **Short notes and working pages scroll like a notebook, and the main notes follow.** Every short note of the
@@ -354,9 +356,10 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
+- **MG-07 is the one chat that builds now** (28 Dec, 01:40; the user has spare usage): Claude reads and writes the notes directly,
+  "really important". Branch `claude/mg07-claude-link`, note `parallel/MG-07.md`; it only reads and adds.
 - The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
-  a time, in this order:** **MG-07** (Claude reads and writes the notes directly, "really important"; prepared on
-  `claude/mg07-claude-link`; it only reads and adds), then **MG-04, which must be finished before his main notes go into the
+  a time, in this order after MG-07:** **MG-04, which must be finished before his main notes go into the
   app** ("I have not started putting all the main notes"), then **MG-05 again** (its part A, the writing screen, is b214; parts B
   to E, the side lists, home, Settings and the rest, are not started), then MG-03, MG-06. Each merges the newest `main` into
   its branch before it builds.
