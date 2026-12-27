@@ -9,3 +9,9 @@ database_name = "margin"
 database_id = "81808087-1762-4a10-b43f-c434478d9dd1"
 
 # SYNC_KEY is set as a secret, not here:  wrangler secret put SYNC_KEY
+
+# The file store (sound, pictures, files). Optional: take the # away once the bucket
+# exists. Without it notes copy as before and recordings stay where they were made.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "margin-files"
