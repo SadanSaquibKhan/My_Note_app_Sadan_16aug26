@@ -729,6 +729,11 @@
   /* a dot drawn over the tip while you write hides the very ink you are
      looking at, and trails it; only the eraser needs its ring on the glass */
   body.drawing:not(.erasing) .hovernib{display:none}
+  /* the mouse gets the ring too, but only while it is the eraser */
+  body.ringmouse.erasing .hovernib{display:block}
+  /* see-through, with a light edge on either side: what the ring is about to
+     take has to be visible inside it, on white paper and on dark */
+  body.erasing .hovernib{box-shadow:0 0 0 1px rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.7)}
   .lassopath{stroke-dasharray:6 5}
 
   #body figure.imgblock, #pracText figure.imgblock{
@@ -2365,9 +2370,9 @@
         <button type="button" class="ghost" id="rulerBtn" aria-pressed="false" title="Keep the stroke straight">Ruler</button>
         <span class="swatchrow" id="penPresets"></span>
         <select id="eraseMode" aria-label="What the eraser lifts">
-          <option value="all">Erase anything</option>
-          <option value="marker">Marker only</option>
-          <option value="area">Area erase</option>
+          <option value="all">Whole strokes</option>
+          <option value="area">Part of a stroke</option>
+          <option value="marker">Only highlighter</option>
         </select>
         <span class="swatchrow" id="inkColours"></span>
         <span class="swatchrow" id="inkWidths"></span>
@@ -2709,9 +2714,12 @@
             <option value="always">Always, as soon as I lift the pen</option>
             <option value="off">Never</option>
           </select>
-          <p class="hint">Straightens lines and turns rough circles, boxes and
-          triangles into clean ones. &ldquo;Always&rdquo; is the Samsung Notes
-          way; it can catch a stray letter, and undo puts it straight back.</p>
+          <p class="hint">Draw a line, an arrow, a circle, an ellipse, a box, a
+          triangle or a star without lifting, then rest the nib for half a second:
+          it turns clean. Keep holding and move the pen to resize it. One Undo
+          gives you your own drawing back. Resting at the <b>start</b> of a touch
+          is still the eraser, and anything smaller than a line and a half of
+          writing is left alone.</p>
           <label class="check"><input type="checkbox" id="setHover"> Show where the nib will land</label>
           <label class="check"><input type="checkbox" id="setAutoScroll"> Scroll on when I write near the bottom</label>
           <label class="check"><input type="checkbox" id="setTapGrow"> Double-tap near the bottom to make the page longer</label>
@@ -2777,8 +2785,14 @@
         <div class="field" data-adv="1">
           <label for="setEraser">Eraser size <b id="eraserOut"></b></label>
           <input type="range" id="setEraser" min="8" max="60" step="2">
-          <p class="hint">If the eraser seems to miss your writing, make it
-          bigger. &ldquo;Wipe an area&rdquo; in the ink bar uses roughly double this.</p>
+          <p class="hint">For the eraser that takes whole strokes. If it seems to
+          miss your writing, make it bigger.</p>
+        </div>
+        <div class="field" data-adv="1">
+          <label for="setCut">Eraser size, part of a stroke <b id="cutOut"></b></label>
+          <input type="range" id="setCut" min="3" max="40" step="1">
+          <p class="hint">It takes exactly what its ring covers and leaves the rest
+          of the stroke. Choose it by tapping the eraser twice, or in the ink bar.</p>
         </div>
         <div class="field" data-adv="1">
           <label class="check"><input type="checkbox" id="setHoldErase"> Hold the nib still on the page to turn the eraser on and off</label>
@@ -2823,9 +2837,10 @@
         <div class="field">
           <label for="setSmooth">Handwriting smoothing <b id="smoothOut"></b></label>
           <input type="range" id="setSmooth" min="0" max="50" step="5">
-          <p class="hint">Steadies the wobble in a stroke. Higher is neater but
-          rounder; 0 leaves your writing exactly as drawn. Applies to new
-          strokes only, so nothing already written is changed.</p>
+          <p class="hint">Takes out what is finer than the nib: the tremble of the
+          hand and the steps of the screen. Up to 20 small letters keep their
+          shape; 50 is neater and a little rounder. New strokes only: nothing
+          already written is changed.</p>
           <label for="setCurve">Curve between points <b id="curveOut"></b></label>
           <input type="range" id="setCurve" min="0" max="100" step="5">
           <p class="hint">Rounds the joins between the points the pen reported.
@@ -2835,15 +2850,17 @@
           done &mdash; and 0 gives you plain straight joins back.</p>
           <label for="setStabilise">Steady my hand <b id="stabiliseOut"></b></label>
           <input type="range" id="setStabilise" min="0" max="100" step="5">
-          <p class="hint">The line trails the nib slightly, so a tremor never
-          reaches the page at all. Unlike the two above, this works while you
-          write rather than tidying up afterwards, and it keeps corners sharp.
-          High values feel like writing through treacle &mdash; 20 to 40 is
-          usually enough.</p>
-          <p class="hint"><b>Which to use.</b> Try <b>Steady my hand</b> first;
-          it is the one that changes how writing feels. <b>Curve</b> tidies
-          what is already on the page. <b>Smoothing</b> is the strongest and
-          the most likely to round off small letters.</p>
+          <p class="hint">At 0 the line is right under the nib. Higher, it trails
+          the nib, so a strong tremor never reaches the page; the price is a
+          line that lags and small letters that lose their corners.</p>
+          <label class="check"><input type="checkbox" id="setPenAhead"> Draw a little ahead of the nib</label>
+          <p class="hint">Shows the line where the pen is about to be, so that it
+          seems to lag less. It is only shown, never stored. Switch it off if
+          the tip of the line ever seems to flicker.</p>
+          <p class="hint"><b>Which to use.</b> Leave them as they are, unless
+          something bothers you. A wobbly line: <b>Smoothing</b>, 5 at a time. A
+          strong tremor: <b>Steady my hand</b>. Joins that look pointed:
+          <b>Curve</b>.</p>
         </div>
       </details>
 
@@ -3976,7 +3993,7 @@ var MarginCore = (function(){
       return strokes.filter(function(s){ return !gone[s.id]; });
     }
     if (op.t === "clear") return [];
-    if (op.t === "lasso") return lassoReplayStrokes(strokes, op.after && op.after.strokes);
+    if (op.t === "lasso") return lassoReplayStrokes(strokes, op.after && op.after.strokes, op.before && op.before.strokes);
     return strokes;
   }
   function revertOp(strokes, op){
@@ -3995,14 +4012,18 @@ var MarginCore = (function(){
       });
       return out;
     }
-    if (op.t === "lasso") return lassoReplayStrokes(strokes, op.before && op.before.strokes);
+    if (op.t === "lasso") return lassoReplayStrokes(strokes, op.before && op.before.strokes, op.after && op.after.strokes);
     return strokes;
   }
-  /* a lasso move/scale/recolour replaces the caught strokes in place, by id */
-  function lassoReplayStrokes(strokes, copies){
+  /* a lasso move/scale/recolour replaces the caught strokes in place, by id.
+     Each is found by the id it has on the page now (from), which is not the one
+     it is going back to: a changed stroke has an id of its own (lassoRename). */
+  function lassoReplayStrokes(strokes, copies, from){
     if (!copies || !copies.length) return strokes;
-    var by = {};
-    copies.forEach(function(s){ if (s && s.id) by[s.id] = JSON.parse(JSON.stringify(s)); });
+    var by = {}, pairs = from && from.length === copies.length;
+    copies.forEach(function(s, i){
+      if (s && s.id) by[(pairs && from[i] ? from[i] : s).id] = JSON.parse(JSON.stringify(s));
+    });
     return (strokes || []).map(function(s){ return by[s.id] ? by[s.id] : s; });
   }
 
@@ -10740,8 +10761,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!ctx) return;
       S.wipe(ctx);
       S.over._on = true;
-      drawStroke(ctx, { tool: st.tool, colour: st.colour, width: st.width,
-                        pts: d.shape ? d.shape.pts : penLine(d, ahead) }, true);
+      if (!d.shape) putBy(d, ctx._px);
+      drawStroke(ctx, { tool: st.tool, colour: st.colour, width: st.width, done: d.shape ? null : d.done,
+                        pts: d.shape ? d.shape.pts : penLine(d, ahead, d.doneTo) }, true);
     };
     S.liveOff = function(){
       if (!S.over || !S.over._on) return;
@@ -10953,14 +10975,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (cfg.pressure === "off" || !d.even) st.pts.push(x, y, strokePressure(ev));
         else st.pts.push(x, y, d.raw.p);
       });
-      S.live(aheadOf(S, e, at));
+      var ahead = aheadOf(S, e, at);
+      S.live(ahead);
+      /* the pen stopped dead: there will be no next report to take the guess away */
+      clearTimeout(d.aheadT);
+      if (ahead && ahead.length) d.aheadT = setTimeout(function(){ if (S.drawing === d) S.live(); }, 32);
     };
 
     S.end = function(){
       var d = S.drawing;
       if (!d) return;
       S.drawing = null;
-      clearTimeout(d.restT);
+      clearTimeout(d.restT); clearTimeout(d.aheadT);
       S.liveOff();                               /* what stays is drawn below, before anything is shown */
       lassoBarBusy(false);
       if (d.maybeReplace){
@@ -11087,7 +11113,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       hit.forEach(function(h){ gone[h.s.id] = 1; S.drawing.removed.push(h); });
       S.markGone(Object.keys(gone));
       S.strokes = S.strokes.filter(function(s){ return !gone[s.id]; });
-      S.redraw();
+      S.queueRedraw();                           /* once a frame, however fast the rub */
     };
 
     S.doUndo = function(){
@@ -11098,6 +11124,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.markBack((op.ss || []).map(function(x){ return x && x.s && x.s.id; }));
       if (op.t === "add") S.markGone(opIds(op));
       if (op.t === "swap"){ S.markGone(opIds(op, "to")); S.markBack(opIds(op)); }
+      if (op.t === "lasso"){ S.markGone(shotIds(op.after, op.before)); S.markBack(shotIds(op.before, op.after)); }
       S.strokes = C.revertOp(S.strokes, op);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.before);
@@ -11113,6 +11140,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.markGone((op.ss || []).map(function(x){ return x && x.s && x.s.id; }));
       if (op.t === "add") S.markBack(opIds(op));
       if (op.t === "swap"){ S.markGone(opIds(op)); S.markBack(opIds(op, "to")); }
+      if (op.t === "lasso"){ S.markGone(shotIds(op.before, op.after)); S.markBack(shotIds(op.after, op.before)); }
       S.strokes = C.applyOp(S.strokes, op);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.after);
@@ -11174,7 +11202,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      of this can reach storage. px: screen pixels to a page unit. */
   var outlines = (typeof WeakMap === "function") ? new WeakMap() : null;
   function strokePath(s, px, once){
-    var q = Math.pow(2, Math.round(Math.log(px) / Math.LN2 * 4) / 4);     /* near enough is the same */
+    var q = Math.pow(2, Math.round(Math.log(px) / Math.LN2 * 2) / 2);     /* near enough is the same */
     var g = curveStrength() / 6, r = C.pressureRange();
     var c = (!once && outlines) ? outlines.get(s) : null;
     if (c && c.pts === s.pts && c.n === s.pts.length && c.w === s.width && c.q === q &&
@@ -11182,6 +11210,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Never thinner on the screen than about one of its pixels: less than that
        can only be shown as a paler line, and a pale line is what "faint" is. */
     var least = 0.45 / q, w = s.width;
+    if (isDot(s.pts, w)) least = Math.max(least, w * 0.32);
     var m = Pen.middle(s.pts, function(p){ return Math.max(least, C.penWidth(w, p) / 2); }, g, 0.08 / q);
     var o = Pen.outline(m, 0.08 / q), path = new Path2D(), i;
     path.moveTo(o[0], o[1]);
@@ -11189,6 +11218,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     path.closePath();
     if (!once && outlines) outlines.set(s, { pts: s.pts, n: s.pts.length, w: w, q: q, g: g, a: r.a, b: r.b, path: path });
     return path;
+  }
+  /* A full stop, the dot of an i: a tap has hardly any press and no length, so by
+     the rule for lines it came out as a speck. The nib leaves a dot of its own
+     size, whatever the press. */
+  function isDot(p, w){
+    if (p.length > 180) return false;
+    var x0 = p[0], x1 = x0, y0 = p[1], y1 = y0, most = Math.max(1.2, w * 0.6);
+    for (var i = 3; i + 1 < p.length; i += 3){
+      if (p[i] < x0) x0 = p[i]; else if (p[i] > x1) x1 = p[i];
+      if (p[i+1] < y0) y0 = p[i+1]; else if (p[i+1] > y1) y1 = p[i+1];
+      if (x1 - x0 > most || y1 - y0 > most) return false;
+    }
+    return true;
   }
   function drawStroke(ctx, s, once){
     var p = s && s.pts;
@@ -11202,6 +11244,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ctx.lineWidth = s.width * 4; ctx.strokeStyle = col;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]);
       var g = curveStrength() / 6, n = p.length / 3;
+      if (n === 1){ ctx.moveTo(p[0] - s.width * 2, p[1]); ctx.lineTo(p[0] + s.width * 2, p[1]); }
       for (var i = 0; i < n - 1; i++){
         var a = (i > 0 ? i - 1 : i) * 3, b = i * 3, c = b + 3, d = (i + 2 < n ? i + 2 : i + 1) * 3;
         ctx.bezierCurveTo(p[b] + (p[c] - p[a]) * g, p[b+1] + (p[c+1] - p[a+1]) * g,
@@ -11211,7 +11254,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     } else {
       if (s.tool === "pencil") ctx.globalAlpha *= 0.55;
       ctx.fillStyle = col;
-      ctx.fill(strokePath(s, px, once));
+      var path = strokePath(s, px, once);
+      if (s.done) path.addPath(s.done);            /* one fill for both, so they never show a seam */
+      ctx.fill(path);
     }
     ctx.restore();
   }
@@ -11253,8 +11298,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      its thickness when you lift (it used to). */
   function livePress(d, ev, x, y){
     var raw = (typeof ev.pressure === "number" && ev.pressure > 0) ? ev.pressure : 0.5;
-    if (d.p0 == null){ d.p0 = raw; d.even = true; d.ps = 0; d.pn = 0; d.v = 0; }
-    else if (Math.abs(raw - d.p0) > 0.001) d.even = false;
+    if (d.p0 == null){ d.p0 = raw; d.even = (raw === 0.5 || raw === 1); d.ps = 0; d.pn = 0; d.v = 0; }
+    else if (d.even && Math.abs(raw - d.p0) > 0.001){
+      /* a pen after all: what it has drawn so far was drawn at that first press */
+      d.even = false;
+      for (var i = 5; i < d.stroke.pts.length; i += 3) d.stroke.pts[i] = d.stroke.pts[2];
+    }
     d.ps += raw; d.pn++;
     if (cfg.pressure === "off") return 0.5;
     var was = d.at, now = ev.timeStamp || 0;
@@ -11287,11 +11336,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (d.g) r = Math.max(r, 3.5 / (d.g === 2 ? (window.devicePixelRatio || 1) : 1));
     return r / z;
   }
-  function penLine(d, ahead){
+  function penLine(d, ahead, from){
     var p = d.stroke.pts, n = p.length;
     if (ink.ruler && n >= 6) return [p[0], p[1], p[2], p[n-3], p[n-2], p[n-1]];
+    if (from) return settledPart(d, from, 0, ahead);
     if (ahead && ahead.length) p = p.concat(ahead);
     return Pen.settle(p, penReach(d), 2.5 / Math.max(0.7, d.z || 1));
+  }
+  /* points from..to of the stroke (to 0: up to the nib), settled exactly as they
+     are when the whole of it is: with enough of the line on either side */
+  function settledPart(d, from, to, ahead){
+    var p = d.stroke.pts, a = Math.max(0, from - 40), b = to ? Math.min(p.length / 3, to + 41) : p.length / 3;
+    var q = p.slice(a * 3, b * 3);
+    if (ahead && ahead.length) q = q.concat(ahead);
+    q = Pen.settle(q, penReach(d), 2.5 / Math.max(0.7, d.z || 1));
+    return to ? q.slice((from - a) * 3, (to - a + 1) * 3) : q.slice((from - a) * 3);
+  }
+  /* A stroke that goes on for long (shading, one long scribble) is not worked out
+     from its beginning again at every move: what lies well behind the nib does
+     not change any more, so its outline is put by and only the last part is new. */
+  function putBy(d, px){
+    var st = d.stroke, n = st.pts.length / 3, from = d.doneTo || 0;
+    if (n - from < 700 || st.tool === "marker" || ink.ruler) return;
+    var to = n - 200;
+    if (!d.done) d.done = new Path2D();
+    d.done.addPath(strokePath({ width: st.width, pts: settledPart(d, from, to) }, px, true));
+    d.doneTo = to;
   }
   /* what is stored: no point the eye would miss, to a hundredth of a unit */
   function penKept(d){
@@ -11332,8 +11402,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- resting the nib at the end of a stroke tidies it ----
      Resting it at the START is the eraser (armPenHold) and stays so: there has
      to be a drawing, and one of some size, before a rest can mean this. Twice
-     the height of a capital letter is the least, so that pausing for thought at
-     the end of an o, an l or a minus sign never turns it into geometry. */
+     the height of a capital letter is the least (42 pixels, 9 mm on the glass at
+     any zoom), so that pausing for thought at the end of an o, an l or a minus
+     sign never turns it into geometry. */
   var TIDY_REST_MS = 500, TIDY_LEAST = 42;
   function restAtEnd(S, e){
     var d = S.drawing;
@@ -11354,7 +11425,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function shapeOf(d, pts){
     var b = C.inkBounds([{ pts: pts }]);
-    if (!b || Math.max(b.maxX - b.minX, b.maxY - b.minY) < TIDY_LEAST) return null;
+    if (!b || Math.max(b.maxX - b.minX, b.maxY - b.minY) < TIDY_LEAST / (d.z || 1)) return null;
     var press = 0, n = 0;
     for (var i = 2; i < pts.length; i += 3){ press += pts[i]; n++; }
     var sh = Pen.tidy(pts, Math.round(press / n * 100) / 100);
@@ -11395,6 +11466,35 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return ids;
   }
 
+  /* what is doing the drawing. The pen keeps its name when its side button makes
+     Chrome call it an eraser (isPenType). */
+  function inHand(e){ return isPenType(e) ? "pen" : (e.pointerType || "mouse"); }
+
+  /* ---- the dot and the ring ----
+     A dot under a hovering pen (a setting); a ring of the eraser's true size under
+     a pen or a mouse that is erasing (always). Moved with a transform: setting
+     left and top made the browser lay the page out again before the pen's own
+     position could be read, at every move. */
+  function ringAt(e){
+    var nb = $("hoverNib"), pen = isPenType(e), erasing = ink.tool === "eraser";
+    if (!nb || (!pen && !erasing)) return;
+    var on = erasing ? mayDraw(e) : cfg.hoverDot !== false;
+    if (!pen) document.body.classList.toggle("ringmouse", on);
+    nb.style.visibility = (on || !pen) ? "" : "hidden";
+    if (!on) return;
+    if (nb.style.left !== "0px"){ nb.style.left = "0px"; nb.style.top = "0px"; }
+    nb.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px)";
+  }
+  /* The part eraser's size: from the middle of its ring to the edge, in pixels on
+     the glass. The whole-stroke eraser's 22 is made for catching a word in
+     passing; trimming the tail of a letter needs something the size of a letter. */
+  var CUT_MIN = 3, CUT_MAX = 40;
+  function cutSizeNow(){
+    var v = Number(cfg.cutSize);
+    if (!(v > 0)) v = 10;
+    return Math.max(CUT_MIN, Math.min(CUT_MAX, Math.round(v)));
+  }
+
   /* ---- the eraser that takes part of a stroke ----
      A stroke is never altered: the pieces left over are new strokes, with their
      own names, the old one's time (so playback and replay still find them) and
@@ -11406,10 +11506,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var d = S.drawing, a = d.cutFrom || { x: x, y: y }, g = curveStrength() / 6, cut = false;
     d.cutFrom = { x: x, y: y };
     var next = [];
-    S.strokes.forEach(function(s, i){
-      var b = boundsOf(s), w = s.tool === "marker" ? s.width * 0.7 : C.penWidth(s.width, pressOf(s)) / 2, k = r + w;
+    S.strokes.forEach(function(s){
+      /* the line is as wide as it is drawn: the ring takes what it touches */
+      var b = boundsOf(s), k = r + (s.tool === "marker" ? s.width * 2 : C.penWidth(s.width, 1) / 2);
       if (!b || b.maxX < Math.min(a.x, x) - k || b.minX > Math.max(a.x, x) + k ||
           b.maxY < Math.min(a.y, y) - k || b.minY > Math.max(a.y, y) + k){ next.push(s); return; }
+      if (s.tool !== "marker") k = r + C.penWidth(s.width, pressOf(s)) / 2;
       var parts = Pen.cut(s.pts, a.x, a.y, x, y, k, g);
       if (!parts){ next.push(s); return; }
       cut = true;
@@ -11465,14 +11567,80 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }, 700);
   }
 
-  /* after an undo or a redo the box may be round strokes that are gone */
+  /* the strokes of one lasso picture that the other does not have, by id */
+  function shotIds(shot, other){
+    var has = {};
+    ((other && other.strokes) || []).forEach(function(s){ has[s.id] = 1; });
+    return ((shot && shot.strokes) || []).map(function(s){ return s.id; }).filter(function(id){ return !has[id]; });
+  }
+  /* A stroke that has been moved, resized or recoloured goes on as a NEW stroke in
+     the old one's place, and the old one is marked as erased. The sync joins two
+     copies of a page stroke by stroke, by id, and takes one id to be one stroke
+     that never changes: a word moved on the tablet stayed where it was on the
+     laptop, and each device kept its own version for ever. */
+  function lassoRename(S, before){
+    var was = {}, now = {};
+    (before.strokes || []).forEach(function(s){ was[s.id] = JSON.stringify(s); });
+    S.strokes = S.strokes.map(function(s){
+      if (!was[s.id] || was[s.id] === JSON.stringify(s)) return s;
+      /* to a hundredth, like a stroke that was written: moving left every number
+         with fifteen decimals, and the word three times as heavy to store */
+      var c = changedStroke(s, { id: C.newId("s"), pts: C.roundPts(s.pts, 2), width: Math.round(s.width * 1000) / 1000 });
+      now[s.id] = c;
+      return c;
+    });
+    var ids = Object.keys(now);
+    if (!ids.length) return false;
+    S.markGone(ids);
+    lasso.picked = lasso.picked.map(function(s){ return now[s.id] || s; });
+    return true;
+  }
+  /* a copy with something different about it. Never the stroke itself: earlier
+     steps of Undo still hold it, and it has to be what it was then. */
+  function changedStroke(s, what){
+    var c = {};
+    Object.keys(s).forEach(function(k){ c[k] = s[k]; });
+    Object.keys(what).forEach(function(k){ c[k] = what[k]; });
+    if (c.pts === s.pts && c.width === s.width && outlines && outlines.get(s)) outlines.set(c, outlines.get(s));
+    return c;
+  }
+  /* a stroke that is being dragged keeps its outline, moved along with it */
+  function carryOutline(from, to, dx, dy){
+    var c = outlines && outlines.get(from);
+    if (!c || !to || typeof DOMMatrix !== "function") return;
+    var p = new Path2D(), n = {};
+    p.addPath(c.path, new DOMMatrix([1, 0, 0, 1, dx, dy]));
+    Object.keys(c).forEach(function(k){ n[k] = c[k]; });
+    n.pts = to.pts; n.path = p;
+    outlines.set(to, n);
+  }
+
+  /* after an undo or a redo the box may be round things that are gone */
   function lassoStillThere(S){
-    if (lasso.surface !== S || !lasso.picked || !lasso.picked.length) return;
-    var on = {}, was = lasso.picked.length;
+    if (lasso.surface !== S || !lassoHas()) return;
+    var on = {}, was = lasso.picked.length + lasso.pickedEls.length;
     S.strokes.forEach(function(s){ on[s.id] = s; });
     lasso.picked = lasso.picked.map(function(s){ return on[s.id]; }).filter(Boolean);
-    if (lasso.picked.length === was) return;
+    lasso.pickedEls = lasso.pickedEls.filter(function(el){ return el && el.isConnected; });
+    if (lasso.picked.length + lasso.pickedEls.length === was) return;
     if (!lassoHas()) lassoClear(); else { lassoSnapBox(); placeLassoPop(); }
+  }
+
+  /* ---- one tap, one Undo ----
+     Handwriting and typed words have a history each. Pasting or deleting a box
+     that holds both made two steps, and Undo seemed to do half of its job. The
+     handwriting's step carries the number of the words' step made with it, and
+     Undo and Redo then do both. */
+  function oneStep(S){
+    var past = textHistNow().past, t = past[past.length - 1], i = S.undo[S.undo.length - 1];
+    if (t && i && t.seq === i.seq + 1) i.pair = t.seq;
+  }
+  function redoPair(op){
+    if (!op || op.pair == null) return;
+    var h = textHistNow(), f = h.future[h.future.length - 1];
+    if (!f || f.seq !== op.pair) return;
+    textRedo();
+    if (h.past.length) op.pair = h.past[h.past.length - 1].seq;
   }
   /* MG-02 the pen at work: end */
 
@@ -11679,7 +11847,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
       document.body.classList.add("drawing");
+      ringAt(e);
       S.begin(e);
+      if (S.drawing) S.drawing.by = inHand(e);
       if (typeof maybeAutoFull === "function") maybeAutoFull();
     }, true);
 
@@ -11688,22 +11858,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         penDetected(e);
         applyPenButton(e);
         movePenHold(e);
-        if (cfg.hoverDot){
-          var nb = $("hoverNib");
-          /* moved, not re-placed: setting left and top made the browser lay the
-             page out again before the pen's own position could be read */
-          if (nb.style.left !== "0px"){ nb.style.left = "0px"; nb.style.top = "0px"; }
-          nb.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px)";
-        }
       }
+      ringAt(e);
       if (!isPenType(e)) moveHold(e);
-      if (S.drawing && S.drawing.stroke) restAtEnd(S, e);
       if (touchGesture(S, e, "move")) return;
       if (fingerPanMove(S, e)) return;
       if (!S.drawing) return;
       if (!mayDraw(e)) return;
       e.preventDefault();
       S.extend(e);
+      if (S.drawing && S.drawing.stroke) restAtEnd(S, e);
     }, true);
 
     function up(e){
@@ -11713,6 +11877,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       fingerPanUp(e);
       /* lifting the nib is not a button event: the eraser stays if it is on */
       if (!S.drawing) return;
+      /* A hand resting on the glass that moves away, or that the tablet decides
+         to ignore, also sends a lift. That used to end whatever the PEN was
+         writing at that moment, and the rest of the letter was lost. */
+      if (S.drawing.by && S.drawing.by !== inHand(e)) return;
       if (sc.releasePointerCapture && e.pointerId != null){
         try { sc.releasePointerCapture(e.pointerId); } catch (err) {}
       }
@@ -11726,6 +11894,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     sc.addEventListener("pointerover", function(e){
       if (isPenType(e)){ penDetected(e); applyPenButton(e); }
     }, true);
+    sc.addEventListener("pointerleave", function(e){
+      if (!isPenType(e)) document.body.classList.remove("ringmouse");
+    });
   }
 
   /* Two-finger pan and pinch. Needed because once native scrolling is off
@@ -11953,6 +12124,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     C.setMeta("zr", state.zr);
     if (typeof saveNoteZoom === "function") saveNoteZoom();
     if (typeof redrawAll === "function") redrawAll();
+    peekSharpSoon();
     /* a join that the pinch has left across the middle of the screen is dealt
        with now, once, like any other scroll that stopped there */
     if (typeof pageHandover === "function") setTimeout(pageHandover, 60);
@@ -12357,6 +12529,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("inkInput").value = ink.input;
     if (typeof paintNib === "function"){ paintNib(); paintPenChip(); }
     if (typeof paintEvenWidth === "function") paintEvenWidth();
+    if (toolMem && toolMem[ink.tool]) penLast = ink.tool;
+    var own = $("customColour"), hex = inkHex(ink.colour);
+    if (own && /^#[0-9a-f]{6}$/i.test(hex) && own.value !== hex.toLowerCase()) own.value = hex;
     $("lockBtn").setAttribute("aria-pressed", ink.lock ? "true" : "false");
     $("lockBtn").classList.toggle("on", ink.lock);
     ["auto","write","type"].forEach(function(m){
@@ -12378,8 +12553,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       b.setAttribute("aria-label", c);
       b.style.background = inkHex(c);
       b.addEventListener("click", function(){
+        penAgain();
         ink.colour = c;
-        if (ink.tool === "eraser") ink.tool = "pen";
         rememberCurrentTool();
         paintInkTools();
       });
@@ -12397,8 +12572,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       dot.style.width = dot.style.height = px + "px";
       b.appendChild(dot);
       b.addEventListener("click", function(){
+        penAgain();
         ink.width = w;
-        if (ink.tool === "eraser") ink.tool = "pen";
         rememberCurrentTool();
         paintInkTools();
       });
@@ -12411,6 +12586,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!el) return;
     el.addEventListener("click", function(){
       rememberCurrentTool();
+      if (t === "eraser") eraserReturn = penLast;
       ink.tool = t;
       if (t !== "lasso" && t !== "eraser") restoreTool(t);
       if (t !== "lasso") lassoClear();
@@ -12421,6 +12597,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("eraseMode").addEventListener("change", function(){
     ink.eraseMode = this.value;
     C.setMeta("eraseMode", this.value);   /* remembered between sessions */
+    paintNib();
   });
 
   /* ---- lasso shape: draw around it, or drag a box round it ----
@@ -12681,6 +12858,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof redrawAll === "function"){
       try { redrawAll(); } catch (e) {}
     }
+    peekSharpSoon();
   }
   function paintZoomLabel(){
     var z = state.zoom || 1;
@@ -14004,6 +14182,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     tapGrow: true,     /* double-tap near the foot to add half a sheet */
     lassoPopOff: null, /* {dx, dy} of the lasso bar from the catch */
     eraserSize: 22,    /* how wide the eraser bites, in page units */
+    cutSize: 10,       /* the same for the eraser that takes part of a stroke */
     tapErase: true,       /* double-tap the nib to toggle the eraser */
     penButtonErase: true, /* press the side button: toggle eraser */
     dblType: true,        /* two finger-taps open the keyboard */
@@ -14259,6 +14438,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the slider used to run to 100; a config saved then would sit off the
        end of the new one and read back as the maximum on first touch */
     if (cfg.smooth > 50) { cfg.smooth = 50; saveCfg(); }
+    $("setCut").value = cutSizeNow(); $("cutOut").textContent = cutSizeNow() * 2 + " px across";
     $("setEraser").value = cfg.eraserSize;
     $("eraserOut").textContent = cfg.eraserSize + " px";
     $("setTapErase").checked = cfg.tapErase !== false;
@@ -14277,6 +14457,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setCurve").value = Math.round(curveStrength() * 100);
     $("curveOut").textContent = Math.round(curveStrength() * 100) + "%";
     $("setStabilise").value = cfg.stabilise;
+    $("setPenAhead").checked = cfg.penAhead !== false;
     $("stabiliseOut").textContent = cfg.stabilise ? cfg.stabilise + "%" : "off";
     $("setZoomMin").value = cfg.zoomMin;
     $("setZoomMax").value = cfg.zoomMax;
@@ -14560,6 +14741,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       saveCfg();
     });
     bindCheck("setHover", "hoverDot");
+    bindCheck("setPenAhead", "penAhead");
     if ($("setLassoContain")) $("setLassoContain").addEventListener("change", function(){
       cfg.lassoContain = this.value === "full" ? "full" : "partial";
       saveCfg();
@@ -14657,6 +14839,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setEraser").addEventListener("input", function(){
       cfg.eraserSize = Number(this.value);
       $("eraserOut").textContent = cfg.eraserSize + " px";
+      saveCfg(); paintNib();
+    });
+    $("setCut").addEventListener("input", function(){
+      cfg.cutSize = Number(this.value);
+      $("cutOut").textContent = cutSizeNow() * 2 + " px across";
       saveCfg(); paintNib();
     });
     $("setGlide").addEventListener("input", function(){
@@ -14905,7 +15092,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pen:     "Writes in the current colour and thickness. Tap it again to change those.",
     pencil:  "A softer, slightly transparent line, like a real pencil.",
     marker:  "A broad see-through stroke for highlighting over writing.",
-    eraser:  "Rubs out whole strokes you drag across. The ring under the nib shows its reach.",
+    eraser:  "Rubs out what its ring touches: whole strokes, or only the part under the ring. Tap it again to choose, and to change its size.",
     lasso:   "Draw a box around writing, pictures or words, then move, resize, restyle, copy or delete them.",
     lassobox:"Switches the lasso between drawing round a thing and dragging a box over it.",
     ruler:   "Keeps the next stroke straight, for underlines and axes.",
@@ -15015,6 +15202,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (already){ openFavPop(b, it.pen.tool); return; }
           rememberCurrentTool();
           ink.tool = it.pen.tool;
+          /* the thickness this pen was last given; it used to take whatever the
+             last tool had, so a pen after the highlighter wrote like one */
+          restoreTool(it.pen.tool);
+          ink.width = (toolMem.fav && toolMem.fav[it.pen.key]) || ink.width;
           ink.colour = it.pen.colour;
           if (ink.mode === "type") setMode("auto");
           lassoClear();
@@ -15136,8 +15327,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       s.style.background = inkHex(c);
       s.setAttribute("aria-pressed", c === ink.colour ? "true" : "false");
       s.addEventListener("click", function(){
+        penAgain();
         ink.colour = c;
-        if (ink.tool === "eraser") ink.tool = "pen";
         rememberCurrentTool(); paintInkTools();
         openFavPop(btn, ink.tool);        /* keep it open, repaint the ticks */
       });
@@ -15155,8 +15346,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       dot.style.width = dot.style.height = px + "px";
       b.appendChild(dot);
       b.addEventListener("click", function(){
+        penAgain();
         ink.width = w;
-        if (ink.tool === "eraser") ink.tool = "pen";
         rememberCurrentTool(); paintInkTools();
         openFavPop(btn, ink.tool);
       });
@@ -15165,8 +15356,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (tool === "eraser"){
       /* what the eraser lifts, right where you reach for the eraser */
       var modes = [["all", "Whole strokes"],
-                   ["marker", "Only highlighter"],
-                   ["area", "Wipe an area"]];
+                   ["area", "Part of a stroke"],
+                   ["marker", "Only highlighter"]];
       var mrow = document.createElement("div");
       mrow.className = "swatchrow";
       mrow.style.flexDirection = "column";
@@ -15212,6 +15403,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var num = document.createElement("p");
       num.className = "hint"; num.style.margin = "2px 0 0"; num.style.textAlign = "center";
       function paintErSize(){
+        if (ink.eraseMode === "area"){
+          /* the part eraser: shown, and counted, as wide as its ring */
+          var c = cutSizeNow();
+          dot.style.width = dot.style.height = Math.min(38, c * 2) + "px";
+          num.textContent = c * 2 + " px across";
+          minus.disabled = c <= CUT_MIN; plus.disabled = c >= CUT_MAX;
+          if ($("setCut")) $("setCut").value = c;
+          if ($("cutOut")) $("cutOut").textContent = c * 2 + " px across";
+          return;
+        }
         var v = eraserSizeNow();
         /* shown at the size it really is, capped so the panel keeps its shape */
         var px = Math.max(6, Math.min(38, v));
@@ -15223,8 +15424,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if ($("eraserOut")) $("eraserOut").textContent = v + " px";
       }
       function bumpEr(d){
-        cfg.eraserSize = Math.max(ER_MIN, Math.min(ER_MAX, eraserSizeNow() + d));
-        saveCfg(); paintErSize();
+        if (ink.eraseMode === "area") cfg.cutSize = Math.max(CUT_MIN, Math.min(CUT_MAX, cutSizeNow() + d / 2));
+        else cfg.eraserSize = Math.max(ER_MIN, Math.min(ER_MAX, eraserSizeNow() + d));
+        saveCfg(); paintErSize(); paintNib();
       }
       minus.addEventListener("click", function(e){ e.preventDefault(); bumpEr(-4); });
       plus.addEventListener("click", function(e){ e.preventDefault(); bumpEr(4); });
@@ -15628,14 +15830,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (p.tool === "pencil") bar.style.opacity = ".7";
       b.appendChild(bar);
       b.addEventListener("click", function(){
+        rememberCurrentTool();
         ink.tool = p.tool; ink.colour = p.colour; ink.width = p.width;
+        if (ink.mode === "type") setMode("auto");
+        lassoClear();
+        rememberCurrentTool();                 /* or the next change of tool forgets it */
         paintInkTools();
       });
       b.addEventListener("contextmenu", function(e){
         e.preventDefault();
-        presets[i] = { tool: ink.tool === "eraser" || ink.tool === "lasso" ? "pen" : ink.tool,
-                       colour: ink.colour, width: ink.width };
-        C.setMeta("presets", presets); buildPresets();
+        var mine = { tool: toolMem[ink.tool] ? ink.tool : penLast, colour: ink.colour, width: ink.width };
+        presets[i] = mine; buildPresets();
+        hint("Stored in place " + (i + 1) + ".");
+        /* the other three as they are in storage now: another device may have
+           changed one since this page was opened */
+        C.getMeta("presets", null).then(function(was){
+          if (Array.isArray(was) && was.length === presets.length) presets = was;
+          presets[i] = mine;
+          C.setMeta("presets", presets); buildPresets();
+        });
       });
       host.appendChild(b);
     });
@@ -16149,6 +16362,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     try {
       if (JSON.stringify(before) === JSON.stringify(after)) return;
     } catch (e) {}
+    if (lassoRename(S, before)) after = lassoCapture();
     S.undo.push(tagOp({
       t: "lasso",
       before: before,
@@ -16195,6 +16409,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var moved = C.translateStrokes(lasso.picked, dx, dy);
       S.strokes = S.strokes.map(function(s){
         if (!ids[s.id]) return s;
+        carryOutline(s, moved[0], dx, dy);
         return moved.shift();
       });
       lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; });
@@ -16352,7 +16567,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (lasso.pickedEls && lasso.pickedEls.length){
       /* and again after, which is what makes the deletion itself the thing
          Undo takes back. It also clears the stale redo for free. */
-      if (hitBody && typeof snapText === "function") snapText();
+      if (hitBody && typeof snapText === "function"){ snapText(); if (lasso.picked.length) oneStep(S); }
       markDirty();
     }
     lassoClear(); S.queueSave(); paintInkTools();
@@ -16389,6 +16604,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function pasteInkAt(x, y){
     if (!inkClip.length && !elClip.length){ hint("Nothing copied yet."); return; }
     var S = ink.surfaces[ink.active] || noteSurface;
+    /* pasted words are noted before and after, as when they are deleted, or Undo
+       passes over them */
+    var intoBody = !!(elClip && elClip.length) && S.name !== "practice" && typeof snapText === "function";
+    if (intoBody) snapText();
     var added = [];
     if (inkClip.length){
       var fresh = JSON.parse(JSON.stringify(inkClip));
@@ -16432,6 +16651,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       host.appendChild(el);
       addedEls.push(el);
     });
+    if (intoBody){ snapText(); if (added.length) oneStep(S); }
     if (addedEls.length) markDirty();
     S.redraw(); S.queueSave(); paintInkTools();
     lasso.surface = S;
@@ -16449,7 +16669,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var S = ink.surfaces[ink.active] || noteSurface;
     var sc = S.scroller.getBoundingClientRect();
     var mid = S.toPage({ clientX: sc.left + sc.width / 2, clientY: sc.top + sc.height / 2 });
-    if (lasso.poly){
+    if (lasso.poly && lasso.surface === S && lassoHas()){
       var b = C.polyBounds(lasso.poly);
       if (b){ mid = { x: b.maxX + 24, y: b.minY }; }
     }
@@ -16532,7 +16752,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var S = lasso.surface; if (!S) return;
     var before = lassoCapture();
     var ids = {}; lasso.picked.forEach(function(s){ ids[s.id] = 1; });
-    S.strokes.forEach(function(s){ if (ids[s.id]) s.colour = c; });
+    S.strokes = S.strokes.map(function(s){ return ids[s.id] ? changedStroke(s, { colour: c }) : s; });
+    lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; });
     (lasso.pickedEls || []).forEach(function(el){
       if (el.classList && el.classList.contains("imgblock")) return;
       el.style.color = inkHex(c);
@@ -18366,8 +18587,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* drop it where you can see it, not behind whatever is docked on top */
     var dropY = ($("paper").scrollTop + usablePageViewport().topInset) / (state.zoom || 1) + 60;
     var moved = C.translateStrokes(lasso.picked, 60 - b.minX, dropY - b.minY);
+    moved.forEach(function(s){ s.id = C.newId("s"); });      /* copies, not the same strokes twice */
     noteSurface.strokes = noteSurface.strokes.concat(moved);
-    noteSurface.undo.push(tagOp({ t:"add", s: moved[0] })); clearTextRedo();
+    /* all of them: with only the first in the step, Undo took back one stroke */
+    noteSurface.undo.push(tagOp({ t:"add", ss: moved.map(function(s){ return { s: s }; }) }));
+    noteSurface.redo = []; clearTextRedo();
     noteSurface.redraw();
     noteSurface.queueSave();
     say("Copied into the note. The working stays where it was.");
@@ -20558,7 +20782,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var z = (surfaceName === "note" ? state.zoom : 1) || 1;
     var base = Number(cfg.eraserSize);
     if (!isFinite(base) || base <= 0) base = 22;
-    return (ink.eraseMode === "area" ? base * 1.8 : base) / z;
+    /* the part eraser takes exactly what its ring covers, so it needs no
+       allowance for a near miss, and it has a size of its own */
+    return (ink.eraseMode === "area" ? cutSizeNow() : base) / z;
   }
 
   /* ---- 10. the hover dot should look like the pen you are holding ---- */
@@ -20571,14 +20797,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        in page units, so it is scaled back up by the zoom to land on the
        screen at the right size. */
     var size = erasing
-      ? Math.max(14, eraseRadius("note") * 2 * (state.zoom || 1))
+      ? Math.max(6, eraseRadius("note") * 2 * (state.zoom || 1))
       : Math.max(6, ink.width * 3);
     nb.style.width = nb.style.height = size + "px";
     nb.style.margin = (-size / 2) + "px 0 0 " + (-size / 2) + "px";
     nb.style.borderColor = erasing ? "var(--warn)" : inkHex(ink.colour);
-    nb.style.background = erasing ? "var(--warnbg)" : inkHex(ink.colour);
-    nb.style.borderStyle = erasing ? "dashed" : "solid";
-    nb.style.borderWidth = erasing ? "2px" : "1.5px";
+    nb.style.background = erasing ? "transparent" : inkHex(ink.colour);
+    nb.style.borderStyle = (erasing && ink.eraseMode !== "area") ? "dashed" : "solid";
+    nb.style.borderWidth = (erasing && ink.eraseMode !== "area") ? "2px" : "1.5px";
     nb.style.opacity = erasing ? ".9" : (ink.tool === "marker" ? ".35" : ".8");
     document.body.classList.toggle("erasing", erasing);
   }
@@ -21965,6 +22191,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
   }
 
+  /* MG-02: after a zoom has settled, the neighbours' handwriting is drawn again at
+     the new size (until then the browser stretches the old picture of it) */
+  var PEEK_DOTS = 12e6, peekSharpT = 0;
+  function peekSharpSoon(){
+    clearTimeout(peekSharpT);
+    peekSharpT = setTimeout(function(){
+      if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return peekSharpSoon();
+      if (state.view === "note" && !(noteSurface.drawing && noteSurface.drawing.stroke)) repaintPeekInkIfStale(false);
+    }, 160);
+  }
+
   /* re-draw both neighbours' handwriting against their current size */
   function repaintPeekInk(){
     ["prevPeekInk", "nextPeekInk"].forEach(function(id){
@@ -22005,7 +22242,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var hr0 = host.getBoundingClientRect();
       var w = hr0.width / z, h = hr0.height / z;
       if (!w || !h) return null;
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      /* MG-02: as many dots in the picture as the band covers on the screen, laid
+         on whole screen pixels (the reason is told at S.ctx). It used to have as
+         many as the page has at 100%, whatever the zoom, so a neighbour's writing
+         was soft and sharpened the moment its page became the live one. A very
+         long page close up would need more memory than it is worth: past PEEK_DOTS
+         it is a little soft instead. */
+      var fw = Math.max(1, Math.round(hr0.width * dpr)), fh = Math.max(1, Math.round(hr0.height * dpr));
+      var k = Math.min(1, Math.sqrt(PEEK_DOTS / (fw * fh))), px = dpr * z;
+      var fx = Math.round(hr0.left * dpr) - hr0.left * dpr, fy = Math.round(hr0.top * dpr) - hr0.top * dpr;
+      cv.width = Math.max(1, Math.round(fw * k)); cv.height = Math.max(1, Math.round(fh * k));
+      cv._w = Math.round(w * dpr); cv._h = Math.round(h * dpr); cv._z = z;
+      cv.style.left = (fx / px) + "px"; cv.style.top = (fy / px) + "px";
+      cv.style.width = (fw / px) + "px"; cv.style.height = (fh / px) + "px";
       var ctx = cv.getContext("2d");
       if (ctx){
         /* Give the preview band's ink the SAME horizontal origin as the LIVE
@@ -22041,7 +22290,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var offX = paper ? inkInset(paper) : 0;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
-        ctx.setTransform(dpr, 0, 0, dpr, -offX * dpr, 0);
+        ctx.setTransform(px * k, 0, 0, px * k, (-offX * px - fx) * k, -fy * k);
+        ctx._px = px * k;
       }
       return ctx;
     }
@@ -22739,8 +22989,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!cv || !cv.parentNode) return;
       var r = cv.parentNode.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      if (moved || Math.abs(Math.round(r.width / z * dpr) - cv.width) > 1 ||
-          Math.abs(Math.round(r.height / z * dpr) - cv.height) > 1){
+      if (moved || Math.abs((cv._z || z) - z) > 0.002 ||
+          Math.abs(Math.round(r.width / z * dpr) - (cv._w || 0)) > 1 ||
+          Math.abs(Math.round(r.height / z * dpr) - (cv._h || 0)) > 1){
         paintPeekInk(id, cv.getAttribute("data-for"));
       }
     });
@@ -23839,8 +24090,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- 9. a colour that is not one of the six ---- */
   $("customColour").addEventListener("input", function(){
+    penAgain();
     ink.colour = this.value;                   /* a raw hex is a valid token */
-    if (ink.tool === "eraser") ink.tool = "pen";
     rememberCurrentTool();
     paintInkTools();
   });
@@ -23852,9 +24103,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var before = lassoCapture();
     var ids = {};
     lasso.picked.forEach(function(s){ ids[s.id] = 1; });
-    S.strokes.forEach(function(s){
-      if (ids[s.id]) s.width = Math.max(0.6, Math.min(20, s.width * f));
+    S.strokes = S.strokes.map(function(s){
+      return ids[s.id] ? changedStroke(s, { width: Math.max(0.6, Math.min(20, s.width * f)) }) : s;
     });
+    lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; });
     lassoCommit(S, before);
     S.redraw(); S.queueSave();
   }
@@ -24430,6 +24682,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     } else {
       textUndo();
       revealCaret();
+      /* the handwriting that came or went with those words (oneStep) */
+      if (i.S && i.S.undo.length && i.S.undo[i.S.undo.length - 1].pair === t) i.S.doUndo();
     }
     paintGlobalUndo();
   }
@@ -24464,6 +24718,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (i.v >= t && i.S){
       var top = i.S.redo[i.S.redo.length - 1];
       i.S.doRedo();
+      redoPair(top);
       revealOp(top);
     } else {
       textRedo();
@@ -24518,8 +24773,36 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pencil: { colour: "ink",   width: C.INK_WIDTHS[C.W_MED] },
     marker: { colour: "amber", width: C.INK_WIDTHS[C.W_BROAD] }
   };
+  /* the pen, pencil or highlighter you last wrote with: where the eraser, the
+     lasso and a tap on a colour lead back to */
+  var penLast = "pen";
   function rememberCurrentTool(){
-    if (toolMem[ink.tool]){ toolMem[ink.tool] = { colour: ink.colour, width: ink.width }; C.setMeta("toolMem", toolMem); }
+    if (!toolMem[ink.tool] || ink.tool === "fav") return;
+    toolMem[ink.tool] = { colour: ink.colour, width: ink.width };
+    penLast = ink.tool;
+    /* each coloured pen on the favourites bar keeps a thickness of its own */
+    FAV_PENS.forEach(function(p){
+      if (p.tool === ink.tool && p.colour === ink.colour) (toolMem.fav = toolMem.fav || {})[p.key] = ink.width;
+    });
+    C.setMeta("toolMem", toolMem);
+    try { localStorage.setItem("margin.pens", JSON.stringify({ mem: toolMem, last: penLast })); } catch (e) {}
+  }
+  /* This device's own pens come first. The shared record travels with the sync,
+     and whichever device touched a pen last used to change the pens of the other
+     one the next time it was started. */
+  function loadPens(shared){
+    var own = null;
+    try { own = JSON.parse(localStorage.getItem("margin.pens") || "null"); } catch (e) {}
+    var m = (own && own.mem) || shared;
+    if (m && m.pen && m.pencil && m.marker) toolMem = m;
+    /* the pen or the pencil, whichever it was; never straight into highlighting */
+    if (own && own.last === "pencil" && ink.tool === "pen") ink.tool = "pencil";
+    restoreTool(ink.tool); paintInkTools();
+  }
+  function penAgain(){
+    if (ink.tool !== "eraser" && !(ink.tool === "lasso" && !lassoHas())) return;
+    if (ink.tool === "lasso") lassoClear();
+    ink.tool = penLast; restoreTool(penLast);
   }
   function restoreTool(t){
     if (toolMem[t]){ ink.colour = toolMem[t].colour; ink.width = toolMem[t].width; }
@@ -25980,7 +26263,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     C.getMeta("presets", null).then(function(p){ if (p) { presets = p; buildPresets(); } });
     C.getMeta("recent", []).then(function(r){ state.recent = r || []; paintRecent(); });
     C.getMeta("recentSearch", []).then(function(r){ state.recentSearch = r || []; });
-    C.getMeta("toolMem", null).then(function(m){ if (m) { toolMem = m; restoreTool(ink.tool); paintInkTools(); } });
+    C.getMeta("toolMem", null).then(loadPens);
     C.getMeta("inkClip", []).then(function(v){ inkClip = Array.isArray(v) ? v : []; });
     C.getMeta("elClip", []).then(function(v){
       elClip = Array.isArray(v) ? v : [];

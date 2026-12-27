@@ -36,11 +36,21 @@ eq("and neither is the ratio it was used for",
    !/\* \(w \/ hr\.width\) : 0;/.test(html));
 
 console.log("\nwhat it must still do:");
-eq("the backing store is still in device pixels",
-   /cv\.width = Math\.round\(w \* dpr\); cv\.height = Math\.round\(h \* dpr\);/.test(html));
-eq("the canvas is still cleared before it is redrawn", /ctx\.clearRect\(0, 0, cv\.width, cv\.height\);/.test(html));
-eq("and the transform is still dpr, because the band is zoomed by CSS around it",
-   /ctx\.setTransform\(dpr, 0, 0, dpr, -offX \* dpr, 0\);/.test(html));
+/* MG-02, 27 dec26. The picture used to have as many dots as the page has at 100%,
+   and the CSS zoom around the band stretched or squeezed it: in the right place,
+   but soft at every other zoom, so a neighbour's handwriting sharpened the moment
+   its page became the live one. Now it has the dots the band covers on the
+   screen, so the drawing carries the zoom and the box is that size divided by the
+   zoom the CSS puts back. clientWidth still has no part in it. */
+const peek = html.slice(html.indexOf("function paintPeekInk("), html.indexOf("function paintPrevPeek("));
+eq("the backing store is in the screen's own pixels, at the zoom on the screen",
+   /var fw = Math\.max\(1, Math\.round\(hr0\.width \* dpr\)\), fh = Math\.max\(1, Math\.round\(hr0\.height \* dpr\)\);/.test(peek) &&
+   /cv\.width = Math\.max\(1, Math\.round\(fw \* k\)\);/.test(peek));
+eq("the box is that many pixels, in the units the band's CSS zoom will multiply",
+   /px = dpr \* z;/.test(peek) && /cv\.style\.width = \(fw \/ px\) \+ "px"; cv\.style\.height = \(fh \/ px\) \+ "px";/.test(peek));
+eq("the canvas is still cleared before it is redrawn", /ctx\.clearRect\(0, 0, cv\.width, cv\.height\);/.test(peek));
+eq("and the transform is dpr times the zoom, page x = 0 where the live page has it",
+   /ctx\.setTransform\(px \* k, 0, 0, px \* k, \(-offX \* px - fx\) \* k, -fy \* k\);/.test(peek));
 
 /* ---- the arithmetic, both ways, on the numbers actually measured ---- */
 console.log("\nthe two derivations, on real measurements:");

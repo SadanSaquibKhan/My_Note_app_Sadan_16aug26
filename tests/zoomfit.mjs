@@ -116,7 +116,15 @@ eq("it travels to the other device, and is re-read when anything arrives", !/ink
 eq("it is given the place the pen last wrote, on this device", /ink\.insetSeen/.test(html) && has(/if \(S\.name === "note" && isPenType\(e\) && typeof inkSeenNow === "function"\) inkSeenNow\(sc\);/));
 eq("which stays on this device", /if \(k === "inkInsetSeen"\) return true;/.test(html));
 eq("unpinned, nothing draws differently from before", /return sheetInsetAtOne\(scroller\);\s*\n  \}/.test(fn("inkInset")));
-eq("the ink layer sits exactly over its scroller", /cv\.style\.left = ol \+ "px"; cv\.style\.top = ot \+ "px";/.test(html));
+/* It was stretched over the whole pane, a different box as soon as the outline is
+   open beside the page (b209). MG-02, 27 dec26: over the scroller to the nearest
+   whole SCREEN pixel, with exactly that many pixels in the picture. At the tablet's
+   2.25 a box in whole CSS pixels was one screen pixel off its own picture, and
+   the browser smeared every line to make it fit. */
+eq("the ink layer sits exactly over its scroller", /var l = Math\.round\(r\.left \* dpr\), t = Math\.round\(r\.top \* dpr\);/.test(html) &&
+   /cv\.style\.left = cl \+ "px"; cv\.style\.top = ct \+ "px";/.test(html));
+eq("and its picture has exactly the pixels it covers", /var w = Math\.max\(1, Math\.round\(r\.right \* dpr\) - l\)/.test(html) &&
+   /cv\.style\.width = \(w \/ dpr\) \+ "px"; cv\.style\.height = \(h \/ dpr\) \+ "px";/.test(html));
 
 console.log("\n(also b209) the help text in Settings is in Settings:");
 /* The floating message's style was written for the class .hint, which every
