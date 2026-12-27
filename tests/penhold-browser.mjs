@@ -95,7 +95,9 @@ try {
   await fire("pointermove", "pen", X + 45.5, Y(4) - 2); await sleep(120);
   for (let k = 1; k <= 8; k++){ await fire("pointermove", "eraser", X + 45, Y(4) - 2 + k); await sleep(8); }
   await fire("pointerup", "eraser", X + 45, Y(4) + 6); await sleep(120);
-  T.eq("the nib resting, then the button: it erases, and leaves no dot behind", !(await has(w[4])) && (await ids()).length === b5.length - 1, [(await ids()).length, b5.length]);
+  /* how many strokes lie under the nib depends on the screen's size; that the word went and that nothing NEW is there does not */
+  const a5 = await ids();
+  T.eq("the nib resting, then the button: it erases, and leaves no dot behind", !(await has(w[4])) && a5.every(k => b5.indexOf(k) >= 0), [a5.length, b5.length, a5.filter(k => b5.indexOf(k) < 0).length]);
   await hover("pen", X, Y(5)); await sleep(700);
 
   T.head("what comes back is what was there:");
