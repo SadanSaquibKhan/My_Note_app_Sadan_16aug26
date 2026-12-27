@@ -69,10 +69,10 @@ const outsideSame = (b, a) => same(byId(a, b[2].id), b[2]);
 const pasted = (b, a) => a.length === b.length + 2 && b.every(s => same(byId(a, s.id), s));
 
 try {
-  fx = await makeFixture(cdp, { pages: 7, lines: 44 });
+  fx = await makeFixture(cdp, { pages: 8, lines: 44 });
   await openNote(cdp, fx, 0, { immerse: false });
   await ev(cdp, `MarginCore.setMeta("lassoShape", "rect")`);
-  for (let n = 1; n <= 6; n++) await seed(fx.pages[n].id, DEFS);
+  for (let n = 1; n <= 7; n++) await seed(fx.pages[n].id, DEFS);
   const P = fx.pages.map(p => p.id);
 
   T.head("copy and paste on the same page:");
@@ -85,6 +85,27 @@ try {
   await open(2); await box();
   await round("paste on another page", P[2], async () => { await click("lassoPaste"); }, pasted);
   T.eq("the page it was copied from did not change", same((await inkOf(P[1], 100)).strokes, src));
+
+  /* On the tablet that is a finger held on the page, with the pen chosen and no box
+     in sight. b210: the word was "still selected", but the pen wrote over it. */
+  T.head("copy, turn the page, hold a finger there and paste, with the pen in hand:");
+  await open(1); await box(); await click("lassoCopy"); await click("lassoDone");
+  await openNote(cdp, fx, 7, { immerse: false }); await approach(); await click("tool_pen");
+  await sleep(2200);                                    /* the pen has gone away */
+  const [hx, hy] = await scr(160, 520);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hx, y: hy, id: 1 }] }); await sleep(1100);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(200);
+  const said = await call(cdp, function(){ const b = Array.from(document.querySelectorAll("#holdMenu button")).find(b => b.textContent.trim() === "Paste"); if (b) b.click(); return !!b; });
+  T.eq("a held finger offers Paste", said);
+  const put = (await inkOf(P[7])).strokes;
+  T.eq("the two strokes are where the finger was", put.length === 5 && close(put[3].pts[0], 160 + 30, 16) && close(put[3].pts[1], 520 + 30, 16), put.map(s => [s.pts[0], s.pts[1]]));
+  await approach();
+  if (put.length === 5){ const [a0, a1] = put[3].pts; await drag(a0 + 60, a1 + 20, a0 + 120, a1 + 70); }
+  const moved = (await inkOf(P[7])).strokes;
+  T.eq("the pen moves them, it does not write over them", moved.length === 5 && put.length === 5 && close(moved[3].pts[0], put[3].pts[0] + 60) && close(moved[3].pts[1], put[3].pts[1] + 50), moved.map(s => [s.pts[0], s.pts[1]]));
+  await drag(200, 900, 420, 910);
+  const wrote = (await inkOf(P[7])).strokes;
+  T.eq("and beside them it writes again, from the first stroke", wrote.length === 6 && close(wrote[5].pts[0], 200) && close(wrote[5].pts[1], 900), wrote.map(s => [s.pts[0], s.pts[1]]));
 
   T.head("move:");
   await open(3); await box();

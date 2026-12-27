@@ -10858,6 +10858,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          already toggled on the press itself — a later touch is just writing
          or rubbing out, not a second press. */
       var p = S.toPage(e);
+      /* pasted something, and now the pen comes down beside it: that is writing */
+      if (ink.tool === "lasso" && lasso.back &&
+          !(lassoHas() && lasso.poly && (lassoHitHandle(p.x, p.y) || lassoInCatch(p.x, p.y)))) lassoClear();
       if (ink.tool === "lasso"){
         if (lassoHas() && lasso.poly){
           var h = lassoHitHandle(p.x, p.y);
@@ -11485,8 +11488,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!nb || (!pen && !erasing)) return;
     var on = erasing ? mayDraw(e) : cfg.hoverDot !== false;
     if (!pen) document.body.classList.toggle("ringmouse", on);
-    nb.style.visibility = (on || !pen) ? "" : "hidden";
-    if (!on) return;
+    nb.style.visibility = on ? "" : "hidden";
+    /* kept under the nib even while it is hidden: resting the nib turns the pen
+       into the eraser without another report from it */
     if (nb.style.left !== "0px"){ nb.style.left = "0px"; nb.style.top = "0px"; }
     nb.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px)";
   }
@@ -11587,6 +11591,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var by = S.scroller.scrollTop - was;
       if (by > 0){ y -= by; creep = setTimeout(step, 64); }
     }, 700);
+  }
+
+  /* What has just been pasted is caught, "still selected" — but with the pen in
+     hand it could not be moved: the pen wrote over it. So the lasso is lent to
+     the pen until the paste is put down: a tap or a stroke anywhere else, and the
+     pen is back. */
+  function lendLasso(){
+    if (ink.tool === "lasso") return;
+    rememberCurrentTool();
+    lasso.back = toolMem[ink.tool] ? ink.tool : penLast;
+    ink.tool = "lasso";
+    paintInkTools();
   }
 
   /* the strokes of one lasso picture that the other does not have, by id */
@@ -12609,6 +12625,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     el.addEventListener("click", function(){
       rememberCurrentTool();
       if (t === "eraser") eraserReturn = penLast;
+      if (t === "lasso") lasso.back = null;      /* chosen, not lent */
       ink.tool = t;
       if (t !== "lasso" && t !== "eraser") restoreTool(t);
       if (t !== "lasso") lassoClear();
@@ -16018,6 +16035,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("lassoBar").hidden = true;
     if ($("lassoMore")) $("lassoMore").hidden = true;
     hideLassoStyle();
+    /* it was only lent, for something pasted (lendLasso): the pen comes back */
+    var back = lasso.back; lasso.back = null;
+    if (back && ink.tool === "lasso"){ ink.tool = back; restoreTool(back); paintInkTools(); }
     redrawAll();
   }
   function placeLassoPop(){
@@ -16268,6 +16288,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!any){
       lassoClear();
       hint("Nothing in that box.");
+      if (inkClip.length || elClip.length) hint("Nothing in that box. To paste here, hold a finger on the page.");
       return;
     }
     $("lassoBar").hidden = false;
@@ -16680,7 +16701,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lasso.surface = S;
     lasso.picked = added;
     lasso.pickedEls = addedEls;
-    if (lassoHas()) lassoSnapBox();
+    if (lassoHas()){ lassoSnapBox(); lendLasso(); }
     $("lassoBar").hidden = !lassoHas();
     if ($("lassoMore")) $("lassoMore").hidden = true;
     hideLassoStyle();
@@ -20829,6 +20850,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     nb.style.borderStyle = (erasing && ink.eraseMode !== "area") ? "dashed" : "solid";
     nb.style.borderWidth = (erasing && ink.eraseMode !== "area") ? "2px" : "1.5px";
     nb.style.opacity = erasing ? ".9" : (ink.tool === "marker" ? ".35" : ".8");
+    if (erasing) nb.style.visibility = "";
     document.body.classList.toggle("erasing", erasing);
   }
 
