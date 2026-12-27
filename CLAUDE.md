@@ -572,7 +572,13 @@ when I scroll, then automatically the main notes should also jump".
   sheet. `clearHead()` keeps the floating bars off the sheet's own bar (by margin, so their
   saved places are not touched). A thing a finger must hit needs a `click` listener: Chrome
   moves a touch to the nearest element that takes clicks (the grip lost its touches that way).
-- Tests: `sheetrun-browser.mjs` (45 checks; b210: 4 passed, 13 failed, did not reach the end),
+- **A page action asks which page it is for.** Anything that puts something into a page uses
+  `activeTextHost()` and saves with `saveHost(host)` (`insertBlock`, callouts, maths, links,
+  pictures, files, the held-finger menu). Never write `$("body")` into a new insert. What takes
+  a moment (a picture, a file) calls `backOnPage(host, id)` before it goes in: the sheet's one
+  text element moves from page to page. `goNote(n)` opens a page from a list, link or search,
+  a sheet page as its sheet. `ownMenu` keeps the browser's menu away on both.
+- Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
   `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
 
 ### The bars are icons (b210)
