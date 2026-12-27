@@ -9,6 +9,7 @@
    thing that can have gone wrong is the schema. */
 import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const client = readFileSync(new URL("../sync-client.js", import.meta.url), "utf8");   /* MG-04: the round is there now */
 let pass = 0, fail = 0;
 function eq(name, cond){ if (cond){ pass++; console.log("ok  " + name); }
                          else { fail++; console.log("FAIL " + name); } }
@@ -45,8 +46,9 @@ eq("they are published", /var SYNC_STORES = \["notebooks","notes","sections","ch
 /* A page landing before its chunk is filed under nothing, shows up in the
    implicit group, and moves again a moment later when its chunk turns up. */
 eq("and they land before the pages that name them",
-   /sections:2, chunks:3, notes:4/.test(html));
-eq("a chunk arriving refreshes the lists, as a section does", /row\.store === "chunks"\) secHit = true;/.test(html));
+   /sections: 2, chunks: 3, notes: 4/.test(client));
+eq("a chunk arriving refreshes the lists, as a section does",
+   /else \{ info\.sections = true;/.test(client) && /if \(info\.notes\.length \|\| info\.sections\) refreshListsSoon\(\);/.test(html));
 
 console.log("\ndeleting, restoring, erasing:");
 eq("deleting a notebook takes its chunks", /putMany\(\["notebooks","notes","sections","chunks"\],\s*\n\s*\{notebooks:\[r\[0\]\], notes:notes, sections:sections, chunks:chunks\}\)/.test(html));

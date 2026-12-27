@@ -244,17 +244,21 @@ console.log("protocol model — crop, sync, Uncrop, then crop again:");
   eq("a later crop has its own display bytes", B.assets.img1.blob === "CROP-2");
 }
 
-console.log("live index.html wiring — expected red before implementation:");
+console.log("live wiring — expected red before implementation:");
+/* MG-04: gluing and sending moved into sync-client.js; the three assertions about
+   them look there. What they guard is the same: the crop and the pristine picture
+   are two streams that never mix, and "there is no original" really clears it. */
+const client = fs.readFileSync("sync-client.js", "utf8");
 const liveChecks = [
   ["slot-aware chunk producer exists", /function imageSlotChunks\s*\(/],
   ["incoming rows are decoded into an explicit slot", /function decodeImageRow\s*\(/],
   ["slot assembly checks one authoritative generation", /function joinImageSlot\s*\(/],
-  ["finishImage accepts an explicit byte slot", /function finishImage\s*\(\s*aid\s*,\s*slot\s*,/],
-  ["byte-slot storage can force an orig clear", /function setSyncedImageSlot\s*\(/],
-  ["push reads and transmits the orig bytes", /function attachImageBytes[\s\S]*?a\.orig[\s\S]*?imageSlotChunks/],
+  ["the pieces are glued per slot, never in one pile", /"i\/" \+ p\.ownerId \+ "\/" \+ p\.slot \+ "\/"/, 1],
+  ["byte-slot storage can force an orig clear", /a\[slot\] = blob \|\| null/, 1],
+  ["push reads and transmits the orig bytes", /function textRows\(a, f\)[\s\S]*?\["blob", "orig"\][\s\S]*?C\.imageSlotChunks/, 1],
   ["the new protocol helpers are exported for pure tests", /imageSlotChunks\s*:\s*imageSlotChunks[\s\S]*?decodeImageRow\s*:\s*decodeImageRow[\s\S]*?joinImageSlot\s*:\s*joinImageSlot/]
 ];
-liveChecks.forEach(([label, re]) => eq(label, re.test(html)));
+liveChecks.forEach(([label, re, there]) => eq(label, re.test(there ? client : html)));
 
 console.log(bad ? "\n" + bad + " failed (expected until Claude implements orig sync)" : "\nall orig-sync checks passed");
 process.exitCode = bad ? 1 : 0;

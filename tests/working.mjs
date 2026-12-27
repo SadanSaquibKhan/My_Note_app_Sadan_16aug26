@@ -72,7 +72,7 @@ eq("lookup uses the notes by_works index",
    /byIndex\("notes",\s*"by_works",\s*noteId\)/.test(html));
 eq("save writes the working page as a note and its ink as an asset",
    /function savePractice[\s\S]{0,1400}(?:saveNote|putOne\("notes")/.test(html) &&
-   /function savePractice[\s\S]{0,1400}(?:getPageInk|saveAsset)/.test(html));
+   /function savePractice[\s\S]{0,1400}(?:saveInk|getPageInk|saveAsset)/.test(html));   /* saveInk: MG-04, into storage and not over it */
 eq("working HTML goes through the same runtime-markup scrubber as a normal note",
    /serializeHost|serialiseHost|serializeEditor/.test(flushPractice) &&
    /figure\.imgblock|\.lit|span\.math/.test(span("function serializeHost", "function serializeBody") +

@@ -8,6 +8,10 @@
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
+/* MG-04: the round itself (what is waiting, what arrived, merging) moved into the
+   helper, next to the merge it uses, so that it can be tested without a browser.
+   The assertions below that used to look for it in the page look for it there. */
+const client = fs.readFileSync("sync-client.js", "utf8");
 
 let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
@@ -28,13 +32,20 @@ eq("sync stays off until both are saved",
    /function syncReady\(\)\{[\s\S]*?sync\.url && sync\.key/.test(html));
 
 console.log("reuse the proven merge, do not reinvent it:");
-eq("loads sync-client.js", /<script src="sync-client\.js">/.test(html));
-eq("pull folds with SyncCore.mergeRecord",
-   /Core\.mergeRecord\(local, incoming\)/.test(html) || /SyncCore\.mergeRecord/.test(html));
-eq("push uses SyncCore.changedSince", /SyncCore\.changedSince\(map/.test(html));
-eq("push is incremental, not a full dump every time",
-   /changedSince\(map, sync\.pushSince \|\| 0\)/.test(html) &&
-   !/changedSince\(map, -1\)/.test(html));
+eq("loads sync-client.js, by the revision it was written for (half of a new version must not run)",
+   /<script src="sync-client\.js(\?r=(\d+))?">/.test(html) &&
+   RegExp("var SYNC_REV = " + /sync-client\.js\?r=(\d+)/.exec(html)[1] + ";").test(html) &&
+   RegExp("var REV = " + /sync-client\.js\?r=(\d+)/.exec(html)[1] + ";").test(client) &&
+   /SyncCore\.REV === SYNC_REV/.test(html));
+/* it used to be last-writer-wins by the clock (mergeRecord); now against the version
+   both sides last agreed on, inside the one transaction that writes it */
+eq("what arrives is folded in with reconcile, in one storage step",
+   /return C\.modify\(store, id, function \(cur\) \{\s*res = reconcile\(/.test(client));
+eq("push sends what was written, not a full dump every time",
+   /function mark\(store, recs\)/.test(client) && /C\.onWrote\(function\(store, recs\)\{/.test(html) &&
+   !/dumpLightMap/.test(client));
+eq("a record is only sent if it says something new",
+   /E\.h === print\(store, rec\)/.test(client));
 eq("dumps local stores through dumpLightMap", /function dumpLightMap\(/.test(html));
 eq("service worker caches the helper as extra, not shell",
    /sync-client\.js/.test(sw) && /const EXTRA[\s\S]*sync-client\.js/.test(sw));
@@ -45,7 +56,7 @@ console.log("offline-first:");
 eq("opening a note is not gated on syncOnce",
    !/function openPage[\s\S]{0,400}syncOnce/.test(html));
 eq("a failed sync does not throw into boot",
-   /function syncOnce\(\)\{[\s\S]*?\.catch\(function\(e\)\{\s*sync\.lastErr/.test(html));
+   /function \(e\) \{ st\.err = \(e && e\.message\) \? e\.message : String\(e\);/.test(client));
 eq("ordinary cadence is ~45s", /if \(n <= 0\) return 45000;/.test(html));
 eq("failed tries wait longer, capped",
    /Math\.min\(ms \* 2, 180000\)/.test(html));
@@ -53,20 +64,24 @@ eq("a header chip shows sync state", /id="syncChip"/.test(html));
 eq("password-only fill uses the public server address, not a baked secret",
    /if \(!url && key\) url = SYNC_HINT_URL;/.test(html) &&
    !/SYNC_KEY\s*=/.test(html));
-eq("pull cursor is the newest row received, not server now",
-   /Never jump the cursor to the server's wall clock/.test(html) &&
-   /maxAt !== sync\.since/.test(html) &&
-   !/sync\.since = now;/.test(html));
-eq("a too-high cursor is reset once so missed sections arrive",
-   /syncCursorRev/.test(html) && /sync\.since = 0;/.test(html));
+/* The cursor was a time once, and a section stamped a little earlier than the newest
+   row was skipped for good (Sec4). The new server numbers its rows; with the old one
+   a stretch is read again now and then, and what is known already is passed over. */
+eq("the new server's rows are read by number, not by time",
+   /"\/changes\?after=" \+ num\(K\.seq\)/.test(client));
+eq("with the old server a stretch is read again, so nothing stamped early is skipped",
+   /look = st\.first \? 6 \* 3600000 : t - lookAt > 60000 \? 120000 : 10000;/.test(client) &&
+   /E\.at === Number\(row\.updated_at\)[^\n]*return \{ act: "skip" \};/.test(client));
+eq("once a day the two lists are compared whole", /function compare\(info\)/.test(client) && /> 86400000/.test(client));
 eq("sections are applied before notes",
-   /storeOrd = \{ notebooks:0, groups:1, sections:2, notes:3/.test(html));
+   /var ORDER = \{ notebooks: 0, groups: 1, sections: 2, chunks: 3, notes: 4/.test(client));
 eq("creating a section schedules a copy",
    /secSave"\)\.addEventListener[\s\S]{0,900}scheduleSync\(800\)/.test(html));
-eq("picture bytes ride as imgdata chunks",
-   /function attachImageBytes/.test(html) && /store: "imgdata"/.test(html));
-eq("pictures that went as empty slots are bumped once",
-   /syncBytesRev/.test(html) && /bumpImagesForSync/.test(html));
+eq("picture bytes ride as imgdata chunks while there is no file store",
+   /function textRows\(a, f\)/.test(client) && /C\.imageSlotChunks/.test(client) && /store: "imgdata"/.test(html));
+/* pictures once went as empty slots; a one-time bump repaired that. Now the daily
+   comparison finds any picture whose bytes the server does not have. */
+eq("a picture the server has no bytes of is sent again", /"imgdata\/" \+ a\.id \+ ":0"/.test(client));
 
 console.log("ink tombstones:");
 eq("eraseAt records gone ids",
@@ -74,7 +89,7 @@ eq("eraseAt records gone ids",
 eq("lasso delete records gone ids",
    /S\.markGone\(Object\.keys\(ids\)\)/.test(html));
 eq("page save writes removed",
-   /saveAsset\(a\.id, \{ strokes: strokes, removed:/.test(html));
+   /C\.saveInk\(nid, \{ strokes: strokes, removed: removed \|\| \{\}/.test(html));
 eq("page load reads removed",
    /* b208: the read goes through the pages kept in hand; the erasure map
       still travels with the strokes on both halves of that */

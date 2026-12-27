@@ -6026,7 +6026,9 @@ var MarginCore = (function(){
   }
   function dataToBlob(d){
     if (!d || typeof d !== "string") return null;
-    var m = /^data:([^;]+);base64,(.*)$/.exec(d);
+    /* the type may carry a parameter, as a recording's does (audio/webm;codecs=opus):
+       that was refused, and every recording in a full backup came back silent (MG-04) */
+    var m = /^data:([^,]*?);base64,(.*)$/.exec(d);
     if (!m) return null;
     var bin = atob(m[2]), arr = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -6496,6 +6498,19 @@ var MarginCore = (function(){
 
   /* ---------- export / import ---------- */
 
+  /* MG-04: the settings that go into a backup file. Never the sync password, its
+     address or anything else of sync's own (the file is handed around: to a cloud
+     folder, to another person), nor what belongs to this screen or this minute. */
+  function backupMeta(meta){
+    var out = {};
+    Object.keys(meta || {}).forEach(function(k){
+      if (/^(sync|place:|nplace:|zoom:|zr:)/.test(k) || k === "zr") return;
+      if (k === "deviceId" || k === "lastBackup" || k === "backupSnooze" || k === "draft" || k === "lastRoute" || k === "lastHash") return;
+      out[k] = meta[k];
+    });
+    return out;
+  }
+
   /* Copy one asset into a backup file. skipAudio leaves the sound out so a
      15GB library can still be saved; the record of the recording still goes
      (length, which page, when) so a restore knows it existed. Pictures and
@@ -6507,7 +6522,7 @@ var MarginCore = (function(){
       if (k === "blob" || k === "orig" || k === "data" || k === "origData") return;
       c[k] = a[k];
     });
-    if (skipAudio && a && a.kind === "audio"){
+    if (skipAudio && a && (a.kind === "audio" || (skipAudio === "all" && (a.blob || a.orig)))){
       c.blobOmitted = true;
       return c;
     }
@@ -6520,8 +6535,8 @@ var MarginCore = (function(){
     if (!a) return Promise.resolve(a);
     /* The 15GB crash was here: every class recording was base64'd into one
        JSON string. Skipping audio bytes is the whole point of a notes backup. */
-    if (skipAudio && a.kind === "audio"){
-      return Promise.resolve(packAssetForExport(a, null, null, true));
+    if (skipAudio && (a.kind === "audio" || skipAudio === "all")){
+      return Promise.resolve(packAssetForExport(a, null, null, skipAudio));
     }
     if (!a.blob && !a.orig){
       return Promise.resolve(packAssetForExport(a, null, null, false));
@@ -6581,6 +6596,120 @@ var MarginCore = (function(){
     return new Blob(bundleJsonParts(b), { type: "application/json" });
   }
 
+  /* MG-04: the same file, written piece by piece. exportBundle() keeps every
+     picture in memory, as text, until the last one is done; with thousands of
+     photos that is where the tablet gives up. Here one attachment at a time is
+     read, written down and let go.
+     bytes: "all" everything, "pictures" all but sound, "none" words and
+     handwriting only. */
+  function exportFile(opts, progress){
+    opts = opts || {};
+    var skip = opts.bytes === "none" ? "all" : opts.bytes === "all" ? false : true;
+    var parts = [], text = "", ids = [], done = 0, first = true;
+    function put(t){ text += t; if (text.length > 4000000) cutOff(); }
+    function cutOff(){ if (text){ parts.push(new Blob([text])); text = ""; } }
+    return Promise.all([
+      getAll("notebooks"), getAll("notes"), getAll("groups"), getAll("sections"), getAll("chunks"), allMeta(),
+      eachRecord("assets", function(a){ ids.push(a.id); })
+    ]).then(function(r){
+      var head = bundleJsonParts({
+        app: "margin", format: FORMAT, schema: DB_VERSION, exportedAt: Date.now(), exportedBy: _device,
+        audioOmitted: !!skip, picturesOmitted: skip === "all" || undefined,
+        notebooks: r[0], notes: r[1], practices: [], groups: r[2] || [], sections: r[3] || [], chunks: r[4] || [],
+        meta: backupMeta(r[5]), assets: []
+      });
+      head.pop();                                   /* the closing "]}" comes at the very end */
+      head.forEach(put);
+      return ids.reduce(function(p, id){
+        return p.then(function(){ return getAsset(id); }).then(function(a){ return a ? encodeAsset(a, skip) : null; }).then(function(c){
+          if (c){ put((first ? "" : ",") + JSON.stringify(c)); first = false; }
+          done++;
+          if (progress && done % 50 === 0) progress(done, ids.length);
+        });
+      }, Promise.resolve());
+    }).then(function(){
+      put("]}"); cutOff();
+      return new Blob(parts, { type: "application/json" });
+    });
+  }
+  /* The other way round: a backup file read a stretch at a time, its attachments
+     handed over in small lots, so that a file larger than the memory can be opened.
+     Resolves with everything that is not an attachment. */
+  function readBackupFile(file, onAssets, progress){
+    var STEP = 4194304, pos = 0, dec = new TextDecoder("utf-8");
+    var out = "", mode = 0, depth = 0, deep = 0, str = false, odd = 0, item = [], lot = [], lotSize = 0;
+    function eat(s){
+      var i = 0, from = 0, c, q, k, n;
+      while (i < s.length){
+        if (str){
+          q = s.indexOf('"', i);
+          if (q < 0){ for (k = s.length - 1, n = 0; k >= i && s.charCodeAt(k) === 92; k--) n++; odd = k < i ? (n + odd) % 2 : n % 2; break; }
+          for (k = q - 1, n = 0; k >= i && s.charCodeAt(k) === 92; k--) n++;
+          if (k < i) n += odd;
+          odd = 0; i = q + 1; if (n % 2 === 0) str = false;
+          continue;
+        }
+        c = s.charCodeAt(i);
+        if (c === 34){ str = true; odd = 0; }
+        else if (c === 123 || c === 91){
+          if (mode === 0){
+            if (c === 91 && depth === 1 && /"assets"\s*:\s*$/.test((out.slice(-40) + s.slice(from, i)).slice(-40))){ out += s.slice(from, i + 1); mode = 1; from = i + 1; }
+            else depth++;
+          } else if (mode === 1){ mode = 2; deep = 1; from = i; }
+          else deep++;
+        } else if (c === 125 || c === 93){
+          if (mode === 0) depth--;
+          else if (mode === 1){ mode = 0; from = i; }
+          else if (--deep === 0){
+            item.push(s.slice(from, i + 1));
+            var t = item.join(""); item = [];
+            lot.push(JSON.parse(t)); lotSize += t.length;
+            mode = 1; from = i + 1;
+          }
+        }
+        i++;
+      }
+      if (mode === 0) out += s.slice(from); else if (mode === 2) item.push(s.slice(from));
+    }
+    function handOver(all){
+      if (!lot.length || (!all && lotSize < 12000000 && lot.length < 300)) return Promise.resolve();
+      if (!/"app"\s*:\s*"margin"/.test(out)) return Promise.reject(new Error("That file isn't a Margin backup."));
+      var l = lot; lot = []; lotSize = 0;
+      return Promise.resolve(onAssets(l));
+    }
+    function step(){
+      if (pos >= file.size) return Promise.resolve();
+      var piece = file.slice(pos, pos + STEP);
+      return piece.arrayBuffer().then(function(buf){
+        pos += STEP;
+        eat(dec.decode(buf, { stream: pos < file.size }));
+        if (progress) progress(Math.min(pos, file.size), file.size);
+        return handOver(false);
+      }).then(step);
+    }
+    return step().then(function(){ return handOver(true); }).then(function(){
+      var head;
+      try { head = JSON.parse(out); } catch (e) { throw new Error(mode ? "That file is cut off: the last part of it is missing." : "That file is not readable JSON."); }
+      if (!validBundle(head)) throw new Error("That file isn't a Margin backup.");
+      return head;
+    });
+  }
+  /* Open a backup file of any size. The report says what happened to everything in
+     it: nothing is left out without being counted. */
+  function importFile(file, opts, progress){
+    opts = opts || {};
+    var sum = null, empty = false;
+    function add(r){ if (!sum) sum = r; else Object.keys(r).forEach(function(k){ if (typeof r[k] === "number") sum[k] = (sum[k] || 0) + r[k]; }); }
+    return getAll("notes").then(function(l){
+      empty = !l.length;
+      return readBackupFile(file, function(assets){
+        return importBundle({ app: "margin", notebooks: [], notes: [], assets: assets }, { mode: opts.mode }).then(add);
+      }, progress);
+    }).then(function(head){
+      return importBundle(head, { mode: opts.mode, fresh: empty }).then(function(r){ add(r); sum.audioOmitted = !!head.audioOmitted; sum.picturesOmitted = !!head.picturesOmitted; return sum; });
+    });
+  }
+
   /* A notes-only backup leaves audio (and sometimes pictures) as metadata
      without bytes. Opening that file must not wipe a sound this device
      already has. */
@@ -6613,8 +6742,7 @@ var MarginCore = (function(){
     ]).then(function(r){
       return encodeAssets(r[3], skipAudio).then(function(assets){ r[3] = assets; return r; });
     }).then(function(r){
-      var meta = r[4];
-      delete meta.deviceId;   /* never inherit another machine's identity */
+      var meta = backupMeta(r[4]);   /* never another machine's identity, never the password */
       return {
         app: "margin", format: FORMAT, schema: DB_VERSION,
         exportedAt: Date.now(), exportedBy: _device,
@@ -6708,9 +6836,11 @@ var MarginCore = (function(){
     if (r.deletedAt === undefined) r.deletedAt = null;
     if (!r.editedOn) r.editedOn = "imported";
     if (kind === "asset"){
-      if (!Array.isArray(r.strokes)) r.strokes = [];
       if (!r.kind) r.kind = "ink";
-      if (!r.h) r.h = 360;
+      /* only what is drawn has strokes and a height: a picture and a recording came
+         back from every backup with an empty drawing of 360 in them (MG-04) */
+      if ((r.kind === "ink" || r.kind === "page") && !Array.isArray(r.strokes)) r.strokes = [];
+      if (r.kind === "ink" && !r.h) r.h = 360;
       /* a recording's page track is plain JSON, so it survives the backup
          round-trip on its own; this only fixes up an older file that has none */
       if (r.kind === "audio" && !Array.isArray(r.pages)) r.pages = [];
@@ -6795,8 +6925,12 @@ var MarginCore = (function(){
       delete n.scratch;
     });
 
-    return Promise.all([getAll("notebooks"), getAll("notes"), getAll("practices"),
-                        getAll("assets"), getAll("groups"), getAll("sections"), getAll("chunks")])
+    /* a lot of attachments on its own (importFile) needs only those very records */
+    var light = inNb.length || inNt.length || legacyWork.length || inGp.length || inSc.length || inCk.length;
+    var all = function(store){ return light ? getAll(store) : Promise.resolve([]); };
+    return Promise.all([all("notebooks"), all("notes"), all("practices"),
+                        legacyWork.length ? getAll("assets") : Promise.all(inAs.map(function(a){ return getAsset(a.id); })).then(function(l){ return l.filter(Boolean); }),
+                        all("groups"), all("sections"), all("chunks")])
       .then(function(cur){
         var have = [{}, {}, {}, {}, {}, {}, {}];
         cur.forEach(function(list, i){ list.forEach(function(x){ have[i][x.id] = x; }); });
@@ -6818,7 +6952,11 @@ var MarginCore = (function(){
           if (ink && !have[3][ink.id]) inAs.push(ink);
         });
 
-        var res = {added:0, updated:0, skipped:0, deleted:0, conflicts:0};
+        /* MG-04: joined: pages whose handwriting was put together from both; bytes:
+           pictures and sound that were missing here; binned: pages of the file that
+           are in the trash here and stay there. "Keep both" used to pass over all of
+           these without a word. */
+        var res = {added:0, updated:0, skipped:0, deleted:0, conflicts:0, joined:0, bytes:0, binned:0, settings:0};
         var write = [[], [], [], [], [], [], []];
 
         /* ---- a page edited on both devices ----
@@ -6831,7 +6969,6 @@ var MarginCore = (function(){
            and a colour, so a duplicate of one is noise rather than rescue. */
         function conflicting(a, b2){
           if (!a || !b2) return false;
-          if ((a.lastEdited || 0) === (b2.lastEdited || 0)) return false;
           /* Two copies whose words match but whose Covers do not are still two
              different pages: one of them knows about a source the other has
              never heard of, and last-writer-wins would drop that quietly. */
@@ -6852,9 +6989,49 @@ var MarginCore = (function(){
           return !!twinIndex[x.id + "@" + (x.lastEdited || 0)];
         }
 
+        /* "Keep both", for everything that is not simply a page with other words in it.
+           Returns the record to write, or null for "yours stays as it is". */
+        function keepBoth(i, mine, x){
+          var newer = (x.lastEdited || 0) > (mine.lastEdited || 0), hasB = function(b){ return typeof Blob !== "undefined" && b instanceof Blob && b.size > 0; };
+          if (mine.deletedAt && !x.deletedAt){
+            if ((x.lastEdited || 0) > mine.deletedAt) return x;       /* written on after it was deleted here */
+            if (i === 1) res.binned++;
+            return null;
+          }
+          if (x.deletedAt && !mine.deletedAt) return null;            /* deleted there, alive here: it stays */
+          if (i === 3 && Array.isArray(mine.strokes) && (mine.kind === "page" || mine.kind === "ink") && mine.kind === x.kind){
+            var j = SyncCore.mergeInk3(null, mine, x, newer ? "b" : "a"), was = SyncCore.print("assets", mine);
+            if (SyncCore.print("assets", j) === was) return null;
+            res.joined++; j.deletedAt = mine.deletedAt;
+            return touch(j);
+          }
+          if (i === 3){
+            if ((!hasB(mine.blob) && hasB(x.blob)) || (!hasB(mine.orig) && hasB(x.orig) && hasB(x.blob) && hasB(mine.blob) && mine.blob.size === x.blob.size)){
+              var f = {}; Object.keys(newer ? x : mine).forEach(function(k){ f[k] = (newer ? x : mine)[k]; });
+              if (!hasB(mine.blob)) f.blob = x.blob; else f.blob = mine.blob;
+              f.orig = hasB(mine.orig) ? mine.orig : hasB(x.orig) ? x.orig : null;
+              delete f.blobOmitted; res.bytes++;
+              return touch(f);
+            }
+            if (x.blobOmitted) return null;
+          }
+          return newer ? x : null;
+        }
+        /* a page: is there anything in the file's copy that is not on the page here? */
+        function nothingMore(a, b2){
+          return SyncCore.htmlWithin(b2.html || "", a.html || "") && (a.title || "") === (b2.title || "") &&
+                 JSON.stringify(a.covers || null) === JSON.stringify(b2.covers || null);
+        }
+
         [inNb, inNt, inPr, inAs, inGp, inSc, inCk].forEach(function(incoming, i){
           incoming.forEach(function(x){
             var mine = have[i][x.id];
+            if (mine && mode === "both" && !(i === 1 && !x.deletedAt && !mine.deletedAt && conflicting(mine, x) && !nothingMore(mine, x) && !nothingMore(x, mine))){
+              var got = keepBoth(i, mine, x);
+              if (got){ write[i].push(i === 3 ? keepLocalBytes(mine, got) : got); if (got === x) res.updated++; }
+              else res.skipped++;
+              return;
+            }
             if (!mine){
               write[i].push(x);
               if (x.deletedAt) res.deleted++; else res.added++;
@@ -6931,8 +7108,38 @@ var MarginCore = (function(){
         return putMany(["notebooks","notes","practices","assets","groups","sections","chunks"],
                        {notebooks:write[0], notes:write[1], practices:write[2],
                         assets:write[3], groups:write[4], sections:write[5], chunks:write[6]})
-               .then(function(){ return res; });
+               .then(function(){
+                 /* a page that came in alive, into a notebook or section that is in the
+                    trash here, would be nowhere to be seen */
+                 return write[1].filter(function(x){ return !x.deletedAt && ((have[0][x.notebookId] || {}).deletedAt || (have[5][x.sectionId] || {}).deletedAt); })
+                   .reduce(function(p, x){ return p.then(function(){ return keepAlive(x); }); }, Promise.resolve());
+               })
+               .then(function(){ return restoreMeta(b.meta, !!opts.fresh || (light && !Object.keys(have[1]).length)); })
+               .then(function(n){ res.settings = n; return res; });
       });
+  }
+  /* MG-04: the settings in the file. They were written into every backup and never
+     read back, so a new device had the notes and nothing of how they were set up —
+     not even the switch that keeps handwriting fixed to the paper. Into an empty
+     browser they all go; a device with notes of its own keeps its own. The extra
+     length given to a page belongs to the page, and always comes along. */
+  var BACK = ["cfg","inkPin","presets","toolMem","sort","dark","eraseMode","lassoShape","inkMode","inkInput","inkLock","nbFold","gFold"];
+  function restoreMeta(meta, fresh){
+    if (!meta || typeof meta !== "object") return Promise.resolve(0);
+    var n = 0, p = Promise.resolve();
+    if (fresh) BACK.forEach(function(k){
+      if (meta[k] === undefined || meta[k] === null) return;
+      var v = meta[k];
+      if (k === "cfg" && typeof SyncCore !== "undefined"){ v = {}; Object.keys(meta.cfg).forEach(function(x){ if (SyncCore.CFG_HERE.indexOf(x) < 0) v[x] = meta.cfg[x]; }); }
+      n++; p = p.then(function(){ return setMeta(k, v); });
+    });
+    if (meta.pageExtra && typeof meta.pageExtra === "object") p = p.then(function(){ return getMeta("pageExtra", {}); }).then(function(mine){
+      var out = {}, more = false;
+      Object.keys(mine || {}).forEach(function(k){ out[k] = mine[k]; });
+      Object.keys(meta.pageExtra).forEach(function(k){ if (!(out[k] >= meta.pageExtra[k])){ out[k] = meta.pageExtra[k]; more = true; } });
+      return more ? setMeta("pageExtra", out) : null;
+    });
+    return p.then(function(){ return n; });
   }
 
   /* The legacy working store is deliberately absent. It is read once at boot to
@@ -7286,6 +7493,7 @@ var MarginCore = (function(){
     packAssetForExport:packAssetForExport, bundleJsonParts:bundleJsonParts,
     bundleToFileBlob:bundleToFileBlob, keepLocalBytes:keepLocalBytes,
     exportBundle:exportBundle, importBundle:importBundle, validBundle:validBundle,
+    exportFile:exportFile, importFile:importFile, readBackupFile:readBackupFile, backupMeta:backupMeta,
     localMetaKey:localMetaKey, dumpLightMap:dumpLightMap,
     getSynced:getSynced, putSynced:putSynced, inkHasLocalExtras:inkHasLocalExtras,
     modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, joinDrawn:joinDrawn, inkSigs:inkSigs, keepVersion:keepVersion, keepAlive:keepAlive,

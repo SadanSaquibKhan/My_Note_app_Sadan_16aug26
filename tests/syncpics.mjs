@@ -5,6 +5,8 @@
 */
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
+/* MG-04: sending and gluing the pieces moved into the helper */
+const client = fs.readFileSync("sync-client.js", "utf8");
 
 let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
@@ -21,10 +23,10 @@ eq("pictures are split into imgdata rows", has(/store: "imgdata"/) && has(/funct
 eq("chunks are glued back on pull", has(/function joinImageData/));
 eq("only image assets get bytes attached, not audio",
    has(/a\.kind !== "image"/) || has(/a\.kind === "image"/));
-eq("a once-only bump re-sends pictures that went as empty slots",
-   has(/syncBytesRev/) && has(/bumpImagesForSync/));
-eq("imgdata is not an IndexedDB store (existing worker table is enough)",
-   has(/row\.store === "imgdata"/) && !/createObjectStore\("imgdata"/.test(html));
+eq("pictures that went as empty slots are found and sent again (it was a once-only bump)",
+   /"imgdata\/" \+ a\.id \+ ":0"/.test(client));
+eq("imgdata is not an IndexedDB store of the notes (existing worker table is enough)",
+   /row\.store === "imgdata"/.test(client) && !/createObjectStore\("imgdata"/.test(html));
 
 {
   const src = ["imageDataChunks", "joinImageData", "keepLocalBytes"].map(grab).join("\n");
@@ -57,10 +59,10 @@ eq("inserting next to a missing picture does not nest inside it",
 
 console.log("pull applies picture bytes without a worker change:");
 eq("imgdata rows are collected, not written to a missing store",
-   has(/if \(row\.store === "imgdata"\)/));
-eq("a later hydrate runs when only the picture bytes arrived",
-   has(/info\.assets && info\.assets\.length/) && has(/hydrateImages\(\)/));
-eq("push sends pictures in small batches", has(/function pushRecordBatches/));
+   /row\.store === "imgdata"\) return picture\(row, info\)/.test(client));
+eq("a later hydrate runs when only the picture bytes arrived, for that picture only",
+   has(/if \(figs\.length\) whenFree\(function\(\)\{ hydrateImages\(\{ only:/));
+eq("push sends pictures in small batches", /size \+ j\.size > 700000/.test(client) && /each\(bySize\(tails\)/.test(client));
 
 if (bad) console.log("\n" + bad + " failed");
 process.exitCode = bad ? 1 : 0;

@@ -515,6 +515,9 @@
     });
     return st;
   }
+  /* "not set", in all the ways records of different builds say it */
+  function none(v) { return v == null || v === false || (Array.isArray(v) && !v.length); }
+  function like(a, b) { return none(a) ? none(b) : same(a, b); }
   /* the record's own words: no clocks, no bytes, nothing kept for sync's own use */
   function essence(store, r) {
     if (!r) return null;
@@ -529,7 +532,7 @@
       if (!has(r, k) || CLOCKS[k] || k.charAt(0) === "_" || r[k] === undefined) continue;
       if (ink && (k === "strokes" || k === "removed" || k === "restored")) continue;
       if (k === "strokes" && !ink) continue;         /* an importer once gave pictures an empty list */
-      if (k === "deletedAt" || k === "deletedVia") { if (r[k] == null) continue; }
+      if (none(r[k])) continue;
       out[k] = r[k];
     }
     if (ink) { out._st = inkStamps(r); out._rm = r.removed || {}; out._rs = r.restored || {}; }
@@ -619,8 +622,8 @@
       if (CLOCKS[k] || k.charAt(0) === "_" || k === "deletedAt" || k === "deletedVia") return;
       if (same(va, vb)) { out[k] = va; return; }
       if (base && k !== "html") {
-        if (same(va, base[k])) { out[k] = vb; return; }
-        if (same(vb, base[k])) { out[k] = va; return; }
+        if (like(va, base[k])) { out[k] = vb; return; }
+        if (like(vb, base[k])) { out[k] = va; return; }
       }
       if (store === "notes" && k === "html") {
         if (base) { var h = mergeHtml(base.html, va, vb, newer); out.html = h.html; if (h.clash) clash = true; }
@@ -1177,6 +1180,11 @@
           var lost = Object.keys(known).filter(function (k) { return !there[k] && known[k][0]; });
           return each(lost, function (k) { return sget("entries", k).then(function (e) { if (e.tail) return sdel("entries", [k]); var i = k.indexOf("/"); e.at = 0; e.clk = -1; e.h = ""; return sput("entries", [e]).then(function () { return C.getSynced(k.slice(0, i), k.slice(i + 1)); }).then(function (r) { return r ? mark(k.slice(0, i), [r]) : null; }); }); });
         });
+      }).then(function () {
+        /* a picture whose bytes never reached the server (they once went as empty slots) */
+        if (st.files) return;
+        var bare_ = [];
+        return C.eachRecord("assets", function (a) { if (a.kind === "image" && !a.deletedAt && hasBytes(a.blob) && !there["imgdata/" + a.id + ":0"]) bare_.push(a.id); }).then(function () { return each(bare_, again); });
       }).then(function () {
         var groups = []; want.sort(function (x, y) { return (ORDER[x.split("/")[0]] || 0) - (ORDER[y.split("/")[0]] || 0); });
         for (var i = 0; i < want.length; i += 40) groups.push(want.slice(i, i + 40));
