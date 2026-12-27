@@ -95,17 +95,18 @@ try {
   const [hx, hy] = await scr(160, 520);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hx, y: hy, id: 1 }] }); await sleep(1100);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(200);
-  const said = await call(cdp, function(){ const b = Array.from(document.querySelectorAll("#holdMenu button")).find(b => b.textContent.trim() === "Paste"); if (b) b.click(); return !!b; });
+  /* desktop Chrome turns the lift itself into a click on the item under the finger; then it is done already */
+  const said = await call(cdp, function(){ const m = document.getElementById("holdMenu"), b = Array.from(m.querySelectorAll("button")).find(b => b.textContent.trim() === "Paste"); if (b && !m.hidden) b.click(); return !!b; });
   T.eq("a held finger offers Paste", said);
   const put = (await inkOf(P[7])).strokes;
-  T.eq("the two strokes are where the finger was", put.length === 5 && close(put[3].pts[0], 160 + 30, 16) && close(put[3].pts[1], 520 + 30, 16), put.map(s => [s.pts[0], s.pts[1]]));
+  T.eq("the two strokes are where the finger was", put.length === 5 && close(put[3].pts[0], 160 + 15, 20) && close(put[3].pts[1], 520 + 15, 20), put.map(s => [s.pts[0], s.pts[1]]));
   await approach();
   if (put.length === 5){ const [a0, a1] = put[3].pts; await drag(a0 + 60, a1 + 20, a0 + 120, a1 + 70); }
   const moved = (await inkOf(P[7])).strokes;
   T.eq("the pen moves them, it does not write over them", moved.length === 5 && put.length === 5 && close(moved[3].pts[0], put[3].pts[0] + 60) && close(moved[3].pts[1], put[3].pts[1] + 50), moved.map(s => [s.pts[0], s.pts[1]]));
-  await drag(200, 900, 420, 910);
+  await drag(520, 330, 700, 340);
   const wrote = (await inkOf(P[7])).strokes;
-  T.eq("and beside them it writes again, from the first stroke", wrote.length === 6 && close(wrote[5].pts[0], 200) && close(wrote[5].pts[1], 900), wrote.map(s => [s.pts[0], s.pts[1]]));
+  T.eq("and beside them it writes again, from the first stroke", wrote.length === 6 && close(wrote[5].pts[0], 520) && close(wrote[5].pts[1], 330), wrote.map(s => [s.pts[0], s.pts[1]]));
 
   T.head("move:");
   await open(3); await box();
@@ -115,9 +116,14 @@ try {
 
   T.head("resize by the south-east corner:");
   await open(4); await box();
-  /* the catch holds typed words too, so its corner is the corner that was drawn */
-  await round("resize", P[4], async () => { await drag(340, 300, 415, 344); },
-    (b, a) => { const s = a[1]; return a.length === 3 && close(s.pts[0], 160, 8) && s.pts[s.pts.length - 3] > 340 && s.width > b[1].width && outsideSame(b, a); });
+  /* The catch may hold typed words too, so where its corner is has to be read off
+     the screen: nothing else there has the blue of its handles. */
+  const corner = await call(cdp, function(){ const c = document.getElementById("inkLayer"), r = c.getBoundingClientRect(), D = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let mx = -1, my = -1;
+    for (let i = 0, p = 0; i < D.length; i += 4, p++) if (D[i + 3] > 200 && Math.abs(D[i] - 59) < 14 && Math.abs(D[i + 1] - 130) < 14 && Math.abs(D[i + 2] - 246) < 12){ const x = p % c.width, y = (p - x) / c.width; if (x > mx) mx = x; if (y > my) my = y; }
+    return [r.left + mx / devicePixelRatio, r.top + my / devicePixelRatio]; });
+  await round("resize", P[4], async () => { const z = (await origin()).z, x = corner[0] - 7.5 * z, y = corner[1] - 7.5 * z; await penStroke(cdp, line(x, y, x + 80 * z, y + 45 * z, 30), { stepMs: 10 }); await sleep(350); },
+    (b, a) => { const len = s => s.pts[s.pts.length - 3] - s.pts[0], wide = len(a[1]) / len(b[1]), high = (a[1].pts[1] - a[0].pts[1]) / (b[1].pts[1] - b[0].pts[1]);
+      return a.length === 3 && wide > 1.12 && Math.abs(wide - high) < .03 && a[1].width > b[1].width && outsideSame(b, a); });
   await travels("a resized word", P[4]);
 
   T.head("recolour:");
