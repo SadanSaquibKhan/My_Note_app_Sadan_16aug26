@@ -132,10 +132,10 @@ try {
       if (px < 2 || py < 2 || px > cv.width - 3 || py > cv.height - 3) continue; const d = cv.getContext("2d").getImageData(px - 2, py - 2, 5, 5).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) return cv.id === "pracInk" ? "live" : "still"; }
     return "missing"; }, tag, y);
   await sleep(1200);
-  await bring("N3", 1);
-  const kinds = new Set(), pages = new Set(); let bad = 0, asked = 0;
+  await bring("N2", 1);
+  const kinds = new Set(), pages = new Set(); let bad = 0, asked = 0, last = 0;
   const stepY = Math.min(110, Math.round((await look()).h * .28));      /* a sideways screen shows little of the sheet at a time */
-  for (let k = 0; k < Math.ceil(1760 / stepY); k++){ for (const r of S.sums.slice(1, 4)){ const a = await inkAt(r.tag, r.y); if (a === "missing") bad++; if (a === "live" || a === "still"){ kinds.add(a); pages.add(r.tag); asked++; } } await drag(-stepY, { settle: 60 }); }
+  for (let k = 0; k < Math.ceil(4400 / stepY) && last < 2; k++){ for (const r of S.sums.slice(1, 4)){ const a = await inkAt(r.tag, r.y); if (a === "missing") bad++; if (a === "live" || a === "still"){ kinds.add(a); pages.add(r.tag); asked++; if (r === S.sums[3]) last++; } } await drag(-stepY, { settle: 60 }); }
   T.eq("scrolled past slowly, every page's ink is on the screen where its page is", pages.size === 3 && bad === 0, { asked, bad, pages: [...pages], kinds: [...kinds] });
 
   T.head("typing, bold and undo act on the sheet:");
