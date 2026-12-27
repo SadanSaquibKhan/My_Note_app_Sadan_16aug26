@@ -2409,7 +2409,7 @@
   }
   .sxrow[hidden]{ display:none }
   .sxrow + .sxrow::before{ content:""; position:absolute; left:18px; right:18px; top:0; height:1px; background:var(--sx-line) }
-  .sxfront .sxrow + .sxrow::before{ left:57px }
+  .sxgroup .sxrow + .sxrow::before{ left:57px }
   button.sxrow, label.sxrow{ cursor:pointer; -webkit-user-select:none; user-select:none }
   button.sxrow:active, label.sxrow:active{ background:var(--sx-soft) }
   .sxrow[aria-current="true"]{ background:var(--live-soft) }
@@ -3717,7 +3717,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b214";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b215";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -22823,7 +22823,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.key !== "Escape") return;
     if (!$("holdMenu").hidden){ closeHoldMenu(); e.preventDefault(); return; }
     var open = document.querySelector("dialog[open]");
-    if (open){ open.close(); e.preventDefault(); return; }
+    if (open){ if (!(open === $("setDlg") && sx.on && sxBack())) open.close(); e.preventDefault(); return; }
     if (document.body.dataset.immerse === "1"){ setImmerse(false); e.preventDefault(); return; }
     if ($("viewer") && !$("viewer").hidden){
       $("viewer").hidden = true;
@@ -28796,17 +28796,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return [e];
   }
   function sxBuild(key){
-    var page = sxEl("section", "sxpage"), host = page, card = null;
+    var page = sxEl("section", "sxpage"), host = page, card = null, head = "";
     page.dataset.page = key; page.hidden = true;
     SX[key].rows.forEach(function(r){
       if (typeof r === "string"){
         host = page;
         if (r === "more"){ host = sxEl("details", "sxmore"); host.appendChild(sxEl("summary", "", "Rarely needed")); page.appendChild(host); }
         else if (r) page.appendChild(sxEl("h3", "sxhd", r));
-        card = sxEl("div", "sxcard"); host.appendChild(card); return;
+        head = r === "more" ? "" : r; card = sxEl("div", "sxcard"); host.appendChild(card); return;
       }
       var got = sxRow(r, key); card.appendChild(got[0]);
-      if (got[1]) sx.hits.push({ page: key, el: got[0], name: got[1], text: (got[1] + " " + (got[2] || "") + " " + (SX_WORDS[got[3]] || "") + " " + SX[key].name).toLowerCase() });
+      if (got[1]) sx.hits.push({ page: key, el: got[0], name: got[1], near: (got[1] + " " + head).toLowerCase(), text: (got[1] + " " + head + " " + (got[2] || "") + " " + (SX_WORDS[got[3]] || "") + " " + SX[key].name).toLowerCase() });
     });
     return page;
   }
@@ -28843,7 +28843,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     sx.elFront.classList.toggle("finding", !!words.length); list.textContent = "";
     if (!words.length) return;
     var hits = sx.hits.filter(function(h){ return words.every(function(w){ return h.text.indexOf(w) >= 0; }); })
-      .sort(function(a, b){ return (b.name.toLowerCase().indexOf(words[0]) === 0) - (a.name.toLowerCase().indexOf(words[0]) === 0); }).slice(0, 14);
+      .sort(function(a, b){ return (b.near.indexOf(words[0]) >= 0) - (a.near.indexOf(words[0]) >= 0); }).slice(0, 14);
     if (!hits.length){ list.appendChild(sxEl("p", "sxnote", "Nothing has that word. Try another one, or \u201cWhat can I do here?\u201d.")); return; }
     hits.forEach(function(h){
       var b = sxEl("button", "sxrow"), t = sxText(h.name); t.appendChild(sxEl("span", "sxhelp", sxPath(h.page)));
@@ -28893,10 +28893,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           b.addEventListener("click", function(){ if (p.press) $(p.press).click(); else sxGo(k); });
           sx.paint.push(function(){ s.textContent = p.now(); });
           card.appendChild(b);
-          sx.hits.push({ page: k, el: b, name: p.name, text: p.name.toLowerCase(), top: true });
         });
       });
-      sx.hits = sx.hits.filter(function(h){ return !h.top; });
       foot.appendChild(sxTake("setCount")); var un = sxTake("setUndo"); un.className = "sxbtn"; foot.appendChild(un);
       var ok = sxTake("setClose"); ok.className = "sxbtn main";
       head.appendChild(sx.elBack); head.appendChild(sx.elTitle); head.appendChild(ok);
@@ -28918,9 +28916,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Enter in a window's text field presses its first button; here it does nothing */
     dlg.addEventListener("keydown", function(e){
       if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "checkbox"){ e.preventDefault(); if (e.target === sx.elFind) e.target.blur(); }
-      if (e.key === "Escape" && sxBack()){ e.preventDefault(); e.stopPropagation(); }
     });
-    /* the tablet's own Back: one page up, and out only from the first page */
+    /* the tablet's own Back: one page up, and out only from the first page (Escape
+       comes through the app's own handler and does the same) */
     dlg.addEventListener("cancel", function(e){ if (e.target === dlg && sxBack()) e.preventDefault(); });
     dlg.addEventListener("change", sxPaintSoon); dlg.addEventListener("input", sxPaintSoon);
     dlg.addEventListener("click", function(){ setTimeout(sxPaintSoon, 0); });
