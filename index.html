@@ -1351,6 +1351,11 @@
     background:var(--panel); touch-action:none;
   }
   .pracgrip::after{content:""; width:44px; height:4px; border-radius:2px; background:var(--rule)}
+  /* a finger is wider than the line it aims at: a little above the sheet's edge
+     is the grip as well, and with the bar folded away it is a bar of its own */
+  .pracgrip{position:relative}
+  .pracgrip::before{content:""; position:absolute; left:0; right:0; top:-12px; height:12px}
+  .pracsheet.nobar .pracgrip{height:30px; border-bottom:1px solid var(--rule)}
   .keys{width:100%; border-collapse:collapse; font-size:13.5px}
   .keys td{padding:7px 6px; border-bottom:1px solid var(--rule); vertical-align:top}
   .keys td:first-child{
@@ -11979,6 +11984,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     sheetRoom();
     clearHead();
     afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
+    sheetCame();
+  }
+  /* once it has finished sliding: the page numbers at the edge of the main notes
+     go back to the part of the page that can be seen */
+  function sheetCame(){
+    clearTimeout(prac.cameT);
+    prac.cameT = setTimeout(function(){
+      if (typeof paintNavChips === "function") paintNavChips();
+      if (typeof paintScrollDot === "function") paintScrollDot();
+    }, 330);
   }
   /* The foot of the last page can be scrolled clear of the sheet lying over it.
      Nothing at all while no sheet is open. */
@@ -12031,14 +12046,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var h = $("pracHead");
     if (!h) return;
     h.classList.toggle("folded", !!on);
+    $("pracSheet").classList.toggle("nobar", !!on);
     prac.folded = !!on;
     clearHead();
     var t = dockTabFor(prac.rec && prac.rec.id);
     if (t) t.folded = !!on;
   }
   $("pracFold").addEventListener("click", function(){
-    prac.foldTouched = true;
-    setPracFold(!$("pracHead").classList.contains("folded"));
+    setPracFold(true);
     hint("Tap the line at the top of the sheet to bring its bar back.");
   });
 
@@ -12543,7 +12558,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The nib, or a tap, on a page that is not in hand takes it up first: the
      stroke then belongs to the page it is drawn on. 0 when it already was. */
   function sheetTurnUnder(e){
-    if (!prac.open || !prac.pages.length) return 0;
+    if (!prac.open) return 0;
+    if (!prac.pages.length){ hint("There is no page here yet. Tap the button to start one."); return -1; }
     var i = sheetUnder(e.clientY);
     if (i < 0 || (prac.rec && prac.pages[i].id === prac.rec.id)) return 0;
     return sheetTakeUp(i) ? 1 : -1;
@@ -12886,6 +12902,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof paintWorkPins === "function") paintWorkPins();
     paintInkTools();
     setTimeout(function(){ noteSurface.redraw(); }, 280);
+    sheetCame();
     return done;
   }
 
@@ -22996,7 +23013,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   /* ---- 22. the practice sheet should be draggable, and collapse to a tab ---- */
-  var sheetDrag = null;
+  var sheetDrag = null, sheetGripped = 0;
   $("pracGrip").addEventListener("pointerdown", function(e){
     sheetDrag = { y: e.clientY, h: $("pracSheet").getBoundingClientRect().height, moved: false };
     try { $("pracGrip").setPointerCapture(e.pointerId); } catch (err) {}
@@ -23030,16 +23047,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(evt){
     $("pracGrip").addEventListener(evt, function(){
       if (!sheetDrag) return;
-      var tapped = evt === "pointerup" && !sheetDrag.moved;
+      sheetGripped = sheetDrag.moved ? Date.now() : 0;
       sheetDrag = null;
       $("pracSheet").classList.remove("sizing");
       clearHead();
-      if (tapped){ prac.foldTouched = true; setPracFold(!$("pracHead").classList.contains("folded")); }
+      sheetCame();
       saveDockTabs();
       afterLayout(function(){ sheetSized(); noteSurface.redraw(); });
     });
   });
   $("snap_strip").addEventListener("click", function(){ setSnap("strip"); });
+  /* A tap on the grip folds the sheet's bar, or brings it back. A click and not
+     the pointer coming up, on purpose: Chrome moves a finger's touch to the
+     nearest thing that takes clicks, and a grip that took none lost every touch
+     to the page below it. */
+  $("pracGrip").addEventListener("click", function(){
+    if (Date.now() - sheetGripped < 400) return;       /* the end of a pull */
+    setPracFold(!$("pracHead").classList.contains("folded"));
+  });
+
   /* ---- the sheet's three dots ---- */
   function closePracMenu(){ if ($("pracMenu")) $("pracMenu").hidden = true; }
   $("pracMore").addEventListener("click", function(){

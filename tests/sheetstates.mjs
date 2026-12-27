@@ -102,7 +102,7 @@ eq("it paints a name", /(?:name|pracWhere|sheetWhere)/.test(head));
 eq("and a page/total counter", /(?:pages\.length|\/|counter)/.test(head));
 eq("it does not fold itself away at half height", !/setPracFold\(s === "half"/.test(html));
 eq("folded by hand, a tap on the grip brings it back",
-   /if \(tapped\)\{ prac\.foldTouched = true; setPracFold\(!\$\("pracHead"\)\.classList\.contains\("folded"\)\); \}/.test(html));
+   /\$\("pracGrip"\)\.addEventListener\("click", function\(\)\{[\s\S]{0,200}setPracFold\(!\$\("pracHead"\)\.classList\.contains\("folded"\)\);/.test(html));
 
 console.log("the four heights come from one calculation:");
 /* This block used to hand sheetHeightFor a fake viewport whose `paperRect`
