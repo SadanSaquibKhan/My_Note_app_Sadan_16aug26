@@ -3843,7 +3843,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b220";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b219";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -6871,19 +6871,7 @@ var MarginCore = (function(){
   /* hard erase — the only thing that actually removes bytes */
   function purge(ids){
     _audioIdx = null;      /* a purged page can take its recordings with it */
-    /* Until b219 a picture or a file copied to another page was one record that two pages
-       shared, and it belonged to the first of them. Erasing that page for good took it away
-       from the other one too. So before anything goes, every page that stays is asked what it
-       shows: such a picture is handed to it instead of being erased (b220). */
-    return getAll("notes").then(function(all){
-      var going = {}, heir = {};
-      ids.forEach(function(id){ if (id) going[id] = 1; });
-      all.forEach(function(n){
-        if (!n || going[n.id] || going[n.notebookId] || !n.html) return;
-        String(n.html).replace(/data-(?:img|file)="([^"]+)"/g, function(m, a){ if (!heir[a] || (!n.deletedAt && heir[a].deletedAt)) heir[a] = n; return m; });
-      });
-      return heir;
-    }).then(function(heir){ return open().then(function(db){
+    return open().then(function(db){
       var t = db.transaction(["notebooks","notes","practices","assets","sections","chunks"], "readwrite");
       var nb = t.objectStore("notebooks"), nt = t.objectStore("notes");
       var pr = t.objectStore("practices"), as = t.objectStore("assets");
@@ -6903,12 +6891,7 @@ var MarginCore = (function(){
         pr.delete(id);
         [[as,"by_note"]].forEach(function(pair){
           var c = pair[0].index(pair[1]).openCursor(IDBKeyRange.only(id));
-          c.onsuccess = function(e){
-            var cur = e.target.result, a = cur && cur.value;
-            if (!cur) return;
-            if (heir[a.id]){ a.noteId = heir[a.id].id; touch(a); cur.update(a); } else cur.delete();
-            cur.continue();
-          };
+          c.onsuccess = function(e){ var cur = e.target.result; if (cur){ cur.delete(); cur.continue(); } };
         });
         var cs = sc.index("by_notebook").openCursor(IDBKeyRange.only(id));
         cs.onsuccess = function(e){ var cur = e.target.result; if (cur){ cur.delete(); cur.continue(); } };
@@ -6921,26 +6904,22 @@ var MarginCore = (function(){
         t.oncomplete = function(){ res(ids.length); };
         t.onerror = function(){ rej(t.error); };
       });
-    }); });
+    });
   }
 
-  function purgeItem(kind, id){ return purgeItems([{ kind: kind, id: id }]); }
-  /* all of them in one go: one by one, a picture two of them shared would be handed on to the second */
-  function purgeItems(items){
-    if (!items.length) return Promise.resolve(0);
+  function purgeItem(kind, id){
+    if (kind === "note") return purge([id]);
     return getAll("notes").then(function(all){
-      var ids = [];
-      items.forEach(function(i){
-        ids.push(i.id);
-        if (i.kind !== "note") all.forEach(function(n){ if (n.notebookId === i.id || n.deletedVia === i.id) ids.push(n.id); });
-      });
+      var ids = [id];
+      all.forEach(function(n){ if (n.notebookId === id || n.deletedVia === id) ids.push(n.id); });
       return purge(ids);
     });
   }
 
   function emptyTrash(){
     return trash().then(function(items){
-      return purgeItems(items).then(function(){ return items.length; });
+      return Promise.all(items.map(function(i){ return purgeItem(i.kind, i.id); }))
+        .then(function(){ return items.length; });
     });
   }
 
@@ -6952,7 +6931,8 @@ var MarginCore = (function(){
     var cut = now - TRASH_DAYS * 86400000;
     return trash().then(function(items){
       var old = items.filter(function(i){ return i.deletedAt < cut; });
-      return purgeItems(old).then(function(){ return old.length; });
+      return Promise.all(old.map(function(i){ return purgeItem(i.kind, i.id); }))
+        .then(function(){ return old.length; });
     });
   }
 
