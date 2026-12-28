@@ -1,15 +1,17 @@
 /* The sync server on Cloudflare's own engine (workerd with D1): the old version, then this one on the same table, then back.
    A push to `main` that changes `sync-server/` puts the server online, so run this before every such push:
      mkdir ../mini && cd ../mini && npm init -y && npm install miniflare@4      (once, outside the repo)
-     MINIFLARE=../mini OLDWORKER=<b210 folder>/sync-server/worker.js node --no-warnings tests/realserver.mjs                */
+     MINIFLARE=../mini OLDWORKER=<b210 folder>/sync-server/worker.js node --no-warnings tests/realserver.mjs
+   Without the engine or the old version it says so and tests nothing. */
 import { createRequire } from "node:module";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "sync-server");
-const { Miniflare } = createRequire(path.resolve(process.env.MINIFLARE || "../mini", "x.js"))("miniflare");
-const NEW = path.join(HERE, "worker.js"), OLD = process.env.OLDWORKER || NEW, SCHEMA = path.join(HERE, "schema.sql"), D1 = path.join(os.tmpdir(), "margin-d1-" + process.pid);
+let Miniflare; try { ({ Miniflare } = createRequire(path.resolve(process.env.MINIFLARE || "../mini", "x.js"))("miniflare")); } catch (e) {}
+if (!Miniflare || !process.env.OLDWORKER){ console.log("skipped: needs MINIFLARE and OLDWORKER, see the head of this file"); process.exit(0); }
+const NEW = path.join(HERE, "worker.js"), OLD = process.env.OLDWORKER, SCHEMA = path.join(HERE, "schema.sql"), D1 = path.join(os.tmpdir(), "margin-d1-" + process.pid);
 fs.rmSync(D1,{recursive:true,force:true});
 let ok=0,bad=0; const c=(w,b,x="")=>{ if(b){ok++;console.log("  OK   "+w+(x!==""?"  ["+x+"]":""));}else{bad++;console.log("  BAD  "+w+"  "+x);} };
 const start=async(p)=>{ const mf=new Miniflare({modules:true,script:fs.readFileSync(p,"utf8"),compatibilityDate:"2026-08-06",bindings:{SYNC_KEY:"k"},d1Databases:{DB:"margin"},d1Persist:D1}); await mf.ready; return mf; };

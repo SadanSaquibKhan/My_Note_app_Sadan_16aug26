@@ -38,13 +38,14 @@ try {
 
   T.head("a recording of five megabytes, with the connection cut on the way up:");
   srv.faults.only = /^\/files\//;
-  const aud = await A.call(async function (n) { const a = new Uint8Array(5200000); let x = 9; for (let i = 0; i < a.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; a[i] = x >> 16; } const r = await MarginCore.createAudio(n, new Blob([a], { type: "audio/webm;codecs=opus" }), Date.now(), 1300, []); await loadAudioForTest(); return r.id; function loadAudioForTest() { return Promise.resolve(); } }, P.n);
+  const aud = await A.call(async function (n) { const a = new Uint8Array(5200000); let x = 9; for (let i = 0; i < a.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; a[i] = x >> 16; } const r = await MarginCore.createAudio(n, new Blob([a], { type: "audio/webm;codecs=opus" }), Date.now(), 1300, [], { pauses: [{ at: Date.now() + 1000, ms: 500 }] }); await MarginCore.saveAsset(r.id, { name: "First lecture" }); await loadAudioForTest(); return r.id; function loadAudioForTest() { return Promise.resolve(); } }, P.n);
   const puts = () => srv.stats.log.filter(e => e.method === "PUT" && e.status === 200).length, p0 = puts();
   const cut = setInterval(() => { if (puts() - p0 >= 2) { srv.faults.offline = true; clearInterval(cut); } }, 5);
   await A.sync(); await until(() => srv.faults.offline, 15000); await sleep(400); const half = puts() - p0;
   T.eq("it was cut in the middle (" + half + " of 5 pieces had gone)", half >= 2 && half < 5, half);
   await B.sync(); await sleep(300);
-  T.eq("the laptop knows of the recording, and that it is not here yet", await until(() => B.call(function () { const b = document.querySelector("#audioList button"); return b && /fetch/.test(b.textContent); })), await B.call(function () { return document.getElementById("audioList").textContent; }));
+  T.eq("the laptop knows of the recording, and that it is not here yet", await until(() => B.call(function () { const m = document.getElementById("m5Menu"); if (m.hidden && !document.getElementById("soundBtn").hidden) document.getElementById("soundBtn").click(); const b = m.querySelector("[data-rec]"); return !!b && /fetch/.test(b.textContent); })), await B.call(function () { return document.getElementById("m5Menu").textContent; }));
+  T.eq("with its name and its pauses", await B.call(async function (id) { const a = await MarginCore.getAsset(id); return !!a && a.name === "First lecture" && !!a.pauses && a.pauses.length === 1 && a.pauses[0].ms === 500; }, aud));
   srv.faults.offline = false; srv.faults.only = null;
   await A.sync(); await until(() => srv.db.prepare("SELECT COUNT(*) AS n FROM files WHERE n = 5200000").get().n === 1, 20000);
   T.eq("it went on where it stopped: every piece was sent once", puts() - p0 === 5, puts() - p0);
@@ -53,14 +54,14 @@ try {
   const gets = () => srv.stats.log.filter(e => e.method === "GET" && /^\/files\/[0-9a-f]{64}\/\d/.test(e.path) && e.status === 200).length;
   const g0 = gets(); srv.faults.only = /^\/files\//;
   const cut2 = setInterval(() => { if (gets() - g0 >= 2) { srv.faults.offline = true; clearInterval(cut2); } }, 5);
-  await B.call(function () { document.querySelector("#audioList button").click(); });
+  await B.call(function () { const m = document.getElementById("m5Menu"); if (m.hidden) document.getElementById("soundBtn").click(); m.querySelector("[data-rec]").click(); });
   await until(() => srv.faults.offline, 15000); await sleep(600);
   T.eq("cut in the middle, nothing half is kept as the recording", (await print(B, aud)) === null);
   srv.faults.offline = false; srv.faults.only = null; const part = gets() - g0;
-  await B.call(function () { document.querySelector("#audioList button").click(); });
+  await B.call(function () { const m = document.getElementById("m5Menu"); if (m.hidden) document.getElementById("soundBtn").click(); m.querySelector("[data-rec]").click(); });
   T.eq("the second tap brings the rest, the same bytes and the same kind", await until(async () => (await print(B, aud)) === (await print(A, aud))), [await print(A, aud), await print(B, aud)]);
   T.eq("without fetching again what had arrived (" + part + " + " + (gets() - g0 - part) + " pieces)", gets() - g0 <= 6, gets() - g0);
-  T.eq("and the button plays now", await until(() => B.call(function () { const b = document.querySelector("#audioList button"); return b && /\u25B6/.test(b.textContent); })));
+  T.eq("and the button plays now", await until(() => B.call(function () { const m = document.getElementById("m5Menu"); if (m.hidden) document.getElementById("soundBtn").click(); const b = m.querySelector("[data-rec]"); return !!b && !/fetch|not on this/.test(b.textContent); })));
 
   T.head("the same picture cropped on both while apart:");
   await A.offline(true); await B.offline(true);
