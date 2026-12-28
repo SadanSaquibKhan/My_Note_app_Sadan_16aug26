@@ -484,7 +484,7 @@ only thing they share, so the repo is the memory.**
 - `claude/mg01-chip` (MG-01) — **b229, finished and tested, waits only for his "push chip"** (scrolling is a core part, so he is asked). **The two page chips are one scroll bar over all pages** (P019 to P023, asked for six
   times: "it freezes at the page boundary while the number moves on", "it speeds up when the next page shows"). Measured with the same test (`chipdrag-browser.mjs`, every painted frame, the finger at one speed): on b228 the
   page goes 12 to 33 times faster in some places than in others, on b229 1.2 times. Only the chips change; scrolling with a finger, the pen and what is stored are untouched. Upright 37 suites, 1237 checks, on its side
-  10 suites, 324 checks, none failed; all checks without a browser (those that named the old functions are gone or restated). To release: `git merge --ff-only origin/claude/mg01-chip` on top of this `main` (or
+  10 suites, 331 checks, none failed; all checks without a browser (those that named the old functions are gone or restated). To release: `git merge --ff-only origin/claude/mg01-chip` on top of this `main` (or
   merge `main` into it first; `parallel/MG-01/chip_build.py` puts it onto a newer `index.html`), push, log line. The way back: `git checkout 8c0eafe -- index.html sw.js`, bump, push.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
