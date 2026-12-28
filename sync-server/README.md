@@ -1,8 +1,9 @@
 # Margin sync server (Cloudflare Worker + D1, and R2 if it is connected)
 
 The small always-on service that carries notes between the user's devices.
-`worker.js` is the whole of it. It is **deployed by the user**, by hand, from the
-Cloudflare dashboard; nothing in this repo deploys it.
+`worker.js` is the whole of it. It goes online from the Cloudflare dashboard: either by hand (Edit code, paste, Deploy), or
+by itself with every push to `main` that changes this folder, once `margin-sync` is connected to this repo there (Settings, Build,
+root directory `sync-server`), the way `margin-claude` is. Look first whether that connection exists: then a push is a release of the server.
 
 - **D1** (database `margin`, binding `DB`): notes, sections, notebooks, handwriting,
   settings, and small pictures as text.

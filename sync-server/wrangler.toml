@@ -1,6 +1,8 @@
 name = "margin-sync"
 main = "worker.js"
 compatibility_date = "2026-08-16"
+# whatever is typed into the dashboard (the password, FILES_LIMIT_GB) stays when a new version goes online
+keep_vars = true
 
 # Fill database_id in after you run:  wrangler d1 create margin
 [[d1_databases]]
