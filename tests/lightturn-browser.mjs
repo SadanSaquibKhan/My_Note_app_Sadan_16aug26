@@ -85,7 +85,9 @@ try {
 
   T.head("a stroke drawn just before turning the page:");
   const before2 = await inkOf(P[1].id), before3 = await inkOf(P[2].id);
-  await penStroke(cdp, line(cx - 150, g.t + 300, cx + 150, g.t + 330, 14));
+  /* on the page in hand, not on the one above, which on a tall screen still reaches down to there */
+  const own = await ev(cdp, `Math.round(document.getElementById("body").getBoundingClientRect().top)`), y0 = Math.max(g.t + 300, own + 60);
+  await penStroke(cdp, line(cx - 150, y0, cx + 150, y0 + 30, 14));
   /* The page is moved by the scroll itself, straight away: a finger that
      arrives beside a pen which has only just lifted is a resting palm, and is
      rightly ignored — and the point here is a turn that happens BEFORE the

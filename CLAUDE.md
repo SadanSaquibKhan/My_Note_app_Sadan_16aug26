@@ -551,6 +551,29 @@ Everything stands in one block of `index.html`, "a recording, and hearing it aga
   For a lecture echo cancelling and noise removal are off (`recSound`, `cfg.recFar`): they are made for a mouth close by.
 - Tests: `recfollow-browser.mjs` (a made-up lecture, `_lecture.mjs`), `recplayer-browser.mjs`, `recsafe-browser.mjs`, `soundstays.mjs`, `audio.js`.
 
+### What he wants changed: one icon (b227)
+
+His words of 28 Dec 2026, 14:41: "I will press that icon … speak that change I want, or I can type … it will not implement or execute that change … it will
+save it well … add screenshots … from that same icon … open the main builder chat … this will reduce the inertia". The block "What he wants changed" (`cg…`),
+before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Settings, and on the shortcuts bar while the top row is away (`#jumpWish`).
+- **A change is an ordinary page** ("Change 7") of an ordinary notebook ("Margin changes", sections "Open" and "Done"). Nothing new is stored, an older build shows
+  them like any page. Notebook and sections have fixed names of records (`nb_marginchanges`, `sc_marginchangesopen`, `…done`, `C.ownNotebook`), so tablet, laptop and the
+  link make one and the same; one that was thrown away stays thrown away and the next one gets a new name.
+- **The picture of the screen is drawn by the app itself** (`cgCopy`, `cgCss`, `cgDraw`): a web app is not given the screen. What can be seen is copied when the finger comes
+  down (a listener on `window` BEFORE the menus' own, so that an open menu is on it), canvases and pictures as the part of them that shows, and the browser draws the
+  copy through an SVG. `changes-browser.mjs` holds it against the browser's own screenshot. A new kind of layer (popover, video) has to be taught to `cgCopy`.
+- **Speaking**: Chrome on Android stops at every pause and repeats what it has heard, longer each time: `cgJoin` puts it together anew, `onend` starts it again. Never while
+  a recording has the microphone. What is typed or said is kept in `localStorage["margin-change"]` until it is saved.
+- **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `pages="section Open"`; the pictures
+  come large there). Build; copy his words into the prompts doc like a message; and **when a build with it is live, add one line to that page**: `add_page` with `to_page` = the
+  page's id, content "Done in b230: what to try, in one sentence". By that line (`CG_DONE`) the app moves the page to "Done" and turns the icon green. What is not built stays open; say so.
+- **Which chat is the builder chat** stands on a page whose title contains "Builder chat" in that notebook (section "Done"): its first `https://claude.ai/…` address, the newest page counts. A new
+  builder chat adds such a page for itself (`add_page`, `make_new`), nothing else is needed; without one the button opens a new chat with the sentence in it.
+- A browser lets a page open another one only for five seconds after a tap. If the copying took longer, the row asks for a second tap (`cg.go`) instead of nothing happening. The window
+  may still stand open when he comes back from the chat: that does not hold a new build back (`cg.went`, asked by `cgOpenWork` in `reloadIsSafe`).
+- Two floating bars never lie on one another any more (`barsApart`): one moves aside by the shortest way, its remembered place stays.
+- Test: `changes-browser.mjs`.
+
 ### Sheets: one run of pages, and the main notes follow (b212)
 
 A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the

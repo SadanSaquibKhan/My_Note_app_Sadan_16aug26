@@ -17,6 +17,7 @@ export function writingAt(t){ let f = null; for (const w of WORDS.concat(LINES))
 export async function makeLecture(cdp, { ago = 3600, pages = 5, sound = true } = {}){
   return await call(cdp, async function(WORDS, LINES, TRACK, LONG, ago, pages, sound){
     const C = MarginCore, t0 = Date.now() - ago * 1000;
+    await C.setMeta("inkPin", 0);        /* counted from the edge of the paper, or on a wide screen the first words lie left of it (b209) */
     const nb = await C.createNotebook("__lecture " + Date.now(), "slate");
     const s1 = (await C.sectionsIn(nb.id))[0], first = (await C.notesIn(nb.id))[0], made = [];
     const word = (x, y, t, tool, colour, w) => [0, 1, 2].map(i => { const s = C.newStroke(tool || "pen", colour || "ink", w || 3), a = x + i * 32, pts = [];
