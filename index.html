@@ -14296,10 +14296,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- resting the nib at the end of a stroke tidies it ----
      Resting it at the START is the eraser (armPenHold) and stays so: there has
      to be a drawing, and one of some size, before a rest can mean this. Twice
-     the height of a capital letter is the least (42 pixels, 9 mm on the glass at
-     any zoom), so that pausing for thought at the end of an o, an l or a minus
-     sign never turns it into geometry. */
-  var TIDY_REST_MS = 500, TIDY_LEAST = 42, CURVE_LEAST = 64;
+     the height of a capital letter is enough for any shape (42 pixels, 8 mm on
+     the glass at any zoom). Smaller than that, down to 14 pixels, only a straight
+     line and a circle or oval come clean, and only after a rest half as long
+     again: he draws small circles and short lines and holds them on purpose
+     (b230, his second change), while a pause for thought at the end of an o, an
+     l or a minus sign is shorter, and should it not be, an o stays an o. */
+  var TIDY_REST_MS = 500, TIDY_LEAST = 42, CURVE_LEAST = 64, TIDY_TINY = 14, TIDY_TINY_MS = 750;
   function restAtEnd(S, e){
     var d = S.drawing;
     if (!d || !d.stroke || d.shape) return;
@@ -14309,20 +14312,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     d.rest = { x: e.clientX, y: e.clientY };
     clearTimeout(d.restT);
     if (shapeMode() === "off" || ink.ruler) return;
-    d.restT = setTimeout(function(){
+    function clean(tiny){
       if (S.drawing !== d) return;
-      var sh = shapeOf(d, d.stroke.pts);
-      if (!sh) return;
+      var sh = shapeOf(d, d.stroke.pts, tiny);
+      if (!sh){ if (!tiny) d.restT = setTimeout(function(){ clean(true); }, TIDY_TINY_MS - TIDY_REST_MS); return; }
       d.shape = sh; d.held = d.raw || { x: d.stroke.pts[0], y: d.stroke.pts[1] };
       S.live();
-    }, TIDY_REST_MS);
+    }
+    d.restT = setTimeout(function(){ clean(false); }, TIDY_REST_MS);
   }
-  function shapeOf(d, pts){
+  function shapeOf(d, pts, tiny){
     var b = C.inkBounds([{ pts: pts }]);
-    if (!b || Math.max(b.maxX - b.minX, b.maxY - b.minY) < TIDY_LEAST / (d.z || 1)) return null;
+    if (!b) return null;
+    var size = Math.max(b.maxX - b.minX, b.maxY - b.minY) * (d.z || 1);
+    if (size < (tiny ? TIDY_TINY : TIDY_LEAST)) return null;
+    if (tiny && size >= TIDY_LEAST) return null;       /* asked already */
     var press = 0, n = 0;
     for (var i = 2; i < pts.length; i += 3){ press += pts[i]; n++; }
     var sh = Pen.tidy(pts, Math.round(press / n * 100) / 100);
+    if (sh && tiny && !/^(line|circle|ellipse)$/.test(sh.kind)) return null;
     /* the tail of a large letter is a curve too: a curve has to be larger than writing */
     if (sh && sh.kind === "curve" && Math.max(b.maxX - b.minX, b.maxY - b.minY) < CURVE_LEAST / (d.z || 1)) return null;
     /* a highlighter is only ever meant to run straight */

@@ -144,6 +144,21 @@ try {
     T.eq(name + ": stored bigger, still a " + name, a && b.length === 1 && b[0].shaped === name && Math.max(b[0].w, b[0].h) > Math.max(a.w, a.h) * 1.25, [a && [a.w, a.h], b.map(x => [x.shaped, x.w, x.h])]);
   }
 
+  /* "small circles and small straight lines are not auto corrected, large ones are" (his second change, 28 Dec 2026): his own
+     drawings were circles of about 17 x 23, 20 x 30 and 27 x 43 units and lines of 19, 28 and 45 */
+  T.head("small circles and short lines, held at the end:");
+  const tiny = [["circle 17 x 23", ["circle", "ellipse"], oval(300, 300, 8.5, 11.5, { n: 24, a: 0.6 })], ["circle 20 x 30", ["circle", "ellipse"], oval(300, 300, 10, 15, { n: 26, a: 0.7 })],
+    ["circle 27 x 43", ["circle", "ellipse"], oval(300, 300, 13.5, 21.5, { n: 30, a: 0.9 })], ["round circle of 22", ["circle"], oval(300, 300, 11, 11, { n: 24, a: 0.5 })],
+    ["line of 19", ["line"], path([[290, 300], [309, 301]], { step: 3, a: 0.5 })], ["line of 28, leaning", ["line"], path([[290, 310], [310, 290]], { step: 3, a: 0.6 })], ["line of 45", ["line"], path([[280, 300], [325, 303]], { step: 4, a: 0.8 })]];
+  for (const [name, want, shape] of tiny){
+    const id = await blank(2), pts = await toScreen(shape);
+    await stroke(pts, 1000); await sleep(SAVE);
+    const s = await inkOf(id);
+    T.eq(name + " comes clean", s.length === 1 && want.includes(s[0].shaped), s.map(x => [x.shaped, Math.round(x.w), Math.round(x.h)]));
+    const w0 = Math.max(...shape.map(p => p[0])) - Math.min(...shape.map(p => p[0])), h0 = Math.max(...shape.map(p => p[1])) - Math.min(...shape.map(p => p[1]));
+    T.eq("  at the size he drew it", s.length === 1 && Math.abs(s[0].w - w0) < 4 && Math.abs(s[0].h - h0) < 4, [s.map(x => [x.w, x.h]), w0, h0]);
+  }
+
   T.head("small writing with a pause at the end stays as drawn:");
   const small = (h) => ({
     o: oval(300, 300, h * 0.4, h / 2, { n: 20, a: 0.4 }),
@@ -155,12 +170,17 @@ try {
     "=": path([[292, 296], [292 + h, 296]], { step: 3, a: 0.4 }),
     D: path([[292, 300 - h / 2], [292, 300 + h / 2], [292 + h * 0.5, 300 + h * 0.3], [292 + h * 0.6, 300], [292 + h * 0.5, 300 - h * 0.3], [292, 300 - h / 2]], { step: 3, a: 0.4 })
   });
+  const PAUSE = 560;                                   /* a pause for thought; holding on purpose is longer, above */
   for (const h of [14, 28]) for (const [ch, shape] of Object.entries(small(h))){
     const id = await blank(2);
-    await stroke(await toScreen(shape), HOLD); await sleep(SAVE);
+    await stroke(await toScreen(shape), PAUSE); await sleep(SAVE);
     const s = await inkOf(id);
     T.eq(`${ch}, ${h} units tall`, s.length === 1 && !s[0].shaped, s.map(x => x.shaped));
   }
+
+  T.head("a letter that is neither a line nor an o stays itself, however long he rests:");
+  for (const ch of ["1", "D"]){ const id = await blank(2); await stroke(await toScreen(small(22)[ch]), 1300); await sleep(SAVE); const s = await inkOf(id);
+    T.eq(ch, s.length === 1 && !s[0].shaped, s.map(x => x.shaped)); }
 
   T.head("a line of 30 letter-like strokes, each with a pause:");
   const id3 = await blank(2);
