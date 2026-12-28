@@ -1484,7 +1484,7 @@ function sectionNo(s, i){
   let m = /^sec(\d+)$/.exec(name); if (m) return parseInt(m[1], 10) + 1;
   m = /(\d+)/.exec(name); return m ? parseInt(m[1], 10) : (i == null ? 0 : i) + 1;
 }
-function sectionName(s, i){ if (!s) return ""; const n = String(s.name || ""); return s.def || /^sec\d+$/i.test(n) || !n ? "Sec" + sectionNo(s, i) : n; }
+function sectionName(s, i){ if (!s) return ""; const n = String(s.name || ""); return /^sec\d*$/i.test(n) || !n ? "Sec" + sectionNo(s, i) : n; }
 
 /* ==================== small helpers ==================== */
 class Say extends Error {}                    /* something to tell the person, not a fault */
@@ -1873,7 +1873,8 @@ async function openPage(env, id, books, o){
   }
   for (const [i, b] of boxes.slice(0, 12).entries()) (await inkPlan(DB, [b], TILE_H)).forEach(t => parts.push({ ink: t, say: "Drawing " + (i + 1) }));
   const alone = pics.length === 1 && !inkIds.length && text.replace(/\[picture[^\]]*\]/g, "").trim().length < 40;
-  pics.forEach((p, i) => { const big = paper[p] || alone; parts.push({ pic: p, f: parseJson((as.find(a => a.id === p) || {}).f, null), say: "Picture " + (i + 1) + (big ? "" : ", preview (picture=" + (i + 1) + " shows it large)"), side: o.closer ? LARGE : big ? PAPER : PREVIEW }); });
+  const screens = norm((books.find(b => b.id === n.notebookId) || {}).name) === "margin changes";                /* pictures of the app itself: there the small print is what matters */
+  pics.forEach((p, i) => { const big = paper[p] || alone || screens; parts.push({ pic: p, f: parseJson((as.find(a => a.id === p) || {}).f, null), say: "Picture " + (i + 1) + (big ? "" : ", preview (picture=" + (i + 1) + " shows it large)"), side: o.closer ? LARGE : big ? PAPER : PREVIEW }); });
   const extra = as.filter(a => a.kind === "audio").map(a => `a recording (${Math.max(1, Math.round((a.dur || 0) / 60))} min)`).concat(as.filter(a => a.kind === "file").map(a => `the file ${a.name || "attachment"}`));
   const head = `# ${o.no ? o.no + " " + pageName(nn) : pageName(nn) + ", " + place(nn, books)}, ${dayOf(n.lastEdited, env)}${(n.tags || []).filter(t => t !== "from-claude").length ? ", tags: " + n.tags.filter(t => t !== "from-claude").join(" ") : ""}${n.starred ? ", starred" : ""}${extra.length ? "\nNot readable from here: " + extra.join(", ") : ""}${parts.length ? "" : "\n(empty)"}`;
   return { head, parts, note: nn };
@@ -2034,9 +2035,13 @@ async function addPage(env, a){
   const born = { createdAt: t, lastEdited: t, deletedAt: null, editedOn: ME };
   let sec = null, secName = "";
   if (fresh){
-    book = { id: newId("nb"), name: String(a.notebook).trim().slice(0, 80), sections: [] };
-    add("notebooks", book.id, { id: book.id, name: book.name, colour: "blue", groupId: null, order: t, ...born });
-    sec = newId("sc"); secName = "Sec1"; add("sections", sec, { id: sec, notebookId: book.id, name: "Sec1", colour: "slate", kind: null, isDefault: true, order: 0, ...born });
+    /* the notebook in which the app collects what he wants changed (b227) has the same names of records wherever it is made first */
+    const own = norm(a.notebook) === "margin changes" && !rows(await DB.prepare("SELECT id FROM records WHERE store = 'notebooks' AND id = 'nb_marginchanges'").all()).length;
+    book = { id: own ? "nb_marginchanges" : newId("nb"), name: own ? "Margin changes" : String(a.notebook).trim().slice(0, 80), sections: [] };
+    add("notebooks", book.id, { id: book.id, name: book.name, colour: own ? "orange" : "blue", groupId: null, order: t, ...born });
+    const secs = own ? [["sc_marginchangesopen", "Open", "orange"], ["sc_marginchangesdone", "Done", "green"]] : [[newId("sc"), "Sec1", "slate"]], at = own && norm(a.section) === "done" ? 1 : 0;
+    secs.forEach((s, i) => add("sections", s[0], { id: s[0], notebookId: book.id, name: s[1], colour: s[2], kind: null, isDefault: i === 0, order: i, ...born }));
+    sec = secs[at][0]; secName = secs[at][1];
   } else {
     const want = String(a.section || "").replace(/\s+/g, " ").trim().slice(0, 80) || "From Claude", vis = visible(book);
     let s = vis.find(x => x.id === want || norm(x.name) === norm(want));
