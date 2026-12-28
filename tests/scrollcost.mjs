@@ -33,8 +33,10 @@ eq("and no longer asks every one of them",
    !/hs\.forEach\(function\(h, i\)\{ if \(h\.getBoundingClientRect\(\)\.top <= top\) idx = i; \}\);/.test(html));
 
 console.log("\nthe sheet's page-turn check, same treatment:");
-eq("coalesced to one tick", /function queuePracTurn\(\)\{/.test(html) &&
-   /if \(prac\.open\) queuePracTurn\(\);/.test(html));
+/* b212: the pages of a sheet stand one under the other, so there is no turn to
+   check for any more — only which page has become the one in hand. */
+eq("coalesced to one tick", /if \(sheetTick\) return;/.test(html) &&
+   /sheetTick = 1;/.test(html));
 /* Some webviews never deliver an animation frame at all — the reason
    afterLayout exists a few hundred lines up — and a page turn that simply
    stops happening on those is far worse than one that measures a little more
@@ -45,18 +47,16 @@ eq("with a clock behind the frame, on both",
    /if \(typeof requestAnimationFrame === "function"\) requestAnimationFrame\(follow\);\s*\n\s*setTimeout\(follow, 32\);/.test(html));
 eq("and neither can run twice for one tick",
    /if \(ranFollow\) return;/.test(html) &&
-   /if \(done\) return;\s*\n\s*done = true; pracTurnTick = 0;/.test(html));
-eq("the check itself is a named function, not an inline listener", /function checkPracTurn\(\)\{/.test(html));
-/* Two rectangles is not much, but it is two rectangles on every frame of every
-   scroll, and for almost all of them the band is nowhere near. */
-eq("and it asks the cheap question first",
-   /if \(p && \(p\.scrollHeight - p\.scrollTop - p\.clientHeight\) > p\.clientHeight \* 1\.5\)\{/.test(html));
-/* Re-armed on the way past, so approaching the band again is a fresh crossing
-   rather than a stale number from the last time you were down there. */
-eq("bailing out re-arms rather than leaving a stale reading",
-   /> p\.clientHeight \* 1\.5\)\{\s*\n\s*prac\.peekWas = 0;\s*\n\s*return;\s*\n\s*\}/.test(html));
-eq("the crossing rule itself is unchanged",
-   /if \(was >= PRAC_TURN \|\| now < PRAC_TURN\) return;/.test(html));
+   /if \(done\) return;\s*\n\s*done = true; sheetTick = 0;/.test(html));
+eq("the check itself is a named function, not an inline listener", /function checkSheetPage\(\)\{/.test(html));
+/* The page in hand is asked first, and almost always it is still the answer. */
+eq("and nothing is done while the page in hand is still the one you are looking at",
+   /if \(prac\.rec && prac\.pages\[i\]\.id === prac\.rec\.id\) return;/.test(html));
+eq("a hand resting on the line does not change it back and forth",
+   /if \(y >= r\.top - slack && y <= r\.bottom \+ slack\) return;/.test(html));
+eq("pages nowhere near the screen are not drawn, and give their memory back",
+   /if \(gap < h \* 1\.5\)\{ fillStill\(s\); paintStill\(rec\.id\); \}/.test(html) &&
+   /else if \(gap > h \* 4 && s\.drawn\)/.test(html));
 
 /* ---- what the change is worth, counted ---- */
 console.log("\nthe cost, counted:");

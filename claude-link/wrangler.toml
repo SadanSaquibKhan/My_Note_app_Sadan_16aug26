@@ -1,0 +1,21 @@
+# Margin for Claude (MG-07). See README.md in this folder.
+name = "margin-claude"
+main = "worker.js"
+compatibility_date = "2026-08-16"
+compatibility_flags = ["nodejs_compat"]
+
+# the same database as the sync server (../sync-server/wrangler.toml): the notes are there
+[[d1_databases]]
+binding = "DB"
+database_name = "margin"
+database_id = "81808087-1762-4a10-b43f-c434478d9dd1"
+
+# makes big photos small enough for an answer; free up to 5,000 a month
+[images]
+binding = "IMAGES"
+
+[observability]
+enabled = true
+
+# SYNC_KEY is a secret, not a line in this file: the same password as in Margin.
+# Optional plain variables: READ = "0", ADD = "0" (switch one half off), UTC_OFFSET (minutes, 330 = India)

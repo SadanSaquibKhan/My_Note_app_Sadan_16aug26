@@ -63,7 +63,7 @@ var NEW = ["favBar","favGrip","favPop","favPick","setFavBar","marksRow","marksCo
            "coverBand","sumBtn","srcBadge",
            "sstrip","sstripFor","sstripOpen","sstripMore","sstripHide","sstripBody",
            "dockRail","pracFold","pracHead","snap_strip",
-           "pracPeek","pracPeekHead","pracPeekBody","pracPeekAdd","addChunkBtn","chunkAsk","chunkAskText","chunkAskYes","chunkAskNo",
+           "pracPeek","pracPeekHead","pracPeekAdd","pracRun","pracLive","pracKindWork","pracKindSum","pracMore","pracMenu","addChunkBtn","chunkAsk","chunkAskText","chunkAskYes","chunkAskNo",
            "setInkPin","inkPinOut","inkPinRow","inkPinLeft","inkPinRight"];
 var bad = NEW.filter(function(k){ return !have[k]; });
 console.log((bad.length ? "\nNEW ELEMENTS MISSING: " + bad.join(", ")

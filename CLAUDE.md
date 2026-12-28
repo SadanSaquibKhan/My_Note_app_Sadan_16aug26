@@ -56,6 +56,12 @@ bounded batch of feature work without asking each time ("you have full
 permission till all 80% are done, don't ask again"). That was scoped to that
 one batch, not a permanent override of normal judgment about risky actions.
 
+**How much usage Margin may take (27 Dec 2026).** His words: "consuming roughly say 50-60% usage of the 5 hour,
+then that work I can do … But work more than that, I will not do it in this account." So: **one Margin chat at
+a time**, no helpers unless one clearly saves more than it reads (13 to 15 started together hit the limit in about
+five minutes), a push after every step, and stop at a finished point instead of starting the next big thing. What is
+left waits for his other account or for spare usage; because it is pushed, either account can go on.
+
 ## How to verify a change without a device
 
 This is the most important working pattern in this project. Since no one on
@@ -247,7 +253,22 @@ FAILING check means the bug it describes is gone. Its count going *up* is good.
   `isPenType(e)` now answers that question everywhere (drawing, the nib
   landing, hover, move, over). **Never narrow one of those back to the bare
   string `"pen"`.**
-  The rest of the design: entering "erase mode" (the renamed pointer, or
+  **Since b211 the button is a STATE, not a press** (`cfg.penBtnMode`, "hold" by
+  default, "toggle" in Settings for the old way): it erases for as long as it is
+  held, as in Samsung Notes. `followButton(e)` is called from `applyPenButton` on
+  every pen event; at `pointerdown` the touch takes the tool the button says and
+  **keeps it until the nib lifts** (letting go half-way through a rub still
+  erases; brushing the button in the middle of a word neither cuts the word nor
+  erases). A nib that is only resting (a dot so far) does change over. While
+  hovering, the tool follows the button (40/60 ms to confirm); a pen that goes out
+  of sight is the pen again after 900 ms. What comes back is the tool that was in
+  hand, and an eraser picked from the bar is never switched off by the button.
+  Once a pen has shown the button as a state, `barrelPressToggle` (the
+  contextmenu / auxclick doors) stands down for it; a pen that never does still
+  gets the press-toggle. `tests/penhold-browser.mjs` acts out both kinds of pen.
+  Settings → "What my pen reports" keeps an ordered trail (`penTrail`): if holding
+  fails on a real device, that list is what to ask for.
+  The older design, which "toggle" still uses: entering "erase mode" (the renamed pointer, or
   `buttons & 32`) is the *press*, counted once on the transition — it must
   never be tested per-event, or every nib-down reads as another press, which
   is the old "press it then touch the screen and it flips back". `buttons`
@@ -502,11 +523,240 @@ Reload button refuses during a recording and flushes first otherwise.
 - `cfg.recKbps` (32) is what the recorder is asked for; Chrome honours it (measured: 23 at
   the 24 setting, ~121 when left alone). Old recordings are not touched.
 - **`flushPractice` writes a sheet's ink only when `!pracSurface.loading` and
-  `pracSurface.owner === id`.** A sheet opens with an empty list and its ink arrives a moment
-  later; the save used to write that empty list over the real one. A failed read is retried
-  and then leaves the pen refused — never an open sheet with an empty list.
+  `pracSurface.owner === id`** (and, from b212, only when it changed). A sheet opens with an
+  empty list and its ink arrives a moment later; the save used to write that empty list over
+  the real one. A failed read is retried and then leaves the pen refused — never an open sheet
+  with an empty list.
 - A short note has `covers`, not `worksFor`: anything that asks "is this a sheet page" must
   accept `C.isSummaryPage(rec)` too (`openPracticeById`, `loadDockTabs`).
+
+### Sheets: one run of pages, and the main notes follow (b212)
+
+A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the
+bottom. It holds **every** page of its kind in the notebook, one under the other, in the
+order of the main pages they are about: `C.summaryRun`, `C.workingRun`. Asked for by the
+user in these words: "short note 1 covers main pages 3, 4, 5, short note 2 covers 6, 7, 8 …
+when I scroll, then automatically the main notes should also jump".
+
+- **One page is in hand (`#pracLive` with `#pracText`, `pracSurface`); the others are stills**
+  (`stillOf`: `.peekpage` + `.prevpeek-body` + a canvas). `sheetTakeUp(i)` exchanges them in
+  place, `sheetPutDown()` is the **only** way a page stops being in hand: it notes the place,
+  captures words and strokes under the page's own name and parks its undo, all in one turn of
+  the script. The live element is one and the same for good, only moved (`parkLive`).
+  `#pracText` carries `.prevpeek-body` so that still and live lay out by the same rules:
+  **never style one of them alone**, or the exchange moves the page.
+- **Which page is in hand:** the one a little above the middle of the sheet (`checkSheetPage`,
+  with slack), the one the pen or a tap lands on (`sheetTurnUnder`, before the stroke begins),
+  or the one asked for (`sheetGoTo`). Never while a stroke, a lasso catch or a pinch is on.
+- **The sheet has a scale of its own** (`sheetZoom`, `--z` on `#pracPaper`): 794 units across,
+  fitted to the sheet, never larger than life unless pinched (`prac.zr`). `S.pad()`,
+  `S.offX()`, `zoomOf(S)` answer for both surfaces. **Never write the main page's zoom onto
+  `#pracPaper`.** Stored strokes keep the meaning they had at 100 %, so there is no migration.
+  The ink pin applies to a sheet as it does to the page (`inkInset`).
+- **What a short note stands for is worked out, not stored:** `C.coverSpans(run, order)`, from
+  the page it was started on up to where the next one was started. The last one stands for the
+  pages it names. `sheetAbout(rec)` = { home, words, has(id) }.
+- **The main notes follow only the user's own scrolling of the sheet** (or its arrows), once it
+  rests (`followSoon`/`followNow`), and not if the page showing is already one it is about.
+  `prac.quiet` marks scrolls the app makes. Switch: `cfg.sheetFollow` (the sheet's three dots).
+- **Turning the main page leaves the sheet open** (`sheetMainTurned`), so `lightOk` no longer
+  refuses while a sheet is up. It closes with the notebook, or when there is no page.
+- **Saving:** `sheetWrite` is a queue (words and ink of one record are both read-change-write);
+  `flushPractice` writes only what changed (`prac.base`, `S.dirty`): looking at a page must
+  leave storage alone, or every look re-sends its ink. Reads (`sheetInkLoad`) wait for the
+  queue. While a page's ink is on its way (`S.loading` = its id) strokes are kept and joined
+  on; a read that fails for good refuses the pen (`S.refused`). `sheetStale()` (from
+  `warmDropAll`) re-reads the run when something arrives from outside, unless you are busy
+  (`sheetBusy`): the same pages → `sheetFreshen` puts in only what is different; a page came
+  or went → the run is laid out again around the page you are on.
+- **In the page list** the two drawers ("Short notes", "Working") open their sheet over the
+  page you are on; they never put a sheet page in place of your notes. `noteName(n)` names a
+  short note by its number and pages; the stored title is still "Summary".
+- Blank pages are left out of the run (`sheetPages`), never out of the notebook, except the
+  one asked for and those of the page you are on. The end of the run is an offer, never a page.
+- `#paper::after` (`--under-sheet`) lets the foot of the last page be scrolled clear of the
+  sheet. `clearHead()` keeps the floating bars off the sheet's own bar (by margin, so their
+  saved places are not touched). A thing a finger must hit needs a `click` listener: Chrome
+  moves a touch to the nearest element that takes clicks (the grip lost its touches that way).
+- **A page action asks which page it is for.** Anything that puts something into a page uses
+  `activeTextHost()` and saves with `saveHost(host)` (`insertBlock`, callouts, maths, links,
+  pictures, files, the held-finger menu). Never write `$("body")` into a new insert. What takes
+  a moment (a picture, a file) calls `backOnPage(host, id)` before it goes in: the sheet's one
+  text element moves from page to page. `goNote(n)` opens a page from a list, link or search,
+  a sheet page as its sheet. `ownMenu` keeps the browser's menu away on both.
+- Tests: `sheetrun-browser.mjs` (51 checks; b210: 4 passed, 13 failed, did not reach the end),
+  `sheetink-browser.mjs`, `sheetturn.mjs`, `unifiedsheet.mjs` (runs `coverSpans`).
+
+### The line between two pages, and the floating bars (b213)
+
+- **`--join` is the only thickness.** `cfg.joinGap` (2 to 40, 12 by default; it was 26, and 30 on a sheet) sets it in
+  `applyCfg` for the main notes, the working pages and the short notes. Nothing in the scrolling code may count on a
+  number: everything is measured from the page. Under 10 the line carries no page number (`body.thinjoin`).
+- **A new section's blue bar IS that line** (`.pageend-line.secjoin`, never under 24), in both bands
+  (`markSectionJoin(line, above, below)`). It used to hang at the head of a band and went with the band at every turn.
+- **A page looks the same beside the page in hand as it does in hand.** Every `#body X{...}` rule needs its
+  `.prevpeek-body X, .nextpeek-body X` in the same line; a missing one is a jump or a sudden change of look at the turn
+  (the short-notes shortcut was one, and pages of an imported PDF were another).
+- **Whether `#favBar` and `#jumpBar` are up, and where, belongs to the device** (`BAR_KEYS`, `localStorage["margin-bars"]`,
+  read in `loadCfg`, written in `saveCfg`). `cfg` is one record for all devices, so a bar put away on the laptop used to
+  vanish from the tablet at the next sync. A device that has no such record starts with both up.
+- **Both ways to fill the screen are on the shortcuts bar** (`#jumpPage` = only the page, `#jumpFull` = the browser's full
+  screen). The favourites bar carries tools only.
+- Tests: `joins-browser.mjs` (19 checks; b212 passes 5).
+
+### The pen (b212, by MG-02)
+
+The geometry is one block of pure functions, `Pen`, between "MG-02 pen geometry: begin" and "end";
+what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pengeo.mjs` runs the first on its own.
+- **A stroke never changes once it is written.** Cutting, tidying, moving, resizing, recolouring make new strokes with
+  new ids and mark the old ids as erased (`cutAt`, `putShape`, `lassoRename`): the sync joins pages by id and takes one id
+  to be one stroke. Never write into a stroke that is in `S.strokes`; copy it (`changedStroke`).
+- **The stroke in hand is on a layer of its own** (`S.live`, canvas `noteLive`), drawn whole and in its final look at every
+  move. Lifting adds that one stroke to the page's layer; nothing else is redrawn. `S.redraw` leaves the stroke in hand out.
+- **The ink layers lie on whole screen pixels** (`S.ctx`, `paintPeekInk`). Never size them in CSS pixels again.
+- `Pen.settle` takes out what is finer than the nib; `C.simplify` then drops only points the eye would not miss (0.26 of a
+  screen pixel). The old 0.6 units was more than a pixel and is why small letters looked angular.
+- Outlines are kept beside the stroke in a WeakMap (`strokePath`), keyed on the points array itself: give a changed stroke
+  a new `pts` array. The neighbours' are worked out in the quiet (`outlineAhead`).
+- **Curves (b213):** an open drawing of 64 px or more that bends softly comes out as one clean curve (`curveOf` in the
+  pen geometry: part of a circle if it is one, otherwise the fewest pieces of a smooth line that still go where the hand
+  went). A real corner, a line that crosses itself, or more than three and a half turns is writing and stays as drawn.
+- Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
+  glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
+- A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).
+
+### The writing screen: two rows (b214, by MG-05)
+
+Two blocks in `index.html`, both marked `MG-05`: one at the end of the main `<style>`, one just before "boot" in the main
+script. **From b215 on those two blocks are the truth: change them where they stand.** (`parallel/MG-05/src/` is how they were
+first made; do not run its `build.py` again, it would put the old blocks back.)
+- **No markup was moved in the file.** `m5Start()` runs while the script loads, before the first paint: it makes `.m5top`
+  (row 1) and `#m5Tools` (row 2) and moves `#chromeTabs`, `header.top`, `.docbar`, `#fmtBar` and `#inkTools` into them. If it
+  throws, the class `m5` comes off and the old bars are what is left. So the old bars must go on working.
+- **A new button:** make it in its old bar as before, then give it an icon and a name in `M5_NAMES`; `M5_ROW` says what stands in
+  the rows. Everything else in those bars is hidden there and has a stand-in in a menu (`m5Item(id)` presses the real button).
+- **Functions of the app are wrapped, not changed,** at the end of `m5Start()`: `openFavPop`, `buildPresets`, `paintInkTools`,
+  `setTypingEnabled`, `setMode`, `setImmerse`, `applyBars`, `penDetected`, `paintChromeTabs`, `setChromeTabs`, `hint`.
+  Rename one of them and the row stops following it.
+- Body classes: `m5` on, `m5nopage` no page open, `m5type` the typing face, `m5float` the tools carried somewhere, `m5up` upright
+  along a side, `m5small` one dot, `m5fold` row folded, `m5tabs` tabs called while only the page shows.
+- Where the tools stand: `localStorage["margin-m5"]`, this device only.
+- **`#paper::after` always leaves room below the last page.** Without it a last page that is shorter than the screen (drawn small
+  beside the lists) cannot come to the top, the page above is taken for the one in hand, and what is written goes there.
+- Tests: `look-browser.mjs` (three sizes; b212 passes 22 of the first 60).
+
+### What comes from Claude (b221, by MG-07)
+
+- **One translator, standing twice.** The block "MG-07 words" (`C.Md`: `toHtml`, `fromHtml`, `looks`, `svg`, `picture`, `esc`) is the same,
+  letter for letter, in `index.html` and in `claude-link/worker.js`. Change `parallel/MG-07/src/words.js`, then `node parallel/MG-07/build.mjs`.
+  Everything that turns Markdown into a page or back goes through it: a paste, the link, a file, "Save as text". Never write a second one.
+- **The program for the link copies two things of the app:** the order of pages and sections (`splitSeries`, `sortPages`, `sectionsIn`,
+  `coverSpans`) and the shape of a page, section and picture record (`createNote`, `createSection`, `createImage`, `imageSlotChunks`). Change
+  one of them in the app and change it there too; `tests/claudelink.mjs` compares the order on 200 made-up notebooks.
+- **It never changes or deletes.** There is no UPDATE, REPLACE or DELETE on the table `records` in `worker.js`, and a test fails if one appears.
+- What is pasted is read as a document of its own (DOMParser), where nothing runs; a drawing is taken apart and written anew (`Md.svg`).
+  Pictures on the web are not fetched by the link: a hostile text could make Claude carry notes out that way.
+- A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
+- Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
+
+### Files that become pages (b222)
+
+The block after "From Claude" (`Files that become pages`, names in `ff…`). Sources of one build stand only in `index.html`; change them there.
+- **Three steps, kept apart:** `ffRead(file)` makes documents (`{ title, html, pics }`), one reader for each kind; `ffCut(doc)` cuts a document into pages
+  (laid out for real, out of sight, `ff.full` units high; a heading is never left alone at the foot, a long table goes on with its head on
+  the next page); `ffPut(pages, to)` writes them, all of it one step for Undo. A new kind of file needs a reader and nothing else.
+- **Every reader ends in `C.Md.toHtml` or in the page's own small set of tags.** Never put markup of a file on a page as it came. A web page is
+  shown to a frame without scripts and without a way to the web (`ffHtml`), only to ask what its drawings look like.
+- **What another app shares** comes as a form to `./share`. GitHub cannot take a form, so `sw.js` does (`takeShared`): it lays the files into
+  the cache `margin-shared` and opens the app, which takes the box empty (`ffShared`). The clean-up of old caches must spare that box.
+  The list of kinds in `manifest.webmanifest` is what makes Margin appear in the "Share" list.
+- **A page that has a name behind its number stands at its number** ("S1P4 Loop", `sortPages`). The link has the same rule in `claude-link/worker.js`;
+  `tests/claudelink.mjs` compares the two.
+- Tests: `files-browser.mjs`.
+
+### A piece of the page (b219)
+
+The block after the lists (`A piece of the page`, names in `pc…`): what can be done with something circled, or touched.
+- **`pcTake()` reads the piece at once** (strokes, typed blocks, pictures), **`pcDrop(S, piece, x, y)` puts it down** on either surface:
+  still selected, one step for Undo. "Short note" in the selection's bar goes to the short note `sheetBest` would show, below
+  what is there; "Main page" out of a sheet. They store what a paste stores, nothing else.
+- **A picture that is fixed to the page is never caught** (`data-lock`; every page of a PDF is one). It stands in `lasso.under`, not
+  in `lasso.pickedEls`: until b218 the bin took the page of the PDF along with the writing on it. What the frame shows of it can
+  be copied: that piece becomes a picture of its own.
+- **A pasted picture or file is a copy that belongs to its page** (`pcOwn`). `purge` erases assets by `noteId`: two pages with one
+  record means that erasing one for good empties the other. Never let two pages share an asset. **Copies made before b219 still
+  share one.** That is why `purge` (since b221) first asks every page that stays what it shows (`data-img`, `data-file`) and hands such a
+  record to it (`noteId`) instead of erasing it, and why several things are erased in one call (`purgeItems`): one by one, a
+  picture two of them shared would be handed on to the second. It may only ever spare something, never erase more.
+- **A picture's place is counted from the page's words, in page units: `pcPut(fig, host, S, x, y)`.** The words begin 36 units inside
+  the page, and a width read off the screen is right at 100 % only. `data-y` is not rounded while something is being dragged: a
+  slow pen did not move it at all. A figure without `data-free="1"` stands in the text: Undo has to put it back there
+  (`Number(null)` is 0, and that is the top left corner).
+- **The look of a pen** (`pcLook`): writing stays writing, a highlight a highlight; the press of a ballpoint is written into the
+  points as in b216. "Change writing that is there" (`pc.on`) wraps `begin`, `extend`, `end` of both surfaces and leaves a `swap` for
+  Undo, with new ids, as every changed stroke must have. The eraser, the lasso, typing and a restart end it.
+- Test: `piece-browser.mjs`.
+
+### Only reading (b218)
+
+`ink.reading`, switched by `m5Read(on)` (three dots, "Only read"). Learnt from both apps he uses: nothing on the page can be
+written, moved or rubbed out by accident, and the way back is one tap, always in sight (`.m5readbar`, where the tools stood).
+- **One question, asked at four doors**: `mayDraw`, `setTypingEnabled`, `penDetected`, `setMode`. Clicks that would change the page
+  (tick boxes, pictures, folds) are stopped in the capture phase; links, sound and the page chips go on. **A new way to change a
+  page has to ask `ink.reading` too.**
+- It is never remembered: after a restart one can write.
+- Test: `reading-browser.mjs`.
+
+### The lists and home: small pictures of the pages (b217)
+
+The block after the Settings one (`The lists and home`), style and script. The rows are made where they always were (`paintNotes`,
+`paintRecent`, `paintHomeBoard`); `lhList`, `lhRecent`, `lhHome` dress them right afterwards, in the same task, so the list keeps
+its scroll. They find a row's page by `data-note` (home: `data-nb`, `data-group`): **a new kind of row that should get a picture
+needs that one attribute.** If the block throws, the lists are what they were.
+- **A picture** (`lhPic(id, big, far)`): a box whose size comes from the style alone. `lhDraw` reads `getPageInk` and the page's words
+  and pictures from storage, one page at a time, only when `handsBusy()` says no and no list slides, only for boxes in sight, and
+  keeps it in memory under `lastEdited` + light or dark + paper. **It only reads. Never call `getPageInk(id, {create:true})` here,
+  and never `warmInkLoad`: that memory belongs to the pages beside the open one.**
+- 400 small and 60 large pictures are kept; a large one lets go of its dots when it leaves the screen.
+- `cfg.listView` "rows", "grid", "names"; `cfg.homeSort` "own", "last", "name"; `state.sort` may be "pages" (by the numbers in the
+  names, so S1P10 comes after S1P9; pinned pages stay in their place).
+- The old buttons of the heads (Select, Insert, Chunk, S#P#, Edit, fold, New folder) are hidden and pressed by the menus behind the dots.
+- Inside the left list, the sections, home and the tabs the `--hl-*` colours are redefined: folders and notebooks need strong
+  colours, the words' highlighters pale ones.
+- Test: `lists-browser.mjs`.
+
+### The pens of one's own (b216)
+
+`presets` (meta "presets", settings, never a note): 0 to 16 pens `{tool, colour, width, even}`. Learnt from StarNote's pen box: one
+tap takes a pen up (`m5Take`), a second tap or holding it opens that pen's settings (`m5PenSet`), and what is changed there is
+changed on that pen. Opened from the tool's button the same window changes the pen in hand and offers "Keep this pen in the row".
+- **`even` = ballpoint: one thickness, however hard it is pressed.** Nothing new is stored: every point is given the press that
+  draws exactly the chosen thickness (`samePress()`), so an old build and another device draw the same line.
+- **Millimetres** (`m5Mm`, `m5Wide`): a page is A4, 794 units = 210 mm. A pen that feels the press draws about a third of `width`
+  at an ordinary press, a ballpoint all of it, the highlighter four times it.
+- `cfg.ownColours` = the last seven colours picked by hand. The six named colours follow the light and dark paper, own ones do not.
+- The pencil has no button of its own any more: `#tool_pen` stands for the one of the two last used. Only a real finger or pen gets
+  that; `.click()` from the app (favourites bar, tests) means the pen.
+- When the pens need the room the thicknesses and then the six colours leave the row (`m5Room`, classes `m5tight`, `m5tighter`).
+- **In `makeSurface` the settings were hidden by a parameter called `cfg`** (now `parts`): "double tap for the eraser" had never
+  worked and "double tap near the foot adds half a page" could not be switched off. Both read their switch now; the double tap is
+  off until it is asked for (config revision 3), because a small colon is two quick dots.
+- Test: `pens-browser.mjs` (b215 passes 3 of its first 13).
+
+### Settings: a short first page (b215)
+
+The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
+a page of a few rows; every row says how it stands now; a tap opens that row's own page; choices are shown, not described.
+- **`SX_FRONT` is the first page, `SX` every page** (name, icon, `up`, `now()`, `rows`). Row types: `sw` switch, `sl` slider,
+  `ch` one of a few, `pic` pictures, `go` a deeper page, `do` a button, `put` something the app builds itself, `field`, `line`,
+  `say`, `note`. A plain text starts a new card; `"more"` folds the rest under "Rarely needed". `SX_WORDS` = more search words.
+- **A new setting: make its control in the old Settings markup as before (id, wiring), then add one row to `SX`.** No control was
+  made anew: the script moves the old ones at start-up. If anything throws, every control goes back and the old list is what is
+  left, so the old markup must go on working.
+- **`openSettings(page)` is the only way in** (`openSettings("sync")` = "Backup and data"). It fills the controls first and takes
+  the snapshot for Undo after that. `cfgFrom()` copies: Undo and Reset must never hand out the defaults themselves.
+- Two panes from 900 px of width. Escape and Android's Back go one page back, then close.
+- Test: `settings-browser.mjs` (b214 passes 2 of its first 12).
 
 ### The bars are icons (b210)
 
@@ -697,7 +947,7 @@ to a user-chosen subset of tools. All bars:
 - Rough working uses the same page ruling and can take pasted pictures.
 - **Working sheets must rise from the bottom of the screen and slide
   back down out of sight when closed** — that motion is wanted, not a
-  leftover. `#pracSheet` is a fixed bottom overlay (`openPractice` /
+  leftover. `#pracSheet` is a fixed bottom overlay (`openSheet` /
   `closePractice`), not a page in `pageOrder`. Do not put working areas
   back into the main notebook scroll. Pen, lasso, pictures and scroll
   inside the sheet stay the same as a normal page. Named chips on the
