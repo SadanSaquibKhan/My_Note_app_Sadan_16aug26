@@ -660,6 +660,45 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
 - Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
 
+### Sync that joins, and never losing a note (b225, by MG-04; repaired by MG-01)
+
+`parallel/MG-04.md` has all of it, with the ten faults that were found and repaired. What must never be undone:
+- **Two devices, one page: joined, never replaced.** `sync-client.js` (`REV 2`; `index.html` loads `sync-client.js?r=2` and refuses any other) keeps, in a small database of
+  its own (`margin-sync`), what both sides last agreed on for every record (an *entry*). What came in is held against that, not against a clock: `mergeHtml` (blocks,
+  then words), `mergeInk3` (strokes). `covers(v, w)` says who is newer. Losing that database loses no note: everything is compared again.
+- **Writing wins against deleting**, typed or by hand, also when the page or its whole notebook was erased for good on the other side (`revive`, `reborn`, `homes`).
+  Deletions are sent pages first, notebook last (`place`).
+- **"Not here" never means "emptied".** A record erased for good is `goneOf`: never a base for a merge. What is erased before its deletion was sent waits in the store `graves`.
+- **The order inside `one()`** (one row against what is here): what loses a clash is put aside first, the entry is written last. The app can be gone after any step.
+- **Storage tells sync what was written** (`C.onWrote`, from `putOne`, `putMany`, `modify`; `C.onPurge` before something is erased). New code that writes with a
+  transaction of its own must call `wrote(store, records)`, or the other device hears of it only after the next start.
+- **The page in hand takes in what arrives** (`takeIn`, `bases`, `syncApplied`) and a save says what it was made from (`saveNote(id, patch, was)`,
+  `saveInk(noteId, data, known)`). A save without `was`/`known` is a plain overwrite: do not add one.
+- Undo steps move along with what came in (`histMoved`, `histCatchUp`), so an Undo never takes the other device's words away.
+- **What travels beside the pages:** settings in `meta` except `localMetaKey`; the length of a page that was made longer, `px:<page>` (`pagesLonger`); the longer one counts.
+- **A recording belongs to all pages it went on over:** `soundStays` and `purge` hand it to the next one that stays.
+- The server (`sync-server/worker.js`, version 2) and the app can be updated in either order. Private rows are `store: "meta"` with an id beginning `sync`; a new `store` name
+  would make older builds throw.
+- Tests: `syncfaults.mjs`, `syncsim.mjs` (random worlds; run 300 after any change of the engine, with `WORKER=` the old server too), `merge3`, `server2`, `backupall`,
+  `soundstays`; in the browser `twodevices`, `syncfiles`, `badmoments`, `update` (needs `MARGIN_OLDDIR`), `backup-browser`.
+
+### From Claude, for a page he has (b224)
+
+The link can put something at the foot of a page that exists (`add_page` with `to_page`). **Neither the link nor the server ever changes a page.**
+- The link only adds: a record in `assets` with `kind: "addition"` (`{ noteId, html, createdAt }`), and the pictures in it as ordinary ones of that page.
+  An older build stores the record and shows nothing; nothing gets lost by going back.
+- The app lays it down (`ad…`, the block after "Pages for Claude"; `ffFoot` finds the place, below the lowest stroke and the last word; the same
+  function serves "On this page, below what is there" for files). Order: page saved first, then `C.additionDone` puts `done` on the record.
+  Switched off in between, the next look finds `data-add="<id>"` in the page and only marks it. The record keeps its markup for good.
+- **A device lays something down by itself only if the page was last written on it** (`note.editedOn`), because typed text knows one version
+  only, the newest: a laptop with an older copy that wrote by itself would push out words typed on the tablet. Every other device asks with one line
+  (`#adPill`, "Show"), and so does a page open for reading only. Never while hands are at work (`adBusy`).
+- Before a tap on "Show" lays anything down, the page is taken from storage again (`adFresh`): the page on the screen can be older than the one in storage.
+- `touch()` gives an edited record a time that is always later than the version it was made on, also when the other device's clock runs ahead.
+  Before, such an edit could lose against the very version it had changed.
+- Looked for when a page is opened, when a flick has come to rest, when something has arrived, and when Margin is seen again (`adSoon`).
+- Tests: the last part of `claudelive-browser.mjs`; `claudelink.mjs`.
+
 ### Pages for Claude, figures in TikZ, and what tokens cost (b223)
 
 - **Everything that goes to Claude is paid for by the user, in tokens** (his wish of 28 Dec 2026, 09:13: "make it least expensive in terms of
@@ -1132,7 +1171,7 @@ built from scratch.**
   backoff; `sync-client.js` is loaded by the app (commit it with
   `index.html` + `sw.js` when it changes); erases write `removed`; opening a
   note never waits on the network. Pictures copy as small `imgdata` chunks
-  (b148). Audio bytes still do not sync.
+  (b148). Since b225 see "Sync that joins"; sound travels when the server has its file store.
   Device-local meta (`openNotebooks`, `lastHash`, `place:*`, `sync*`) must
   not LWW across devices. `pruneOpenNbs` must not run until notebooks have
   loaded, or a Chrome reload wipes the open tabs. Home (`go({})`) does not

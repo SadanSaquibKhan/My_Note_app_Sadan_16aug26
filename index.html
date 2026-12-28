@@ -2679,6 +2679,13 @@
   .tcgo{ display:block; width:100%; min-height:50px; border:0; border-radius:14px; background:var(--live); color:var(--panel); font-family:inherit; font-size:16px; font-weight:600 }
   .tcfoot .ffsum{ margin:8px 6px 6px; text-align:center } .tcbar{ height:8px; margin:6px 6px 10px; border-radius:4px; background:var(--m5-soft); overflow:hidden } .tcbar i{ display:block; height:100%; width:0; background:var(--live); transition:width .2s }
   /* Pages for Claude ==== end */
+  /* From Claude, for a page he has ==== begin */
+  .adpill{position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:77; display:flex; align-items:center; max-width:calc(100vw - 24px);
+    padding:0 2px 0 18px; border-radius:999px; background:var(--ink); color:var(--panel); font-size:14px; line-height:1.3; box-shadow:0 10px 28px var(--shadow)}
+  .adpill button{flex:none; min-height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:999px; cursor:pointer}
+  .adpill .adshow{padding:0 12px; font-weight:650; text-decoration:underline; text-underline-offset:3px} .adpill .adx{width:44px; display:grid; place-items:center; opacity:.8}
+  .adpill .adx i{width:18px; height:18px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat}
+  /* From Claude, for a page he has ==== end */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
      so that a table looks the same on the page, in the pages above and below, on the
@@ -3958,7 +3965,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b223";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b225";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -4286,7 +4293,7 @@ var MarginCore = (function(){
 
   /* stamp an edit: this pair is what a future merge compares */
   function touch(rec){
-    rec.lastEdited = Date.now();
+    rec.lastEdited = Math.max(Date.now(), (Number(rec.lastEdited) || 0) + 1);      /* newer than what it was made on, also when the other device's clock runs ahead */
     rec.editedOn = _device;
     return rec;
   }
@@ -8090,6 +8097,23 @@ var MarginCore = (function(){
       return opts.includeDeleted ? l : l.filter(live);
     });
   }
+  /* What Claude has for the foot of a page (b224): a record beside the page, kind "addition".
+     done: laid down on the page. The record stays, so nothing Claude sent is ever lost. */
+  function additionsFor(noteId){
+    /* only the names are read first: the handwriting of a full page is not fetched for this */
+    return open().then(function(d){ return wrap(d.transaction(["assets"], "readonly").objectStore("assets").index("by_note").getAllKeys(noteId)); }).then(function(ids){
+      return Promise.all(ids.filter(function(id){ return /^add_/.test(id); }).map(getAsset));
+    }).then(function(l){
+      return l.filter(function(a){ return a && live(a) && a.kind === "addition" && a.html && !a.done; }).sort(function(a, b){ return (a.createdAt || 0) - (b.createdAt || 0); });
+    });
+  }
+  function additionDone(id){
+    return getOne("assets", id).then(function(a){
+      if (!a || a.done) return a || null;
+      a.done = Math.max(Date.now(), (a.lastEdited || 0) + 1); a.lastEdited = a.done; a.editedOn = _device;
+      return putOne("assets", a);
+    });
+  }
   /* Anything the app hangs on a stroke at runtime (cached bounds, for one)
      must not end up in storage or in a backup file. */
   function cleanStrokes(list){
@@ -9531,7 +9555,7 @@ var MarginCore = (function(){
     smoothPts:smoothPts,
     roundPts:roundPts, inkBounds:inkBounds, penWidth:penWidth,
     applyOp:applyOp, revertOp:revertOp,
-    createInk:createInk, getPageInk:getPageInk, getAsset:getAsset, assetsFor:assetsFor, saveAsset:saveAsset,
+    createInk:createInk, getPageInk:getPageInk, getAsset:getAsset, assetsFor:assetsFor, additionsFor:additionsFor, additionDone:additionDone, saveAsset:saveAsset,
     imageSlotChunks:imageSlotChunks, decodeImageRow:decodeImageRow,
     joinImageSlot:joinImageSlot, imageChunkId:imageChunkId,
     imageRevision:imageRevision,
@@ -10681,6 +10705,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          cost a write to storage per page crossed. The page you come to rest on
          is stamped once the scrolling stops (runAfterTurn). */
       if (!lightOn) pushRecent(state.note.id);
+      if (!lightOn && typeof adSoon === "function") adSoon(900);        /* does Claude have something for its foot? */
       /* mid-recording page turns become part of the recording's page track,
          and a page opened during one gets its paragraphs stamped so tapping
          them can seek the audio later */
@@ -26987,6 +27012,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.note || state.view !== "note") return;
     var id = state.note.id;
     pushRecent(id);
+    if (typeof adSoon === "function") adSoon(900);
     paintNotes(); paintSections(); paintRecent();
     if (typeof paintCoverBand === "function") paintCoverBand();
     if (typeof paintSrcBadge === "function") paintSrcBadge();
@@ -29983,6 +30009,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (info.notes.length || drawn) takeSoon(0);
     if (info.versions.length || info.assets.some(function(a){ return a.kind === "version"; })) paintVersions();
     if (info.notes.length || info.sections) refreshListsSoon();
+    if (info.applied && typeof adSoon === "function") adSoon(900);            /* does Claude have something for the foot of the page in hand? (b224) */
   }
   function whenFree(fn, tries){
     if (!pageHeld() && !handsBusy()) return fn();
@@ -32942,19 +32969,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return want.reduce(function(ch, k){ return ch.then(function(){ var q = p.doc.pics[k]; return q ? C.createImage(noteId, q.blob, q.w, q.h).then(function(a){ ids[k] = a.id; }) : null; }); }, Promise.resolve())
       .then(function(){ return p.html.replace(/<i data-pic="(\d+)"><\/i>/g, function(m, k){ var q = p.doc.pics[k]; return ids[k] ? C.Md.picture(ids[k], q.w, q.h, q.cap) : ""; }); });
   }
-  /* on the page in hand, below everything that is there, the handwriting too */
+  /* below everything that is on the page in hand, the handwriting too; the line the caret stands in is left alone */
+  function ffFoot(host, S, html){
+    var low = 0, lead = Number(cfg.lineHeight) || 28, z = zoomOf(S) || 1, box = host.getBoundingClientRect(), end = 0, sel = window.getSelection(), at = sel && sel.rangeCount && document.activeElement === host ? sel.getRangeAt(0).startContainer : null;
+    S.strokes.forEach(function(s){ for (var i = 1; i < s.pts.length; i += 3) if (s.pts[i] > low) low = s.pts[i]; });
+    Array.prototype.forEach.call(host.children, function(e){ if ((e.textContent || "").trim() || e.querySelector("figure,hr") || e.matches("figure,hr,table") || (at && e.contains(at))) end = Math.max(end, (e.getBoundingClientRect().bottom - box.top) / z); });
+    while (host.lastElementChild && host.lastElementChild.tagName === "P" && !host.lastElementChild.textContent.trim() && !host.lastElementChild.querySelector("figure,span,i") && !(at && host.lastElementChild.contains(at))) host.lastElementChild.remove();
+    /* empty lines down to the lowest stroke: how tall one is with this paper and this font is measured, not guessed */
+    function blank(){ var e = document.createElement("p"); e.appendChild(document.createElement("br")); host.appendChild(e); return e.getBoundingClientRect(); }
+    if (end || low){ var a = blank(), b = low > end ? blank() : null, n = b ? Math.ceil((low - (b.bottom - box.top) / z) / ((b.top - a.top) / z || lead)) : 0; for (; n > 0; n--) blank(); }
+    var t = document.createElement("template"); t.innerHTML = html; var first = t.content.firstElementChild; host.appendChild(t.content);
+    renderMath(host);
+    return first;
+  }
   function ffHere(pages){
     var host = $("body"), id = state.note.id, S = noteSurface;
     if (typeof snapText === "function") snapText();
     return pages.reduce(function(ch, p){ return ch.then(function(all){ return ffFill(p, id).then(function(h){ return all + ffFrom(p) + h; }); }); }, Promise.resolve("")).then(function(html){
       if (!state.note || state.note.id !== id) throw new Error("another page was opened meanwhile");
-      var low = 0, lead = Number(cfg.lineHeight) || 28, z = zoomOf(S) || 1, box = host.getBoundingClientRect(), end = 0;
-      S.strokes.forEach(function(s){ for (var i = 1; i < s.pts.length; i += 3) if (s.pts[i] > low) low = s.pts[i]; });
-      Array.prototype.forEach.call(host.children, function(e){ if ((e.textContent || "").trim() || e.querySelector("figure,hr") || e.matches("figure,hr,table")) end = Math.max(end, (e.getBoundingClientRect().bottom - box.top) / z); });
-      while (host.lastElementChild && host.lastElementChild.tagName === "P" && !host.lastElementChild.textContent.trim() && !host.lastElementChild.querySelector("figure,span,i")) host.lastElementChild.remove();
-      for (var n = low > end ? Math.ceil((low - end) / lead) + 1 : end ? 1 : 0; n > 0; n--){ var e = document.createElement("p"); e.appendChild(document.createElement("br")); host.appendChild(e); }
-      var t = document.createElement("template"); t.innerHTML = html; var first = t.content.firstElementChild; host.appendChild(t.content);
-      renderMath(host);
+      var first = ffFoot(host, S, html);
       return hydrateImages().then(function(){ if (typeof snapText === "function") snapText(); return saveHost(host); }).then(function(){ if (first && first.isConnected) first.scrollIntoView({ block: "center" }); hint("It stands below what was there. Undo takes it out again."); });
     });
   }
@@ -33500,6 +33533,84 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   try { tcStart(); } catch (e) { console.error("pages for Claude stay away", e); }
   /* ================= Pages for Claude, end ================= */
+
+  /* ===================== From Claude, for a page he has, begin =====================
+     Claude never writes into a page of his. What is meant for the foot of one lies beside it, as a record of its own
+     (store assets, kind "addition": the markup; the pictures in it are ordinary ones of that page), and the app lays it
+     down when that page is in hand: below everything that is there, the handwriting too, once, and Undo takes it out.
+     The page is saved first, then the record is marked as done. Switched off in between, the next look finds the name of
+     the record in the page (data-add) and only marks it.
+     Typed text knows one version only: the newest one. So a device that lays something down by itself must be the one the page
+     was last written on; any other (its copy could be behind) asks with one line, and a tap on it is his own doing. The same
+     line asks while the page is open for reading only. */
+  var ad = { t: 0, busy: false, gone: 0, no: "", el: null };
+  function adPill(){ return ad.el && ad.el.isConnected ? ad.el : null; }
+  function adSoon(ms){ clearTimeout(ad.t); ad.t = setTimeout(adLook, ms || 500); }
+  function adSay(text, id, fn, ask){
+    var p = adPill(); clearTimeout(ad.gone); if (!text){ if (p) p.remove(); return; }
+    if (!p){ p = ad.el = m5El("div", "adpill"); p.id = "adPill"; p.setAttribute("role", "status"); document.body.appendChild(p); }
+    p.textContent = ""; p.dataset.page = id; p.dataset.ask = ask || ""; p.appendChild(m5El("span", "", text));
+    var b = m5El("button", "adshow", "Show"), x = m5El("button", "adx"); b.type = x.type = "button"; x.setAttribute("aria-label", "Not now"); x.appendChild(m5Ico(m5El("i"), "x"));
+    b.addEventListener("click", fn); x.addEventListener("click", function(){ if (ask) ad.no = id; adSay(""); }); p.appendChild(b); p.appendChild(x);
+  }
+  function adMine(id){ return !!state.note && state.view === "note" && state.note.id === id && $("body").dataset.noteId === id; }
+  function adBusy(){ return handsBusy() || state.dirty || state.saving || noteSurface.loading || noteSurface.drawing || (typeof lassoHas === "function" && lassoHas()); }
+  function adFind(id){ return $("body").querySelector('[data-add="' + id + '"]'); }
+  function adShow(id, a){ var e = adMine(id) && adFind(a); if (e) e.scrollIntoView({ block: "center" }); return !!e; }
+  function adTold(id, a){ adSay("From Claude, at the foot of this page.", id, function(){ adSay(""); adShow(id, a); }); ad.gone = setTimeout(function(){ adSay(""); }, 20000); }
+  function adLook(){
+    clearTimeout(ad.t); var id = state.note && state.note.id, p = adPill(); if (p && p.dataset.page !== id) adSay(""); if (ad.no !== id) ad.no = "";
+    if (!id || !adMine(id) || ad.busy || document.visibilityState !== "visible") return Promise.resolve(0);
+    if (handsBusy()){ adSoon(900); return Promise.resolve(0); }
+    var asked = p && p.dataset.page === id && p.dataset.ask || "";
+    return Promise.all([C.additionsFor(id), C.getNote(id)]).then(function(r){
+      var l = r[0], n = r[1]; if (!adMine(id) || !n) return 0;
+      if (!l.length){                                                   /* asked here, and the other device has laid it down meanwhile */
+        if (!asked || !adPill() || !adPill().dataset.ask) return 0;
+        if (String(n.html || "").indexOf(asked) < 0){ adSay(""); return 0; }
+        if (adFind(asked)){ adTold(id, asked); return 0; }
+        if (adBusy()){ adSoon(900); return 0; }
+        return adFresh(id).then(function(){ if (adFind(asked)) adTold(id, asked); else adSay(""); return 0; });
+      }
+      if (n.editedOn !== C.deviceId() || ink.reading){
+        if (ad.no === id) return 0;                                     /* "not now": asked again when the page is opened again */
+        adSay("Claude has something for this page.", id, function(){ adSay(""); adFresh(id).then(function(){ return C.additionsFor(id); }).then(function(l2){ return l2.length ? adLay(id, l2, true) : adShow(id, l[0].id); }).catch(function(e){ console.error("addition", e); }); }, l[0].id); return 0;
+      }
+      if (adBusy()){ adSoon(900); return 0; }
+      return adLay(id, l);
+    }).catch(function(e){ console.error("addition", e); return 0; });
+  }
+  /* Another device wrote last on this page: what is on the screen can be older than what is in storage. The page is taken from there
+     first, or laying something down would save the older words over the newer ones. */
+  function adFresh(id){
+    if (!adMine(id) || state.dirty || state.saving) return Promise.resolve();
+    return C.getNote(id).then(function(n){
+      if (!n || n.deletedAt || !adMine(id) || state.dirty || n.editedOn === C.deviceId()) return;
+      $("body").dataset.noteId = ""; return Promise.resolve(render()).then(function(){ return inkReady; });
+    });
+  }
+  function adLay(id, l, go){
+    var host = $("body"), was = ink.active, fresh; if (ad.busy) return Promise.resolve(0); ad.busy = true;
+    return Promise.resolve(state.dirty ? flush() : 0).then(function(){ return inkReady; }).then(function(){
+      if (!adMine(id)) return 0;
+      fresh = l.filter(function(a){ return !adFind(a.id); });
+      if (!fresh.length) return 1;
+      /* the step back belongs to this page, also while the working area is the one in use */
+      ink.active = "note"; try { snapText(); ffFoot(host, noteSurface, fresh.map(function(a){ return a.html; }).join("")); snapText(); } finally { ink.active = was; }
+      return Promise.all([hydrateImages({ only: Array.prototype.slice.call(host.querySelectorAll("figure.imgblock")).filter(function(f){ return !f.firstChild; }) }), saveHost(host)]).then(function(){ return 1; });
+    }).then(function(ok){
+      return ok ? l.reduce(function(ch, a){ return ch.then(function(){ return C.additionDone(a.id); }); }, Promise.resolve()).then(function(){ return ok; }) : 0;
+    }).then(function(ok){
+      ad.busy = false; if (!ok || !adMine(id)) return 0;
+      if (go) adShow(id, l[0].id);
+      if (!fresh.length) return 0;
+      if (go) hint("It stands below what was there. Undo takes it out again."); else adTold(id, fresh[0].id);
+      if (typeof scheduleSync === "function") scheduleSync(1500);
+      return fresh.length;
+    }, function(e){ ad.busy = false; ink.active = was; throw e; });
+  }
+  document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") adSoon(900); });
+  /* ===================== From Claude, for a page he has, end ===================== */
 
   /* ---------------- boot ---------------- */
   C.open().then(function(){
