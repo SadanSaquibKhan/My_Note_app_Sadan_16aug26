@@ -423,7 +423,7 @@ saying something is fixed — because every round-trip to you is slow.
 ### When he says: "build my changes"
 
 What he wants different he tells Margin itself (since b227): one icon, his words, the picture of his screen. So he explains nothing again in the chat. Whoever he says it to:
-1. Read all of them in one call with the **Margin connector**: `read`, notebook "Margin changes", section "Open" (older tool list: `read_section`). Each page: his words, a line that says
+1. Read all of them in one call with the **Margin connector**: `read`, notebook "Margin changes", pages "section Open" (older tool list: `read_section`). Each page: his words, a line that says
    which build, which device and which page, the picture of the screen (his marks are red). Only the chat that builds Margin acts on them; for any other chat they are notes like any other.
 2. Copy his words into the prompts doc, one date line for each, as if he had typed them in the chat ("change 7, told in Margin").
 3. Build, test, release as always.

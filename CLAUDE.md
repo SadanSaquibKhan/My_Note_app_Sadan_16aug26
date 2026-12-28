@@ -564,7 +564,7 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
   copy through an SVG. `changes-browser.mjs` holds it against the browser's own screenshot. A new kind of layer (popover, video) has to be taught to `cgCopy`.
 - **Speaking**: Chrome on Android stops at every pause and repeats what it has heard, longer each time: `cgJoin` puts it together anew, `onend` starts it again. Never while
   a recording has the microphone. What is typed or said is kept in `localStorage["margin-change"]` until it is saved.
-- **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `section="Open"`; the pictures
+- **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `pages="section Open"`; the pictures
   come large there). Build; copy his words into the prompts doc like a message; and **when a build with it is live, add one line to that page**: `add_page` with `to_page` = the
   page's id, content "Done in b230: what to try, in one sentence". By that line (`CG_DONE`) the app moves the page to "Done" and turns the icon green. What is not built stays open; say so.
 - **Which chat is the builder chat** stands on a page whose title contains "Builder chat" in that notebook (section "Done"): its first `https://claude.ai/…` address, the newest page counts. A new
