@@ -1,18 +1,21 @@
-/* Pictures under the finger (b227): a rest opens the picture's own menu, a corner stays under the finger,
+/* Pictures under the finger (b228): a rest opens the picture's own menu, a corner stays under the finger,
    nothing stays in the hand after an interruption, and Undo knows what was done to a picture.
    Run: node tests/browser-run.mjs pictures */
 import { openTab, openNote, call, ev, sleep, touchDrag, kit, waitFor } from "./_browser.mjs";
 const T = kit();
 const tab = await openTab({ width: 876, height: 1300, dpr: 1 }), cdp = tab.cdp;
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
-const hold = async (x, y, ms = 950) => { await touch("touchStart", [{ x, y, id: 1 }]); await sleep(ms); await touch("touchEnd", []); await sleep(200); };
+/* looked at while the finger still rests: this Chrome makes a click of the lift, which a tablet does not after a long touch, and it would fall on the menu */
+const hold = async (x, y, ms = 950) => { await touch("touchStart", [{ x, y, id: 1 }]); await sleep(ms); const m = await menus(); await ev(cdp, `["holdMenu", "imgMenu"].forEach(id => { document.getElementById(id).hidden = true; })`); await touch("touchEnd", []); await sleep(200); return m; };
 const tap = async (x, y) => { await touch("touchStart", [{ x, y, id: 1 }]); await sleep(60); await touch("touchEnd", []); await sleep(250); };
 const fig = k => call(cdp, function(k){ const f = document.querySelector(`#body figure[data-k="${k}"]`); if (!f) return null; const r = f.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, on: f.classList.contains("on"), pct: Number(f.getAttribute("data-pct")), x: f.getAttribute("data-x"), y: f.getAttribute("data-y"), lock: f.getAttribute("data-lock") }; }, k);
 const menus = () => call(cdp, () => ({ page: !document.getElementById("holdMenu").hidden, pic: !document.getElementById("imgMenu").hidden }));
 const away = async () => { await ev(cdp, `document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`); await sleep(80); };
-const undo = async () => { await ev(cdp, `document.getElementById("gUndo").click()`); await sleep(500); }, redo = async () => { await ev(cdp, `document.getElementById("gRedo").click()`); await sleep(500); };
+const undo = async () => { await ev(cdp, `(() => { const b = document.getElementById("gUndo"), o = { bubbles: true, pointerId: 7 }; b.dispatchEvent(new PointerEvent("pointerdown", o)); b.dispatchEvent(new PointerEvent("pointerup", o)); })()`); await sleep(500); }, redo = async () => { await ev(cdp, `document.getElementById("gRedo").click()`); await sleep(500); };
 const st = () => ev(cdp, `document.getElementById("paper").scrollTop`);
 const near = (a, b, d = 4) => Math.abs(a - b) <= d;
+/* Undo shows the place, and may move the page a little for that: on the page it has to stand where it stood */
+const top = () => ev(cdp, `document.getElementById("body").getBoundingClientRect().top`);
 try {
   const fx = await call(cdp, async function(){
     const C = MarginCore, nb = await C.createNotebook("__pictures " + Date.now(), "slate"), n = (await C.notesIn(nb.id))[0];
@@ -27,22 +30,22 @@ try {
   await call(cdp, function(){ const p = document.getElementById("paper"), f = document.querySelector('#body figure[data-k="left"]').getBoundingClientRect(); p.scrollTop += f.top - p.getBoundingClientRect().top - 120; }); await sleep(400);
 
   T.head("a finger resting on a picture:");
-  let f = await fig("left"); await hold(f.cx, f.cy); let m = await menus();
+  let f = await fig("left"), m = await hold(f.cx, f.cy);
   T.eq("not picked up before: its own menu, not the page's", m.pic && !m.page, m); await away();
   T.eq("and it is picked up", (await fig("left")).on);
-  f = await fig("left"); await hold(f.cx, f.cy); m = await menus();
+  f = await fig("left"); m = await hold(f.cx, f.cy);
   T.eq("picked up before: only its own menu", m.pic && !m.page, m); await away();
   await tap((await fig("left")).r + 60, (await fig("left")).cy); f = await fig("left"); await tap(f.cx, f.cy); m = await menus();
   T.eq("a short tap picks it up and opens nothing", (await fig("left")).on && !m.pic && !m.page && await ev(cdp, `!document.querySelector(".viewer") || document.querySelector(".viewer").hidden`), m);
 
   T.head("moving and sizing:");
-  const s0 = await st(); f = await fig("left");
+  const s0 = await st(); f = await fig("left"); const t0 = await top();
   await touchDrag(cdp, { x: f.cx, y0: f.cy, x1: f.cx + 90, y1: f.cy + 60, steps: 20, stepMs: 12 }); await sleep(300);
   let g = await fig("left"); T.eq("it goes where the finger goes", near(g.l - f.l, 90, 10) && near(g.t - f.t, 60, 10), [g.l - f.l, g.t - f.t]);
   T.eq("and the page does not scroll meanwhile", near(await st(), s0, 1));
-  await undo(); let h = await fig("left"); T.eq("Undo puts it back", h && near(h.l, f.l) && near(h.t, f.t), [h && h.l - f.l, h && h.t - f.t]);
+  await undo(); let h = await fig("left"), t1 = await top(); T.eq("Undo puts it back", h && near(h.l, f.l) && near(h.t - t1, f.t - t0), [h && h.l - f.l, h && h.t - t1 - f.t + t0]);
   T.eq("and leaves the words alone", await ev(cdp, `/first line/.test(document.getElementById("body").innerText) && /last line/.test(document.getElementById("body").innerText)`));
-  await redo(); h = await fig("left"); T.eq("Redo moves it again", h && near(h.l, g.l) && near(h.t, g.t), h); await undo();
+  await redo(); h = await fig("left"); t1 = await top(); T.eq("Redo moves it again", h && near(h.l, g.l) && near(h.t - t1, g.t - t0), [h.l - g.l, h.t - t1 - g.t + t0]); await undo();
   f = await fig("left"); await tap(f.cx, f.cy); f = await fig("left");
   await touchDrag(cdp, { x: f.r, y0: f.b, x1: f.r + 80, y1: f.b + 40, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("left");
   T.eq("the lower right corner stays under the finger (" + Math.round(g.r - f.r) + " for 80)", near(g.r - f.r, 80, 10) && near(g.l, f.l, 2), g.r - f.r);
@@ -74,7 +77,7 @@ try {
 
   T.head("a page of a PDF is the page:");
   await call(cdp, function(){ const p = document.getElementById("paper"), f = document.querySelector('#body figure[data-k="pdf"]').getBoundingClientRect(); p.scrollTop += f.top - p.getBoundingClientRect().top - 150; }); await sleep(400);
-  f = await fig("pdf"); await hold(f.l + 30, f.cy); m = await menus(); T.eq("a rest on it opens the page's menu", m.page && !m.pic, m); await away();
+  f = await fig("pdf"); m = await hold(f.l + 30, f.cy); T.eq("a rest on it opens the page's menu", m.page && !m.pic, m); await away();
   T.eq("all four pictures are still there, once each", await ev(cdp, `["left","mid","free","pdf"].every(k => document.querySelectorAll('#body figure[data-k="' + k + '"]').length === 1)`));
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e)); }
 await tab.close();

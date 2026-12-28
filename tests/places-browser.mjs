@@ -1,4 +1,4 @@
-/* Every page where it was left, a section at its last page, and full screen that is remembered (b227).
+/* Every page where it was left, a section at its last page, and full screen that is remembered (b228).
    Run: node tests/browser-run.mjs places */
 import { openTab, openNote, call, ev, sleep, touchDrag, kit, waitFor, APP } from "./_browser.mjs";
 const T = kit();
