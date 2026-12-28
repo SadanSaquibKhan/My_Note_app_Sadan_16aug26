@@ -659,6 +659,32 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
 - Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
 
+### Pages for Claude, figures in TikZ, and what tokens cost (b223)
+
+- **Everything that goes to Claude is paid for by the user, in tokens** (his wish of 28 Dec 2026, 09:13: "make it least expensive in terms of
+  usage of tokens"). What was measured or read in Anthropic's documents: a picture costs one token for each square of 28 x 28 dots, whatever is on it; a
+  sheet of a PDF is always looked at in full size, about 1,560 tokens, plus its text; an answer is read again with every question that
+  follows; what Claude writes costs about five times what it reads. So: small pictures, full sheets, no empty space, no long ids, short instructions.
+- **Pages for Claude** (`tc…`, the block after "Files that become pages"): `tcLay` lays a page out out of sight, exactly as it stands in the
+  notebook (`.tcstage`: its head room too, or the typed words lie beside the handwriting). Then two ways:
+  - `tcTight`, for Claude: each page is a strip (`tcStrips`), empty stretches closed up, only as large as his smallest letters need
+    (`tcLetter` reckons how high he writes; `TT.READ`), in two columns or over the whole width (`tcFill`); a few lines on top say what it
+    is and how to write back (`tcHead`). What fits on less than a sheet goes as a **picture** (.png), which costs only as much as it is large.
+  - `tcPlain`, for anybody: page by page with the lines of the paper.
+  `tcPdf` writes the PDF by hand: a picture for each sheet, the typed words over it as unseen text (formulas as LaTeX). Claude looks at the
+  pictures of at most 100 sheets in one PDF, hence `tc.sheets`. Nothing is stored, no page is changed.
+- **Drawings in TikZ** (block "MG-01 drawings", `Tikz.is`, `Tikz.svg`): a translator for the part of TikZ, circuitikz and pgfplots that notes need. It stands
+  twice, letter for letter the same, in `index.html` and `claude-link/worker.js`: change `parallel/MG-07/src/tikz.js`, then `node
+  parallel/MG-07/build.mjs`. The page keeps an ordinary SVG picture; what it was made from stands in its `<desc>`, so Claude reads five lines
+  instead of a picture. **What it does not know it says by name, and draws nothing** (never something that is only nearly right); options
+  without effect come back as `left`. A battery and a source have their plus where the line begins, as circuitikz without options.
+  A figure in TikZ is about a fifth as long as the same figure in SVG. Ways in: "```tikz caption", "```latex" with a tikzpicture in it, a bare
+  `\begin{tikzpicture}` in a paste, a .tex file, the link.
+- **The link, version 1.1** (`claude-link/README.md`, "What an answer costs"): four tools instead of seven, the old names are still answered. It reads
+  handwriting at 10 dots a letter without the empty space, photographs as previews, kept text (`claude_text`) instead of the picture until a stroke is added.
+- `.peekempty` keeps the place of a line and says nothing: a neighbour with handwriting only has no typed word and was called "(this page is empty)".
+- Tests: `toclaude-browser.mjs`, `tikz.mjs`, `claudelink.mjs`.
+
 ### Files that become pages (b222)
 
 The block after "From Claude" (`Files that become pages`, names in `ff…`). Sources of one build stand only in `index.html`; change them there.
