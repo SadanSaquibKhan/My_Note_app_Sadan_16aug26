@@ -8341,13 +8341,27 @@ var MarginCore = (function(){
 
   /* ---------- delete: tombstones, not erasure ---------- */
 
+  /* A recording that went on over other pages is theirs as well (MG-04, a find of MG-03). It used to go into the trash with the page
+     it was begun on, out of reach on all the others at once, and was erased for good a month later. Now it is handed to the first of
+     its other pages that stays. It is offered on every page of its list as before, on the deleted one too when that comes back. */
+  function soundStays(list, leaving){
+    var out = {};
+    return list.reduce(function(ch, a){
+      return (a.kind !== "audio" ? [] : a.pages || []).reduce(function(c2, p){
+        return c2.then(function(){
+          if (out[a.id] || !p || !p.noteId || p.noteId === leaving) return;
+          return getNote(p.noteId).then(function(n){ if (live(n)) out[a.id] = n.id; });
+        });
+      }, ch);
+    }, Promise.resolve()).then(function(){ return out; });
+  }
   function deleteNote(id){
-    return Promise.all([getNote(id), assetsFor(id)]).then(function(r){
+    return Promise.all([getNote(id), assetsFor(id)]).then(function(r){ return soundStays(r[1], id).then(function(stays){ r.push(stays); return r; }); }).then(function(r){
       if (!r[0]) return false;
       var now = Date.now();
       function kill(x){ x.deletedAt = now; x.editedOn = _device; x.lastEdited = now; return x; }
       kill(r[0]);
-      var as = r[1].filter(live).map(kill);
+      var as = r[1].filter(live).map(function(a){ if (!r[2][a.id]) return kill(a); a.noteId = r[2][a.id]; return touch(a); });
       /* The working pages hanging off this one are deliberately left alive.
          They are pages in their own right now, they often hold the only copy
          of a derivation, and the page they were started from going away is a
@@ -8442,10 +8456,12 @@ var MarginCore = (function(){
        shared, and it belonged to the first of them. Erasing that page for good took it away
        from the other one too. So before anything goes, every page that stays is asked what it
        shows: such a picture is handed to it instead of being erased (b220). */
+    var stay = {}, handed = [];
     return getAll("notes").then(function(all){
       var going = {}, heir = {};
       ids.forEach(function(id){ if (id) going[id] = 1; });
       all.forEach(function(n){
+        if (n && !going[n.id] && !going[n.notebookId]) stay[n.id] = n;
         if (!n || going[n.id] || going[n.notebookId] || !n.html) return;
         String(n.html).replace(/data-(?:img|file)="([^"]+)"/g, function(m, a){ if (!heir[a] || (!n.deletedAt && heir[a].deletedAt)) heir[a] = n; return m; });
       });
@@ -8473,7 +8489,9 @@ var MarginCore = (function(){
           c.onsuccess = function(e){
             var cur = e.target.result, a = cur && cur.value;
             if (!cur) return;
-            if (heir[a.id]){ a.noteId = heir[a.id].id; touch(a); cur.update(a); } else cur.delete();
+            /* a recording begun here that went on over a page that stays: to that one, and out of the trash if that page is not in it */
+            var on = a.kind === "audio" ? (a.pages || []).map(function(p){ return p && stay[p.noteId]; }).filter(Boolean) : [], to = heir[a.id] || on.filter(live)[0] || on[0];
+            if (to){ a.noteId = to.id; if (a.kind === "audio" && live(to)) a.deletedAt = null; touch(a); cur.update(a); handed.push(a); } else cur.delete();
             cur.continue();
           };
         });
@@ -8485,7 +8503,7 @@ var MarginCore = (function(){
         cc.onsuccess = function(e){ var cur = e.target.result; if (cur){ cur.delete(); cur.continue(); } };
       });
       return new Promise(function(res, rej){
-        t.oncomplete = function(){ res(ids.length); };
+        t.oncomplete = function(){ _audioIdx = null; if (handed.length) wrote("assets", handed); res(ids.length); };
         t.onerror = function(){ rej(t.error); };
       });
     }); });
