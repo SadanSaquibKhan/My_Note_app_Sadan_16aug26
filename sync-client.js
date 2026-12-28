@@ -803,13 +803,13 @@
      broken off, or turned down, never touches the parts in use. Afterwards the
      parts nobody needs any more are written over with an empty row (_p.x). */
   var PART = 1200000;
-  function splitRow(row) {
-    var body = JSON.stringify(row.body);
-    if (body.length <= PART || !row.body || !Array.isArray(row.body.strokes)) return [row];
+  function splitRow(row, most) {
+    var body = JSON.stringify(row.body); most = most || PART;
+    if (body.length <= most || !row.body || !Array.isArray(row.body.strokes)) return [row];
     var ss = row.body.strokes, parts = [[]], size = body.length - JSON.stringify(ss).length, at = size;
     ss.forEach(function (s) {
       var n = JSON.stringify(s).length + 1;
-      if (at + n > PART && parts[parts.length - 1].length) { parts.push([]); at = 200; }
+      if (at + n > most && parts[parts.length - 1].length) { parts.push([]); at = 200; }
       parts[parts.length - 1].push(s); at += n;
     });
     var g = row.updated_at + "@" + row.device;
@@ -849,7 +849,8 @@
        name       "tablet", "laptop": how the other one will call this device
        applied(info)   something arrived and has been written
        state(st)       something to show has changed
-       metered()       true when the connection is paid by the megabyte */
+       metered()       true when the connection is paid by the megabyte
+       part            for tests: how long a row may be before it goes in parts */
   var ORDER = { notebooks: 0, groups: 1, sections: 2, chunks: 3, notes: 4, assets: 6, meta: 7, imgdata: 8 };
   /* settings that change with every tap: they go along with the next thing sent */
   var QUIET_META = { recent: 1, recentSearch: 1, dockTabs: 1, clips: 1, inkClip: 1, elClip: 1, toolMem: 1, inkMode: 1, eraseMode: 1, lassoShape: 1 };
@@ -964,7 +965,7 @@
         });
       }).then(function () {
         /* erased for good here: what is known of it must not be taken for what came out of it */
-        return each(Object.keys(clk).filter(function (k) { return !seen[k] && k.indexOf("meta/") !== 0; }), function (k) { return sget("entries", k).then(function (E) { return E ? sput("entries", [goneOf(E, me)]) : null; }); });
+        return each(Object.keys(clk).filter(function (k) { return !seen[k] && !buried[k] && k.indexOf("meta/") !== 0; }), function (k) { return sget("entries", k).then(function (E) { return E ? sput("entries", [goneOf(E, me)]) : null; }); });
       }).then(function () { scanned = true; return seeded ? null : setkv("seeded", now()); }).then(function () { return found; });
     }
     function seedEntry(store, r) { return { at: 0, dev: null, clk: clock(r) || (store === "meta" ? 1 : 0), h: print(store, r), b: essence(store, r), v: {}, m: {}, hs: [], sd: 1, p: store === "assets" ? r.noteId : undefined }; }
@@ -1142,7 +1143,7 @@
           });
         }
         return write().then(function () {
-          if (res.act === "skip") return;
+          if (res.act === "skip") return row.deleted ? dug(k) : null;
           res.entry.k = k; if (asset) { res.entry.p = (res.rec || {}).noteId || (E && E.p) || readBody(row).noteId; if (row.tl && row.tl.length) res.entry.tl = row.tl; }
           return Promise.resolve(res.dirty ? mark(store, [Object.assign({ k: id }, res.rec)]) : null).then(function () {
             if (!asset || res.files === undefined || same(res.files, g[1])) return;
@@ -1400,13 +1401,13 @@
             return (f && !st.files ? textRows(rec, f) : Promise.resolve([])).then(function (extra) {
               if (f && st.files && !rec.deletedAt) later(rec, f);
               if (E && E.h === print(store, rec) && (is === undefined || (E.b && same(bare(E.b._f), bare(is)))) && !extra.length) {
-                E.clk = clock(rec); return sput("entries", [E]).then(function () { return unmark([m]); }).then(function () { return null; });
+                E.clk = clock(rec); return sput("entries", [E]).then(function () { return dug(m.k); }).then(function () { return unmark([m]); }).then(function () { return null; });
               }
               var out = outgoing({ store: store, id: id, rec: rec, entry: E, me: me, now: serverNow(), files: is });
               var keep = E ? Object.assign({}, E) : { k: m.k, at: 0, dev: null, clk: -1, h: "", b: null, v: {}, m: {}, none: 1, p: store === "assets" ? rec.noteId : undefined };
               keep.pe = out.entry; keep.k = m.k;
               if (store === "assets") out.entry.p = rec.noteId;
-              var rows = splitRow(out.row), size = 0; if (rows.length > 1) out.entry.tl = rows.slice(1).map(function (r) { return r.id; });
+              var rows = splitRow(out.row, o.part), size = 0; if (rows.length > 1) out.entry.tl = rows.slice(1).map(function (r) { return r.id; });
               rows.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
               extra.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
               return sput("entries", [keep]).then(function () { return { m: m, out: out, rows: rows, extra: extra, size: size, files: f, old: E, note: rec.noteId }; });
