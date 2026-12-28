@@ -1,46 +1,56 @@
-# Margin sync server (Cloudflare Worker + D1)
+# Margin sync server (Cloudflare Worker + D1, and R2 if it is connected)
 
-The small always-on service the app talks to, to sync **light data only** —
-notes, sections, notebooks, ink strokes, settings. It never handles audio.
-See `../SYNC-PLAN.md` for the why.
+The small always-on service that carries notes between the user's devices.
+`worker.js` is the whole of it. It goes online from the Cloudflare dashboard: either by hand (Edit code, paste, Deploy), or
+by itself with every push to `main` that changes this folder, once `margin-sync` is connected to this repo there (Settings, Build,
+root directory `sync-server`), the way `margin-claude` is. Look first whether that connection exists: then a push is a release of the server.
 
-Status: **scaffold, not deployed.** It works, but the app doesn't call it yet
-(that is the client half, built later, in `index.html`). Deploy it only when
-you're ready to start Phase 1.
+- **D1** (database `margin`, binding `DB`): notes, sections, notebooks, handwriting,
+  settings, and small pictures as text.
+- **R2** (bucket `margin-files`, binding `FILES`, optional): sound, pictures, files,
+  in pieces of one megabyte named after their contents. Without it everything else
+  works, and recordings stay on the device that made them.
+- **`SYNC_KEY`** (a secret): the password every request carries. Never in this repo.
+- `FILES_LIMIT_GB` (a plain variable, optional, default 9): the store refuses new files
+  before the free 10 GB are used up.
 
-## Deploy (once, ~10 minutes) — you run these, an AI can guide each line
-```bash
-npm install -g wrangler          # the Cloudflare tool
-wrangler login                   # opens a browser, sign in to your Cloudflare account
-cd sync-server
+## Version 2 (MG-04, 27 dec26)
+Older app builds go on working: `/push` and `/pull` answer as they always did.
+A new app build works with an older Worker too (it asks `/hello`, gets a 404, and
+uses the old way), so the app and the Worker can be updated in either order.
 
-wrangler d1 create margin        # prints a database_id — paste it into wrangler.toml
-wrangler d1 execute margin --file=schema.sql --remote   # create the table
+The table brings itself up to date on the first request: one column (`seq`, a number
+the server gives every write), one index, two small tables (`files`, `info`), and two
+triggers. No SQL has to be typed. Nothing is deleted or rewritten.
 
-# pick any long random password and remember it — the app will use the same one
-wrangler secret put SYNC_KEY
+| Address | What it does |
+|---|---|
+| `GET /hello` | version, whether there is a file store, how full it is |
+| `GET /changes?after=<seq>&device=<id>` | everything written after that number, not the caller's own |
+| `GET /index?after=<seq>` | the list of all rows without their contents |
+| `POST /get {keys}` | the contents of those rows |
+| `POST /rows` | writes a row only if it is still the one the device last saw; otherwise gives the present one back |
+| `/files/<sha>` , `/files/<sha>/<i>` | the file store: see the comment above `files()` |
 
-wrangler deploy                  # prints your URL, e.g. https://margin-sync.<you>.workers.dev
-```
+`/changes`, `/get` and `/rows` use an envelope (a small list, then the contents one
+after the other) so that a page is never unpacked in the Worker: the free plan gives a
+request 10 ms of thinking time.
 
-## Test it works (no app needed)
-```bash
-KEY="the-password-you-chose"
-URL="https://margin-sync.<you>.workers.dev"
-curl -s -H "x-margin-key: $KEY" "$URL/pull?since=0"        # -> {"now":...,"records":[]}
-curl -s -H "x-margin-key: $KEY" -H "content-type: application/json" \
-     -d '{"records":[{"store":"notes","id":"t1","updated_at":1,"body":{"title":"hi"}}]}' \
-     "$URL/push"                                           # -> {"ok":true,...}
-curl -s -H "x-margin-key: $KEY" "$URL/pull?since=0"        # -> now returns the t1 row
-```
+**Going back:** dashboard, Workers & Pages, margin-sync, Deployments, the three dots
+beside the earlier version, Rollback. What the old code writes meanwhile gets its
+number from the triggers, so nothing is overlooked when version 2 returns.
 
-## API (what the app will call)
-- `GET /pull?since=<ms>&device=<id>` → `{ now, records:[…] }` — everything changed
-  since the cursor, skipping this device's own writes.
-- `POST /push` `{ records:[{store,id,updated_at,deleted,device,body}] }` →
-  upserts, **last-writer-wins** by `updated_at`. `body` is the record's JSON with
-  any blob removed.
+## Tests
+`node tests/server2.mjs` (this file alone), `node tests/syncsim.mjs` (random worlds with
+the app's own storage code), and the two-device browser suites. `tests/_syncserver.mjs`
+runs this very file on the PC, with a small stand-in for D1 and R2.
+
+## Setting it up from nothing
+Needs `schema.sql` once (dashboard: D1, margin, Console), the binding `DB`, the secret
+`SYNC_KEY`, and the code of `worker.js`. With the command line: `wrangler d1 create
+margin`, `wrangler d1 execute margin --file=schema.sql --remote`, `wrangler secret put
+SYNC_KEY`, `wrangler deploy`.
 
 ## Cost
-Comfortably inside Cloudflare's free tier for one person's notes. See
-`../SYNC-PLAN.md`.
+One person with two devices stays far inside the free plan: about 18,000 of 100,000
+requests in a day of ten hours with both open. R2 is free up to 10 GB.
