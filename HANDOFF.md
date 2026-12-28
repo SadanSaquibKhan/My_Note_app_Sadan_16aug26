@@ -62,7 +62,7 @@ That's it. Everything it needs to catch up is in those two files.
   eraser can give the pen back by itself. *Stored data: not touched, no migration* (a ballpoint's line is an ordinary line).
   **The way back to b215:** the same three steps with `1ac82d7`.
 - The build before them: **b215 — live since 28 Dec 2026, 03:30** (chat MG-01). **Settings is a short first page.** It was one list, eight
-  screens long, 170 controls; now it is twelve rows, each says how it stands ("Lines, 28 px"), and a tap opens its own page. A
+  screens long, 170 controls; now it is eleven rows, each says how it stands ("Lines, 28 px"), and a tap opens its own page. A
   search field finds any setting. "Backup and data" is the first row, *Sync and backup*. No setting was lost, none added. Learnt
   from his 39 pictures of Samsung Notes and 73 of StarNote (28 Dec, 02:06 to 02:46: "learn everything from those images ... the
   proper organization of those settings"). *Stored data: not touched, no migration.* **The way back to b214:**
@@ -396,17 +396,17 @@ only thing they share, so the repo is the memory.**
 - **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
   ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
 - **MG-07 is finished and waits for the user's "merge MG-07"**: Claude reads and writes the notes directly, "really important".
-  Branch `claude/mg07-claude-link` @ `72d5f9c`, note `parallel/MG-07.md`. **Already joined with b220 on the side branch
-  `claude/mg01-b221-mg07` @ `ac1e2e0`** (two places had changed on both sides, both are kept), tested there: `fromclaude` 28 / 0,
-  `claudelive` 16 / 0, `claudelink` 77 / 0, `words` 66 / 0, the other suites without a browser as before. To release it: merge the
-  newest `main` into that branch, bump, the browser suites once, fast-forward `main`. Then his steps at Cloudflare
-  (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
+  Branch `claude/mg07-claude-link` @ `7cc2df7`, note `parallel/MG-07.md`. **Already joined with b220 (`d58a815`) on the side branch
+  `claude/mg01-b221-mg07` @ `e71034a`, number b221 included** (two places had changed on both sides, both are kept; do not merge MG-07's own
+  branch again). Tested when it was joined: `fromclaude` 28 / 0, `claudelive` 16 / 0, `claudelink` 77 / 0, `words` 66 / 0, the other
+  suites without a browser as before; the last two again on this state. To release it: merge the newest `main` into that side branch,
+  the browser suites once, fast-forward `main`. Then his steps at Cloudflare (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
 - **`claude/mg01-copied-pictures` @ `8f346fa` waits for the user's word** (MG-01, 28 Dec): pictures and files that were copied to
   another page BEFORE b219 share one record with the first page and are erased with it for good, 30 days after it was deleted.
   There `purge` asks every page that stays what it shows and hands such a picture to it; several pages are erased in one call.
   Tested: `piece-browser.mjs` 53 / 0 there, and nine suites sideways, 313 / 0. It lets the app change the owner of a stored
-  picture by itself and touches what is erased for good: **not without his yes.** (The side branch of MG-07 contains it; merging
-  the newest `main` into it takes it out again. After his yes: revert the revert `9abcf4c` for `index.html` and the test.)
+  picture by itself and touches what is erased for good: **not without his yes.** (The side branch of MG-07 does not
+  contain it any more. After his yes: revert the revert `9abcf4c` for `index.html` and the test.)
 - The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
   a time, in this order after MG-07:** **MG-04, which must be finished before his main notes go into the
   app** ("I have not started putting all the main notes"), then MG-03, MG-06. Each merges the newest `main` into
@@ -599,7 +599,7 @@ layers, both in `tests/`:
 
 - **b216** `da81aee` - **pens of one's own: a second tap changes that pen and it stays changed; thickness in millimetres on a slider; a ballpoint; own colours; the eraser can give the pen back.** Four fixed places became a strip of up to sixteen; upright eleven of them stand beside each other. Found and repaired on the way: inside the drawing surface the settings were hidden by a parameter of the same name, so "double tap for the eraser" had never worked and "double tap at the foot adds half a page" could not be switched off; and a second tap on a saved pen could not close its window. *Does this touch stored data? Is there a migration?* **No and no** for the notes: a ballpoint's points carry one press, which every build draws the same. Settings: `presets` may be longer and carry `even`; `cfg.ownColours`, `cfg.eraseBack` new; `cfg.tapErase` goes to off once (it never worked). Tests: `pens-browser.mjs` new, 65 / 0 (b215: 3 passed, 10 failed, then it could not go on). The other suites were run on b217, which contains it. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
-- **b215** `1ac82d7` - **Settings: a short first page, every row says how it stands and opens its own page.** The old list with everything open: 8,440 px (eight screens), 170 controls, 1,593 words; now twelve rows on one screen, sixteen pages behind them, a search field. The old controls are moved, not rebuilt; if that fails the old list is what is left (tried). Repaired on the way: the count and the Undo at the foot had been dead (the snapshot was taken before the controls were filled); Undo and Reset could change the shipped defaults themselves. *Does this touch stored data? Is there a migration?* **No and no.** Tests: `settings-browser.mjs` new, 86 / 0 (b214: 2 passed, 10 failed, then it could not go on). In a real browser: 766 checks, 0 failed (17 suites upright at the tablet's size, 6 sideways; `sheetrun` sideways ran out of time once beside other work and passed alone). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
+- **b215** `1ac82d7` - **Settings: a short first page, every row says how it stands and opens its own page.** The old list with everything open: 8,440 px (eight screens), 170 controls, 1,593 words; now eleven rows on one screen, sixteen pages behind them, a search field. The old controls are moved, not rebuilt; if that fails the old list is what is left (tried). Repaired on the way: the count and the Undo at the foot had been dead (the snapshot was taken before the controls were filled); Undo and Reset could change the shipped defaults themselves. *Does this touch stored data? Is there a migration?* **No and no.** Tests: `settings-browser.mjs` new, 86 / 0 (b214: 2 passed, 10 failed, then it could not go on). In a real browser: 766 checks, 0 failed (17 suites upright at the tablet's size, 6 sideways; `sheetrun` sideways ran out of time once beside other work and passed alone). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
 - **b214** `ff73c64` - **the writing screen: two slim rows instead of seven (MG-05, part A).** Page starts at 95 px (b212: 351), 92 % of the screen is page (72 %), 31 controls in the two rows, none under 40 px. The rows are made from the old bars while the script loads; if that fails the old bars are what is left. Repaired: the last page of a notebook, opened upright with the lists up, stays the page in hand. *Does this touch stored data? Is there a migration?* **No and no** (where the tools stand is kept in the browser, per device). Tests: `look-browser.mjs` new, 64 / 0 (b212: 22 of the first 60). Joined with b213, in a real browser: 953 checks, 0 failed (16 suites upright at the tablet's size 495, 7 sideways 232, 4 at laptop size 226); one check failed on the way (sideways the favourites bar touched the wider arrows by 6 px) and led to a better first place for that bar (above the arrows, else below, else beside). Looked at with twelve other settings (dark, left hand, bars hidden, a locked list ...): no error, the page free, the stroke on its page. MG-05 ran all suites at laptop size too, on b212. Suites without a browser: same results as b213. Not checked, only he can: the real tablet and pen. — *Claude, MG-05 and MG-01*
 
