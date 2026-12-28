@@ -508,6 +508,11 @@ rep("""      var at = listProgress(c[2], here);
     if (held !== "sec") applyChipXform(secEl);                    /* the grey one may have come to its height, or left it */
 """)
 
+# pages the chip goes over keep the place they were left at, also in the last moment after the finger has lifted
+rep("""    if (!id || (typeof chipDrag === "object" && chipDrag)) return;
+    C.setMeta("nplace:" + id""", """    if (!id || chipDrag || chipRun.on) return;
+    C.setMeta("nplace:" + id""")
+
 pathlib.Path(repo, "index.html").write_text(s, encoding="utf-8")
 for w in ["pageTagDrag", "pageTagTimer", "handover.queued", "driveChip", "chipSeek", "chipChase", "landOnPage", "pageFracNow", "pageScrollFor", "progressToPlace", "placeForDrag", "chipPeek", "revealChipJoin", "armChipHandover", "pageStick", "pageBand", "CHIP_STICK", "CHIP_SEEK", "applyChipPlace", "listVirtual", "peekSlope", "chipLoading"]:
     k = len(re.findall(r"\b" + re.escape(w), s))

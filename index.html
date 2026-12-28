@@ -25515,7 +25515,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* A page left by scrolling out of it was read to its end, not left somewhere: tapped in the list it opens at its
      top again, not at its foot with the next page already in sight (b228). With the chip it is a jump, and it keeps its place. */
   function pagePassed(id){
-    if (!id || (typeof chipDrag === "object" && chipDrag)) return;
+    if (!id || chipDrag || chipRun.on) return;
     C.setMeta("nplace:" + id, { top: 0, left: 0, zoom: state.zoom, at: Date.now() });
   }
   function queueSavePlace(){
