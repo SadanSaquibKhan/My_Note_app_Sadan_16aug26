@@ -237,6 +237,7 @@
     border:1px solid var(--rule); border-radius:3px; background:var(--field); color:var(--ink);
   }
   .filterwrap{display:flex; gap:8px}
+  .filterwrap[hidden]{display:none}
   .filterwrap input{flex:1; min-width:0}
   .filterwrap select{
     flex:none; padding:8px 6px; min-height:38px; font-family:var(--mono); font-size:10.5px;
@@ -1953,6 +1954,7 @@
     body[data-view="trash"] #listPane{display:flex; flex:1 1 auto; border-right:0}
     body[data-view="search"] #listPane{display:flex; flex:1 1 auto; border-right:0}
     body[data-view="starred"] #listPane{display:flex; flex:1 1 auto; border-right:0}
+    body[data-view="marks"] #listPane, body[data-view="weak"] #listPane, body[data-view="pracAll"] #listPane{display:flex; flex:1 1 auto; border-right:0}      /* b230: held upright, these three opened an empty screen */
     body[data-view="note"] #listPane{display:flex; flex:0 0 280px; border-right:1px solid var(--rule)}
     body[data-view="note"] #docPane{display:flex}
     body[data-view="notebook"] .icon, body[data-view="note"] .icon,
@@ -1972,6 +1974,7 @@
     body[data-view="trash"] #listPane{display:flex}
     body[data-view="search"] #listPane{display:flex}
     body[data-view="starred"] #listPane{display:flex}
+    body[data-view="marks"] #listPane, body[data-view="weak"] #listPane, body[data-view="pracAll"] #listPane{display:flex}
     body[data-view="note"] #docPane{display:flex}
     body[data-view="notebook"] .icon, body[data-view="note"] .icon,
     body[data-view="trash"] .icon, body[data-view="search"] .icon,
@@ -2320,7 +2323,7 @@
   .m5fav svg{ display:block; width:40px; transition:transform .14s ease }
   .m5fav[aria-pressed="true"]{ background:var(--m5-soft2) }
   .m5fav svg{ height:46px; margin-top:0 } .m5fav[aria-pressed="true"] svg{ transform:translateY(-3px) }
-  .m5top .m5pen, body.m5nopage .m5page, body.m5nopage[data-view="home"] .m5side{ display:none }
+  .m5top .m5pen, body.m5nopage .m5page{ display:none }
   body.m5.m5fold:not(.m5nopage) .m5pen, body.m5.noink.nofmt:not(.m5nopage):not(.m5float) .m5pen{ display:inline-flex }
   body.m5.m5fold .m5tools{ display:none }
   .m5pen::after, .m5dot::after{ content:""; position:absolute; left:12px; right:12px; bottom:5px; height:3px; border-radius:2px; background:var(--m5-inkc, var(--ink)) } .m5pen, .m5dot{ position:relative }
@@ -2601,6 +2604,25 @@
   body.m5 .recentwrap .row{ min-height:44px; padding:5px 10px } body.m5 .recentwrap .pgpic{ width:28px; height:40px; border-radius:3px } body.m5 .recentwrap .rowtitle{ font-size:13.5px } body.m5 #recentList{ padding:0 6px }
   body.m5 .railfoot .row{ margin:0 6px; width:calc(100% - 12px); min-height:40px }
 
+  /* Home is the board alone (b230, his fourth change: "folders on the left and on the right"). The list on the left folds away
+     by itself; the button at the top left brings it back and is remembered. What stood only in that list stands on the
+     board while it is away: the search over everything, and the five lists at the foot (lhPlace). */
+  body.m5[data-view="home"]:not(.homerail) #railPane{ display:none !important }
+  body.m5[data-view="home"].homerail #railPane{ display:flex !important }            /* also when writing has folded the lists of a page away */
+  body.m5[data-view="home"].homerail #homeBoard > .lhfind{ display:none }
+  .lhfind{ display:block; margin:0 0 18px } .lhfind input{ width:100%; min-height:44px; border:0; border-radius:14px; padding:0 14px 0 42px; font-family:inherit; font-size:15px; color:var(--ink);
+    background:var(--m5-soft); -webkit-appearance:none; appearance:none } .lhfind{ position:relative } .lhfind::before{ content:""; position:absolute; left:14px; top:13px; width:18px; height:18px; background:var(--ink-2);
+    -webkit-mask:var(--i-search) center/contain no-repeat; mask:var(--i-search) center/contain no-repeat }
+  .lhfind input:focus{ outline:2px solid var(--live); outline-offset:-1px } .lhfind input::placeholder{ color:var(--ink-2) }
+  body.m5 .homeboard > .tagrow{ margin:-8px 0 16px; padding:0; border:0; background:transparent }
+  body.m5 .homeboard > .railfoot, body.m5 .homeboard > .railfoot[hidden]{ display:flex; flex-wrap:wrap; gap:8px; border:0; margin:28px 0 0 }
+  body.m5 .homeboard > .railfoot .recenthead{ flex:1 0 100%; padding:0 } body.m5 .homeboard > .railfoot .recenthead h3{ margin:0; padding:0; font-size:16px; font-weight:600; color:var(--ink) } body.m5 .homeboard > .railfoot .foldmini{ display:none }
+  body.m5 .homeboard > .railfoot .row{ width:auto; margin:0; min-height:44px; padding:0 14px; gap:9px; align-items:center; border-radius:14px; background:var(--panel); box-shadow:0 0 0 1px var(--m5-line); color:var(--ink) }
+  body.m5 .homeboard > .railfoot .row .rowmain{ flex:none }
+  body.m5 .homeboard > .railfoot #trashRow .swatch{ width:16px; height:16px; border-radius:0; background:var(--ink-2); -webkit-mask:var(--i-trash-2) center/contain no-repeat; mask:var(--i-trash-2) center/contain no-repeat }
+  /* What floats over a page belongs to a page (b230, his third change: the shortcuts bar lay over the notebooks). Where no page
+     is open none of it is there; it comes back where it was with the next page. A recording and its player stay. */
+  body:not([data-view="note"]) :is(.favbar, .favdot, .navchip, .dockrail, .shortstrip, .edgestack, .edgetab, .scrolldot, .zoompop){ display:none !important }
   /* home: the pages you were on, then the folders, then the books with their first page as cover */
   body.m5 .homeboard{ padding:16px 20px 40px; background:var(--bg) }
   body.m5 .homebar{ margin:0 0 8px; gap:4px } body.m5 .homebar h2, body.m5 .homesub{ font-size:16px; font-weight:600; letter-spacing:0; margin:0 } body.m5 .homesub{ margin:26px 0 10px }
@@ -10474,7 +10496,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("addNote").style.visibility = "hidden";
     if ($("addSectionBtn")) $("addSectionBtn").style.visibility = "hidden";
     $("editNotebook").style.visibility = "hidden";
-    $("filter").parentNode.hidden = true;
+    $("filter").parentNode.hidden = $("searchBox").offsetParent !== null;
     $("searchBar").hidden = false;
     var q = (state.query || "").trim();
     if (q.length < 2){
@@ -10614,6 +10636,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     $("trashBar").hidden = true;
     $("filter").parentNode.hidden = false;
+    if ($("filter").placeholder === "Search every note"){ $("filter").placeholder = "Find in this notebook"; $("filter").value = state.filter || ""; }      /* it was the search page's (searchField) */
     $("addNote").style.visibility = "";
     if ($("addSectionBtn")) $("addSectionBtn").style.visibility = "";
     var host = $("noteList");
@@ -11152,6 +11175,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     state.workId = null;
     state.view = r.view;
     document.body.dataset.view = r.view;
+    if (r.view === "search") searchField();
+    lhPlace();
 
     return Promise.all([
       C.allNotebooks(),
@@ -11827,6 +11852,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     setTimeout(function(){ $("secName").focus(); }, 30);
   }
   if ($("railTog")) $("railTog").addEventListener("click", function(){
+    if (state.view === "home" && m5.on){ m5Lists(); return; }
     if (!state.nbId) return;
     cfg.railMin = document.body.classList.contains("railmin") ? false : true;
     saveCfg(); applyPanes();
@@ -12278,7 +12304,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
 
   $("filter").addEventListener("input", function(){
+    if (state.view === "search"){ searchFor(this.value, true); return; }
     state.filter = this.value; paintNotes();
+  });
+  $("filter").addEventListener("keydown", function(e){
+    if (e.key !== "Enter" || state.view !== "search") return;
+    var first = $("noteList").querySelector("button.row");
+    e.preventDefault(); if (first) first.click();
   });
 
   $("backBtn").addEventListener("click", function(){
@@ -17821,9 +17853,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* search across every notebook */
   var searchTimer = null;
-  $("searchBox").addEventListener("input", function(){
+  /* stay: he types on the search page itself, and a word half rubbed out is not a wish to leave it */
+  function searchFor(q, stay){
     clearTimeout(searchTimer);
-    var q = this.value;
     searchTimer = setTimeout(function(){
       state.query = q;
       if (q.trim().length >= 2){
@@ -17831,11 +17863,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (document.body.dataset.view !== "search") go({ search:true });
         else runSearch();
       } else if (document.body.dataset.view === "search"){
-        go({});
+        if (stay){ state.hits = []; paintNotes(); } else go({});
       }
       if (typeof paintRecentSearch === "function") paintRecentSearch();
     }, 220);
-  });
+  }
+  /* The field he types in must not vanish under his fingers (b230). It stands in the list on the left, or on Home, and on the
+     search page of a tablet held upright neither is there: after two letters the keyboard went away and the word could not be
+     finished. There the page's own field takes over, with what was typed and the caret behind it, before the other is gone. */
+  function searchField(){
+    var a = document.activeElement, typing = !!a && /^(searchBox|homeFind|filter)$/.test(a.id), box = $("searchBox"), own = $("filter");
+    var field = box.offsetParent !== null ? box : own, q = typing ? a.value : (state.query || "");
+    own.parentNode.hidden = field === box; own.placeholder = "Search every note";
+    if (field !== a){ field.value = q; if (typing){ field.focus(); try { field.setSelectionRange(q.length, q.length); } catch (e) {} } }
+    if (box !== field) box.value = q;
+  }
+  $("searchBox").addEventListener("input", function(){ searchFor(this.value); });
   $("searchBox").addEventListener("keydown", function(e){
     if (e.key === "Enter"){
       e.preventDefault();
@@ -17860,6 +17903,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ================= v6: settings, ink upgrades, maths, navigation ================= */
 
   var cfg = {
+    homeRail: false,     /* the notebook list beside the board on Home (b230): away, unless he brings it back */
     collapseOnWrite: true,
     collapseOnType: false,
     penAway: 1600,
@@ -18049,6 +18093,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.documentElement.style.setProperty("--body-size", cfg.fontSize + "px");
     document.documentElement.style.setProperty("--lead", cfg.lineHeight + "px");
     ink.hideLists = cfg.collapseOnWrite;
+    lhPlace();
     var join = Math.max(2, Math.min(40, Number(cfg.joinGap) || 12));
     document.documentElement.style.setProperty("--join", join + "px");
     document.documentElement.style.setProperty("--join-text", Math.max(7, Math.min(13, join - 3)) + "px");
@@ -29587,7 +29632,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       b.textContent = q;
       b.addEventListener("click", function(){
         $("searchBox").value = q;
-        $("searchBox").dispatchEvent(new Event("input", { bubbles: true }));
+        searchFor(q);
       });
       host.appendChild(b);
     });
@@ -31863,6 +31908,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* one tap for the lists, whichever way they are */
   function m5Lists(){
+    if (state.view === "home"){ cfg.homeRail = cfg.homeRail !== true; saveCfg(); applyPanes(); lhPlace(); return; }
     if (document.body.dataset.immerse === "1") setImmerse(false);
     if (!panelsHidden()) return setFocus(true);
     setFocus(false); ink.focusOverride = true;
@@ -32634,6 +32680,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     if (state.view === "home") lhGo();
   }
+  /* what stood only in the list on the left stands on the board while that list is away */
+  function lhPlace(){
+    document.body.classList.toggle("homerail", cfg.homeRail === true);
+    if (!lh || !lh.on) return;
+    var home = state.view === "home", board = $("homeBoard"), rail = $("railPane"), foot = $("railFoot"), was = $("recentSearch"), away = home && cfg.homeRail !== true;
+    if (foot && (foot.parentNode === board) !== away){ if (away) board.appendChild(foot); else rail.insertBefore(foot, $("railFootMin")); }
+    if (was && (was.parentNode === board) !== away){ if (away) board.insertBefore(was, lh.find.nextSibling); else rail.insertBefore(was, $("notebookList")); }
+    if (m5.lists){ m5.lists.title = home ? (away ? "Show the notebook list" : "Fold the notebook list away") : "Lists"; m5.lists.setAttribute("aria-label", m5.lists.title); }
+    if (home && document.activeElement !== lh.box && lh.box.value){ lh.box.value = ""; state.query = ""; $("searchBox").value = ""; }
+  }
   function lhGo(){
     var host = lh.go, row = host.querySelector(".lhgo"), at = row.scrollLeft, list = (state.recent || []).map(function(id){ return lh.by[id]; }).filter(function(n){ return n && !n.deletedAt; }).slice(0, 10);
     host.hidden = !list.length || !!state.homeGroupId; row.textContent = "";
@@ -32686,6 +32742,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var go = lh.go = m5El("div"); go.id = "lhGo"; go.hidden = true; go.appendChild(m5El("h2", "", "Go on where you stopped")); go.appendChild(m5El("div", "lhgo")); board.insertBefore(go, board.firstChild);
     var bar = m5El("div", "lhbar"), t = $("homeBooksTitle"); t.parentNode.insertBefore(bar, t); bar.appendChild(t); bar.appendChild(m5Btn("arrow-down-wide-narrow", "Order of the notebooks\u2026", function(b){ m5Open(b, lhHomeMenu); })); bar.appendChild($("homeAddNb"));
     $("homeAddNb").textContent = "New notebook"; $("homeAddGroup").textContent = "New folder";
+    var find = lh.find = m5El("label", "lhfind"), box = lh.box = document.createElement("input");
+    box.id = "homeFind"; box.type = "search"; box.placeholder = "Search every note"; box.autocomplete = "off"; box.setAttribute("aria-label", "Search every note"); box.setAttribute("enterkeyhint", "search");
+    find.appendChild(box); board.insertBefore(find, board.firstChild);
+    box.addEventListener("input", function(){ searchFor(this.value); });
+    box.addEventListener("focus", function(){ if (typeof paintRecentSearch === "function") paintRecentSearch(); });
 
     var notes = paintNotes, recent = paintRecent, home = paintHomeBoard;
     paintNotes = function(){ notes.apply(this, arguments); try { lhList(); } catch (e) { console.error("lists", e); } };
