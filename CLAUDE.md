@@ -569,6 +569,8 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
   page's id, content "Done in b230: what to try, in one sentence". By that line (`CG_DONE`) the app moves the page to "Done" and turns the icon green. What is not built stays open; say so.
 - **Which chat is the builder chat** stands on a page whose title contains "Builder chat" in that notebook (section "Done"): its first `https://claude.ai/…` address, the newest page counts. A new
   builder chat adds such a page for itself (`add_page`, `make_new`), nothing else is needed; without one the button opens a new chat with the sentence in it.
+- A browser lets a page open another one only for five seconds after a tap. If the copying took longer, the row asks for a second tap (`cg.go`) instead of nothing happening. The window
+  may still stand open when he comes back from the chat: that does not hold a new build back (`cg.went`, asked by `cgOpenWork` in `reloadIsSafe`).
 - Two floating bars never lie on one another any more (`barsApart`): one moves aside by the shortest way, its remembered place stays.
 - Test: `changes-browser.mjs`.
 
