@@ -660,7 +660,7 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
-- **b229** `cf16afb` - **the page chips are one scroll bar over all pages** (chat MG-01, 28 Dec 2026; P019, P020, P021, P022, P023). See "The page chips" in `AGENTS.md`.
+- **b229** `cf16afb` - **the page chips are one scroll bar over all pages** (chat MG-01, 28 Dec 2026; P019, P020, P021, P022, P023). See "The two nav chips" in `AGENTS.md`.
   *Does this touch stored data? Is there a migration?* No. *Measured before and after with the same test* (`tests/chipdrag-browser.mjs`, every painted frame, the finger at one speed): b228 12 to 33 times
   faster in some places than in others, b229 about 1.2. Upright 37 suites, 1237 checks, on its side 10 suites, 331 checks, none failed. Could not be checked here: a real finger on the real tablet.
 - **b228** `8c0eafe` - **pictures under the finger, every page where it was left** (chat MG-01, 28 Dec 2026; P059, P060, P066, P068, P069, P103). See "Pictures under the finger, pages where they were left" in `AGENTS.md`.

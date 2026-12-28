@@ -239,35 +239,56 @@ FAILING check means the bug it describes is gone. Its count going *up* is good.
   `0.5` so they stay even later if pressure is turned back on; speed-for-
   pressure is also skipped. Turning Even off restores `cfg.pressureLast`
   (the last light/normal/firm feel).
-- **The S Pen side button — read this before touching it again.** It took
-  many builds and several wrong theories. The decisive fact, found in b126:
-  **Chrome on this tablet renames the pointer to `pointerType: "eraser"` for
-  as long as the button is held.** The button's own logic was fine long
-  before the feature worked, because every gate that asked "is this the pen"
-  by testing `pointerType === "pen"` stopped recognising the pen at exactly
-  the moment the button was down. `mayDraw()` refused the stroke, so the
-  eraser lit up in the toolbar and rubbing removed *nothing*; and the nib
-  landing fell into the branch meant for a finger, which hands over to
-  typing. Proved by driving the previous build in a browser: three strokes
-  drawn, rubbed with the button held, all three still on the page.
-  `isPenType(e)` now answers that question everywhere (drawing, the nib
-  landing, hover, move, over). **Never narrow one of those back to the bare
-  string `"pen"`.**
+- **The S Pen side button — read this before touching it again.** Rewritten in
+  b230 from Chrome's own source, after a dozen builds on guesses ("Samsung takes
+  the button", "the pointer is renamed to eraser"; neither is what happens on his
+  tablet). What Chrome on Android does while the button is held:
+  - *In the air:* `pointermove`, `pointerType "pen"`, **`buttons 1`, pressure 0**
+    (Android's stylus button is mapped to the left mouse button). It is not a
+    nib on the glass: `airButton(e)`. Some tablets send nothing at all.
+  - *The nib lands with the button down:* `StylusTextSelector` keeps the whole
+    touch and **selects text** from the landing place to the pen. No
+    `pointerdown`, no move, no lift reaches the page. Where nothing can be
+    selected Chrome takes the nearest text that can, however far away ("the
+    text gets selected although I am away from it"). The lift is a `contextmenu`
+    of a *mouse*; a tap without moving gives a long-press `contextmenu` only.
+  - *The button pressed when the nib is already down:* a touch always says
+    `buttons 1`. No web page can see it. Do not promise it.
+  **The way round:** `.pengrid`, one for the page and one for the sheet, is a
+  sheet of tiny letters of one size inside a box whose *clip* hides it. Chrome
+  looks for a selection's place without minding clips (`kIgnoreClipping`); a tap,
+  a finger, hover, the reader and print all mind them, so nothing else ever meets
+  it. Each `selectionchange` in it is a place on the glass (`pbPlace`), which goes
+  into the app as a synthetic pen event with the eraser end down (`pbFire`,
+  `buttons 32`): rings, cutting, page joins, Undo and saving are the ordinary
+  eraser's. The selection is collapsed after every step, so nothing is ever
+  marked. `contextmenu` is the lift (`pbMenu`); a tap with the button erases what
+  is under the nib; a rub that stands still for 1.5 s is written down. If a
+  Chrome minds the clip after all, the sheet is laid open while the button is
+  held, and the device remembers it (`margin-pensheet`).
+  **Never:** give `#body` or `#pracText` selectable text while `body.penning` is on
+  (they say `user-select:text` themselves, so a rule on the sheet around them does
+  not reach them: that was the marked word); put the sheet into the page's own
+  markup, its copies or its print; turn `penNibOnGlass()` back to "buttons 1 is
+  contact"; narrow `isPenType(e)` to the string `"pen"` (Windows does rename the
+  pointer); count width/height as contact.
+  Android only (`pb.on`; `openTab({ android: true })` in a test). `tests/_chromepen.mjs`
+  acts Chrome's side of it (air, landing, selection, menu) and
+  `sidebutton-browser.mjs` uses it; `penhold-browser.mjs` is the pen of a Windows
+  machine, which does send its button to the page. On the device: Settings → "What my pen reports" counts rubs,
+  places and lost ones (`penNote`, `penTrail`): ask for that picture first.
+  **Resting the nib** is the other way (hold still ≈ half a second): judged by the
+  room the mark takes (≤ 6 px), not by how many points came in, because a hand
+  trembles; nothing goes until the nib moves 5 px, and lifting without moving
+  costs nothing.
   **Since b211 the button is a STATE, not a press** (`cfg.penBtnMode`, "hold" by
   default, "toggle" in Settings for the old way): it erases for as long as it is
   held, as in Samsung Notes. `followButton(e)` is called from `applyPenButton` on
   every pen event; at `pointerdown` the touch takes the tool the button says and
-  **keeps it until the nib lifts** (letting go half-way through a rub still
-  erases; brushing the button in the middle of a word neither cuts the word nor
-  erases). A nib that is only resting (a dot so far) does change over. While
-  hovering, the tool follows the button (40/60 ms to confirm); a pen that goes out
-  of sight is the pen again after 900 ms. What comes back is the tool that was in
-  hand, and an eraser picked from the bar is never switched off by the button.
-  Once a pen has shown the button as a state, `barrelPressToggle` (the
-  contextmenu / auxclick doors) stands down for it; a pen that never does still
-  gets the press-toggle. `tests/penhold-browser.mjs` acts out both kinds of pen.
-  Settings → "What my pen reports" keeps an ordered trail (`penTrail`): if holding
-  fails on a real device, that list is what to ask for.
+  **keeps it until the nib lifts**. While hovering, the tool follows the button
+  (40/60 ms to confirm); a pen that goes out of sight is the pen again after
+  900 ms. What comes back is the tool that was in hand, and an eraser picked from
+  the bar is never switched off by the button.
   The older design, which "toggle" still uses: entering "erase mode" (the renamed pointer, or
   `buttons & 32`) is the *press*, counted once on the transition — it must
   never be tested per-event, or every nib-down reads as another press, which
@@ -285,8 +306,8 @@ FAILING check means the bug it describes is gone. Its count going *up* is good.
   each other; a single physical press could get through two doors and cancel
   itself, which looks exactly like a button that does nothing.
   `penNibOnGlass()` must not count `width`/`height` as contact — a hovering
-  pen reports a 1x1 patch too, and treating that as contact made a hover look
-  like a long press of the nib.
+  pen reports a 1x1 patch too — nor `buttons 1` with pressure 0, which is the
+  side button in the air.
 
 ### Continuous page scroll (the hardest, most-iterated feature)
 
@@ -677,7 +698,8 @@ what sits between the pen's reports and it is "MG-02 the pen at work". `tests/pe
   pen geometry: part of a circle if it is one, otherwise the fewest pieces of a smooth line that still go where the hand
   went). A real corner, a line that crosses itself, or more than three and a half turns is writing and stays as drawn.
 - Resting at the START of a touch is the eraser (`armPenHold`); resting at the END of a drawing of 42 px or more on the
-  glass tidies it (`restAtEnd`). Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
+  glass tidies it (`restAtEnd`), after half a second. A smaller one, down to 14 px (his small circles and short lines, b230),
+  is asked at three quarters of a second and only for a line, a circle or an ellipse, so that a letter he rests on stays a letter. Undo steps: `swap` (strokes give way to others), `add` with `ss` (several at once).
 - A touch that lifts may not end what the pen writes (`S.drawing.by`). Saves wait for the lift (`flushWhenUp`).
 
 ### The writing screen: two rows (b214, by MG-05)
@@ -845,6 +867,20 @@ needs that one attribute.** If the block throws, the lists are what they were.
 - Inside the left list, the sections, home and the tabs the `--hl-*` colours are redefined: folders and notebooks need strong
   colours, the words' highlighters pale ones.
 - Test: `lists-browser.mjs`.
+
+### Home is the board alone (b230)
+
+His changes 3 and 4 (28 Dec 2026): the shortcuts bar lay over the notebooks, and "on the left there are folders and on the right also".
+- **The list on the left is away on Home** (`cfg.homeRail`, default off; body class `homerail`). The button at the top left brings it back and is remembered; on a page the lists are what they were.
+  What stood only in that list stands on the board while it is away: the search field (`#homeFind`) and the five lists at the foot (`#railFoot`). `lhPlace()` carries the real elements over and back,
+  there are no copies. A setting that is not named in the `cfg` object with its default is dropped at the next start (`homeRail` was, at first).
+- **What floats over a page belongs to a page**: one rule hides all of it where no page is open (`body:not([data-view="note"]) :is(.favbar, …)`). A new floating thing goes into that list. A recording and its player stay.
+- **The search keeps its field**: from the first letter the search page takes over focus and caret (`searchField`, `searchFor(q, true)`). Upright the old field was gone after two letters and the keyboard with it.
+- The lists Bookmarks, Weak topics and All rough working opened an EMPTY screen upright (the narrow layout knew only three of the views). A new view needs its line in the narrow layout too.
+- **In a folder** the arrow goes one folder up, the house to the top, and a new notebook or folder is offered for that folder (`homeFolder()`).
+- The bar without notebook tabs (`cfg.chromeTabs` off: that is how his tablet is set) has other rules (`.chrometabs[hidden] ~ …`): look at both when the top row changes.
+- `cgCopy` keeps the bare name of what is hidden (no content, `display:none`): rules about neighbours decide by it, and without it his picture showed the buttons on the wrong side.
+- Test: `home-browser.mjs`.
 
 ### The pens of one's own (b216)
 
