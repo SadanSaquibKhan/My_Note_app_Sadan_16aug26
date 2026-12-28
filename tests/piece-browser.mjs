@@ -167,6 +167,23 @@ try {
   a = k.figs[0] && await call(cdp, async function(id){ const a = await MarginCore.getAsset(id); return !!(a && a.blob && a.blob.size); }, k.figs[0].img);
   T.eq("the copy on the other page still has its picture", a === true, a);
 
+  T.head("pictures that were copied before b219, one record on two pages (b220):");
+  const share = (a, b) => call(cdp, async function(a, b){ const n = await MarginCore.getNote(a); await MarginCore.saveNote(b, { html: n.html }); }, a, b);
+  const who = id => call(cdp, async function(id){ const a = await MarginCore.getAsset(id); return a ? a.noteId + (a.blob && a.blob.size ? "" : " without a picture") : "gone"; }, id);
+  let x1 = await picture(P[5], "loose"); await share(P[5], P[6]);
+  await call(cdp, async function(id){ await MarginCore.deleteNote(id); await MarginCore.purgeItem("note", id); }, P[5]);
+  T.eq("the page it belonged to is erased for good: it is handed to the page that still shows it", await who(x1) === P[6], await who(x1));
+  T.eq("and the erased page is gone with its handwriting", await call(cdp, async function(id){ const n = await MarginCore.getNote(id), l = await MarginCore.assetsFor(id, { includeDeleted: true }); return !n && !l.length; }, P[5]));
+  await call(cdp, async function(id){ await MarginCore.deleteNote(id); await MarginCore.purgeItem("note", id); }, P[6]);
+  T.eq("nobody shows it any more: it goes", await who(x1) === "gone", await who(x1));
+  x1 = await picture(P[7], "loose"); await share(P[7], P[8]);
+  await call(cdp, async function(a, b){ await MarginCore.deleteNote(a); await MarginCore.deleteNote(b); await MarginCore.emptyTrash(); }, P[7], P[8]);
+  T.eq("both pages in the bin, and the bin emptied: nothing of it is left behind", await who(x1) === "gone", await who(x1));
+  /* what the app does by itself when it starts, thirty-one days later */
+  const all = () => call(cdp, async function(nb){ const out = {}; for (const n of await MarginCore.notesIn(nb)){ const a = await MarginCore.assetsFor(n.id); out[n.id] = [(n.html || "").length, a.length, a.reduce((k, x) => k + ((x.strokes || []).length) + (x.blob ? x.blob.size : 0), 0)].join("/"); } return out; }, fx.nbId);
+  await call(cdp, async function(id){ await MarginCore.deleteNote(id); }, P[3]); const stay = await all(), n30 = await call(cdp, async function(){ return MarginCore.purgeExpired(Date.now() + 31 * 86400000); }), after = await all();
+  T.eq("after thirty days the deleted page goes, and every other page is as it was", n30 === 1 && Object.keys(stay).length >= 4 && !stay[P[3]] && JSON.stringify(stay) === JSON.stringify(after) && await call(cdp, async function(id){ return !(await MarginCore.getNote(id)); }, P[3]), [n30, stay, after]);
+
   T.head("storage:");
   T.eq("no stroke was ever stored undefined or with a point that is not a number", broken === 0, broken);
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 700)); }
