@@ -396,17 +396,17 @@ only thing they share, so the repo is the memory.**
 - **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
   ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
 - **MG-07 is finished and waits for the user's "merge MG-07"**: Claude reads and writes the notes directly, "really important".
-  Branch `claude/mg07-claude-link` @ `72d5f9c`, note `parallel/MG-07.md`. **Already joined with b220 on the side branch
-  `claude/mg01-b221-mg07` @ `ac1e2e0`** (two places had changed on both sides, both are kept), tested there: `fromclaude` 28 / 0,
-  `claudelive` 16 / 0, `claudelink` 77 / 0, `words` 66 / 0, the other suites without a browser as before. To release it: merge the
-  newest `main` into that branch, bump, the browser suites once, fast-forward `main`. Then his steps at Cloudflare
-  (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
+  Branch `claude/mg07-claude-link` @ `7cc2df7`, note `parallel/MG-07.md`. **Already joined with b220 (`d58a815`) on the side branch
+  `claude/mg01-b221-mg07` @ `e71034a`, number b221 included** (two places had changed on both sides, both are kept; do not merge MG-07's own
+  branch again). Tested when it was joined: `fromclaude` 28 / 0, `claudelive` 16 / 0, `claudelink` 77 / 0, `words` 66 / 0, the other
+  suites without a browser as before; the last two again on this state. To release it: merge the newest `main` into that side branch,
+  the browser suites once, fast-forward `main`. Then his steps at Cloudflare (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
 - **`claude/mg01-copied-pictures` @ `8f346fa` waits for the user's word** (MG-01, 28 Dec): pictures and files that were copied to
   another page BEFORE b219 share one record with the first page and are erased with it for good, 30 days after it was deleted.
   There `purge` asks every page that stays what it shows and hands such a picture to it; several pages are erased in one call.
   Tested: `piece-browser.mjs` 53 / 0 there, and nine suites sideways, 313 / 0. It lets the app change the owner of a stored
-  picture by itself and touches what is erased for good: **not without his yes.** (The side branch of MG-07 contains it; merging
-  the newest `main` into it takes it out again. After his yes: revert the revert `9abcf4c` for `index.html` and the test.)
+  picture by itself and touches what is erased for good: **not without his yes.** (The side branch of MG-07 does not
+  contain it any more. After his yes: revert the revert `9abcf4c` for `index.html` and the test.)
 - The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
   a time, in this order after MG-07:** **MG-04, which must be finished before his main notes go into the
   app** ("I have not started putting all the main notes"), then MG-03, MG-06. Each merges the newest `main` into
