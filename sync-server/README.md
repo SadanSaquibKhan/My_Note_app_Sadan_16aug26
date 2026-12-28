@@ -10,6 +10,8 @@ the way `margin-claude` is. The password stays where it is, in the dashboard (`k
 - **R2** (bucket `margin-files`, binding `FILES`, optional): sound, pictures, files,
   in pieces of one megabyte named after their contents. Without it everything else
   works, and recordings stay on the device that made them.
+- **Workers AI** (binding `AI`, in `wrangler.toml`): the speech model. Without it `/words` answers 501 and the app
+  lets Chrome write down what is said. Neither sound nor words are stored.
 - **`SYNC_KEY`** (a secret): the password every request carries. Never in this repo.
 - `FILES_LIMIT_GB` (a plain variable, optional, default 9): the store refuses new files
   before the free 10 GB are used up.
@@ -31,6 +33,7 @@ triggers. No SQL has to be typed. Nothing is deleted or rewritten.
 | `POST /get {keys}` | the contents of those rows |
 | `POST /rows` | writes a row only if it is still the one the device last saw; otherwise gives the present one back |
 | `/files/<sha>` , `/files/<sha>/<i>` | the file store: see the comment above `files()` |
+| `POST /words` | what is said into the app, written down by Whisper (b231): see the comment above `words()` |
 
 `/changes`, `/get` and `/rows` use an envelope (a small list, then the contents one
 after the other) so that a page is never unpacked in the Worker: the free plan gives a
@@ -53,4 +56,7 @@ SYNC_KEY`, `wrangler deploy`.
 
 ## Cost
 One person with two devices stays far inside the free plan: about 18,000 of 100,000
-requests in a day of ten hours with both open. R2 is free up to 10 GB.
+requests in a day of ten hours with both open. R2 is free up to 10 GB. Speech: 10,000
+"neurons" a day are free, Whisper large v3 turbo takes 46.6 for a minute of sound (read
+at Cloudflare on 29 Dec 2026), so about 3 hours 35 minutes a day. After that the free plan
+says no until midnight UTC; it never charges.

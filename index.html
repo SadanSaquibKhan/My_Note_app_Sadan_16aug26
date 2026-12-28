@@ -34656,7 +34656,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      So the sound is taken here without a break (spHear), cut in the pauses into parts of some seconds, and every part goes to his own
      sync server, which has a speech model beside it (POST /words: Whisper). A part keeps its place in the queue until it is written
      down, also when the net is away for a while (spPump). Without such a server Chrome writes it down as before. */
-  var SP = { key: "margin-words", q: [], busy: false, stuck: "", t: 0, ask: null,
+  var SP = { key: "margin-words", q: [], busy: false, stuck: "", t: 0, ask: null, off: 0,          /* off: until then the server is left in peace and Chrome listens */
     /* words it could not know. It is told them as "what was said before", which also shows it how to write: in sentences. */
     about: "Notes about my app Margin: notebook, section, page, short note, working page, toolbar, eraser, side button, S Pen, lasso, zoom, sync, Samsung Notes, Claude." };
   function spKnown(){ var k = cgKept(SP.key); return !sync.url || !sync.key ? false : k === "1 " + sync.url ? true : k === "0 " + sync.url ? false : null; }
@@ -34758,13 +34758,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var p = SP.q[0], before = (cg.text ? cg.text.value : "").replace(/\s+/g, " ").trim().slice(-220); SP.busy = true; cgMicLook();
     if (p.lang === "en" && before.length < 60) before = SP.about + (before ? " " + before : "");
     syncFetch("/words", { method: "POST", text: JSON.stringify({ lang: p.lang, before: before || undefined, vad: p.sure ? undefined : true }) + "\n" + spWav(p.pcm) }).then(function(r){
-      SP.busy = false; if (SP.q[0] === p) SP.q.shift(); cgAddWords(spClean(r && r.text, p)); spPump();
+      SP.busy = false; SP.off = 0; if (SP.q[0] === p) SP.q.shift(); cgAddWords(spClean(r && r.text, p)); cgWho(); spPump();
     }, function(e){
       SP.busy = false; p.tries = (p.tries || 0) + 1; var st = e && e.status || 0; console.error("words", st, e);
       if (st === 400 || st === 413){ if (SP.q[0] === p) SP.q.shift(); cgSay("About " + Math.round(p.sec) + " seconds could not be written down."); return spPump(); }
       if (st === 404 || st === 501) cgKeep(SP.key, "0 " + sync.url);
       if (navigator.onLine !== false && p.tries % 4 && !(st >= 400 && st < 500) && st !== 501){ clearTimeout(SP.t); SP.t = setTimeout(spPump, [0, 900, 2500, 6000][p.tries % 4]); return; }
-      SP.stuck = st === 429 ? "used" : st === 401 ? "key" : st ? "server" : "net"; cgStuck(); cgMicLook();
+      SP.stuck = st === 429 ? "used" : st === 401 ? "key" : st ? "server" : "net";
+      SP.off = SP.stuck === "used" ? Math.floor(Date.now() / 864e5 + 1) * 864e5 : SP.stuck === "net" ? 0 : Date.now() + 600000;          /* he can go on speaking: Chrome listens meanwhile */
+      cgStuck(); cgWho(); cgMicLook();
     });
   }
   function spAgain(){ if (!SP.stuck) return; SP.stuck = ""; cgSay(""); spPump(); }
@@ -34786,12 +34788,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function cgStuck(){
     var sec = Math.round(SP.q.reduce(function(a, p){ return a + p.sec; }, 0)) || 1;
-    cgSay("The last " + (sec === 1 ? "second is" : sec + " seconds are") + " not written down yet: " + (SP.stuck === "net" ? "there is no connection" : SP.stuck === "used" ? "the free amount of your server for today is used up (it begins anew at 5:30 in the morning, Indian time)" : SP.stuck === "key" ? "the server does not accept the password of this device" : "the server does not answer") + ". They are kept here.");
+    cgSay("The last " + (sec === 1 ? "second is" : sec + " seconds are") + " not written down yet: " + (SP.stuck === "net" ? "there is no connection" : SP.stuck === "used" ? "the free amount of your server for today is used up (it begins anew at 5:30 in the morning, Indian time)" : SP.stuck === "key" ? "the server does not accept the password of this device" : "the server does not answer") + ". They are kept here." + (SP.off ? " Until then Chrome writes down what you say." : ""));
     var b = m5El("button", "", "Try again"); b.type = "button"; b.addEventListener("click", spAgain); if (cg.note) cg.note.appendChild(b);
   }
   function cgWho(){
     var e = cg.who; if (!e || !e.isConnected) return;
-    e.textContent = spKnown() ? "Whisper on your own server writes it down and keeps nothing. It uses no Claude tokens." : "Chrome writes it down. It uses no Claude tokens.";
+    e.textContent = spKnown() && Date.now() >= SP.off ? "Whisper on your own server writes it down and keeps nothing. It uses no Claude tokens." : "Chrome writes it down. It uses no Claude tokens.";
   }
   /* what stands on the button: always worked out from how things are */
   function cgMicLook(){
@@ -34805,9 +34807,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!on){ if (cg.talk) cg.talk.stop(); return; }
     if (cg.talk) return;
     if (rec.on || rec.mr) return cgSay("A recording is running and has the microphone. Type it, or write on the picture with the pen.");
-    var k = spKnown(); cgSay(""); if (SP.stuck) spAgain();
-    if (k === true && navigator.onLine !== false) return cgTalkOwn();
-    if (k === false || navigator.onLine === false || !sync.url || !sync.key) return cgTalkChrome();
+    var k = spKnown(); if (SP.stuck === "net") spAgain(); if (!SP.stuck) cgSay("");
+    if (k === true && navigator.onLine !== false && Date.now() >= SP.off) return cgTalkOwn();
+    if (k !== null || navigator.onLine === false || !sync.url || !sync.key) return cgTalkChrome();
     /* the very first time: the question is on its way */
     var T = cg.talk = { stop: function(){ if (cg.talk === T) cg.talk = null; cgMicLook(); } }; cgMicLook();
     Promise.race([SP.ask || spAsk(), new Promise(function(r){ setTimeout(r, 1500); })]).then(function(){ if (cg.talk !== T) return; cg.talk = null; if (spKnown()) cgTalkOwn(); else cgTalkChrome(); });

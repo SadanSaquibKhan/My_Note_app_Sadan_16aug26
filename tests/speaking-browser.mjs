@@ -125,8 +125,17 @@ try {
   T.head("the free amount of the day is used up:");
   await empty(); mood = async () => { throw new Error("4006: you have used up your daily free allocation of 10,000 neurons"); }; await press("^Speak"); await listening(); await speak(plan(0, 4, { every: 0 })); await press("Listening"); await sleep(900); const w12 = await win();
   T.eq("it says so, and when it begins anew; what he said is kept", /used up/.test(w12.say) && /5:30/.test(w12.say) && /Try again/.test(w12.say), w12.say);
+  const n2 = await ev(cdp, "__ear.asked"); await press("^Speak"); await sleep(500); await call(cdp, function(){ __speak([[5, 0, .2], [6, .3, .2]]); }); await sleep(800); await press("Listening"); await sleep(700); const w17 = await win();
+  T.eq("he can go on: Chrome listens until then, and the line says so", got(w17.words) === "w5 w6" && await ev(cdp, "__ear.asked") === n2 && /Chrome writes it down/.test(w17.who), w17);
   await call(cdp, function(){ const t = document.getElementById("cgText"); t.value = "only this"; t.dispatchEvent(new Event("input")); }); await press("^Save *$"); await sleep(600); await press("Save without them"); await waitFor(cdp, `!document.getElementById("cgDlg").open`, "saved", 15000); mood = null; await open(); await sleep(300);
   const w13 = await win(); T.eq("he can save without them; the next window begins empty", w13.words === "" && !w13.say && /^Speak$/.test(w13.mic), w13);
+  await call(cdp, function(){ window.__now = Date.now; const n = Date.now; Date.now = () => n() + 864e5; }); await press("^Speak"); await listening(); await speak(plan(0, 4, { every: 0 })); await press("Listening"); await quiet(); const w18 = await win(); await call(cdp, function(){ Date.now = __now; });
+  T.eq("and the next day it is his own server again", got(w18.words) === want(0, 4) && /Whisper/.test(w18.who), w18); await empty();
+
+  T.head("a server that cannot do it after all:");
+  mood = async () => { throw new Error("5007: No such model"); }; await press("^Speak"); await listening(); await speak(plan(0, 4, { every: 0 })); await press("Listening"); await waitFor(cdp, `/does not answer/.test((document.querySelector(".cgsay:not([hidden])") || {}).textContent || "")`, "it gives up", 20000); const w19 = await win(), n3 = await ev(cdp, "__ear.asked");
+  await press("^Speak"); await sleep(400); const w20 = await win(); T.eq("after four tries it says so, and Chrome takes over", /Chrome writes down what you say/.test(w19.say) && w20.on && await ev(cdp, "__ear.asked") === n3, [w19.say, w20.mic]);
+  mood = null; await press("Listening"); await sleep(600); await press("Try again"); await quiet(); const w21 = await win(); T.eq("“Try again” brings what was kept, and his own server is back", got(w21.words) === want(0, 4) && /Whisper/.test(w21.who) && !w21.say, w21); await empty();
 
   T.head("when it may not or must not listen:");
   await call(cdp, function(){ __ear.deny = "NotAllowedError"; }); await press("^Speak"); await sleep(400); const w14 = await win(); T.eq("the microphone is refused: it says so, and names the way out", /microphone of the keyboard/.test(w14.say) && /^Speak$/.test(w14.mic), w14.say);

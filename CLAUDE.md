@@ -579,8 +579,13 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
   copy through an SVG. `changes-browser.mjs` holds it against the browser's own screenshot. A new kind of layer (popover, video) has to be taught to `cgCopy`.
   If it cannot be drawn the window says so, and the reason stands in the line under his words ("no picture of the screen: …", `cg.why`): his first change (28 Dec, b227) came without one, and
   nothing said why.
-- **Speaking**: Chrome on Android stops at every pause and repeats what it has heard, longer each time: `cgJoin` puts it together anew, `onend` starts it again. Never while
-  a recording has the microphone. What is typed or said is kept in `localStorage["margin-change"]` until it is saved.
+- **Speaking (b231; his fourth change: "not as flawless as Claude's microphone")**: Chrome's recogniser on Android ends at every pause and is deaf until it has begun again; no page can change
+  that. So `spHear` takes the sound without a break (an AudioWorklet, 16,000 numbers a second), parts it in the pauses, never in a word (`split`), and `spPump` sends the parts one after the
+  other to `POST /words` of the sync server, where Whisper writes them down (Cloudflare Workers AI, binding `AI`; free up to about three and a half hours a day; no Claude tokens, nothing kept).
+  Rules: a part leaves the queue (`SP.q`) only when it is written down; what waits is said, kept and tried again (`cgStuck`, `online`); Save and closing wait for the last words; only silence and
+  steady noise may be left out here. Whether a server can do it stands in `localStorage["margin-words"]` (`spAsk`, asked when the window opens). Without one Chrome writes it down (`cgTalkChrome`).
+  Never while a recording has the microphone (`rec.mr`; until b230 the question was put to a name that did not exist, `rec.on`). What is typed or said is kept in
+  `localStorage["margin-change"]` until it is saved.
 - **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `pages="section Open"`; the pictures
   come large there). Build; copy his words into the prompts doc like a message; and **when a build with it is live, add one line to that page**: `add_page` with `to_page` = the
   page's id, content "Done in b230: what to try, in one sentence". By that line (`CG_DONE`) the app moves the page to "Done" and turns the icon green. What is not built stays open; say so.
@@ -589,7 +594,7 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
 - A browser lets a page open another one only for five seconds after a tap. If the copying took longer, the row asks for a second tap (`cg.go`) instead of nothing happening. The window
   may still stand open when he comes back from the chat: that does not hold a new build back (`cg.went`, asked by `cgOpenWork` in `reloadIsSafe`).
 - Two floating bars never lie on one another any more (`barsApart`): one moves aside by the shortest way, its remembered place stays.
-- Test: `changes-browser.mjs`.
+- Tests: `changes-browser.mjs`; `speaking-browser.mjs` (the words are tones, the real server program, something that knows tones in the place of Whisper: lost, doubled or cut words show).
 
 ### Pictures under the finger, pages where they were left (b228)
 
