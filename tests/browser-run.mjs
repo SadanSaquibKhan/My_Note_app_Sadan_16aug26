@@ -18,7 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 /* the pen (MG-02), on a line of their own: two chats adding suites to one list at
    the same time can then be merged without a word */
 const PEN = ["penline-browser.mjs", "pentidy-browser.mjs", "pencut-browser.mjs", "penlasso-browser.mjs"];
-const LOOK = ["look-browser.mjs", "settings-browser.mjs", "pens-browser.mjs", "lists-browser.mjs", "reading-browser.mjs", "piece-browser.mjs"];            /* the interface (MG-05), a line of its own for the same reason */
+const LOOK = ["look-browser.mjs", "settings-browser.mjs", "pens-browser.mjs", "lists-browser.mjs", "reading-browser.mjs", "piece-browser.mjs", "files-browser.mjs", "toclaude-browser.mjs"];            /* the interface (MG-05), a line of its own for the same reason */
 const CLAUDE = ["fromclaude-browser.mjs", "claudelive-browser.mjs"];     /* pages from Claude (MG-07) */
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;

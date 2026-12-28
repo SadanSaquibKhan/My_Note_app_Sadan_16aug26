@@ -1091,6 +1091,12 @@
   body.pdfpaper .sheet{padding:0; max-width:none}
   body.pdfpaper #body{min-height:0; padding-top:0; padding-bottom:0}
   body.pdfpaper #body p:last-child{margin:0}
+  /* The same while it is only the neighbour, above or below the page in hand. There it had the margins
+     of a written page: the PDF stood a finger further in and a tenth smaller and grew the moment you
+     came to it, and what was written on it lay beside its place until then (b223). */
+  .peekpage:has(figure.pdfpage){padding:0; background:var(--field)}
+  .peekpage:has(figure.pdfpage) > .prevpeek-body, .peekpage:has(figure.pdfpage) > .nextpeek-body{padding-top:0}
+  .peekpage:has(figure.pdfpage) p:last-child{margin:0}
 
   /* a locked picture says so, and stops taking the drag itself */
   #body figure.imgblock.locked, #pracText figure.imgblock.locked, .prevpeek-body figure.imgblock.locked, .nextpeek-body figure.imgblock.locked{border-color:var(--rule); border-style:dashed}
@@ -2641,6 +2647,22 @@
   .ffmini .peekpage{ margin:0; box-shadow:none } .ffmore{ flex:none; align-self:center; padding:0 12px; font-size:15px; color:var(--ink-2) }
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   /* Files that become pages ==== end */
+  /* Pages for Claude ==== begin */
+  body.m5{
+    --i-file-output:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M4 9.344V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-1.821-1.172'/%3E%3Cpath d='m7 12-3 3'/%3E%3Cpath d='m7 18-3-3h8'/%3E%3C/svg%3E");
+  }
+  /* measured exactly as a page stands in the notebook, its head room too: the handwriting lies over it */
+  .tcstage .peekpage{ width:794px } .ffstage.tcstage .prevpeek-body{ padding-top:calc(var(--lead) - 5px) }
+  .tcwhat{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:0 8px } .tcwhat[hidden], .tcrange[hidden], .tcopts[hidden]{ display:none }
+  .tcone{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-height:58px; justify-content:center; padding:8px 14px; border:1.5px solid var(--m5-line); border-radius:14px; background:transparent; color:var(--ink); font-family:inherit; text-align:left }
+  .tcone b{ font-size:15px; font-weight:600 } .tcone small{ font-size:13px; color:var(--ink-2); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .tcone[aria-pressed="true"]{ border-color:var(--live); background:var(--m5-on) }
+  .tcrange{ display:flex; gap:10px; padding:12px 8px 0 } .tcsel{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--ink-2) } .tcsel select{ width:100%; min-height:46px; padding:0 10px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--panel); color:var(--ink); font-family:inherit; font-size:15px }
+  .tcopts{ padding:12px 8px 0 } .tcsw{ display:flex; align-items:center; gap:12px; min-height:54px; padding:0 6px } .tcsw input{ flex:none; width:22px; height:22px; margin:0; accent-color:var(--live) } .tcsw span{ display:flex; flex-direction:column; gap:1px } .tcsw b{ font-size:15px; font-weight:550 } .tcsw small{ font-size:13px; color:var(--ink-2); line-height:1.35 }
+  .tcsum{ margin:14px 14px 10px; font-size:14.5px; color:var(--ink); overflow-wrap:anywhere } .tcfoot{ padding:0 8px }
+  .tcgo{ display:block; width:100%; min-height:50px; border:0; border-radius:14px; background:var(--live); color:var(--panel); font-family:inherit; font-size:16px; font-weight:600 }
+  .tcfoot .ffsum{ margin:8px 6px 6px; text-align:center } .tcbar{ height:8px; margin:6px 6px 10px; border-radius:4px; background:var(--m5-soft); overflow:hidden } .tcbar i{ display:block; height:100%; width:0; background:var(--live); transition:width .2s }
+  /* Pages for Claude ==== end */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
      so that a table looks the same on the page, in the pages above and below, on the
@@ -2945,6 +2967,7 @@
         <button type="button" class="ghost" id="mdBtn" title="Export as Markdown">.md</button>
         <button type="button" class="ghost" id="pngBtn" title="Handwriting as a picture">.png</button>
         <button type="button" class="ghost" id="printBtn" title="Print or save as PDF">PDF</button>
+        <button type="button" class="ghost" id="tcBtn" title="Give pages to Claude: one PDF with handwriting, pictures and words">To Claude</button>
         <button type="button" class="ghost" id="fmtClear">Clear</button>
       </div>
       <div class="inktools" id="inkTools" hidden>
@@ -16905,7 +16928,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "pdfPagesBtn", name: "PDF to pages", brief: "Bring each PDF page in as a page you can write on.",
         more: "A large PDF becomes many note pages, in order, inside this notebook." },
       { id: "ffBtn", name: "File to pages", brief: "Open what Claude gives you, or any document, as pages.",
-        more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." }
+        more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." },
+      { id: "tcBtn", name: "Pages to Claude", brief: "This page, a section, or from page to page, as one PDF that Claude reads.",
+        more: "Handwriting, photographs and drawings as you see them, typed words as text. The first sheet tells Claude what the file is and how to write back. Works without the net. With that sheet off it is a plain PDF for anybody." }
     ]},
     { group: "Bars and lists", items: [
       { id: "favBar", name: "Favourites bar", brief: "A floating strip of the tools you use most.",
@@ -26338,7 +26363,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     "pracBtn","focusBtn","jumpTop","jumpBottom","outlineBtn","recBtn","pinBtn",
     "fmtStrike","fmtSup","fmtSub","fmtH3","mathBtn","calloutBtn","codeBtn",
     "linkBtn","tagBtn","camBtn","fileBtn","pdfPagesBtn","ffBtn","quoteBtn","ruleBtn",
-    "foldBtn","mdBtn","pngBtn","printBtn","fmtClear","fmtHighlights",
+    "foldBtn","mdBtn","pngBtn","printBtn","tcBtn","fmtClear","fmtHighlights",
     "rulerBtn","customColour","eraseMode","inkInput","replayBtn","inkClear","inkDone"
   ]);
   function simpleGroups(){
@@ -29110,7 +29135,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     fmtH1: ["heading-1", "Title"], fmtH2: ["heading-2", "Heading"], fmtH3: ["heading-3", "Small heading"], fmtBody: ["pilcrow", "Plain text"], fmtClear: ["remove-formatting", "Clear the styling"],
     imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], ffBtn: ["file-input", "File from Claude, as pages"], mathBtn: ["sigma", "Formula"],
     calloutBtn: ["message-square-quote", "Callout"], codeBtn: ["code", "Code"], linkBtn: ["link", "Link"], quoteBtn: ["quote", "Quote"], ruleBtn: ["minus", "Line across"],
-    foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"],
+    foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"], tcBtn: ["file-output", "Give pages to Claude"],
     edgeList: ["file-text", "Pages", "Pages. Hold: stay open"], edgeSec: ["layers", "Sections", "Sections. Hold: stay open"], edgeRail: ["notebook", "Notebooks", "Notebooks. Hold: stay open"]
   };
   /* what stands in the two rows; the rest is one tap further, behind the dots or a second tap */
@@ -29174,7 +29199,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (page){
       var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
       rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
-      m5Items(m, "This page", [rd, "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
+      m5Items(m, "This page", [rd, "tcBtn", "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -29199,7 +29224,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
   function m5Style(m){ m5Items(m, "Size of the words", ["fmtH1", "fmtH2", "fmtH3", "fmtBody"]); }
-  function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["mdBtn", "pngBtn", "printBtn"]); }
+  function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["tcBtn", "mdBtn", "pngBtn", "printBtn"]); }
   function m5Colours(m){
     [["Colour of the words", "fmtColours"], ["Highlight", "fmtHighlights"]].forEach(function(p){
       m.appendChild(m5El("h4", "", p[0]));
@@ -30326,6 +30351,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lhRow(m, "Select pages", "square-check-big", function(){ $("pickBtn").click(); }, $("pickBtn").classList.contains("on"));
     lhRow(m, "Insert a page after this one", "file-plus", function(){ $("insertPageBtn").click(); });
     if ($("ffBtn")) lhRow(m, "Open a file as pages", "file-input", function(){ $("ffBtn").click(); });
+    if ($("tcBtn")) lhRow(m, "Give pages to Claude", "file-output", function(){ $("tcBtn").click(); });
     lhRow(m, "Start a new chunk at this page", "layers", function(){ $("addChunkBtn").click(); });
     lhRow(m, "Number the pages S1P1, S1P2 \u2026", "list-ordered", function(){ $("fixNamesBtn").click(); });
     lhRow(m, "Name and colour of the notebook", "notebook", function(){ $("editNotebook").click(); });
@@ -31454,6 +31480,334 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ffTakes(files){ return ff.on && Array.prototype.some.call(files || [], function(f){ return /^(md|txt|html|svg|csv|docx|tex|ipynb|zip|pdf)$/.test(ffKind(f.name, f.type, "")); }); }
   try { ffStart(); } catch (e) { console.error("files as pages stay away", e); }
   /* ================= Files that become pages, end ================= */
+
+  /* ================= Pages for Claude, begin (b223) =================
+     Pages leave Margin as one file that Claude reads well and that anybody can open: a PDF. Every
+     sheet of it is a picture of what you see, handwriting, photographs, drawings and all. The typed
+     words lie over it as text, formulas as LaTeX, so they are read letter by letter and not guessed.
+     A page longer than a sheet is cut where nothing is written, and the name of the page (S1P3)
+     stands over every sheet, so that both of you can speak about it. For Claude a first sheet says
+     what the file is, which pages are in it, and how to write something back that Margin opens.
+     Claude looks at the pictures in a PDF of up to 100 pages (more than that: words only), so a long
+     notebook becomes several files. Without that first sheet it is a plain PDF for anybody: one file,
+     with the lines of the paper. The file is made here, without the net; nothing is sent anywhere
+     before you say where. No page is changed and nothing is stored. */
+  var tc = { on: false, busy: false, stop: false, sheets: 96, bytes: 28e6, wide: 1600, plain: { sheets: 1e9, bytes: 180e6 } };
+
+  /* ---- which pages: { page: 1 } { section: 1 } { book: 1 } { from, to } { ids } ---- */
+  function tcBook(){                                                    /* the notebook in reading order, and what hangs off its pages */
+    var nb = state.nbId;
+    return Promise.all([C.notesIn(nb), C.sectionsIn(nb), C.summaryRun(nb)]).then(function(r){
+      var flat = [], secs = r[1], place = {};
+      C.notesBySection(C.ordinaryPages(r[0], secs), secs).forEach(function(g, i){ if (g.section && g.section.kind) return; g.notes.forEach(function(n){ place[n.id] = flat.length; flat.push({ n: n, sec: g.section ? g.section.id : null }); }); });
+      return { flat: flat, short: r[2], place: place, secs: secs };
+    });
+  }
+  function tcWith(book, list, extra){                                   /* short notes and working pages, each behind the page it belongs to */
+    if (!extra) return Promise.resolve(list.map(function(n){ return { n: n }; }));
+    var got = {}, last = {}; list.forEach(function(n){ got[n.id] = 1; });
+    book.short.forEach(function(s){ var at = null; (s.covers || []).forEach(function(c){ if (c && got[c.noteId] && (at === null || book.place[c.noteId] > book.place[at])) at = c.noteId; }); if (at) (last[at] = last[at] || []).push(s); });
+    return list.reduce(function(ch, n){
+      return ch.then(function(out){
+        out.push({ n: n });
+        return C.practicePages(n.id).then(function(w){
+          w.forEach(function(x, i){ out.push({ n: x, as: "Working page" + (w.length > 1 ? " " + (i + 1) : "") + " of " + C.displayTitle(n) }); });
+          (last[n.id] || []).forEach(function(x){ out.push({ n: x, as: "Short note, from " + C.displayTitle(n) }); }); return out;
+        });
+      });
+    }, Promise.resolve([]));
+  }
+
+  /* ---- one page, laid out out of sight exactly as it stands in the notebook ---- */
+  function tcLay(st, n){
+    var own = noteSurface.owner === n.id && !noteSurface.loading, names = [], box = document.createElement("template"); box.innerHTML = n.html || "";
+    Array.prototype.forEach.call(box.content.querySelectorAll(".filechip,.audioblock"), function(e){ names.push(e.classList.contains("filechip") ? "file: " + (e.textContent || "").trim() : "recording"); });
+    return (own ? Promise.resolve({ strokes: noteSurface.strokes.slice() }) : C.getPageInk(n.id)).then(function(a){
+      st.body.innerHTML = previewHtml(n.html || ""); Array.prototype.forEach.call(st.body.querySelectorAll(".peekempty"), function(e){ e.remove(); });
+      Array.prototype.forEach.call(st.body.querySelectorAll(".peekstub"), function(e, i){ if (names[i]) e.textContent = names[i]; });
+      renderMath(st.body);
+      return Promise.all(Array.prototype.map.call(st.body.querySelectorAll("figure.imgblock"), function(f){
+        f.style.width = (f.getAttribute("data-pct") || 70) + "%"; applyImageAlign(f); if (f.getAttribute("data-free") === "1") applyImagePlace(f);
+        var im = reserveBox(f), cap = f.getAttribute("data-cap"); if (cap) f.appendChild(m5El("figcaption", "", cap));
+        return C.reviveAsset(f.getAttribute("data-img")).then(function(){ return C.getAsset(f.getAttribute("data-img")); }).then(function(p){
+          if (!p || !(p.blob instanceof Blob) || !p.blob.size) return null;
+          if (p.w && p.h) reserveBox(f, p.w, p.h, im);
+          return lhBits(p.blob).then(function(src){ return src instanceof Blob ? createImageBitmap(src) : src; }).then(function(bm){ return { im: im, bm: bm }; });
+        }).catch(function(){ return null; });
+      })).then(function(pics){
+        var pg = st.body.parentNode.getBoundingClientRect(), off = $("paper") && $("paper").clientWidth ? inkInset($("paper")) : (typeof ink.pin === "number" ? ink.pin : ink.insetSeen || 0);
+        var rect = function(e){ var r = e.getBoundingClientRect(); return { x: r.left - pg.left, y: r.top - pg.top, w: r.width, h: r.height }; };
+        var strokes = ((a && a.strokes) || []).filter(function(s){ return s && s.pts && s.pts.length > 2; });
+        var P = { n: n, off: off, strokes: strokes, pics: pics.filter(Boolean).map(function(p){ var r = rect(p.im); r.bm = p.bm; r.pdf = !!p.im.closest(".pdfpage"); return r; }), text: tcText(st.body, pg), x0: 0, x1: 794, end: 0, pdf: 0 };
+        strokes.forEach(function(s){
+          var p = s.pts, w = s.width * (s.tool === "marker" ? 2 : 1), i, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (i = 0; i + 1 < p.length; i += 3){ if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i+1] < y0) y0 = p[i+1]; if (p[i+1] > y1) y1 = p[i+1]; }
+          s = { s: s, y0: y0 - w, y1: y1 + w }; P.end = Math.max(P.end, s.y1); P.x0 = Math.min(P.x0, x0 - off - 8); P.x1 = Math.max(P.x1, x1 - off + 8); (P.ink = P.ink || []).push(s);
+        });
+        P.pics.forEach(function(r){ P.end = Math.max(P.end, r.y + r.h); P.x0 = Math.min(P.x0, r.x); P.x1 = Math.max(P.x1, r.x + r.w); if (r.pdf) P.pdf = r.y + r.h; });
+        P.text.forEach(function(t){ P.end = Math.max(P.end, t.y + t.h); });
+        P.words = !!P.text.length || !!st.body.querySelector("table,hr,figcaption,.callout,pre,.math"); P.x0 = Math.max(-700, P.x0); P.x1 = Math.min(1700, P.x1);
+        P.end = Math.max(P.end + 18, 300); P.ink = P.ink || []; return P;
+      });
+    });
+  }
+  /* the typed words, line by line, each with its place; a formula as its LaTeX */
+  function tcText(host, pg){
+    var out = [], seen = document.createTreeWalker(host, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: function(n){ return n.nodeType === 1 ? (n.matches("span.math") ? NodeFilter.FILTER_ACCEPT : n.closest("span.math") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : n.parentNode.closest("span.math") || !n.nodeValue.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n, r = document.createRange();
+    while ((n = seen.nextNode())){
+      if (n.nodeType === 1){ var b = n.getBoundingClientRect(), x = (n.getAttribute("data-tex") || "").trim(); if (x) out.push({ s: "$" + x + "$", x: b.left - pg.left, y: b.top - pg.top, w: b.width, h: Math.max(8, b.height) }); continue; }
+      var re = /\S+/g, m, line = null;
+      while ((m = re.exec(n.nodeValue))){
+        r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); var q = r.getClientRects()[0]; if (!q || !q.width) continue;
+        if (line && Math.abs(q.top - line.top) < 4){ line.s += " " + m[0]; line.w = q.right - pg.left - line.x; } else { line = { s: m[0], top: q.top, x: q.left - pg.left, y: q.top - pg.top, w: q.width, h: q.height }; out.push(line); }
+      }
+    }
+    return out;
+  }
+  /* ---- where a long page is cut ----
+     A sheet is as high as A4. The cut goes where the fewest things are crossed; if something has to be
+     cut through, the next sheet begins a little higher, so that it is whole on one of the two. */
+  function tcCuts(P){
+    var full = (P.x1 - P.x0) * 1.36, H = P.end, out = [], y = 0;
+    if (P.pdf && P.pdf > full * .9) full = Math.max(full, P.pdf + 4);
+    var n = Math.ceil(H) + 2, d = new Int32Array(n + 1), put = function(a, b, k){ a = Math.max(0, Math.floor(a)); b = Math.min(n, Math.ceil(b)); if (b > a){ d[a] += k; d[b] -= k; } };
+    P.ink.forEach(function(s){ put(s.y0, s.y1, 4); }); P.text.forEach(function(t){ put(t.y, t.y + t.h, 5); }); P.pics.forEach(function(r){ put(r.y, r.y + r.h, 60); });
+    for (var i = 1; i < n; i++) d[i] += d[i - 1];
+    while (H - y > full * 1.1){
+      var best = y + full, cost = 1e9, from = Math.floor(y + full * .7), to = Math.floor(Math.min(H, y + full));
+      for (i = to; i > from; i--){ var c = d[i] * 100 + (to - i) * .25; if (c < cost){ cost = c; best = i; } }
+      out.push([y, best]); y = best - (d[best] > 0 ? 44 : 0);
+    }
+    out.push([y, Math.max(H, y + 60)]); return out;
+  }
+
+  /* ---- the typed words as a picture: the browser draws them itself, with the page's own styles ----
+     Only the rules that something on this page uses go along, always in the light dress. */
+  function tcStyle(root){
+    var css = "", fonts = {}, face = [], pseudo = /::?(before|after|marker|placeholder|selection|first-line|first-letter|backdrop|-[a-z-]+)(\([^)]*\))?/g, home = function(s){ return s.replace(/(^|[\s,>+~(])(?:html|body|:root)(?=[\s.#:,\[>+~)]|$)/g, "$1.tcroot"); };
+    Array.prototype.forEach.call(root.querySelectorAll(".katex, .katex *"), function(e){ var f = getComputedStyle(e).fontFamily.split(",")[0].replace(/["']/g, "").trim(); fonts[f] = 1; });
+    Array.prototype.forEach.call(document.styleSheets, function(s){ var rules; try { rules = s.cssRules; } catch (e) { return; } (function take(rules){
+      Array.prototype.forEach.call(rules || [], function(r){
+        if (r.type === 5){ face.push(r); return; }
+        if (r.type === 4){ if (window.matchMedia(r.conditionText || r.media.mediaText).matches) take(r.cssRules); return; }
+        if (r.type === 12){ if (window.CSS && CSS.supports(r.conditionText)) take(r.cssRules); return; }
+        if (r.type !== 1 || /\.dark/.test(r.selectorText)) return;
+        var keep = r.selectorText.split(",").filter(function(q){ q = q.trim(); if (/^(html|body|:root)([.\[][\w.="'\]-]*)?$/.test(q)) return true; try { return !!root.querySelector(q.replace(pseudo, "") || "*"); } catch (e) { return false; } });
+        if (keep.length) css += home(keep.join(",")) + "{" + r.style.cssText + "}\n";
+      });
+    })(rules); });
+    face.forEach(function(r){ var f = r.style.getPropertyValue("font-family").replace(/["']/g, "").trim(); if (fonts[f]) css += r.cssText + "\n"; });
+    return css;
+  }
+  function tcWords(st, x0, y0, w, h, k){
+    var cls = (document.body.className || "").replace(/\bdark\b/g, "").trim(), page = new XMLSerializer().serializeToString(st.all.firstChild), svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(w * k) + '" height="' + Math.round(h * k) + '" viewBox="' + [x0, y0, w, h].join(" ") + '"><foreignObject x="0" y="0" width="794" height="' + Math.ceil(y0 + h + 40) + '">' +
+      '<div xmlns="http://www.w3.org/1999/xhtml" class="tcroot ' + C.Md.esc(cls) + '" style="background:none;height:auto;overflow:visible;position:static;display:block"><style>' + tcStyle(st.all).replace(/&/g, "&amp;").replace(/</g, "&lt;") + '.tcroot .peekpage{background:none!important;box-shadow:none!important;margin:0!important;min-height:0!important}.tcroot figure img{visibility:hidden}</style><div class="prevpeek" style="--z:1;zoom:1">' + page + "</div></div></foreignObject></svg>";
+    return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error("the words could not be drawn")); }; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); })
+      .then(function(im){ return im.decode ? im.decode().then(function(){ return im; }, function(){ return im; }) : im; });
+  }
+
+  /* ---- one sheet -> its picture ---- */
+  var TC_HEAD = 30;
+  function tcSheet(st, P, cut, label, plain){
+    var w = P.x1 - P.x0, h = cut[1] - cut[0], k = Math.min(2.1, tc.wide / w), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round((h + TC_HEAD) * k);
+    var x = cv.getContext("2d", { willReadFrequently: true }), grid = { grid: 26, graph: 12, dot: 24 }[cfg.template], i;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+    x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = "#4a5560"; x.font = "600 13px sans-serif"; x.textBaseline = "alphabetic"; x.fillText(label, 12, 19, w - 24);
+    x.fillStyle = "#c9d0d6"; x.fillRect(0, TC_HEAD - 2, w, 1);
+    x.save(); x.beginPath(); x.rect(0, TC_HEAD, w, h); x.clip(); x.translate(-P.x0, TC_HEAD - cut[0]);
+    /* paper: squares can be part of a drawing; plain lines only make handwriting harder to read, so they are for people */
+    if (P.n.html && /data-pdfpage/.test(P.n.html)) grid = 0;
+    if (grid || (!plain && cfg.template === "lined" && !P.pdf)){
+      x.strokeStyle = grid ? "#e6ebef" : "#dfe6ec"; x.lineWidth = .8; x.beginPath(); var step = grid || Number(cfg.lineHeight) || 28;
+      for (i = Math.ceil(cut[0] / step) * step; i < cut[1]; i += step){ x.moveTo(0, i); x.lineTo(794, i); } if (grid) for (i = 0; i <= 794; i += step){ x.moveTo(i, cut[0]); x.lineTo(i, cut[1]); } x.stroke();
+    }
+    x.imageSmoothingQuality = "high";
+    P.pics.forEach(function(r){ if (r.y < cut[1] && r.y + r.h > cut[0]) x.drawImage(r.bm, r.x, r.y, r.w, r.h); });
+    return (P.words ? tcWords(st, P.x0, cut[0], w, h, k).then(function(im){ x.drawImage(im, P.x0, cut[0], w, h); }) : Promise.resolve()).then(function(){
+      x.translate(-P.off, 0);
+      var dark = document.body.classList.contains("dark"); if (dark) document.body.classList.remove("dark");                       /* the colours of the light paper; nothing is shown in between */
+      try { P.ink.forEach(function(s){ if (s.y0 < cut[1] && s.y1 > cut[0]) drawStroke(x, s.s, true); }); } finally { if (dark) document.body.classList.add("dark"); }
+      x.restore(); return cv;
+    });
+  }
+  /* Few colours (writing, drawings): every dot exactly, packed. Many (photographs): JPEG. */
+  function tcPack(cv){
+    var w = cv.width, h = cv.height, d = new Uint32Array(cv.getContext("2d").getImageData(0, 0, w, h).data.buffer), n = d.length, cnt = new Uint32Array(32768), i, v, b;
+    for (i = 0; i < n; i++){ v = d[i]; cnt[(v & 0xF8) << 7 | (v >>> 6 & 0x3E0) | (v >>> 19 & 0x1F)]++; }
+    var used = []; for (i = 0; i < 32768; i++) if (cnt[i]) used.push(i);
+    used.sort(function(a, b){ return cnt[b] - cnt[a]; });
+    var rest = 0; for (i = 255; i < used.length; i++) rest += cnt[used[i]];
+    if (rest > n * .004) return new Promise(function(res, rej){ cv.toBlob(function(j){ if (!j) return rej(new Error("no picture")); j.arrayBuffer().then(function(a){ res({ jpeg: true, data: new Uint8Array(a), w: w, h: h }); }, rej); }, "image/jpeg", .86); });
+    var pal = used.slice(0, 255), map = new Uint8Array(32768), sum = new Float64Array(256 * 4);
+    pal.forEach(function(c, k){ map[c] = k; });
+    for (i = 255; i < used.length; i++){ v = used[i]; var best = 0, far = 1e9; for (b = 0; b < pal.length; b++){ var e = pal[b], r = (v >> 10) - (e >> 10), g = (v >> 5 & 31) - (e >> 5 & 31), u = (v & 31) - (e & 31), z = r * r + g * g + u * u; if (z < far){ far = z; best = b; } } map[v] = best; }
+    var px = new Uint8Array(n);
+    for (i = 0; i < n; i++){ v = d[i]; b = map[(v & 0xF8) << 7 | (v >>> 6 & 0x3E0) | (v >>> 19 & 0x1F)]; px[i] = b; if ((i & 3) === 0 || b){ b <<= 2; sum[b] += v & 255; sum[b + 1] += v >>> 8 & 255; sum[b + 2] += v >>> 16 & 255; sum[b + 3]++; } }
+    var hex = pal.map(function(c, k){ var q = sum[k * 4 + 3] || 1, s = ""; for (var j = 0; j < 3; j++) s += ("0" + Math.round((sum[k * 4 + 3] ? sum[k * 4 + j] / q : ((j === 0 ? c >> 10 : j === 1 ? c >> 5 & 31 : c & 31) * 8 + 4))).toString(16)).slice(-2); return s; }).join("");
+    return tcZip(px).then(function(z){ return { pal: hex, colours: pal.length, data: z, w: w, h: h }; });
+  }
+  function tcZip(u8){ return new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer().then(function(a){ return new Uint8Array(a); }); }
+
+  /* ---- the PDF itself ----
+     sheets: { img, text: [{ s, x, y, w, h }] in dots of the picture, k: dots per unit, title: the page that begins here } */
+  function tcPdf(sheets, title){
+    var parts = [], at = 0, xref = [], enc = new TextEncoder(), code = {}, chars = [], W = 595;
+    var put = function(x){ var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); at += u.length; }, open = function(id){ xref[id] = at; put(id + " 0 obj\n"); }, obj = function(id, s){ open(id); put(s + "\nendobj\n"); }, stream = function(id, dict, data){ open(id); put("<<" + dict + "/Length " + data.length + ">>stream\n"); put(data); put("\nendstream\nendobj\n"); };
+    var hex4 = function(n){ return ("000" + n.toString(16)).slice(-4); }, uni = function(s){ var o = "<FEFF"; for (var i = 0; i < s.length; i++) o += hex4(s.charCodeAt(i)); return o + ">"; }, num = function(v){ return String(Math.round(v * 100) / 100); };
+    var glyphs = function(s){ var o = ""; Array.from(s).forEach(function(c){ if (!code["_" + c]){ chars.push(c); code["_" + c] = chars.length; } o += hex4(code["_" + c]); }); return o; };
+    var first = 7, id = first; sheets.forEach(function(s){ s.page = id++; s.body = id++; s.pic = id++; });
+    var marks = sheets.filter(function(s){ return s.title; }); marks.forEach(function(s){ s.mark = id++; });
+    put("%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n");
+    return sheets.reduce(function(ch, s){
+      return ch.then(function(){
+        var H = W * s.img.h / s.img.w, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(H) + " 0 0 cm /I Do Q\n";
+        if (s.text.length){ t += "BT 3 Tr\n"; s.text.forEach(function(x){
+          var size = Math.max(3, x.h * .78 * f), n = Array.from(x.s).length, wide = n * .5 * size; if (!n || !(x.w > 0)) return;
+          t += "/F " + num(size) + " Tf " + num(Math.max(5, Math.min(900, 100 * x.w * f / wide))) + " Tz 1 0 0 1 " + num(x.x * f) + " " + num(H - (x.y + x.h * .8) * f) + " Tm <" + glyphs(x.s) + "> Tj\n"; }); t += "ET\n"; }
+        return tcZip(enc.encode(t)).then(function(z){
+          obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + num(W) + " " + num(H) + "]/Contents " + s.body + " 0 R/Resources<</XObject<</I " + s.pic + " 0 R>>/Font<</F 3 0 R>>>>>>");
+          stream(s.body, "/Filter/FlateDecode", z);
+          stream(s.pic, "/Type/XObject/Subtype/Image/Width " + s.img.w + "/Height " + s.img.h + "/BitsPerComponent 8" + (s.img.jpeg ? "/ColorSpace/DeviceRGB/Filter/DCTDecode" : "/ColorSpace[/Indexed/DeviceRGB " + (s.img.colours - 1) + "<" + s.img.pal + ">]/Filter/FlateDecode"), s.img.data);
+        });
+      });
+    }, Promise.resolve()).then(function(){
+      obj(1, "<</Type/Catalog/Pages 2 0 R" + (marks.length ? "/Outlines 6 0 R/PageMode/UseOutlines" : "") + ">>");
+      obj(2, "<</Type/Pages/Count " + sheets.length + "/Kids[" + sheets.map(function(s){ return s.page + " 0 R"; }).join(" ") + "]>>");
+      obj(3, "<</Type/Font/Subtype/Type0/BaseFont/MarginWords/Encoding/Identity-H/DescendantFonts[<</Type/Font/Subtype/CIDFontType2/BaseFont/MarginWords/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/DW 500/CIDToGIDMap/Identity/FontDescriptor<</Type/FontDescriptor/FontName/MarginWords/Flags 4/FontBBox[0 -200 1000 900]/ItalicAngle 0/Ascent 900/Descent -200/CapHeight 700/StemV 80>>>>]/ToUnicode 4 0 R>>");
+      var map = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /M def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange\n";
+      for (var i = 0; i < chars.length; i += 100) map += Math.min(100, chars.length - i) + " beginbfchar\n" + chars.slice(i, i + 100).map(function(c, j){ var u = ""; for (var q = 0; q < c.length; q++) u += hex4(c.charCodeAt(q)); return "<" + hex4(i + j + 1) + "> <" + u + ">"; }).join("\n") + "\nendbfchar\n";
+      stream(4, "", enc.encode(map + "endcmap CMapName currentdict /CMap defineresource pop end end"));
+      var now = new Date(), z = function(n){ return ("0" + n).slice(-2); };
+      obj(5, "<</Title " + uni(title) + "/Creator(Margin)/Producer(Margin)/CreationDate(D:" + now.getFullYear() + z(now.getMonth() + 1) + z(now.getDate()) + z(now.getHours()) + z(now.getMinutes()) + z(now.getSeconds()) + ")>>");
+      if (marks.length){
+        obj(6, "<</Type/Outlines/Count " + marks.length + "/First " + marks[0].mark + " 0 R/Last " + marks[marks.length - 1].mark + " 0 R>>");
+        marks.forEach(function(s, i){ obj(s.mark, "<</Title " + uni(s.title) + "/Parent 6 0 R" + (i ? "/Prev " + marks[i - 1].mark + " 0 R" : "") + (i < marks.length - 1 ? "/Next " + marks[i + 1].mark + " 0 R" : "") + "/Dest[" + s.page + " 0 R/XYZ null null null]>>"); });
+      } else obj(6, "null");
+      var from = at, tab = "xref\n0 " + id + "\n0000000000 65535 f \n"; for (i = 1; i < id; i++) tab += ("0000000000" + xref[i]).slice(-10) + " 00000 n \n";
+      put(tab + "trailer\n<</Size " + id + "/Root 1 0 R/Info 5 0 R>>\nstartxref\n" + from + "\n%%EOF\n");
+      return new Blob(parts, { type: "application/pdf" });
+    });
+  }
+
+  /* ---- the first sheet: what this is, and how to answer ---- */
+  function tcFirst(job, part, parts, from, list){
+    var W = 1600, k = 2, cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), y = 44, text = [], w = W / k; cv.width = W; cv.height = 2262;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.setTransform(k, 0, 0, k, 0, 0); x.textBaseline = "alphabetic";
+    function say(s, size, bold, colour, gap, left){
+      x.font = (bold ? "650 " : "") + size + "px sans-serif"; x.fillStyle = colour || "#1a1d1b"; left = left || 48; var line = "", put = function(l){ y += size * 1.42; if (y > 1100) return; x.fillText(l, left, y); text.push({ s: l, x: left * k, y: (y - size) * k, w: x.measureText(l).width * k, h: size * 1.25 * k }); };
+      s.split(" ").forEach(function(q){ var t = line ? line + " " + q : q; if (line && x.measureText(t).width > w - left - 44){ put(line); line = q; } else line = t; }); if (line) put(line); y += gap || 0;
+    }
+    say(job.title, 25, true, "", 2);
+    say(job.about + (parts > 1 ? " This is file " + part + " of " + parts + "." : ""), 14.5, false, "#4a5560", 16);
+    {
+      say("For Claude", 17, true, "", 2);
+      ["Each sheet shows a page as it looks in the notebook. Handwriting, sketches and photographs are only in the picture of the sheet, so look at the sheets themselves; typed words and formulas are there as text too.",
+       "The line on top of a sheet gives the name of its page: S1P3 is section 1, page 3. A long page goes on over several sheets (\u201csheet 2 of 3\u201d). Please use these names when you speak about a page.",
+       "If a word in the handwriting cannot be read for certain, say which one, and do not guess silently."].forEach(function(s){ say(s, 14.5, false, "", 6); });
+      y += 8; say("If something is to be written back into these notes", 17, true, "", 2);
+      ["Margin opens a Markdown file (.md) as pages. One # heading begins each page; about 350 words, or 200 words and a figure, fill one.",
+       "Formulas: $\u2026$ in a line, $$\u2026$$ on a line of its own. Tables, lists, - [ ] tick boxes, code and > quotes as usual.",
+       "Figures: SVG, in a block that begins with ```svg and, on the same line, the words to stand under it. A viewBox about 720 wide, letters of 14 or more, lines of 2, plain colours, no styles from outside. Mermaid is not drawn."].forEach(function(s){ say(s, 14.5, false, "", 6); });
+      y += 8;
+    }
+    say("What is in this file", 17, true, "", 2);
+    var room = Math.floor((1096 - y) / 20), two = list.length > room, many = Math.min(list.length, room * (two ? 2 : 1)), top = y;
+    list.slice(0, many).forEach(function(l, i){
+      if (i === room) y = top; var left = i >= room ? w / 2 + 12 : 48, s = l.label, end = "sheet " + (from + l.at) + (l.count > 1 ? " to " + (from + l.at + l.count - 1) : ""); x.font = "13.5px sans-serif"; x.fillStyle = "#1a1d1b";
+      var wide = (two ? w / 2 - 70 : w - 100) - x.measureText(end).width - 12; while (s.length > 4 && x.measureText(s).width > wide) s = s.slice(0, -2).trim() + "\u2026"; y += 20;
+      x.fillText(s, left, y); x.fillStyle = "#4a5560"; x.fillText(end, left + wide + 12, y); text.push({ s: s + " (" + end + ")", x: left * k, y: (y - 13) * k, w: (wide + 12 + x.measureText(end).width) * k, h: 17 * k });
+    });
+    if (many < list.length){ y = 1100; x.fillStyle = "#4a5560"; x.fillText("and " + (list.length - many) + " more", 48, y + 14); }
+    return tcPack(cv).then(function(img){ return { img: img, text: text, title: "About this file" }; });
+  }
+
+  /* ---- the whole job. job: { list: [{ n, as }], title, about, name, claude } -> [File] ---- */
+  function tcMake(job, tell){
+    var st = ffStage(), sheets = [], idx = [], waitFor = function(){ return new Promise(function(r){ setTimeout(r, 0); }); }; st.all.classList.add("tcstage"); tc.stop = false;
+    return flush().then(function(){
+      return job.list.reduce(function(ch, it, i){
+        return ch.then(function(){
+          if (tc.stop) throw new Error("stopped"); tell(i, job.list.length);
+          return waitFor().then(function(){ return tcLay(st, it.n); }).then(function(P){
+            var cuts = tcCuts(P), name = it.as || C.displayTitle(it.n), at = sheets.length;
+            idx.push({ label: name, at: at, count: cuts.length });
+            return cuts.reduce(function(c2, cut, j){
+              return c2.then(function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : ""), job.claude); }).then(tcDone.bind(null, P, cut, name, j));
+            }, Promise.resolve()).then(function(){ P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); });
+          });
+        });
+      }, Promise.resolve());
+      function tcDone(P, cut, name, j, cv){
+        var k = cv.width / (P.x1 - P.x0), text = [{ s: name + (j ? " (goes on)" : ""), x: 12 * k, y: 6 * k, w: 200 * k, h: 16 * k }];
+        P.text.forEach(function(t){ var mid = t.y + t.h / 2; if (mid >= cut[0] && mid < cut[1]) text.push({ s: t.s, x: (t.x - P.x0) * k, y: (t.y - cut[0] + TC_HEAD) * k, w: t.w * k, h: t.h * k }); });
+        if (job.claude && P.ink.some(function(s){ return s.y0 < cut[1] && s.y1 > cut[0]; })) text.push({ s: "[There is handwriting on this sheet. It is in the picture of the sheet.]", x: 12 * k, y: (TC_HEAD + 1) * k, w: 300 * k, h: 8 * k });
+        return tcPack(cv).then(function(img){ cv.width = cv.height = 1; sheets.push({ img: img, text: text, title: j ? "" : name }); });
+      }
+    }).then(function(){
+      st.all.remove();
+      /* Claude looks at the pictures of up to 100 pages in one PDF; a file is also kept small enough for a Project */
+      var files = [], cur = null, most = job.claude ? tc : tc.plain; idx.forEach(function(l){ var size = 0; for (var i = l.at; i < l.at + l.count; i++) size += sheets[i].img.data.length; if (!cur || (cur.sheets + l.count > most.sheets && cur.sheets) || (cur.size + size > most.bytes && cur.sheets)){ cur = { list: [], sheets: 0, size: 0 }; files.push(cur); } cur.list.push(l); cur.sheets += l.count; cur.size += size; });
+      return files.reduce(function(ch, f, i){
+        return ch.then(function(out){
+          var a = f.list[0].at, own = sheets.slice(a, a + f.sheets);
+          return (job.claude ? tcFirst(job, i + 1, files.length, 2, f.list.map(function(l){ return { label: l.label, at: l.at - a, count: l.count }; })).then(function(one){ return [one]; }) : Promise.resolve([])).then(function(one){ return tcPdf(one.concat(own), job.title); }).then(function(b){
+            out.push(new File([b], (job.name + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")).replace(/[\\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110) + ".pdf", { type: "application/pdf" })); out.sheets = (out.sheets || 0) + own.length + (job.claude ? 1 : 0); return out;
+          });
+        });
+      }, Promise.resolve([]));
+    }).catch(function(e){ st.all.remove(); throw e; });
+  }
+
+  /* ---- the window ---- */
+  function tcOpen(pre){
+    if (!state.nbId || tc.busy) return Promise.resolve(); var D = tc.dlg, body = tc.body;
+    return flush().then(tcBook).then(function(book){
+      var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0] || { name: "Notebook" }, here = state.view === "note" && state.note ? state.note : null, flat = book.flat.map(function(x){ return x.n; }), at = here && book.place[here.id] != null ? book.place[here.id] : -1, sec = at >= 0 ? book.flat[at].sec : currentSectionId && currentSectionId(), inSec = book.flat.filter(function(x){ return x.sec === sec; }).map(function(x){ return x.n; });
+      if (!flat.length && !here) return say("There is no page in this notebook yet.");
+      var ids = pre && pre.ids && pre.ids.length ? pre.ids : null, how = ids ? "ids" : here ? "page" : "book", a = Math.max(0, at), b = Math.min(flat.length - 1, a + 9), o = { extra: false, claude: tc.forClaude !== false }, T = function(n){ return C.displayTitle(n); };
+      body.textContent = "";
+      body.appendChild(m5El("h3", "", "Give pages to Claude")); body.appendChild(m5El("p", "ffsum", "One PDF with everything on them: handwriting, photographs, drawings, typed words. It works without the net."));
+      var seg = m5El("div", "tcwhat"), rng = m5El("div", "tcrange"), sum = m5El("p", "ffsum tcsum"), opts = m5El("div", "tcopts"), foot = m5El("div", "tcfoot"); body.appendChild(seg); body.appendChild(rng); body.appendChild(opts); body.appendChild(sum); body.appendChild(foot);
+      var choices = [ids ? ["ids", "The " + ids.length + " you selected", ""] : null, here ? ["page", at >= 0 || !here.worksFor ? "This page" : "This sheet", T(here)] : null, inSec.length ? ["section", "This section", inSec.length + (inSec.length === 1 ? " page" : " pages")] : null, ["book", "The whole notebook", flat.length + (flat.length === 1 ? " page" : " pages")], flat.length > 1 ? ["range", "From \u2026 to \u2026", ""] : null].filter(Boolean);
+      choices.forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.what = c[0]; q.appendChild(m5El("b", "", c[1])); if (c[2]) q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ how = c[0]; paint(); }); seg.appendChild(q); });
+      function pickOne(label, v, fn){ var l = m5El("label", "tcsel", label), s = document.createElement("select"); flat.forEach(function(n, i){ var op = document.createElement("option"); op.value = i; op.textContent = T(n); s.appendChild(op); }); s.value = v; s.addEventListener("change", function(){ fn(Number(s.value)); paint(); }); l.appendChild(s); rng.appendChild(l); return s; }
+      var s1 = pickOne("From", a, function(v){ a = v; if (b < a) b = a; }), s2 = pickOne("to", b, function(v){ b = v; if (b < a) a = b; });
+      function sw(words, sub, key){ var l = m5El("label", "tcsw"), i = document.createElement("input"), t = m5El("span"); i.type = "checkbox"; i.checked = o[key]; t.appendChild(m5El("b", "", words)); t.appendChild(m5El("small", "", sub)); l.appendChild(i); l.appendChild(t); i.addEventListener("change", function(){ o[key] = i.checked; if (key === "claude") tc.forClaude = i.checked; paint(); }); opts.appendChild(l); return l; }
+      sw("Short notes and working pages too", "each behind the page it belongs to", "extra");
+      sw("A first sheet that explains the file to Claude", "off: a plain PDF, with the lines of the paper, for anybody", "claude");
+      function list(){ return how === "ids" ? ids.map(function(id){ return (state.notes || []).concat(state.allNotes || []).filter(function(n){ return n.id === id; })[0]; }).filter(Boolean).sort(function(x, y){ return (book.place[x.id] == null ? 1e9 : book.place[x.id]) - (book.place[y.id] == null ? 1e9 : book.place[y.id]); }) : how === "page" ? [here] : how === "section" ? inSec : how === "book" ? flat : flat.slice(a, b + 1); }
+      function paint(){
+        var l = list(); Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(q.dataset.what === how)); }); rng.hidden = how !== "range"; s1.value = a; s2.value = b;
+        sum.textContent = l.length === 1 ? "1 page." : l.length + " pages, " + T(l[0]) + " to " + T(l[l.length - 1]) + "." + (l.length > 90 && o.claude ? " Claude looks at 100 sheets in one file, so it becomes several files." : "");
+        foot.textContent = ""; var go = m5El("button", "tcgo", "Make the file"); go.type = "button"; go.addEventListener("click", function(){ run(l); }); foot.appendChild(go);
+      }
+      function run(l){
+        var first = T(l[0]), last = T(l[l.length - 1]), job = { book: nb.name, claude: o.claude, title: nb.name + ": " + (l.length === 1 ? first : first + " to " + last), name: nb.name + " " + (l.length === 1 ? first : first + " to " + last) }, d = new Date();
+        job.about = (l.length === 1 ? "One page" : l.length + " pages") + " out of the note app Margin, " + d.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getMonth()] + " " + d.getFullYear() + ".";
+        tc.busy = true; [seg, rng, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
+        var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt);
+        tcWith(book, l, o.extra).then(function(all){ job.list = all; return tcMake(job, function(i, n){ sum.textContent = "Page " + (i + 1) + " of " + n + "\u2026"; fill.style.width = Math.round(100 * i / n) + "%"; }); }).then(function(files){
+          tc.busy = false; var size = files.reduce(function(q, f){ return q + f.size; }, 0); sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + (files.sheets === 1 ? "1 sheet" : files.sheets + " sheets") + " \u00b7 " + (size > 1e6 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB");
+          foot.textContent = ""; tc.files = files;
+          var can = false; try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: files })); } catch (e) {}
+          if (can){ var sh = m5El("button", "tcgo", "Give it to Claude\u2026"); sh.type = "button"; sh.title = "Opens the list of apps: choose Claude"; sh.addEventListener("click", function(){ navigator.share({ files: files, title: job.title }).then(function(){ D.close(); }).catch(function(e){ if (e && e.name !== "AbortError") say("This device would not hand it over: " + e.message + " Save the file instead, and attach it in Claude."); }); }); foot.appendChild(sh); foot.appendChild(m5El("p", "ffsum", "The list of apps opens. Choose Claude.")); }
+          var sv = m5El("button", can ? "m5item" : "tcgo", files.length === 1 ? "Save the file" : "Save the files"); sv.type = "button"; if (can) sv.style.setProperty("--ico", "var(--i-archive)"); sv.addEventListener("click", function(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, 500); }); }); }, Promise.resolve()).then(function(){ D.close(); hint((files.length === 1 ? "It is" : "They are") + " in your Downloads. In Claude: the + beside the text, then the file."); }); }); foot.appendChild(sv);
+        }).catch(function(e){ tc.busy = false; if (e && e.message === "stopped"){ [seg, opts].forEach(function(q){ q.hidden = false; }); return paint(); } console.error("pages for Claude", e); D.close(); say("The file could not be made: " + (e && e.message ? e.message : e) + "."); });
+      }
+      paint(); if (!D.open) D.showModal(); body.scrollTop = 0;
+    }).catch(function(e){ console.error("pages for Claude", e); say("The pages could not be read: " + (e && e.message ? e.message : e) + "."); });
+  }
+  function tcStart(){
+    if (!m5.on || !ff.on || typeof CompressionStream !== "function") return;
+    var D = tc.dlg = document.createElement("dialog"); D.id = "tcDlg"; D.className = "ffdlg"; D.setAttribute("aria-label", "Give pages to Claude");
+    var x = m5Btn("x", "Close", function(){ if (tc.busy) tc.stop = true; else D.close(); }); x.classList.add("ffx"); tc.body = m5El("div", "ffbody"); D.appendChild(x); D.appendChild(tc.body); document.body.appendChild(D);
+    D.addEventListener("cancel", function(e){ if (tc.busy){ e.preventDefault(); tc.stop = true; } });
+    D.addEventListener("click", function(e){ if (e.target === D && !tc.busy) D.close(); }); D.addEventListener("close", function(){ tc.body.textContent = ""; tc.files = null; });
+    $("tcBtn").addEventListener("click", function(){ tcOpen(); });
+    if ($("pickMove")){ var b = m5El("button", "ghost", "To Claude"); b.type = "button"; b.id = "pickClaude"; b.title = "Give the selected pages to Claude as one file"; b.addEventListener("click", function(){ var ids = Object.keys(pick.ids); if (!ids.length) return; tcOpen({ ids: ids }); }); $("pickMove").parentNode.insertBefore(b, $("pickMove").nextSibling); }
+    tc.on = true;
+  }
+  try { tcStart(); } catch (e) { console.error("pages for Claude stay away", e); }
+  /* ================= Pages for Claude, end ================= */
 
   /* ---------------- boot ---------------- */
   C.open().then(function(){
