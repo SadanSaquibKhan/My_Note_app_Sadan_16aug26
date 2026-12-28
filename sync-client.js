@@ -1058,7 +1058,7 @@
       }
       /* the old server knows only "changed since": everything since the oldest of them, and of that only these */
       var want = {}; keys.forEach(function (k) { want[k] = 1; }); pics.forEach(function (id) { want["i/" + id] = 1; });
-      return each(own, function (k) { return sget("entries", k).then(function (E) { if (E && num(E.at)) want.t = Math.min(want.t || Infinity, num(E.at)); }); }).then(function () {
+      return each(own, function (k) { return sget("entries", k).then(function (E) { if (E && num(E.at)) want.t = Math.min(want.t || Infinity, num(E.at), pics.length && E.b && num(E.b.createdAt) ? num(E.b.createdAt) - 86400000 : Infinity); }); }).then(function () {      /* the bytes of a picture went up when it was made */
         return ask("/pull?since=" + Math.max(0, num(want.t) - 1) + "&device=none").then(function (a) {
           return take((a.records || []).filter(function (r) { return want[r.store + "/" + r.id] || (r.store === "imgdata" && want["i/" + readBody(r).ownerId]); }));
         });
@@ -1098,10 +1098,12 @@
     }
     /* does this row of an asset bring something that was not there the last time? */
     function fresh(E, r) { var b = E && !E.gone ? E.b : null; if (r.deletedAt || (isInk(r) && !b && !(r.strokes || []).length)) return false; return wrote("assets", b, r); }
-    /* The page is in the trash here, and that was not sent yet; now something new is on it: it comes back. */
+    /* The page is in the trash here, put there on this device, and now something comes that was drawn on it without this
+       device knowing: it comes back. (Not while everything is fetched for the first time: a deleted notebook leaves the
+       handwriting of its pages as it was.) */
     function revive(id, info) {
-      var t = 0; if (!id || !marks["notes/" + id]) return Promise.resolve();
-      return C.modify("notes", id, function (n) { if (!n || !n.deletedAt) return null; t = n.deletedAt; n.deletedAt = null; if (n.deletedVia) n.deletedVia = null; n.lastEdited = Math.max(now(), clock(n) + 1); n.editedOn = me; return n; }).then(function (n) {
+      var t = 0, told = !marks["notes/" + id]; if (!id || (told && info.whole)) return Promise.resolve();
+      return C.modify("notes", id, function (n) { if (!n || !n.deletedAt || (told && n.editedOn !== me)) return null; t = n.deletedAt; n.deletedAt = null; if (n.deletedVia) n.deletedVia = null; n.lastEdited = Math.max(now(), clock(n) + 1); n.editedOn = me; return n; }).then(function (n) {
         if (!t) return; info.notes.push(id); info.applied++;
         return keep(id, t).then(function () { info.check.push(n); });
       });
@@ -1306,7 +1308,7 @@
     function dev() { return "device=" + encodeURIComponent(me); }
     /* New server: it numbers every change, so nothing is fetched twice and nothing is missed. */
     function pull2(info) {
-      if (K.seq == null) return compare(info);
+      if (K.seq == null) { info.whole = true; return compare(info).then(function () { info.whole = false; }); }
       return ask("/changes?after=" + num(K.seq) + "&" + dev()).then(function (a) {
         return apply(a.rows, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
       });
@@ -1350,7 +1352,7 @@
        been taken in already is recognised and passed over. */
     function pull1(info) {
       var t = now(), look, since;
-      if (K.cur1 == null) return C.getMeta("syncPullSince", 0).then(function (s0) { return page(Math.max(0, num(s0) - 6 * 3600000)); });      /* from where the old build had come to; a device that never synced from the beginning */
+      if (K.cur1 == null) return C.getMeta("syncPullSince", 0).then(function (s0) { info.whole = true; return page(Math.max(0, num(s0) - 6 * 3600000)); }).then(function () { info.whole = false; });      /* from where the old build had come to; a device that never synced from the beginning */
       else {
         look = st.first ? 6 * 3600000 : t - deepAt > 300000 ? 900000 : t - lookAt > 60000 ? 120000 : 10000;      /* what was a long time on its way carries a time from before */
         if (look >= 900000) deepAt = t;
