@@ -531,6 +531,27 @@ Reload button refuses during a recording and flushes first otherwise.
 - A short note has `covers`, not `worksFor`: anything that asks "is this a sheet page" must
   accept `C.isSummaryPage(rec)` too (`openPracticeById`, `loadDockTabs`).
 
+### The recording and its player (b226, by MG-03's plan)
+
+Everything stands in one block of `index.html`, "a recording, and hearing it again"; the pieces on disk are still those of b210 (above).
+- **One clock.** What is written has the time of the clock: a stroke in `t`, a typed line or a point of a list in `data-at`. A recording has its start on the
+  same clock, the pages that were open (`pages`), and its pauses (`pauses: [{ at, ms }]`, only where there were any). The file holds no pause, the clock does:
+  **always go through `C.offsetInAudio` and `C.momentInAudio`**, never reckon with `startedAt` by hand. `name` is optional too. Older builds pass both fields over.
+- `data-at` is the moment a line was BEGUN, set by `stampCaretBlock` while recording, never on lines that were there before. (Builds up to b225 stamped every
+  old line when Record was pressed: lines sharing one moment are therefore not taken for writing, `playLine`.)
+- **The page follows** (`followAudio`, `playTurn`, `playReveal`): newest stroke or line not later than now, on the page of `playTrack`: pages open for less than two
+  seconds with nothing written there were only passed. It turns with `chipLand` + `openPage(id, true)`, the light turn, so nothing goes on the Back list, and moves only
+  when the words leave 22 to 72 hundredths of the view, never so far that `pageHandover` would turn (45 / 55 against its 40 / 60).
+- **A hand comes first.** Six seconds after the last touch or wheel (input events, never `scroll` events: the app makes those itself); after a page turn of his own until
+  the sound comes to that page or he presses "Back to the sound" (`follow.away`). `asked` = he asked for the place (slider, ten seconds, a word): then at once, also when paused.
+- **What comes later is faint** in `S.redraw` itself (`playLate`), so a scroll never shows it in full for a moment. Nothing of that is stored.
+- **A tap never starts sound.** It shows `#hearHere` beside the word; the button plays. While something plays the tap itself goes there. Only a real tap counts (`hearTap`:
+  350 ms, 12 px); a tap that meant a word does not raise the keyboard (`hear.eat`).
+- The player is ONE row over the whole width, there only while something is open. Nothing about recordings may appear or vanish with a page turn: that made the page jump.
+- `recListen` reads the level: Android gives the microphone to the app in front and lets the other one record silence without any event.
+  For a lecture echo cancelling and noise removal are off (`recSound`, `cfg.recFar`): they are made for a mouth close by.
+- Tests: `recfollow-browser.mjs` (a made-up lecture, `_lecture.mjs`), `recplayer-browser.mjs`, `recsafe-browser.mjs`, `soundstays.mjs`, `audio.js`.
+
 ### Sheets: one run of pages, and the main notes follow (b212)
 
 A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the
@@ -1106,8 +1127,8 @@ built from scratch.**
   Encoding every recording into one JSON file crashed at ~15GB. Import of a
   notes-only file must not overwrite a local audio/image blob with emptiness
   (`keepLocalBytes`). Never `JSON.stringify` the whole bundle for download —
-  use `bundleToFileBlob`. The with-recordings button is only for a small
-  library.
+  use `bundleToFileBlob`. Since b225 the file is written piece by piece
+  (`exportFile`), with recordings too: it is as large as the sound, about 14 MB an hour.
 
 ## Open items as of the last session
 
