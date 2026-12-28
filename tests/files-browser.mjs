@@ -129,4 +129,4 @@ try {
 
   const errs = await ev(cdp, `(window.__errs || []).filter(e => !/favicon|manifest|ERR_|not a \\.zip|cut off/.test(e))`); T.eq("no error on the way", errs.length === 0, errs.slice(0, 3));
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 700)); }
-T.done();
+await tab.close(); T.done();

@@ -2640,6 +2640,8 @@
   .ffmini{ --z:.18; flex:none; width:143px; height:202px; overflow:hidden; border-radius:7px; background:var(--field); box-shadow:0 0 0 1px var(--rule); pointer-events:none }
   .ffmini .peekpage{ margin:0; box-shadow:none } .ffmore{ flex:none; align-self:center; padding:0 12px; font-size:15px; color:var(--ink-2) }
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  /* home: the buttons stand beside the word, as with the folders, and not under the floating bar at the edge */
+  body.m5 .lhbar .homesub{ flex:none; margin-right:8px }
   /* Files that become pages ==== end */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
@@ -3875,7 +3877,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b221";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b222";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -31442,7 +31444,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var f = ff.pick = document.createElement("input"); f.type = "file"; f.multiple = true; f.hidden = true; f.id = "ffFile"; document.body.appendChild(f);
     f.addEventListener("change", function(){ var a = Array.prototype.slice.call(f.files || []); f.value = ""; ffOpen(a); });
     $("ffBtn").addEventListener("click", function(){ f.click(); });
-    if ($("homeAddNb")){ var hb = m5El("button", "btn", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
+    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
     /* dropped outside the page the browser would open the file itself, and Margin would be gone */
     var files = function(e){ return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
     document.addEventListener("dragover", function(e){ if (files(e)) e.preventDefault(); });
