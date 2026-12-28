@@ -34,17 +34,24 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b229 — live since 28 Dec 2026, 19:52** (chat MG-01; P019 to P023, asked for six times). **The two page chips are one scroll bar over all pages.** Dragged at one speed the paper goes at one speed, also over the
+- Current build: **b230 — live since 29 Dec 2026, 04:08** (chat MG-01; his message of 28 Dec, 19:48: "try to make this eraser flawless … use your intelligence to decide, and keep working on without
+  needing my inputs", and his changes 2, 3 and half of 4 from the icon). **1. The side button of the pen is an eraser as in Samsung Notes: held, it rubs out; let go, the pen writes.** Until now it was a guess what Chrome does with that
+  button; now its source was read: with the button down Chrome gives the page no pen at all, it selects text with it, also text far away (his "that text gets selected"). The app now reads the pen's place from that very selection, on a sheet
+  of tiny letters nobody sees. Press it before the nib touches; pressed later, no web page can know it. Resting the nib is judged by room, not by a perfectly still hand, and rubs out nothing until it moves.
+  **2. Small circles and short lines** come clean when he holds them for three quarters of a second. **3. Home** shows the folders once, over the whole width; nothing of a page floats over it; the search keeps its field; three lists no longer open empty.
+  *Not seen on the tablet: the real button, the real pen.* If rubbing does nothing: Settings, "What my pen reports", a screenshot of it. *Stored data: untouched, no migration; three small marks of this device (`margin-pensheet`, `margin-penbtn`,
+  `margin-pen`), one new setting (`homeRail`), and once the button's setting goes to "while it is held" (`cfgRev` 4).* **The way back to b229:** `git checkout cf16afb -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b229 — live since 28 Dec 2026, 19:52** (chat MG-01; P019 to P023, asked for six times). **The two page chips are one scroll bar over all pages.** Dragged at one speed the paper goes at one speed, also over the
   joins and into typed pages (measured with `chipdrag-browser.mjs`: b228 12 to 33 times faster in some places than in others, b229 about 1.2). At one height the blue chip stands beside the grey one, never on it.
   *Stored data: untouched, no migration.* He left the decision to push to us on 28 Dec, 19:48 ("use your intelligence to decide, and keep working on without needing my inputs"). **The way back to b228:**
   `git checkout 8c0eafe -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- The build before it: **b228 — live since 28 Dec 2026, 17:47** (chat MG-01, from the leftovers of MG-06; "maximum burden to be taken by you").
+- **b228 — live since 28 Dec 2026, 17:47** (chat MG-01, from the leftovers of MG-06; "maximum burden to be taken by you").
   **Pictures under the finger, and every page where he left it.** A finger resting on a picture opens the picture's own menu; the corner stays under the finger; Undo takes back what was done to a
   picture, and a file put on the page; a picture no longer flies off with the pen after a palm. A page opens where it was left, a section at its last page (he asked three times); scrolled through, or by "next", it opens
   at its top. A link to a spot stays at the spot. Full screen is remembered. His first change told through the icon (17:13) came without the picture of the screen; what went wrong on the tablet is not known, so the
   window now says it and writes the reason under his words. *Stored data: no migration; places and full screen are this device's own small marks, as before.* **The way back to b227:**
   `git checkout 34b42cb -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- The build before it: **b227 — live since 28 Dec 2026, 16:29** (chat MG-01; his wish of 28 Dec, 14:41: "I will press that icon … speak that change I want … This is really
+- **b227 — live since 28 Dec 2026, 16:29** (chat MG-01; his wish of 28 Dec, 14:41: "I will press that icon … speak that change I want … This is really
   important. Please do it"). **One icon for everything he wants changed.** A speech bubble in the top row (in the page-only view on the shortcuts bar, also in Settings): a tap opens a small
   window that has the picture of the screen in it already, drawn by the app itself; he can draw on it in red, add screenshots (picked, pasted, or through Android's "Share"),
   speak or type, and save. It becomes "Change 7" in the notebook "Margin changes", section "Open"; nothing is built by that. The same icon opens the builder chat, where he says "build my changes":
@@ -485,7 +492,8 @@ only thing they share, so the repo is the memory.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
   device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Of the leftovers of MG-06 (b228: pictures, places, links to a spot, full screen) there remain: the whole notebook as one PDF (P067, he called it "future") and a hunt for faults in Undo. The keyboard
   that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- **`claude/mg01-chip` is merged (b229) and closed.** Not to be merged again.
+- **`claude/mg01-chip` (b229) and `claude/mg01-b230` are merged and closed.** Not to be merged again.
+- **`claude/mg01-b231`** (MG-01): the other half of his change 4, speaking that loses no word (the sound goes to Whisper beside his own sync server). Built and tested; released next.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -564,20 +572,12 @@ layers, both in `tests/`:
 
 ### Load-bearing invariants — do NOT undo without reading `AGENTS.md` first
 `AGENTS.md` has these in full with the reasoning. The short list:
-- **S Pen side button:** Chrome renames the pointer to `pointerType:"eraser"`
-  while the button is held, so every "is this the pen?" test must use
-  `isPenType(e)`, never the bare string `"pen"`. All three eraser gestures
-  (button, hold-still, double-tap) go through ONE gate (`eraserPress`), ONE
-  clock (`PRESS_ONE_MS`), ONE memory (`eraserReturn`). Don't give any of them a
-  private clock again.
-- **Chips (b142):** a chip is a **scrollbar-style seek**. During a drag it
-  scrolls through the already-rendered peek band like a finger
-  (`driveChipScroll`) and lets the ordinary `pageHandover` swap at the join —
-  that is what shows the grey divider and avoids the freeze. `pageHandover`
-  stands down during a chip drag ONLY while a far page is mounting
-  (`chipLoading()`). A frame loop (`chipChase`) keeps re-aiming at the newest
-  finger target; `visualNoteId()` (the mounted page) decides what is scrolled,
-  never `state.noteId`. A resting hand must not cross a join (`CHIP_STICK`).
+- **S Pen side button (b230):** on Android Chrome keeps every touch that begins with the button down and selects text with it; the page gets no pen events.
+  The app reads the place from the selection on `.pengrid`. "Is this the pen?" is always `isPenType(e)`; "is the nib down?" is never `buttons 1` alone (that is
+  the button in the air). All three eraser gestures (button, hold-still, double-tap) go through ONE gate (`eraserPress`), ONE clock (`PRESS_ONE_MS`), ONE
+  memory (`eraserReturn`). Read "The S Pen side button" in `AGENTS.md` before touching any of it.
+- **Chips (b229):** the two page numbers are one scroll bar over all pages, one number `p` from 0 to 1 (`chipMap`, `chipRead`, `chipPut`, one loop `chipRun`). Never a
+  second sum beside it. The mounted page decides what is scrolled, never `state.noteId`.
 - **Scroll/handover:** only the newest page load may finish (`renderSeq`).
   A finger still down when a page swaps must be re-based (`rebasePan`). A page
   opened from the list scrolls to its own top (it doesn't inherit the old
@@ -660,6 +660,11 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b230** `defcb68` - **the pen's side button is an eraser while it is held; small circles and short lines; Home** (chat MG-01, 29 Dec 2026; his message of 28 Dec, 19:48, and changes 2, 3 and half of 4). See "The S Pen side button" and "Home is the
+  board alone" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No. An erased stroke is stored as before; new are three small marks in `localStorage` and the setting `homeRail`; the setting for the button goes back to "while it is held" once (`cfgRev` 4), because the makeshift "press on, press off" was chosen while the real thing could not work. *Measured before and after with the same
+  tests, in which Chrome's own part is acted after its source:* the button 6 of 21 checks on b229, all 62 now; Home 9 of 21, all 32 now. 39 suites, 1347 checks upright, 16 suites, 481 checks on its side, none failed; all checks without a browser as before
+  (three on the button restated). Seen on the way and repaired: after writing with the pen the words of the page were still selectable (`user-select` on the sheet did not reach `#body`); after two letters of a search on Home the field
+  was gone; Bookmarks, Weak topics and All rough working opened an empty screen upright; a new notebook made inside a folder went to the top. On its side one check of the chip test falls on a slow machine, on b229 as well; `penline` and `penlasso` write at places that lie beside the paper on a screen that wide, there they test nothing. Could not be checked here: the real pen and its button.
 - **b229** `cf16afb` - **the page chips are one scroll bar over all pages** (chat MG-01, 28 Dec 2026; P019, P020, P021, P022, P023). See "The two nav chips" in `AGENTS.md`.
   *Does this touch stored data? Is there a migration?* No. *Measured before and after with the same test* (`tests/chipdrag-browser.mjs`, every painted frame, the finger at one speed): b228 12 to 33 times
   faster in some places than in others, b229 about 1.2. Upright 37 suites, 1237 checks, on its side 10 suites, 331 checks, none failed. Could not be checked here: a real finger on the real tablet.
