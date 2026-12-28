@@ -15828,8 +15828,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     slot.page = slot.body = slot.cv = null; slot.drawn = null; slot.filled = false;
     hydrateSheet();
     prac.base = serializeHost(host); pageBase(rec);
-    var hist = histFor(rec.id);
-    if (hist.last == null) hist.last = prac.base;
+    histCatchUp(rec.id, prac.base);
     var u = prac.undoBy[rec.id];
     pracSurface.undo = (u && u.undo) || []; pracSurface.redo = (u && u.redo) || [];
     loadPracInk(rec.id, pracSeq);
@@ -27498,7 +27497,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (hist && hist.timer){
       clearTimeout(hist.timer);
       hist.timer = null;
-      if (typeof snapText === "function") snapText();
+      /* the last words typed on it, from the page itself: snapText would ask which page is
+         open, and by now that can be the next one */
+      var host = $("body"), html = host && host.dataset.noteId === id ? serializeHost(host) : hist.last;
+      if (html !== hist.last){
+        if (hist.last !== null){
+          hist.past.push({ html: hist.last, seq: nextSeq(), noteId: id, nbId: state.nbId, sheet: false, atX: null, atY: null });
+          if (hist.past.length > 80) hist.past.shift();
+          hist.future = [];
+        }
+        hist.last = html;
+      }
     }
     pageUndo[id] = {
       inkUndo: (noteSurface.undo || []).slice(),
@@ -27506,6 +27515,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       textPast: (hist.past || []).slice(),
       textFuture: (hist.future || []).slice(),
       textLast: hist.last,
+      moves: (hist.moves || []).map(function(m){ return { before: m.before, after: m.after }; }),
       nbId: state.nbId,
       sectionId: state.sectionId
     };
@@ -27518,10 +27528,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     noteSurface.undo = p.inkUndo;
     noteSurface.redo = p.inkRedo;
-    var hist = histFor(id);
-    hist.past = p.textPast;
-    hist.future = p.textFuture;
+    if (p.given) return;                 /* its typed steps are back already, and more may have come since */
+    p.given = true;
+    /* MG-04: the page may have been changed by the other device while it was closed here. The steps
+       are pictures of the page from before that, so they are moved along: one tap on Undo used to
+       take the other device's paragraph away, on both. What was typed while the handwriting was
+       still on its way comes after them. */
+    var hist = histFor(id), since = (hist.past || []).slice(), now = hist.last, opened = since.length ? since[0].html : now;
+    hist.past = p.textPast.slice();
+    hist.future = since.length ? [] : p.textFuture.slice();
+    hist.moves = p.moves || [];
     hist.last = p.textLast;
+    if (opened != null) histCatchUp(id, opened);
+    if (since.length){ hist.past = hist.past.concat(since); hist.last = now; }
   }
   function latestAcross(which){
     var best = { v: -1, noteId: state.noteId, nbId: state.nbId, sectionId: state.sectionId, kind: null };
@@ -29468,6 +29487,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (last && last.after === before && steps.every(function(e){ return e.mv != null; })){ last.after = after; return; }
     l.push({ before: before, after: after });
     steps.forEach(function(e){ if (e.mv == null) e.mv = l.length - 1; });
+  }
+  /* the page is not as it was when its steps were taken: they are made to fit, or let go */
+  function histCatchUp(id, now){
+    var h = histFor(id), core = typeof SyncCore !== "undefined" && SyncCore.normHtml ? SyncCore : null;
+    if (h.last == null || h.last === now || (core && core.normHtml(h.last) === core.normHtml(now))){ h.last = now; return; }
+    if (core && core.mergeHtml) return histMoved(id, h.last, now);
+    h.past = []; h.future = []; h.moves = []; h.last = now;
   }
   function histHtml(h, e){
     if (e.mv == null || !h.moves) return e.html;

@@ -33,7 +33,7 @@ export async function makeDevice(name, srv, o = {}) {
   const now = () => Date.now() + d.skew;
   const f = async (p, q = {}) => {
     if (d.offline) throw new Error("Failed to fetch");
-    const r = await fetch(srv.url + p, { method: q.method || "GET", headers: { "x-margin-key": "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
+    const r = await fetch((d.url || srv.url) + p, { method: q.method || "GET", headers: { "x-margin-key": "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
     if (q.bytes && r.ok) return r.arrayBuffer();
     const t = await r.text(); let j = {}; try { j = S.readAnswer(t); } catch (e) { if (r.ok) throw e; }
     if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { status: r.status });
@@ -46,6 +46,7 @@ export async function makeDevice(name, srv, o = {}) {
     d.C.onWrote(d.E.mark); d.C.onPurge(d.E.bury);
     await d.E.start();
   };
+  d.move = url => { d.url = url; };
   d.sync = async q => { const r = await d.E.sync(q || {}); await d.E.files(); return r; };
   d.all = async () => { const out = {}; for (const s of STORES.concat("meta")) { const l = []; await d.C.eachRecord(s, r => l.push(r)); for (const r of l) { if (s === "meta" && d.C.localMetaKey(r.k)) continue; out[s + "/" + (r.k || r.id)] = r; } } return out; };
   await d.start();

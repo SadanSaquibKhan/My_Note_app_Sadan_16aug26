@@ -192,6 +192,27 @@ try {
       T.eq(n + ": the page the laptop wrote on is kept, with its handwriting", r && !r.deletedAt && r.html.indexOf("WRITTENAFTER") >= 0 && k && k.n === 2, { deleted: r && r.deletedAt, ink: k && k.n }); }
   }
 
+  if (want("undo")){
+    T.head("Undo on a page the laptop changed while it was closed on the tablet:");
+    const p = await page("Undo", 12), undo = async d => { await d.key("z", "KeyZ", 90, 2); await sleep(900); };
+    const q = await A.call(async function(nb){ const C = MarginCore, s = (await C.sectionsIn(nb))[0]; return (await C.createNote(nb, "S1P2", s.id)).id; }, p.nb);
+    await A.caret("line 4 the quick brown fox"); await A.type(" MORNING"); await sleep(900); await settle(1); await A.open(p.nb, q);
+    await B.caret("line 9 the quick brown fox"); await B.enter(); await B.type("a whole paragraph from the laptop"); await sleep(900); await B.flush(); await settle(1);
+    await A.open(p.nb, p.n, 900); T.eq("the tablet shows the laptop's paragraph", await sees(A, "a whole paragraph from the laptop") && await sees(A, "MORNING"));
+    await A.caret("line 2 the quick brown fox"); await A.type(" EVENING"); await sleep(900); await undo(A);
+    T.eq("one Undo takes back only what was typed last", !await sees(A, "EVENING") && await sees(A, "a whole paragraph from the laptop") && await sees(A, "MORNING"), (await A.bodyText()).slice(0, 400));
+    await undo(A); T.eq("the next one takes back the morning's word, and still not the laptop's paragraph", !await sees(A, "MORNING") && await sees(A, "a whole paragraph from the laptop"), (await A.bodyText()).slice(0, 400));
+    await settle(); for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) T.eq(n + " still has the paragraph in storage", await has(d, p.n, "a whole paragraph from the laptop") && !await has(d, p.n, "MORNING"));
+  }
+
+  if (want("drawn")){
+    T.head("deleted on the laptop while the pen writes on it on the tablet:");
+    const p = await page("Drawn", 4); await apart(true);
+    await A.approach(); await A.pen(line(200, 420, 420, 440, 24)); await sleep(900);
+    await B.call(async function(id){ await MarginCore.deleteNote(id); }, p.n); await apart(false); await settle();
+    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]){ const r = await d.note(p.n), k = await d.ink(p.n); T.eq(n + ": the page stays, with what was written", r && !r.deletedAt && k && k.n === 1, { deleted: r && r.deletedAt, ink: k && k.n }); }
+  }
+
   if (want("sheet")){
     T.head("the same working sheet open on both:");
     const p = await page("Sheet", 6);
