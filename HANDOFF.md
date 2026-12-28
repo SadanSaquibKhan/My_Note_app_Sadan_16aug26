@@ -34,14 +34,43 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b215 — live since 28 Dec 2026** (chat MG-01). **Settings is a short first page.** It was one list, eight
+- Current build: **b220 — live since 28 Dec 2026, 05:30** (chat MG-01), together with b216 to b219: b219 with three small gaps
+  closed (a finger held on an empty spot offers Paste for a piece of a PDF too). Not yet seen on the tablet; the card is
+  `Margin_TabletTestCard_b220_28dec26_v1.md`. *Stored data: not touched, no migration.* **The way back to b219:** `git checkout
+  87713df -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- **b219 — went live together with b220** (chat MG-01). **A piece of the page.**
+  Circle something, tap *Short note*: a copy stands in the short note of this page, still selected. On a PDF page the frame cuts
+  the piece out. Out of a working page: *Main page*. In the pen's window: *Change writing that is there*, then touch a word and it
+  gets the look of that pen. **Repaired, all of them old:** the bin of the lasso took the page of a PDF away with the writing on it
+  (Undo brought it back); a picture pasted on another page was lost when the page it came from was erased for good; a picture
+  moved with the lasso did not stay under the pen; "To note" put the working far below what can be seen. *Stored data: only what a paste
+  stores; no new kind, no migration.* **The way back to b218:** `git checkout 87a0a9d -- index.html sw.js`, `python tests/bump.py .
+  <next number>`, commit those two files, push.
+- **b218 — went live together with b219** (chat MG-01). **Only reading.** Three dots, *Only
+  read*: the pen, the fingers and the keyboard cannot change the page; scrolling, zoom, links and sound go on; one tap (*Write
+  again*) and everything is back. Also: small pictures in search, starred, bookmarks and weak topics; Recently deleted says how
+  many days a page can still come back. *Stored data: not touched, no migration.* **The way back to b217:** `git checkout 1202fa2
+  -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- **b217 — went live together with b218** (chat MG-01). **A page is found by how it looks.** The page
+  list, the pages opened lately and home show a small picture of every page: words, handwriting, pictures. The list: page order,
+  large pictures or names only, "3 of 9", days in words, one head with everything rare behind the dots. Home: *Go on where you
+  stopped*, calm folders, notebooks with their first page as cover. *Stored data: only read, no migration.* **The way back to
+  b216:** `git checkout da81aee -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- **b216 — went live together with b217** (chat MG-01). **Pens of one's own.** As many as he likes (sixteen at most), each
+  with its kind (pen, ballpoint, pencil, highlighter), colour and thickness in millimetres; a second tap changes that pen and
+  it stays changed; the plus adds the pen in hand or a ready set (his six from StarNote, his eleven from Samsung Notes). The
+  eraser can give the pen back by itself. *Stored data: not touched, no migration* (a ballpoint's line is an ordinary line).
+  **The way back to b215:** the same three steps with `1ac82d7`.
+- The build before them: **b215 — live since 28 Dec 2026, 03:30** (chat MG-01). **Settings is a short first page.** It was one list, eight
   screens long, 170 controls; now it is twelve rows, each says how it stands ("Lines, 28 px"), and a tap opens its own page. A
   search field finds any setting. "Backup and data" is the first row, *Sync and backup*. No setting was lost, none added. Learnt
   from his 39 pictures of Samsung Notes and 73 of StarNote (28 Dec, 02:06 to 02:46: "learn everything from those images ... the
   proper organization of those settings"). *Stored data: not touched, no migration.* **The way back to b214:**
   `git checkout f4eacd9 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- **More of the same is on its way in chat MG-01** (it works alone in the night of 28 Dec): pens of one's own, then the side lists
-  and home. One small build each.
+- **What was learnt from the two apps, thing by thing**, with what is taken, what stays and what comes next, is in his own file
+  `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, in
+  this order:** paper per notebook (waits for his word: one new field at the notebook); a panel with everything about this page; pages moved by hand in the large
+  pictures; a whole notebook as one PDF; insert space and tape (his word: they change stored pages).
 - The build before it: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
   user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
@@ -50,7 +79,7 @@ That's it. Everything it needs to catch up is in those two files.
   use; it can be carried to another place or folded. Repaired on the way: opening the LAST page of a notebook upright could
   leave the page above in hand, and what was written went there. *Stored data: not touched, no migration.* **The way back to
   b213:** `git checkout 1040509 -- index.html sw.js`, `python tests/bump.py . 215`, commit those two files, push.
-  Side lists and home still look as before: parts B and C of `parallel/MG-05.md`.
+  Side lists and home got theirs in b217.
 - **b213 — went live together with b214** (chat MG-01, Claude app). Small things he asked for on 27 Dec, 22:05: the line between two pages is
   thin (12, was 26) and adjustable, also on the sheets; the blue bar of a new section stays; the short-notes shortcut looks
   the same beside the page in hand as in hand; a curve comes clean when the pen rests; both floating bars are up by default
@@ -364,10 +393,20 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- **Two chats build now** (28 Dec, 02:30; the user has spare usage). **MG-01**: everything on the screen that is learnt from
-  Samsung Notes and StarNote. It has taken over MG-05's parts B to E ("you can do all the building work and all in this chat
-  itself"). **MG-07**: Claude reads and writes the notes directly,
-  "really important". Branch `claude/mg07-claude-link`, note `parallel/MG-07.md`; it only reads and adds.
+- **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
+  ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
+- **MG-07 is finished and waits for the user's "merge MG-07"**: Claude reads and writes the notes directly, "really important".
+  Branch `claude/mg07-claude-link` @ `72d5f9c`, note `parallel/MG-07.md`. **Already joined with b220 on the side branch
+  `claude/mg01-b221-mg07` @ `ac1e2e0`** (two places had changed on both sides, both are kept), tested there: `fromclaude` 28 / 0,
+  `claudelive` 16 / 0, `claudelink` 77 / 0, `words` 66 / 0, the other suites without a browser as before. To release it: merge the
+  newest `main` into that branch, bump, the browser suites once, fast-forward `main`. Then his steps at Cloudflare
+  (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
+- **`claude/mg01-copied-pictures` @ `8f346fa` waits for the user's word** (MG-01, 28 Dec): pictures and files that were copied to
+  another page BEFORE b219 share one record with the first page and are erased with it for good, 30 days after it was deleted.
+  There `purge` asks every page that stays what it shows and hands such a picture to it; several pages are erased in one call.
+  Tested: `piece-browser.mjs` 53 / 0 there, and nine suites sideways, 313 / 0. It lets the app change the owner of a stored
+  picture by itself and touches what is erased for good: **not without his yes.** (The side branch of MG-07 contains it; merging
+  the newest `main` into it takes it out again. After his yes: revert the revert `9abcf4c` for `index.html` and the test.)
 - The other chats are paused (the user, 28 Dec, 00:22: "I will resume them maybe later"), app unchanged except MG-04. **One at
   a time, in this order after MG-07:** **MG-04, which must be finished before his main notes go into the
   app** ("I have not started putting all the main notes"), then MG-03, MG-06. Each merges the newest `main` into
@@ -549,6 +588,16 @@ layers, both in `tests/`:
 ---
 
 ## Build log (append one line per shipped build — newest at top)
+
+- **b220** `2191df2` - **three small gaps of b219 closed.** A finger held on an empty spot offers Paste for a piece of a PDF too (there was nothing to circle, so there was no way to paste it); the colour window of a selection stays on the screen with the row of pens in it; the line at the top speaks of highlights when the highlighter is in hand. *Does this touch stored data? Is there a migration?* **No and no.** Run on it: `piece` 48, `penlasso` 34, `lists` 26, `reading` 17 upright and `piece` 48, `reading` 17 sideways, 0 failed; on b219 plus these lines plus the branch `claude/mg01-copied-pictures` nine suites sideways, `sheetrun`, `zoom`, `joins` and `penhold` among them (313 / 0). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
+
+- **b219** `87713df` - **a piece of the page: circle it and put a copy into the short note; change writing by touching it; the bar of a selection in the new look.** Learnt from StarNote's snip and Samsung's change style, done without a picture of handwriting: strokes stay strokes, only a piece of a PDF page or of a fixed picture becomes a picture. Repaired on the way, all of them in every build before: the lasso's bin on a PDF page took the page itself away (Undo brought it back); a picture copied to another page was the same record and was gone when the first page was erased for good (30 days after deleting it, by itself); a picture dragged with the lasso ran beside the pen at 150 % (67 instead of 100), stood still under a slow pen, jumped by 36 when it was moved for the first time, and Undo threw it into the top left corner; pasted, the writing on it lay beside it; "To note" put the working 1600 units down, out of sight; "Convert to text" wrote a line of apology into the note. *Does this touch stored data? Is there a migration?* It **writes** strokes and pictures as a paste does, and changed strokes as the lasso does (new id, the old one marked as erased). **No new kind of data, no migration;** b218 opens everything. Tests: `piece-browser.mjs` new, 47 / 0 upright and sideways (b218: 14 passed, 33 failed). Pictures copied before this build still share a record; their repair waits for the user's word (Parked work). The whole set upright on b219: 21 suites, 659 passed, 1 failed; that was a step of the new suite that scrolled the picture out of sight (corrected). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen; a real PDF of his. — *Claude, MG-01*
+
+- **b218** `87a0a9d` - **only reading: one tap, and nothing on the page can be written, moved or rubbed out.** The tools give their row to one line that says so and leads back. With it: pictures of the pages in the other lists, "29 days left" in Recently deleted. *Does this touch stored data? Is there a migration?* **No and no.** Tests: `reading-browser.mjs` new, 34 / 0. Run on b218 upright: 20 suites, 611 checks passed and 4 failed, all four in the one step described here (34 / 0 since). One step of `penlasso-browser.mjs` was restated: it tapped the pen a second time, which opens the pen's window, and that is big enough since b216 to lie over the spot the next step used. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
+
+- **b217** `1202fa2` - **small pictures of the pages: the page list, the pages opened lately, home.** Drawn from storage one at a time while nobody writes or scrolls, kept in memory until the page changes. The first page of the list stands 100 px under the top of its pane (168 before); sorted "in page order" S1P10 comes after S1P9; a day is said in words. Repaired on the way: the mark for an attachment had always been two wrong letters (a character code with five digits). *Does this touch stored data? Is there a migration?* **No and no**: it only reads (tested: every page's record is the same afterwards, a page without handwriting gets none). Settings: `cfg.listView`, `cfg.homeSort`, one more kind of sorting. Tests: `lists-browser.mjs` new, 52 / 0 (b216: 5 passed, 17 failed, then it could not go on). All browser suites ran on b219 and b220, which contain it: see there. Not checked, only he can: the real tablet and pen; a library of many hundred pages on it. — *Claude, MG-01*
+
+- **b216** `da81aee` - **pens of one's own: a second tap changes that pen and it stays changed; thickness in millimetres on a slider; a ballpoint; own colours; the eraser can give the pen back.** Four fixed places became a strip of up to sixteen; upright eleven of them stand beside each other. Found and repaired on the way: inside the drawing surface the settings were hidden by a parameter of the same name, so "double tap for the eraser" had never worked and "double tap at the foot adds half a page" could not be switched off; and a second tap on a saved pen could not close its window. *Does this touch stored data? Is there a migration?* **No and no** for the notes: a ballpoint's points carry one press, which every build draws the same. Settings: `presets` may be longer and carry `even`; `cfg.ownColours`, `cfg.eraseBack` new; `cfg.tapErase` goes to off once (it never worked). Tests: `pens-browser.mjs` new, 65 / 0 (b215: 3 passed, 10 failed, then it could not go on). The other suites were run on b217, which contains it. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
 - **b215** `1ac82d7` - **Settings: a short first page, every row says how it stands and opens its own page.** The old list with everything open: 8,440 px (eight screens), 170 controls, 1,593 words; now twelve rows on one screen, sixteen pages behind them, a search field. The old controls are moved, not rebuilt; if that fails the old list is what is left (tried). Repaired on the way: the count and the Undo at the foot had been dead (the snapshot was taken before the controls were filled); Undo and Reset could change the shipped defaults themselves. *Does this touch stored data? Is there a migration?* **No and no.** Tests: `settings-browser.mjs` new, 86 / 0 (b214: 2 passed, 10 failed, then it could not go on). In a real browser: 766 checks, 0 failed (17 suites upright at the tablet's size, 6 sideways; `sheetrun` sideways ran out of time once beside other work and passed alone). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*
 
