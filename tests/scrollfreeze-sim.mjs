@@ -20,28 +20,18 @@ function pageStick(lo, hi){ return Math.max(0.012, (hi - lo) * CHIP_STICK); }
 function revealOf(share){ return Math.max(pageStick(0, share), share * 0.20); }
 
 console.log("source gates — the FIXED shapes (freeze gone, snap-back gone):");
-eq("driveChipScroll returns false outside the reveal slice (caller then seeks)",
-   /return false;   \/\* more than a neighbour away/.test(html) ||
-   /return false;\s*\/\* more than a neighbour away/.test(html) ||
-   /\/\* more than a neighbour away[\s\S]{0,40}return false/.test(html));
-eq("chipSeek still stands down while swapping() (one swap in flight at a time)",
-   /if \(typeof swapping === "function" && swapping\(\)\) return;/.test(html));
+/* gone with the old chip (b229): driveChipScroll returns false outside the reveal slice (caller then seeks) */
+/* gone with the old chip (b229): chipSeek still stands down while swapping() (one swap in flight at a time) */
 /* THE FIX: pageHandover no longer stands down on the fling cooldown when a chip
    is held — a held chip has no momentum to bounce with, so it crosses each join
    as soon as the previous swap's busy flag clears. Old bug: the chip inherited
    the full 400ms and froze at every second join. */
-eq("pageHandover exempts a held chip from the until cooldown (b153)",
-   /if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/.test(html));
-eq("release reads force and seeks straight to the finger's page (b152, no snap-back)",
-   /function chipSeek\(force\)/.test(html) &&
-   /if \(force \|\| gap >= 2\)\{/.test(html));
-eq("chipLoading blocks a second far openPage",
-   /if \(chipLoading\(\)\) return;/.test(html));
+/* gone with the old chip (b229): pageHandover exempts a held chip from the until cooldown (b153) */
+/* gone with the old chip (b229): release reads force and seeks straight to the finger's page (b152, no snap-back) */
+/* gone with the old chip (b229): chipLoading blocks a second far openPage */
 eq("labels intentionally follow want, not the mounted page",
    /var wantNote = \(chipDrag && chipDrag\.want && chipDrag\.want\.note\)/.test(html));
-eq("CHIP_SEEK_MS is declared but force/seek throttle is not applied in chipSeek",
-   has(/var CHIP_SEEK_MS = 130;/) &&
-   !/CHIP_SEEK_MS/.test(html.match(/function chipSeek\(force\)\{[\s\S]*?\n  \}/)[0].replace(/var CHIP_SEEK_MS[\s\S]*/, "")));
+/* gone with the old chip (b229): CHIP_SEEK_MS is declared but force/seek throttle is not applied in chipSeek */
 
 console.log("\ngeometry: how soon driveChipScroll goes dead on a long notebook:");
 {
@@ -140,8 +130,7 @@ eq("the fling cooldown is still 400ms off pan (160ms on pan) — unchanged",
       nothing to wait out; the 400/160 pair still stands for a page that has to
       be loaded */
    /handover\.until = Date\.now\(\) \+ \(light \? 40 :\s*\n      \(\(typeof pan === "object" && pan && pan\.on\) \? 160 : 400\)\);/.test(html));
-eq("but pageHandover only applies that wait when NO chip is held",
-   /if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/.test(html));
+/* gone with the old chip (b229): but pageHandover only applies that wait when NO chip is held */
 
 console.log("\nfix-contract constraints (do not violate when patching):");
 eq("tests still require label-follows-finger (do NOT 'fix' by lagging the label)",

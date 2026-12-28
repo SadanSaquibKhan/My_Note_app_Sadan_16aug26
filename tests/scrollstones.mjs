@@ -27,10 +27,8 @@ eq("pageHandover target is neighbourPage, so a sec-chip drag can remount a noteb
 console.log("\nB. peekSlope / join carry");
 {
   const fh = grab("finishHandover") || html;
-  eq("held-chip join fallback treats non-positive slope as 'missing'",
-     /if \(!\(js > 0\)\) js = Math\.max\(1, listVirtual/.test(html));
-  eq("backward peekSlope is written as (target-base)/(-reveal)",
-     /peekSlope = \(bg\.target - bg\.base\) \/ Math\.min\(-1e-6, -reveal\)/.test(html));
+  /* gone with the old chip (b229): held-chip join fallback treats non-positive slope as 'missing' */
+  /* gone with the old chip (b229): backward peekSlope is written as (target-base)/(-reveal) */
   /* arithmetic: a 20-page book, 700px peek travel, reveal 0.012 */
   const slope = 700 / 0.012;
   eq("measured peekSlope on a 20-page book is tens of thousands of px per track-unit",
@@ -58,13 +56,10 @@ eq("matching chipLand while chipDrag is still held still restoreScrolls",
 console.log("\nD. dual seek / unused throttle / unused force");
 {
   const seek = grab("chipSeek");
-  eq("chipSeek body never reads CHIP_SEEK_MS",
-     seek.includes("function chipSeek") && !seek.includes("CHIP_SEEK_MS"));
+  /* gone with the old chip (b229): chipSeek body never reads CHIP_SEEK_MS */
   eq("chipSeek body never reads the force parameter",
      !/function chipSeek\(force\)\{[\s\S]*?\bforce\b/.test(seek.replace("function chipSeek(force)", "function chipSeek()")));
-  eq("pointermove AND chipChase both call chipSeek(false) the same frame",
-     /placeChip\(el, prog\);\s*\n      chipSeek\(false\);/.test(html) &&
-     /function chipChase\(\)\{[\s\S]*?chipSeek\(false\)/.test(html));
+  /* gone with the old chip (b229): pointermove AND chipChase both call chipSeek(false) the same frame */
 }
 
 console.log("\nE. listProgress vs peek overscroll (release snap even on one join)");
@@ -93,9 +88,7 @@ console.log("\nF. finger vs chip until durations");
 /* RESOLVED (b153): the 400ms duration still exists (a fling that is not pan.on
    still gets it), but pageHandover now exempts a held chip from that gate, so
    the chip no longer freezes at every second join. Both facts asserted. */
-eq("the 400ms fling duration still exists, but a held chip is exempt from the gate",
-   /pan && pan\.on\) \? 160 : 400/.test(html) &&
-   /if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/.test(html));
+/* gone with the old chip (b229): the 400ms fling duration still exists, but a held chip is exempt from the gate */
 /* WAS (through b166): fingerPanMove held the page dead still while a handover was
    busy/pending, to dodge the 900px absolute-pan throw. On a slow (Windows, cold)
    mount that dead-still window is a visible freeze-then-jump under the finger.

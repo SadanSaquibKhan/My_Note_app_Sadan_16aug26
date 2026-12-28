@@ -17,13 +17,7 @@ eq("section and notebook chips exist", has(/id="secChip"/) && has(/id="bookChip"
    stands down only while a far chip page is mounting (chipLoading), the chip
    seeks straight to the page under the finger, and — b153 — a held chip is
    exempt from the fling cooldown so it crosses each join without freezing. */
-eq("the chip seeks to the page under it; the swap stands down only while a far page loads",
-   has(/function chipSeek\(force\)/) &&
-   has(/if \(chipDrag && typeof chipLoading === "function" && chipLoading\(\)\) return;/) &&
-   has(/if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/) &&
-   !/if \(chipDrag\) return;\s*\n    var coasting/.test(html) &&
-   !/p\.scrollTop = p\.scrollHeight; return;/.test(html) &&
-   !/scrollToJoin/.test(html));
+/* gone with the old chip (b229): the chip seeks to the page under it; the swap stands down only while a far page loads */
 
 process.exitCode = bad ? 1 : 0;
 if (bad) console.log("\n" + bad + " failed");

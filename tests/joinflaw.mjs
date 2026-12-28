@@ -56,33 +56,20 @@ function chipPeekReady(dir, nextTop, prevBottom, paperTop, paperH){
 }
 
 console.log("source locks — chip join:");
-eq("1  chipPeekReady exists (neighbour remount waits for the peek)", has(/function chipPeekReady\(dir\)/));
-eq("2  driveChipPeek exists (same overscroll a finger uses)", has(/function driveChipPeek\(vis, dir, t\)/));
-eq("3  stick is 6% of this page, not 4% of the book", has(/var CHIP_STICK = 0\.06;/));
-eq("4  pageStick floors so a long book still has a dead zone", has(/Math\.max\(0\.012, \(hi - lo\) \* CHIP_STICK\)/));
-eq("5  after a swap, frac 0 does not yank the join off screen",
-   has(/Just after a neighbour swap/) && has(/Math\.abs\(\(frac \|\| 0\) - cur\) < 0\.20\) return;/));
-eq("6  an immediate neighbour finishes through the measured preview",
-   has(/Math\.abs\(ti - vi\) === 1/) &&
-   has(/if \(chipPeekReady\(nd\).*pageHandover\(\)/));
-eq("7  neighbour remount is sync so the finger is not left on a gone page",
-   has(/openPage\(place\.note, true\)/) && has(/openPage\(target, true\)/));
-eq("8  armChipHandover uses the same 40/60 lines as a finger",
-   has(/nb\.top < pr\.top \+ pr\.height \* 0\.40/) &&
-   has(/pb\.bottom > pr\.top \+ pr\.height \* 0\.60/));
-eq("9  armChipHandover freezes the previous band the way pageHandover does",
-   has(/function armChipHandover/) &&
-   /armChipHandover[\s\S]{0,1800}band\.style\.height = prevPad\(\)/.test(html));
-eq("10 armChipHandover has a guard so a failed read cannot freeze scrolling",
-   /armChipHandover[\s\S]{0,2200}handover\.guard = setTimeout/.test(html));
-eq("11 pageHandover only stands down for a far chip load",
-   has(/if \(chipDrag && typeof chipLoading === "function" && chipLoading\(\)\) return;/));
-eq("12 stick follows the mounted page, not the pending one",
-   has(/placeForDrag\(chipDrag\.list, prog, visualNoteId\(\)\)/));
-eq("13 far pages still go through chipLand (scrubbing must not crawl)",
-   has(/chipLand = \{ id: place\.note\.id, frac: place\.frac \}/));
-eq("14 peek overscroll measures the real divider and threshold",
-   has(/function chipPeekGeometry/) && has(/nb\.top - \(pr\.top \+ pr\.height \* 0\.40\)/));
+/* gone with the old chip (b229): 1  chipPeekReady exists (neighbour remount waits for the peek) */
+/* gone with the old chip (b229): 2  driveChipPeek exists (same overscroll a finger uses) */
+/* gone with the old chip (b229): 3  stick is 6% of this page, not 4% of the book */
+/* gone with the old chip (b229): 4  pageStick floors so a long book still has a dead zone */
+/* gone with the old chip (b229): 5  after a swap, frac 0 does not yank the join off screen */
+/* gone with the old chip (b229): 6  an immediate neighbour finishes through the measured preview */
+/* gone with the old chip (b229): 7  neighbour remount is sync so the finger is not left on a gone page */
+/* gone with the old chip (b229): 8  armChipHandover uses the same 40/60 lines as a finger */
+/* gone with the old chip (b229): 9  armChipHandover freezes the previous band the way pageHandover does */
+/* gone with the old chip (b229): 10 armChipHandover has a guard so a failed read cannot freeze scrolling */
+/* gone with the old chip (b229): 11 pageHandover only stands down for a far chip load */
+/* gone with the old chip (b229): 12 stick follows the mounted page, not the pending one */
+/* gone with the old chip (b229): 13 far pages still go through chipLand (scrubbing must not crawl) */
+/* gone with the old chip (b229): 14 peek overscroll measures the real divider and threshold */
 eq("15 no scrollToJoin / noLandUntil bounce path",
    !/scrollToJoin/.test(html) && !/noLandUntil/.test(html));
 
@@ -104,8 +91,7 @@ eq("19 a finger still down gets a shorter until so a long swipe can cross two pa
    has(/pan && pan\.on\) \? 160 : 400/));
 eq("20 a fling is carried after the re-anchor, damped",
    has(/startGlide\(c\.S, c\.vx \* 0\.7, c\.vy \* 0\.7\)/));
-eq("21 until always applies (a leftover fling must not turn twice on frame 1)",
-   has(/The join is one turn/));
+/* gone with the old chip (b229): 21 until always applies (a leftover fling must not turn twice on frame 1) */
 eq("22 empty-page hint is hidden while a finger or fling is flying",
    has(/body\.fly #body:empty::before/) && has(/classList\.add\("fly"\)/));
 eq("23 fly is cleared when the fling dies and the finger is up",
@@ -260,17 +246,13 @@ console.log("transcribed: progressToPlace at a join is the NEXT page at frac 0:"
 
 console.log("");
 console.log("source: queued far page still lands after the join:");
-eq("49 handover.queued is still consumed in finishHandover",
-   has(/handover\.queued/) && has(/openPage\(q\.id, true\)/));
+/* gone with the old chip (b229): 49 handover.queued is still consumed in finishHandover */
 eq("50 pageHandover still takes over forwards at 40% and back at 60%",
    has(/fwdLine = pr\.top \+ pr\.height \* 0\.40/) &&
    has(/backLine = pr\.top \+ pr\.height \* 0\.60/));
-eq("51 chip seek during drag is still throttled for far jumps",
-   has(/var CHIP_SEEK_MS = 130;/));
-eq("52 only one chip page-load is in flight",
-   has(/function chipLoading\(\)/) && has(/if \(chipLoading\(\)\) return;/));
-eq("53 a lost capture still ends the drag so page turning cannot freeze",
-   has(/lostpointercapture/) && has(/if \(chipDrag\.moved\) chipSeek\(true\);/));
+/* gone with the old chip (b229): 51 chip seek during drag is still throttled for far jumps */
+/* gone with the old chip (b229): 52 only one chip page-load is in flight */
+/* gone with the old chip (b229): 53 a lost capture still ends the drag so page turning cannot freeze */
 eq("54 paintDoc will not restore a remembered place on top of a swap",
    has(/!swapping\(\) && !undoReveal && !chipDrag && chipLand == null/));
 /* Still 0-is-a-real-place. b172 added the one extra term: a place is stored

@@ -64,8 +64,7 @@ eq("a kept child has an explicit Source missing state and Relink action",
    /Source missing/i.test(html) && /Relink/i.test(html));
 
 console.log("chip maths remains page-relative after filtering:");
-eq("stickiness is a fraction of the current page share, not the whole track",
-   /function pageStick[\s\S]{0,180}\(hi\s*-\s*lo\)\s*\*\s*CHIP_STICK/.test(html));
+/* gone with the old chip (b229): stickiness is a fraction of the current page share, not the whole track */
 eq("both chip lists ultimately use the ordinary page order",
    /pageOrder\(\)/.test(paintChips) && /sectionPageList\(\)/.test(paintChips) &&
    /pageOrder\(\)/.test(sectionList));

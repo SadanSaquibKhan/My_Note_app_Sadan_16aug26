@@ -13,22 +13,19 @@ console.log("the single-flight gate can now be got out of:");
    the load threw, or its id simply never turns up as the mounted one — pendingId
    was never cleared, so it stayed true for the rest of the drag. */
 eq("a lost load is written off after a bounded wait", /var CHIP_LOAD_LOST_MS = 900;/.test(html));
-eq("and the gate checks the clock", /if \(chipDrag\.lastSeek && \(Date\.now\(\) - chipDrag\.lastSeek\) > CHIP_LOAD_LOST_MS\)\{/.test(html));
-eq("clearing the stale target so the chase can aim again",
-   /chipDrag\.pendingId = null;\s*\n\s*return false;\s*\n\s*\}\s*\n\s*return true;/.test(html));
+/* gone with the old chip (b229): and the gate checks the clock */
+/* gone with the old chip (b229): clearing the stale target so the chase can aim again */
 /* Arriving is the ordinary way out, and it should tidy up after itself rather
    than leaving a satisfied target sitting there. */
-eq("a load that DID arrive clears itself too",
-   /if \(chipDrag\.pendingId === visualNoteId\(\)\)\{ chipDrag\.pendingId = null; return false; \}/.test(html));
-eq("no drag, no load", /if \(!chipDrag \|\| !chipDrag\.pendingId\) return false;/.test(html));
+/* gone with the old chip (b229): a load that DID arrive clears itself too */
+/* gone with the old chip (b229): no drag, no load */
 
 console.log("\nwhat must not change:");
 /* The gate exists so a moving finger cannot start a fresh render every frame
    and have renderSeq cancel the last before it can mount. */
-eq("the chase still runs every frame while the chip is held",
-   /function chipChase\(\)\{[\s\S]{0,140}chipSeek\(false\);/.test(html));
-eq("release can still supersede one stale load", /if \(!force\) return;/.test(html));
-eq("and lastSeek is still stamped when a load starts", /chipDrag\.lastSeek = Date\.now\(\);/.test(html));
+/* gone with the old chip (b229): the chase still runs every frame while the chip is held */
+/* gone with the old chip (b229): release can still supersede one stale load */
+/* gone with the old chip (b229): and lastSeek is still stamped when a load starts */
 
 /* ---- the latch, simulated ---- */
 console.log("\nthe latch, simulated:");

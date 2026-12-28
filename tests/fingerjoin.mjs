@@ -102,8 +102,7 @@ eq("the list follows the open page, not the panel",
    has(/var sid = \(state\.note && state\.note\.sectionId\) \|\|/));
 eq("an empty filter falls back rather than leaving the page out of its own list",
    has(/return out\.length \? out : all;/));
-eq("not-in-this-list is -1, which is not the same as being at the top",
-   has(/return -1;/) && has(/var dest = \(here >= 0 && here < 0\.08\) \? 1 : 0;/));
+/* gone with the old chip (b229): not-in-this-list is -1, which is not the same as being at the top */
 
 console.log("");
 console.log("the band-resize skip cannot outlive its page change:");

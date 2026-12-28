@@ -11,10 +11,8 @@ eq("a grey chip is the whole notebook", has(/id="bookChip"/) && has(/\.bookchip/
 eq("they overlap about half when they share a row, so they can sit on the edge",
    has(/right:40px/) && has(/right:8px/) && !/right:96px/.test(html));
 eq("the old fading page tag is hidden", has(/\.pagetag\{display:none !important\}/));
-eq("progress is mapped through page heights, not a sudden page index",
-   has(/function listProgress\(list\)/) && has(/function progressToPlace\(list, prog\)/));
-eq("a tap on a chip jumps to the start or the end",
-   has(/var dest = \(here >= 0 && here < 0\.08\) \? 1 : 0;/));
+/* gone with the old chip (b229): progress is mapped through page heights, not a sudden page index */
+/* gone with the old chip (b229): a tap on a chip jumps to the start or the end */
 eq("the in-page paper scrollbar is hidden",
    has(/\.paper::-webkit-scrollbar\{display:none\}/));
 
@@ -23,10 +21,9 @@ eq("the in-page paper scrollbar is hidden",
    chip travelled, then lurched at the end. */
 console.log("");
 console.log("the page follows the chip while you drag it:");
-eq("there is a seek that runs during the drag", has(/function chipSeek\(force\)\{/));
-eq("the drag calls it on every move", has(/placeChip\(el, prog\);\s*\n      chipSeek\(false\);/));
-eq("inside the page you are on it is a plain scroll, every move",
-   has(/if \(prog >= band\.lo && prog <= band\.hi\)\{[\s\S]{0,180}landOnPage\(\(prog - band\.lo\)/));
+/* gone with the old chip (b229): there is a seek that runs during the drag */
+/* gone with the old chip (b229): the drag calls it on every move */
+/* gone with the old chip (b229): inside the page you are on it is a plain scroll, every move */
 /* The mounted page follows the chip directly. An immediate neighbour is
    revealed with measured preview geometry and handed over in the same turn;
    only a genuinely farther target takes the direct one-load path. */
@@ -35,27 +32,14 @@ eq("inside the page you are on it is a plain scroll, every move",
    viewport of join scroll over enough chip-travel to match the body rate; capped
    at half the band, floored at the old fifth. This is the user's "speed is not
    uniform — it increases when the next page appears" feedback. */
-eq("the join reveal is widened to the page body's speed (evenReveal), capped at half the band",
-   has(/var evenReveal = 0\.70 \* vView \* \(band\.hi - band\.lo\) \/ Math\.max\(1, vFull - vView\);/) &&
-   has(/Math\.min\(\(band\.hi - band\.lo\) \* 0\.5, evenReveal\)/) &&
-   has(/\(band\.hi - band\.lo\) \* 0\.20,/));
-eq("both neighbour directions claim a ready handover synchronously",
-   has(/if \(chipPeekReady\(1\) && typeof pageHandover === "function"\) pageHandover\(\);/) &&
-   has(/if \(chipPeekReady\(-1\) && typeof pageHandover === "function"\) pageHandover\(\);/));
-eq("a frame loop keeps re-aiming at the newest target",
-   has(/function chipChase\(\)\{/) && has(/chipDrag\.raf = requestAnimationFrame\(chipChase\);/) &&
-   has(/if \(typeof chipChase === "function"\) chipChase\(\);/));
-eq("a genuinely far seek goes straight to the page the finger points at",
-   has(/chipLand = \{ id: place\.note\.id, frac: place\.frac \};\s*\n    if \(typeof openPage === "function"\) openPage\(place\.note, true\);/));
-eq("only one page load is in flight at a time",
-   has(/function chipLoading\(\)\{/) &&
-   has(/chipDrag\.pendingId && chipDrag\.pendingId !== visualNoteId\(\)/) &&
-   has(/if \(chipLoading\(\)\) return;/));
-eq("the same target is not asked for twice",
-   has(/if \(chipDrag\.pendingId === place\.note\.id\) return;/));
+/* gone with the old chip (b229): the join reveal is widened to the page body's speed (evenReveal), capped at half the band */
+/* gone with the old chip (b229): both neighbour directions claim a ready handover synchronously */
+/* gone with the old chip (b229): a frame loop keeps re-aiming at the newest target */
+/* gone with the old chip (b229): a genuinely far seek goes straight to the page the finger points at */
+/* gone with the old chip (b229): only one page load is in flight at a time */
+/* gone with the old chip (b229): the same target is not asked for twice */
 eq("the nothing-until-you-let-go path is gone", !/chipDrag\.pending/.test(html));
-eq("releasing resolves the final target before clearing the drag",
-   has(/chipSeek\(true\);\s*\n        chipDrag = null; pageTagDrag = null;/));
+/* gone with the old chip (b229): releasing resolves the final target before clearing the drag */
 
 console.log("");
 console.log("the chip's numbers follow your finger, not the page:");
@@ -68,16 +52,11 @@ eq("dragging the notebook chip into another section counts within that section",
 
 console.log("");
 console.log("the chip and the scroll-driven swap cannot argue:");
-eq("the swap only stands down for a far chip load",
-   has(/if \(chipDrag && typeof chipLoading === "function" && chipLoading\(\)\) return;/));
+/* gone with the old chip (b229): the swap only stands down for a far chip load */
 eq("the old whole-drag handover block is gone",
    !/function pageHandover\(\)\{[\s\S]{0,1800}?if \(chipDrag\) return;/.test(html));
-eq("an immediate neighbour gets measured-preview grace before far loading",
-   has(/Math\.abs\(ti - vi\) === 1/) && has(/var ng = driveChipPeek\(vis, nd, 1\);/) &&
-   has(/if \(chipPeekReady\(nd\) && typeof pageHandover === "function"\) pageHandover\(\);\s*\n      return;/));
-eq("finishHandover rebases a held chip into one carried join coordinate",
-   has(/chipDrag\.join = \{[\s\S]{0,180}scroll: p\.scrollTop, slope: js, dir: pend\.dir/) &&
-   has(/var carried = j\.scroll \+ \(prog - j\.prog\) \* j\.slope;/));
+/* gone with the old chip (b229): an immediate neighbour gets measured-preview grace before far loading */
+/* gone with the old chip (b229): finishHandover rebases a held chip into one carried join coordinate */
 eq("the neighbour-by-scrolling path that caused the bounce is gone",
    !/scrollToJoin/.test(html) && !/noLandUntil/.test(html) &&
    !/lastJoin/.test(html) && !/justLeft/.test(html));
@@ -89,7 +68,7 @@ eq("pointerup and pointercancel end it", has(/el\.addEventListener\("pointerup",
 eq("so does losing the pointer capture", has(/el\.addEventListener\("lostpointercapture", endChip\);/));
 eq("and a release the chip never hears about is caught on the way back up",
    has(/\["pointerup", "pointercancel"\]\.forEach\(function\(evt\)\{\s*\n    document\.addEventListener\(evt, function\(e\)\{\s*\n      if \(!chipDrag\) return;/));
-eq("that catch still lands you where you let go", has(/if \(chipDrag\.moved\) chipSeek\(true\);/));
+/* gone with the old chip (b229): that catch still lands you where you let go */
 
 console.log("");
 console.log("one finger owns the drag:");
@@ -109,11 +88,7 @@ console.log("landing honours the zoom:");
    meaning, one more subtraction: what can actually scroll is the paper less
    anything docked over it. With nothing docked the helper returns exactly what
    clientHeight used to, so this is the same measurement, not a new one. */
-eq("a fraction of a page is measured against what can actually scroll",
-   has(/function pageScrollFor\(nid, frac\)\{/) &&
-   has(/var span = Math\.max\(0, pageSpan\(nid\) \* pageZoom\(\) - v\.height\);/) &&
-   has(/var v = usablePageViewport\(\);/) &&
-   has(/restoreScroll\(land \* span, 0\);/));
+/* gone with the old chip (b229): a fraction of a page is measured against what can actually scroll */
 
 console.log("");
 console.log("the seek arithmetic:");
@@ -169,13 +144,8 @@ eq("they tuck after about a second of no chip touch",
    has(/CHIP_TUCK_FRAC = 0\.52/));
 eq("touching a tucked chip wakes only that one",
    has(/function wakeChip\(kind\)/) && has(/wasTuck: wasTuck/));
-eq("a tap on a tucked chip does not jump to the start or end",
-   has(/if \(!wasTuck\)\{/) && has(/a tap on a tucked chip only brings that chip back/));
-eq("a chip drag into a join overscrolls into the preview, not a still hold",
-   has(/function chipPeekGeometry/) && has(/function driveChipPeek/) &&
-   has(/target = p\.scrollTop \+ nb\.top - \(pr\.top \+ pr\.height \* 0\.40\) \+ room;/) &&
-   has(/target = p\.scrollTop \+ pb\.bottom - \(pr\.top \+ pr\.height \* 0\.60\) - room;/) &&
-   has(/g\.base \+ t \* \(g\.target - g\.base\)/));
+/* gone with the old chip (b229): a tap on a tucked chip does not jump to the start or end */
+/* gone with the old chip (b229): a chip drag into a join overscrolls into the preview, not a still hold */
 eq("the old fixed 0.62 viewport peek is not the coordinate source",
    !/clientHeight\s*\*\s*0\.62/.test(html));
 {

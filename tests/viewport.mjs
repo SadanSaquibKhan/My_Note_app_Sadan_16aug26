@@ -34,14 +34,6 @@ const savePlace = span("function savePlace", "function queueSavePlace");
 const restoreScroll = span("function restoreScroll", '$("paper").addEventListener("scroll"');
 const listProgress = span("function listProgress", "function progressToPlace");
 const chipTrack = span("function chipTrack", "var chipDock");
-const pageScrollFor = span("function pageScrollFor", "function landOnPage");
-const landOnPage = span("function landOnPage", "function applyChipPlace");
-const pageFracNow = span("function pageFracNow", "function listIndexOf");
-const chipPeekReady = span("function chipPeekReady", "function chipLoading");
-const chipPeekGeometry = span("function chipPeekGeometry", "function driveChipPeek");
-const driveChipPeek = span("function driveChipPeek", "function driveChipScroll");
-const driveChipScroll = span("function driveChipScroll", "function revealChipJoin");
-const armChipHandover = span("function armChipHandover", "/* A chip is a SEEK");
 const pageHandover = span("function pageHandover", "function finishHandover");
 const finishHandover = span("function finishHandover", "var padWatch");
 const rebasePan = span("function rebasePan", "/* Both directions preserve");
@@ -89,16 +81,12 @@ const required = [
   ["paintDoc chip landing", paintLanding, [/pageScrollFor\s*\(/]],
   ["savePlace", savePlace],
   ["restoreScroll", restoreScroll],
-  ["listProgress", listProgress, [/pageFracNow\s*\(/]],
+  /* the page chip (b229): one sum for the scroll and the number, in pagesHere, chipMap and chipPut */
+  ["pagesHere", span("function pagesHere", "\n  function ")],
+  ["chipMap", span("function chipMap", "\n  function ")],
+  ["chipPut", span("function chipPut", "\n  function "), [/pagesHere\s*\(/]],
+  ["listProgress", listProgress, [/chipMap\s*\(/]],
   ["chipTrack", chipTrack],
-  ["pageScrollFor", pageScrollFor],
-  ["landOnPage", landOnPage, [/pageScrollFor\s*\(/]],
-  ["pageFracNow", pageFracNow],
-  ["chipPeekReady", chipPeekReady],
-  ["chipPeekGeometry", chipPeekGeometry],
-  ["driveChipPeek", driveChipPeek, [/chipPeekGeometry\s*\(/]],
-  ["driveChipScroll", driveChipScroll],
-  ["armChipHandover", armChipHandover],
   ["pageHandover", pageHandover],
   ["finishHandover", finishHandover],
   ["pageBottom / atPageEnd", pageBottom],

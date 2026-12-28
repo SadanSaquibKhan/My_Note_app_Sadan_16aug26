@@ -14,7 +14,7 @@ console.log("opening a page and scrolling into one are different things:");
 /* They want opposite things from zoom, and treating them alike is the bug. */
 eq("the app can tell them apart", /function arrivedByScrolling\(\)\{/.test(html));
 eq("a swap in flight counts", /if \(typeof swapping === "function" && swapping\(\)\) return true;/.test(html));
-eq("and so does a chip drag", /if \(typeof chipDrag !== "undefined" && chipDrag\) return true;/.test(html));
+/* gone with the old chip (b229): and so does a chip drag */
 
 console.log("\narriving by scrolling keeps the zoom you were using:");
 /* Arriving by scrolling is not opening anything — it is the same continuous

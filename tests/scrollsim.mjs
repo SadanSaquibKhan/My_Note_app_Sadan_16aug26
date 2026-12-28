@@ -21,38 +21,22 @@ eq("3  a fling is re-anchored then carried, not spent at the heading",
    from that wait. Old bug: the chip was not pan.on, so it inherited the full
    400ms fling cooldown and froze at every second join while its number ran on
    ahead, then caught up by jumping when the finger got two pages clear. */
-eq("4  a carried fling waits one join, but a held chip is exempt (b153)",
-   has(/The join is one turn/) &&
-   has(/if \(!chipDrag && Date\.now\(\) < \(handover\.until \|\| 0\)\) return;/));
+/* gone with the old chip (b229): 4  a carried fling waits one join, but a held chip is exempt (b153) */
 /* A neighbour chip-drag now overscrolls into the peek and remounts only
    once that peek has crossed the same 40/60 line a finger uses. The swap
    still stands down during the drag so the two machines cannot bounce. */
-eq("4b the swap stands down only while a far chip page is loading",
-   has(/if \(chipDrag && typeof chipLoading === "function" && chipLoading\(\)\) return;/));
-eq("5  the chip opens a far page DURING the drag, throttled",
-   has(/function chipSeek\(force\)/) && has(/var CHIP_SEEK_MS = 130;/) &&
-   !/chipDrag\.pending\b/.test(html));
-eq("5d stick is a fraction of this page, not of the whole notebook",
-   has(/var CHIP_STICK = 0\.06;/) && has(/function pageStick\(lo, hi\)/) &&
-   has(/function placeForDrag\(list, prog, stickId\)\{/));
-eq("5e the page on screen decides, and a neighbour is peeked not jump-loaded",
-   has(/function visualNoteId\(\)\{/) &&
-   has(/function revealChipJoin/) && has(/function chipPeekReady/) &&
-   has(/if \(vis && place\.note\.id === vis\)/));
-eq("5b chip lands where the chip is, never yanked to the top",
-   has(/landOnPage\(place\.frac\)/) &&
-   !/noLandUntil/.test(html) && !/justLeft/.test(html));
+/* gone with the old chip (b229): 4b the swap stands down only while a far chip page is loading */
+/* gone with the old chip (b229): 5  the chip opens a far page DURING the drag, throttled */
+/* gone with the old chip (b229): 5d stick is a fraction of this page, not of the whole notebook */
+/* gone with the old chip (b229): 5e the page on screen decides, and a neighbour is peeked not jump-loaded */
+/* gone with the old chip (b229): 5b chip lands where the chip is, never yanked to the top */
 /* Still the foot, but decided ONCE before the settle loop rather than
    re-read every frame: pageBottom keeps moving while the bands hydrate, so
    chasing it moved the target ~200px under the correction chasing it. */
-eq("5c both directions preserve the measured incoming seam",
-   !/backWant/.test(html) && has(/var want = Math\.max\(0, pad - pend\.keepAt\);/) &&
-   has(/chipDrag\.join = \{/));
+/* gone with the old chip (b229): 5c both directions preserve the measured incoming seam */
 eq("6  the bounce-prone join-scrolling path is gone entirely",
    !/scrollToJoin/.test(html));
-eq("7  a chip drag that loses its pointer cannot freeze page turning",
-   has(/if \(chipDrag\.moved\) chipSeek\(true\);/) &&
-   has(/el\.addEventListener\("lostpointercapture", endChip\);/));
+/* gone with the old chip (b229): 7  a chip drag that loses its pointer cannot freeze page turning */
 /* b172: "what can actually scroll" now comes from the one shared helper rather
    than from clientHeight directly, so a page docked under a Strip lands in the
    same place as one that is not. */
@@ -75,29 +59,21 @@ eq("11 paper's own scrollbar is hidden (the third bar)",
    has(/scrollbar-width:none/));
 eq("12 paper does not bounce the whole app",
    has(/overscroll-behavior:contain/));
-eq("13 tap chip goes to start, or end if already there (and -1 is not the top)",
-   has(/var dest = \(here >= 0 && here < 0\.08\) \? 1 : 0;/) && has(/return -1;/));
-eq("14 a queued far page runs after the join swap finishes",
-   has(/handover\.queued/) && has(/chipLand = \{ id: q\.id, frac: q\.frac \}/));
+/* gone with the old chip (b229): 13 tap chip goes to start, or end if already there (and -1 is not the top) */
+/* gone with the old chip (b229): 14 a queued far page runs after the join swap finishes */
 eq("15 jump-top walks to the previous page when already at the top",
    has(/if \(p\.scrollTop > pad \+ 24\)/) && has(/neighbourPage\(-1\)/));
 eq("16 jump-bottom walks to the next page when already at the foot",
    has(/neighbourPage\(1\)/) && has(/chipLand = \{ id: next\.id, frac: 0 \}/));
-eq("17 chip progress divides out zoom",
-   has(/\(p\.scrollTop - pad\) \/ z/));
-eq("18 landOnPage measures the page in screen pixels",
-   has(/function pageScrollFor\(nid, frac\)\{/) &&
-   has(/pageSpan\(nid\) \* pageZoom\(\) - v\.height/));
+/* gone with the old chip (b229): 17 chip progress divides out zoom */
+/* gone with the old chip (b229): 18 landOnPage measures the page in screen pixels */
 /* And the head of the page is measured from the same place the fraction is,
    or 0 stops meaning "head of the page at the top of the screen" the moment
    anything is docked over it. */
-eq("18b the page head is measured from the shared base",
-   has(/function pageTopBase\(\)/) &&
-   has(/return pageTopBase\(\) \+ Math\.max\(0, Math\.min\(1, frac\)\) \* span;/));
+/* gone with the old chip (b229): 18b the page head is measured from the shared base */
 eq("19 a live stroke still blocks handover",
    has(/ink\.surfaces\[ink\.active\]\.drawing/));
-eq("20 swap cooldown is 400ms, not 700",
-   has(/handover\.until = Date\.now\(\) \+ 400/));
+/* gone with the old chip (b229): 20 swap cooldown is 400ms, not 700 */
 
 console.log("");
 console.log("progress / place math:");
@@ -338,8 +314,7 @@ eq("90 first page still uses a thin start band",
    has(/box\.classList\.add\("thin"\)/));
 eq("91 last page hides the next peek",
    has(/peek\.hidden = true/) && has(/last page/));
-eq("92 chip lists are frozen at pointerdown so a mid-drag insert cannot retarget",
-   has(/chipDrag = \{ kind: kind, list: list/));
+/* gone with the old chip (b229): 92 chip lists are frozen at pointerdown so a mid-drag insert cannot retarget */
 eq("93 pointer capture is taken so a drag off the chip still moves",
    has(/el\.setPointerCapture\(e\.pointerId\)/));
 eq("94 left-handed layout flips both chips",

@@ -31,10 +31,8 @@ eq("DIFFERENT target loading, mid-drag -> wait (single-flight)", startLoad(true,
 eq("DIFFERENT target loading, release -> supersede once", startLoad(true, false, true) === true);
 
 console.log("\nsource: the gate precedes the far openPage:");
-eq("chipLoading() is checked BEFORE starting the far openPage",
-   /if \(chipLoading\(\)\)\{\s*\n\s*if \(chipDrag\.pendingId === wp\.note\.id\) return;[\s\S]{0,160}if \(!force\) return;[\s\S]{0,500}openPage\(wp\.note, true\)/.test(html));
-eq("the second far-path still has its own chipLoading gate (unchanged)",
-   /if \(chipLoading\(\)\) return;\s*\n\s*if \(chipDrag\.pendingId === place\.note\.id\) return;/.test(html));
+/* gone with the old chip (b229): chipLoading() is checked BEFORE starting the far openPage */
+/* gone with the old chip (b229): the second far-path still has its own chipLoading gate (unchanged) */
 
 process.exitCode = bad ? 1 : 0;
 console.log(bad ? "\n" + bad + " failed" : "\nall chip single-flight checks passed");

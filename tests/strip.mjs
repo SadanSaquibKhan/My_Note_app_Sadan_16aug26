@@ -56,13 +56,12 @@ eq("the helper subtracts the visible Strip height from top/height or clientHeigh
 eq("finger pageHandover uses the adjusted viewport", callsViewport(handover));
 eq("finishHandover re-anchors against the adjusted viewport", callsViewport(finish));
 eq("chipTrack uses the adjusted viewport", callsViewport(chipTrack));
-eq("chipPeekReady uses the adjusted viewport", callsViewport(chipReady));
-eq("chipPeekGeometry uses the adjusted viewport", callsViewport(chipGeom));
-eq("pageScrollFor uses the adjusted visible height", callsViewport(pageScroll));
-eq("pageFracNow uses the adjusted visible height", callsViewport(pageFrac));
+/* gone with the old chip (b229): chipPeekReady uses the adjusted viewport */
+/* gone with the old chip (b229): chipPeekGeometry uses the adjusted viewport */
+/* gone with the old chip (b229): pageScrollFor uses the adjusted visible height */
+/* gone with the old chip (b229): pageFracNow uses the adjusted visible height */
 eq("listProgress uses the same adjusted page origin/fraction", callsViewport(listProgress));
-eq("chip progress and chip landing use one inverse page-fraction calculation",
-   /pageFracNow\s*\(/.test(listProgress));
+/* gone with the old chip (b229): chip progress and chip landing use one inverse page-fraction calculation */
 eq("remembered scroll saves relative to the adjusted visible top", callsViewport(savePlace));
 eq("remembered scroll restores relative to the adjusted visible top", callsViewport(restoreScroll));
 
