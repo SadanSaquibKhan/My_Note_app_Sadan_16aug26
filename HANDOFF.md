@@ -431,14 +431,15 @@ only thing they share, so the repo is the memory.**
   (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
 - **On `claude/mg01-b224`, finished and tested, waits for his word** (chat MG-01): Claude puts words or a figure at the foot of a page he
   has (he asked for that in another chat on 28 Dec, 10:19, and the link could only add pages). The link lays a new record beside the page, the
-  app puts it on the page below everything, Undo takes it out ("From Claude, for a page he has" in `AGENTS.md` there).
+  app puts it on the page below everything, Undo takes it out ("From Claude, for a page he has" in `AGENTS.md` there). All suites passed on 28 Dec, 11:59
+  (upright 25 suites, 800 checks; sideways 11, 396); the build number is in. Going live: hand-over lines, push the branch to `main`.
+- **On `claude/mg01-b225`, waits for his word too** (chat MG-01): the new sync (MG-04, its ten faults repaired) joined with b224. How it goes live, server and app, and the
+  ways back: `parallel/MG-04.md`, section 4, on that branch. He was asked for both on 28 Dec, 12:02.
 - The other chats are paused, app unchanged except MG-04. He asked whether to start one of them (28 Dec, 08:14); the answer: **none, chat
   MG-01 goes through them one after the other**, MG-04 first, because sync must be right before his main notes go into the
   app ("I have not started putting all the main notes"), then MG-03, MG-06. Each gets the newest `main` before anything is built. MG-05 is closed: part A is b214, the rest is MG-01's.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
-- `claude/mg04-sync` @ `fb6e367` (MG-04, paused) — sync that merges two devices. **NOT to be
-  merged** until faults F1–F8 in `parallel/MG-04.md` are repaired; changes how notes are merged,
-  so it needs the user's word and a backup.
+- `claude/mg04-sync` (MG-04) — repaired by MG-01 on 28 Dec; goes live as b225 (above), is not merged by itself.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
