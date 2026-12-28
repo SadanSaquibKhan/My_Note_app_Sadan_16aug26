@@ -563,6 +563,8 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
 - **The picture of the screen is drawn by the app itself** (`cgCopy`, `cgCss`, `cgDraw`): a web app is not given the screen. What can be seen is copied when the finger comes
   down (a listener on `window` BEFORE the menus' own, so that an open menu is on it), canvases and pictures as the part of them that shows, and the browser draws the
   copy through an SVG. `changes-browser.mjs` holds it against the browser's own screenshot. A new kind of layer (popover, video) has to be taught to `cgCopy`.
+  If it cannot be drawn the window says so, and the reason stands in the line under his words ("no picture of the screen: …", `cg.why`): his first change (28 Dec, b227) came without one, and
+  nothing said why.
 - **Speaking**: Chrome on Android stops at every pause and repeats what it has heard, longer each time: `cgJoin` puts it together anew, `onend` starts it again. Never while
   a recording has the microphone. What is typed or said is kept in `localStorage["margin-change"]` until it is saved.
 - **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `pages="section Open"`; the pictures
@@ -588,7 +590,7 @@ His points P059, P060, P066, P068 (three times), P069, P103 (three times).
   `placeNow` writes the place down when he leaves within the 400 ms of `queueSavePlace`.
 - **A section opens at the page last used in it** (`secPlace`), whichever way that page was reached.
 - **Full screen is remembered** in `localStorage["margin-full"]`, not in `cfg`, which did not know the name and dropped it. A browser gives full screen only to a LIFT of a finger or pen, or the press of a mouse.
-- Tests: `pictures-browser.mjs`, `places-browser.mjs`.
+- Tests: `pictures-browser.mjs`, `places-browser.mjs`. And `keyboard-browser.mjs`: the keyboard never comes by itself (P054, three times), on a page or on a sheet: solved since b212, asked for good since b228.
 
 ### Sheets: one run of pages, and the main notes follow (b212)
 
