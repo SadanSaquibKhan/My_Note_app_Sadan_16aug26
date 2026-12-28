@@ -4071,7 +4071,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b227";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b228";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -10880,6 +10880,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             if (typeof opening === "object" && opening && opening.id === openingId) opening.id = null;
             return;                                    /* moved on already */
           }
+          if (onSpot(openingId)) return;
           if (place && place.noteId === openingId){
             /* The place is kept in screen pixels at the zoom it was saved at.
                That was harmless while a page always reopened at the same real
@@ -10906,10 +10907,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                 if (typeof opening === "object" && opening && opening.id === openingId) opening.id = null;
                 return;
               }
+              if (onSpot(openingId)) return;
               /* Where this page was left (b228): savePlace has always written that down, and nothing ever
                  read it. The first time, and after being left at its top, it opens at its top. */
               var k = own && own.zoom > 0 && state.zoom > 0 ? state.zoom / own.zoom : 1;
-              var most = Math.max(0, pageHeightOf(openingId) * (state.zoom || 1) - usablePageViewport().height * 0.55);
+              var sheet = $("body").closest(".sheet"), long = Math.max(pageHeightOf(openingId) * (state.zoom || 1), sheet ? sheet.getBoundingClientRect().height : 0);      /* a long typed page is longer than its sheet */
+              var most = Math.max(0, long - usablePageViewport().height * 0.55);
               var top = own ? Math.min(most, (own.top || 0) * k) : 0, left = own ? (own.left || 0) * k : 0;
               if (state.nbId) C.setMeta(placeKey(state.nbId), { noteId: openingId, top: top, left: left, zoom: state.zoom, at: Date.now() });
               restoreScroll(top, left);
@@ -23554,6 +23557,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      The id is parked instead, and whichever render actually finishes consumes
      it. Parked, it also survives a render being overtaken by a newer one. */
   var pendingAnchor = null;
+  /* A link to a spot of another page: the place the page was left at is read from storage and set a moment later, and took
+     the page away from the spot again (b228). */
+  var spotLanded = { id: null, at: 0 };
+  function onSpot(id){ if (!spotLanded.id || spotLanded.id !== id || Date.now() - spotLanded.at > 2500) return false; if (opening.id === id) opening.id = null; return true; }
   function scrollToAnchor(id){
     pendingAnchor = id || null;
     if (!landAnchor()) requestAnimationFrame(landAnchor);
@@ -23563,6 +23570,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var el = document.getElementById(pendingAnchor);
     if (!el) return false;
     pendingAnchor = null;
+    spotLanded = { id: state.noteId, at: Date.now() };
     /* not scrollIntoView: it centres against the browser's viewport, which
        knows nothing about a Strip docked over the top of the page, so the spot
        you asked for lands underneath it */
@@ -25502,6 +25510,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     C.setMeta("nplace:" + state.noteId, { top: top, left: left, zoom: state.zoom, at: Date.now() });
   }
+  /* A page left by scrolling out of it was read to its end, not left somewhere: tapped in the list it opens at its
+     top again, not at its foot with the next page already in sight (b228). With the chip it is a jump, and it keeps its place. */
+  function pagePassed(id){
+    if (!id || (typeof chipDrag === "object" && chipDrag)) return;
+    C.setMeta("nplace:" + id, { top: 0, left: 0, zoom: state.zoom, at: Date.now() });
+  }
   function queueSavePlace(){
     clearTimeout(placeTimer);
     placeTimer = setTimeout(savePlace, 400);
@@ -27009,6 +27023,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        the page underneath has changed, which is the lurch. */
     /* the light turn hands the leaving page to storage itself, once */
     if (!light){ try { flush(); } catch (e) {} }
+    pagePassed(state.noteId);
     if (typeof openPage === "function") openPage(target, true);
     else go({ nbId: nbId, noteId: id }, true);
   }
@@ -27390,7 +27405,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("endNext").addEventListener("click", function(){
     var next = neighbourPage(1);
     if (!next) return;
-    flush().then(function(){ openPage(next); });
+    flush().then(function(){ chipLand = { id: next.id, frac: 0 }; openPage(next); });      /* its top, wherever it was left */
   });
 
   /* ---- 20c. scrolling past the end flows into the next page ----
@@ -27693,6 +27708,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (handover.pending) abandonHandover();
     }, 2500);
     lightForce = true;
+    pagePassed(state.noteId);
     try { openPage(target, true); } finally { lightForce = false; }
     /* true only if that page really is the one in hand now */
     return $("body").dataset.noteId === target.id;
@@ -27789,6 +27805,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var landAtBottom = (dir < 0);
     showFlowCue(next, dir);
     flush().then(function(){
+      if (!landAtBottom) chipLand = { id: next.id, frac: 0 };
       openPage(next);
       /* going backwards should land at the foot of the previous page, so the
          movement reads as one continuous document rather than a jump */

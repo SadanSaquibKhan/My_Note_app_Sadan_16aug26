@@ -575,6 +575,21 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
 - Two floating bars never lie on one another any more (`barsApart`): one moves aside by the shortest way, its remembered place stays.
 - Test: `changes-browser.mjs`.
 
+### Pictures under the finger, pages where they were left (b228)
+
+His points P059, P060, P066, P068 (three times), P069, P103 (three times).
+- **A finger resting on a picture means the picture** (`armHold`, `figOf`): its own menu, picked up before or not. A page of a PDF (`data-pdfpage`) is the page. `imgPend` and `imgAct` carry the
+  pointer's `id`, and `pointercancel` ends them (`imgUp`): without that a picture stayed in the hand after a palm or a call and flew off with the pen that came by next.
+- **The corner stays under the finger**: a percentage of the width counts double only for a centred picture, which grows to both sides. A placed one (`data-free`) keeps the opposite corner.
+- **Undo knows pictures**: `imgBefore` / `imgStep` around every change (moved, sized, locked, back into the text) and around a file put on the page; `snapText(at)` takes the place on the page, so Undo shows it.
+- **Every page opens where it was left** (`nplace:<page>`, this device only). `savePlace` had always written that and nothing ever read it; opening a page even set it to 0. Three exceptions, and they matter:
+  a page he scrolled THROUGH opens at its top (`pagePassed`, called where scrolling or the pen turns a page, not while the chip is held); "next" always goes to the top of the next page
+  (`chipLand`); a link to a spot stays at the spot (`spotLanded`, `onSpot`: until b227 the page was put back to its top a moment after the spot was found).
+  `placeNow` writes the place down when he leaves within the 400 ms of `queueSavePlace`.
+- **A section opens at the page last used in it** (`secPlace`), whichever way that page was reached.
+- **Full screen is remembered** in `localStorage["margin-full"]`, not in `cfg`, which did not know the name and dropped it. A browser gives full screen only to a LIFT of a finger or pen, or the press of a mouse.
+- Tests: `pictures-browser.mjs`, `places-browser.mjs`.
+
 ### Sheets: one run of pages, and the main notes follow (b212)
 
 A sheet (`#pracSheet`, "Working" or "Short notes") is a fixed overlay that rises from the

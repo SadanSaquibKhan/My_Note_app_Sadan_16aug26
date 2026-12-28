@@ -85,17 +85,16 @@ eq("the placeholder is hidden while a page is flashing past",
    has(/body\.swapping #body:empty::before/) && has(/content:none !important/));
 
 console.log("");
-console.log("opening a page puts you at its top:");
+console.log("opening a page puts you where you left it, the first time at its top (b228):");
 /* Nothing in the opening path ever wrote the scroll, so a page opened from the
    list inherited whatever offset the page before it had. Measured on the build
    before this: opening page 1 from deep inside page 2 landed at 3502px instead
    of the top, and from a short page that offset is inside the NEXT page's band,
    past the hand-over line — so the app turned the page for you. */
-eq("a page opened from the list is scrolled to its top, not merely recorded there",
-   has(/restoreScroll\(0, 0\);/) &&
-   has(/C\.setMeta\("nplace:" \+ openingId, \{ top: 0, left: 0, at: Date\.now\(\) \}\);/));
+eq("a page opened from the list is SCROLLED to its own place (its top, if it has none yet), never left at the offset of the page before",
+   has(/C\.getMeta\("nplace:" \+ openingId, null\)\.then\(function\(own\)\{/) && has(/var top = own \? Math\.min\(most, \(own\.top \|\| 0\) \* k\) : 0/) && has(/restoreScroll\(top, left\);/));
 eq("the record is written directly, since restoreScroll stands savePlace down",
-   has(/noteId: openingId, top: 0, left: 0, zoom: state\.zoom, at: Date\.now\(\)/));
+   has(/C\.setMeta\(placeKey\(state\.nbId\), \{ noteId: openingId, top: top, left: left, zoom: state\.zoom, at: Date\.now\(\) \}\);/));
 
 console.log("");
 console.log("the chip counts the section the page is actually in:");

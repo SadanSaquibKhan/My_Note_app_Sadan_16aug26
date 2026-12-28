@@ -14,7 +14,7 @@ console.log("an attachment lands in the page it was attached to:");
    something in a working sheet left the sheet owning a file only the note had a
    way of opening: delete the sheet and the file went with it, while the chip
    stayed behind pointing at nothing. */
-eq("the chip goes into the host you were typing in", /var host = activeTextHost\(\);\s*\n\s*return C\.createFile/.test(html));
+eq("the chip goes into the host you were typing in", /var host = activeTextHost\(\);\s*\n(?:\s*if \(host\.id !== "pracText"\) snapText\(\);\s*\n)?\s*return C\.createFile/.test(html));
 eq("and the selection is checked against that host, not the note",
    /if \(r && r\.rangeCount && host\.contains\(r\.anchorNode\)\)\{/.test(html));
 eq("with the fallback in the same place", /\} else host\.appendChild\(chip\);/.test(html));

@@ -16,12 +16,14 @@ eq("the shortcuts bar has a full-screen toggle button",
    has(/id="jumpFull"/) && has(/<div class="favbar jumpbar" id="jumpBar"/));
 eq("tapping it turns the keep-full mode on/off and enters or exits full screen",
    has(/var goingOn = !\(fullActive\(\) \|\| fullLocked\(\)\);/) &&
-   has(/cfg\.fullLock = goingOn;/) &&
+   has(/fullKeep\(goingOn\);/) &&
    has(/if \(goingOn\) enterFull\(\); else exitFull\(\);/));
 eq("any touch (not a full-screen toggle) restores full screen while the mode is on",
    has(/if \(!fullLocked\(\) \|\| fullActive\(\)\) return;/) &&
    has(/closest\("#jumpFull, #fullScrBtn"\)/) &&
-   has(/enterFull\(\);\s*\n  \}, true\);/));
+   has(/enterFull\(\);\s*\n  \}, true\); \}\);/));
+eq("it is kept on this device, and read back when the app opens (b228: in the settings it was forgotten)",
+   has(/fullKept = localStorage\.getItem\("margin-full"\) === "1"/) && has(/localStorage\.setItem\("margin-full", on \? "1" : "0"\)/) && !has(/cfg\.fullLock\s*=/));
 eq("the toggle's pressed state is painted on full-screen change",
    has(/function paintJumpFull\(\)/) &&
    has(/document\.addEventListener\("fullscreenchange", paintJumpFull\)/) &&
