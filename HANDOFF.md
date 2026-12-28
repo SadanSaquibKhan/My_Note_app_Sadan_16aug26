@@ -34,7 +34,11 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b228 — live since 28 Dec 2026, 17:47** (chat MG-01, from the leftovers of MG-06; "maximum burden to be taken by you").
+- Current build: **b229 — live since 28 Dec 2026, 19:52** (chat MG-01; P019 to P023, asked for six times). **The two page chips are one scroll bar over all pages.** Dragged at one speed the paper goes at one speed, also over the
+  joins and into typed pages (measured with `chipdrag-browser.mjs`: b228 12 to 33 times faster in some places than in others, b229 about 1.2). At one height the blue chip stands beside the grey one, never on it.
+  *Stored data: untouched, no migration.* He left the decision to push to us on 28 Dec, 19:48 ("use your intelligence to decide, and keep working on without needing my inputs"). **The way back to b228:**
+  `git checkout 8c0eafe -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b228 — live since 28 Dec 2026, 17:47** (chat MG-01, from the leftovers of MG-06; "maximum burden to be taken by you").
   **Pictures under the finger, and every page where he left it.** A finger resting on a picture opens the picture's own menu; the corner stays under the finger; Undo takes back what was done to a
   picture, and a file put on the page; a picture no longer flies off with the pen after a palm. A page opens where it was left, a section at its last page (he asked three times); scrolled through, or by "next", it opens
   at its top. A link to a spot stays at the spot. Full screen is remembered. His first change told through the icon (17:13) came without the picture of the screen; what went wrong on the tablet is not known, so the
@@ -481,11 +485,7 @@ only thing they share, so the repo is the memory.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
   device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Of the leftovers of MG-06 (b228: pictures, places, links to a spot, full screen) there remain: the whole notebook as one PDF (P067, he called it "future") and a hunt for faults in Undo. The keyboard
   that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- `claude/mg01-chip` (MG-01) — **b229, finished and tested, waits only for his "push chip"** (scrolling is a core part, so he is asked). **The two page chips are one scroll bar over all pages** (P019 to P023, asked for six
-  times: "it freezes at the page boundary while the number moves on", "it speeds up when the next page shows"). Measured with the same test (`chipdrag-browser.mjs`, every painted frame, the finger at one speed): on b228 the
-  page goes 12 to 33 times faster in some places than in others, on b229 1.2 times. Only the chips change; scrolling with a finger, the pen and what is stored are untouched. Upright 37 suites, 1237 checks, on its side
-  10 suites, 331 checks, none failed; all checks without a browser (those that named the old functions are gone or restated). To release: `git merge --ff-only origin/claude/mg01-chip` on top of this `main` (or
-  merge `main` into it first; `parallel/MG-01/chip_build.py` puts it onto a newer `index.html`), push, log line. The way back: `git checkout 8c0eafe -- index.html sw.js`, bump, push.
+- **`claude/mg01-chip` is merged (b229) and closed.** Not to be merged again.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -660,6 +660,9 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b229** `cf16afb` - **the page chips are one scroll bar over all pages** (chat MG-01, 28 Dec 2026; P019, P020, P021, P022, P023). See "The page chips" in `AGENTS.md`.
+  *Does this touch stored data? Is there a migration?* No. *Measured before and after with the same test* (`tests/chipdrag-browser.mjs`, every painted frame, the finger at one speed): b228 12 to 33 times
+  faster in some places than in others, b229 about 1.2. Upright 37 suites, 1237 checks, on its side 10 suites, 331 checks, none failed. Could not be checked here: a real finger on the real tablet.
 - **b228** `8c0eafe` - **pictures under the finger, every page where it was left** (chat MG-01, 28 Dec 2026; P059, P060, P066, P068, P069, P103). See "Pictures under the finger, pages where they were left" in `AGENTS.md`.
   *Does this touch stored data? Is there a migration?* No. Where a page was left is a small mark on this device (`nplace:`, there since long, now read as well); full screen in `localStorage`. The size and place of a picture are
   stored as before. Measured on b227 with the same two tests first: 10 of 21 and 10 of 17 checks failed there. Checks: 36 suites, 1125 checks upright (876 x 1351), 14 suites, 403 checks sideways, none failed; all checks without a browser as before (four restated).
