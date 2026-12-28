@@ -34,7 +34,13 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b227 — live since 28 Dec 2026, 16:29** (chat MG-01; his wish of 28 Dec, 14:41: "I will press that icon … speak that change I want … This is really
+- Current build: **b228 — live since 28 Dec 2026, 17:47** (chat MG-01, from the leftovers of MG-06; "maximum burden to be taken by you").
+  **Pictures under the finger, and every page where he left it.** A finger resting on a picture opens the picture's own menu; the corner stays under the finger; Undo takes back what was done to a
+  picture, and a file put on the page; a picture no longer flies off with the pen after a palm. A page opens where it was left, a section at its last page (he asked three times); scrolled through, or by "next", it opens
+  at its top. A link to a spot stays at the spot. Full screen is remembered. His first change told through the icon (17:13) came without the picture of the screen; what went wrong on the tablet is not known, so the
+  window now says it and writes the reason under his words. *Stored data: no migration; places and full screen are this device's own small marks, as before.* **The way back to b227:**
+  `git checkout 34b42cb -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b227 — live since 28 Dec 2026, 16:29** (chat MG-01; his wish of 28 Dec, 14:41: "I will press that icon … speak that change I want … This is really
   important. Please do it"). **One icon for everything he wants changed.** A speech bubble in the top row (in the page-only view on the shortcuts bar, also in Settings): a tap opens a small
   window that has the picture of the screen in it already, drawn by the app itself; he can draw on it in red, add screenshots (picked, pasted, or through Android's "Share"),
   speak or type, and save. It becomes "Change 7" in the notebook "Margin changes", section "Open"; nothing is built by that. The same icon opens the builder chat, where he says "build my changes":
@@ -42,7 +48,7 @@ That's it. Everything it needs to catch up is in those two files.
   Not yet seen on the tablet: whether Chrome writes down what he says there, and whether the button opens the Claude app or Chrome. *Stored data: ordinary pages and pictures in an
   ordinary notebook, no new kind of record, no migration.* **The way back to b226:** `git checkout b4219cd -- index.html sw.js`, `python tests/bump.py . <next number>`,
   commit those two files, push. (The link: `git checkout a31e13b -- claude-link`.)
-- The build before it: **b226 — live since 28 Dec 2026, 15:20** (chat MG-01, after the plan of chat MG-03; he asked at 13:07 for "maximum burden to be taken by you").
+- **b226 — live since 28 Dec 2026, 15:20** (chat MG-01, after the plan of chat MG-03; he asked at 13:07 for "maximum burden to be taken by you").
   **The recording follows the handwriting.** While it plays, the page goes to the word that was being written, on whichever page; what comes later is faint. A finger on a
   word offers what was said then (a small button with the time; the tap alone never starts sound). One slim player with a slider that shows where he wrote, speed 0.5 to 2,
   ten seconds back and on. Behind the sound waves in the top row: all recordings of the notebook, to play, rename, save as a file, delete. A pause beside Stop.
@@ -473,7 +479,10 @@ only thing they share, so the repo is the memory.**
   connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
   (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
-  device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Next in chat MG-01: the leftovers of MG-06. He starts none of the other chats.
+  device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Of the leftovers of MG-06 (b228: pictures, places, links to a spot, full screen) there remain: the whole notebook as one PDF (P067, he called it "future") and a hunt for faults in Undo. The keyboard
+  that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
+- `claude/mg01-chip` (MG-01) — **the two page chips as one scroll bar over all pages** (P019 to P023: the chip that moves unevenly at a page join). Built, 360 lines shorter than before, its own test `chipdrag-browser.mjs`
+  runs (never stands still, never goes back, no page skipped, right number, handwriting on its page). The older checks that named the old design are restated, the rules in its `AGENTS.md` are written. Left to do: the full run, and **his "push"**: it is the scrolling, a core part. `parallel/MG-01/chip_build.py` puts it onto a newer `index.html`.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -648,6 +657,9 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b228** `8c0eafe` - **pictures under the finger, every page where it was left** (chat MG-01, 28 Dec 2026; P059, P060, P066, P068, P069, P103). See "Pictures under the finger, pages where they were left" in `AGENTS.md`.
+  *Does this touch stored data? Is there a migration?* No. Where a page was left is a small mark on this device (`nplace:`, there since long, now read as well); full screen in `localStorage`. The size and place of a picture are
+  stored as before. Measured on b227 with the same two tests first: 10 of 21 and 10 of 17 checks failed there. Checks: 36 suites, 1125 checks upright (876 x 1351), 14 suites, 403 checks sideways, none failed; all checks without a browser as before (four restated).
 - **b227** `34b42cb` - **one icon for everything he wants changed** (chat MG-01, 28 Dec 2026). See "What he wants changed: one icon" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* Ordinary pages and
   pictures in an ordinary notebook ("Margin changes") that the app makes at the first change; no new kind, no migration; the first section of a notebook now shows its own name if it has one. The link: that notebook gets
   the same names of records there, its pictures come large. Checks: 33 suites, 1069 checks upright (876 x 1351, dots 2: the real size of his tablet, measured in his screenshot), 12 suites, 347 checks sideways, none failed; the link 98; all checks without a browser as before.
