@@ -3572,9 +3572,9 @@
           </select>
           <p class="hint">While I hold it: keep the button pressed and rub; let
           it go and the pen writes again. Press on, press off: one press turns
-          the eraser on, the next press brings the last pen back. If the button
-          never reacts, turn Air Actions off (Settings &rarr; Advanced features
-          &rarr; S Pen) so Chrome can see it.</p>
+          the eraser on, the next press brings the last pen back. Press it before
+          the nib touches the page: once the nib is down, Chrome does not pass
+          the button on.</p>
         </div>
         <div class="field" data-adv="1">
           <label for="setPenAway">How long the pen stays present after it lifts <b id="penAwayOut"></b></label>
@@ -13897,9 +13897,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         tapGrow.id = st.id;
       }
       /* Two quick taps of the nib in the same spot toggle the eraser.
-         This exists because the S Pen's side button never arrives: Samsung
-         binds it to Air Actions above the browser, so no amount of listening
-         for it helps. A tap leaves a single-point stroke, so a double tap is
+         (Off by default. It was made when the side button could not be
+         had; that works since b230.) A tap leaves a single-point stroke, so a double tap is
          two dots close together in time and place — both are taken back out
          again, and nothing is drawn. */
       if (cfg.tapErase && S.name === "note" && st.pts.length === 3 &&
@@ -18295,9 +18294,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "rulerBtn", name: "Ruler", brief: "Keeps the next stroke straight.",
         more: "Draw as usual; the line snaps to a straight edge from start to finish." },
       { id: null, name: "S Pen side button", brief: "Hold the button on the pen and rub to erase. Let go to write.",
-        more: "The same as in Samsung Notes. If you would rather press once for the eraser and once more for the pen, choose \u201cPress on, press off\u201d in Settings." },
-      { id: null, name: "Hold the nib still", brief: "Rest the nib on one spot to erase, then write again.",
-        more: "Only a still rest counts. Writing that loops back over itself is not treated as a hold." },
+        more: "The same as in Samsung Notes. Press it before the nib touches the page. A tap with the button takes just what is under the nib. If you would rather press once for the eraser and once more for the pen, choose \u201cPress on, press off\u201d in Settings." },
+      { id: null, name: "Hold the nib still", brief: "Rest the nib on one spot and it becomes the eraser. Lift it, and the pen is back.",
+        more: "Nothing goes until you move, so resting the pen while you think costs nothing. Only a still rest counts: writing that loops back over itself is not treated as a hold." },
       { id: null, name: "Hover to learn", brief: "Hold the nib just above any button. A short tip appears.",
         more: "Do not touch the glass. After a moment the name and a one-line explanation pop up. Turn this off in Settings if you do not want it." }
     ]},
@@ -20977,9 +20976,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      raise a contextmenu made this work sometimes and not others, because
      whether that event arrives at all depends on what else the system decided
      to do with the press. This fires on our own clock every time.
-     It is the route that works on this tablet: the S Pen's side button is
-     taken by One UI before Chrome is told about it, so nothing in this file
-     can see it, no matter where it listens. */
+     (For a long time this was thought to be the only route on the tablet. The side
+     button works there too since b230: see "the way round" at pbSheet.) */
   var penHold = { timer: null, x: 0, y: 0, lx: 0, ly: 0, travel: 0, S: null, fired: false };
   function armPenHold(S, e){
     clearPenHold();
@@ -23343,8 +23341,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      strokes would keep cancelling it.
 
      They cannot be confused with each other: one is a single long contact, the
-     other is two short ones. The side button would be better than both, but
-     One UI takes it before Chrome is told, so it cannot be had. */
+     other is two short ones. The side button is better than both, and works on
+     the tablet since b230 (pbSheet). */
   var springErase = { on: false, was: null };
   var NIB_REST = "holding the nib down";
   function holdEraseFired(){
@@ -32070,7 +32068,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       "The button on the pen",
       ["sw", "setPenBtnErase", "The button is the eraser", ""],
       ["ch", "setPenBtnMode", "How it works", "", [["hold", "While I hold it"], ["toggle", "Press on, press off"]], "seg"],
-      ["note", "If the button never reacts: tablet Settings, Advanced features, S Pen, turn Air actions off."],
+      ["note", "Press it before the nib touches the page: once the nib is down, Chrome does not pass the button on."],
       "The eraser without the button",
       ["sw", "setHoldErase", "Rest the nib on the page", "Hold it still and it becomes the eraser."],
       ["sl", "setHoldEraseMs", "holdEraseOut", "How long to rest it", ""],

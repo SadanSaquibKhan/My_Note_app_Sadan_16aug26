@@ -23,12 +23,14 @@ const blank = (fx, lines) => call(cdp, async function(nbId, lines){ const C = Ma
 const see = async (p, m) => T.eq(p, m.marked === "" && m.menus === 0, m);
 try {
   const fx = await makeFixture(cdp, { pages: 2, lines: 6 });
-  const id = await blank(fx, 5); fx.pages.push({ id, n: 9, barY: 0 });
+  const low = (await ev(cdp, "innerHeight")) < 1000;            /* lying on its side: less room, fewer typed lines */
+  const id = await blank(fx, low ? 2 : 5); fx.pages.push({ id, n: 9, barY: 0 });
   await openNote(cdp, fx, 2);
   const look = () => call(cdp, function(){ const r = document.getElementById("body").closest(".sheet").getBoundingClientRect(), p = document.getElementById("paper").getBoundingClientRect(); return { l: Math.max(0, r.left), r: Math.min(innerWidth, r.right), t: p.top, b: Math.min(innerHeight, p.bottom) }; });
   let box = await look();
   await pen.air(box.l + 200, box.t + 300, false, 2); await sleep(900); box = await look();
-  const X = Math.round(box.l + 90), low = box.b - box.t < 1000, Y0 = Math.round(box.t + (low ? 330 : 420)), STEP = Math.min(62, Math.floor((box.b - 60 - Y0) / 6));
+  /* clear of the foot of the screen, where the page creeps up after a word */
+  const X = Math.round(box.l + 90), Y0 = Math.round(box.t + (low ? 185 : 420)), STEP = Math.min(62, Math.floor((box.b - 175 - Y0) / 6));
   const Y = i => Y0 + (i % 7) * STEP, XC = i => X + Math.floor(i / 7) * 190;
   const word = async i => { const b = await ids(); await penStroke(cdp, line(XC(i), Y(i), XC(i) + 100, Y(i) + 2, 10), { stepMs: 6 }); await sleep(80); const a = await ids(); return a.find(k => b.indexOf(k) < 0); };
   const has = async k => (await ids()).indexOf(k) >= 0;
@@ -116,7 +118,7 @@ try {
   await sleep(1300); await pen.rub(down(5)); await sleep(1200);
   T.eq("nothing said for a second: the pen is shown in hand again", (await tool()) === "pen", await tool());
   const n6 = (await ids()).length; r = await pen.tap(XC(6) + 50, Y(6) + 3); await sleep(80);
-  T.eq("a tap with the button on a word: the word goes, and the eraser does not stay", !(await has(W[6])) && !r.shown && (await ids()).length < n6, await tool());
+  T.eq("a tap with the button on a word: the word goes, and the eraser does not stay", !(await has(W[6])) && !r.shown && (await ids()).length < n6, [r, n6, (await ids()).length]);
   await sleep(1100); T.eq("(the pen is back)", (await tool()) === "pen", await tool());
 
   T.head("a caret left in his typed words:");
