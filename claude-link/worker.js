@@ -729,9 +729,17 @@ function splitSeries(name){ const m = /^(.*?)(\d+)\s*$/.exec(String(name == null
 const byOrder = (a, b) => ((a.ord == null ? 1e15 : a.ord) - (b.ord == null ? 1e15 : b.ord)) || (a.made || 0) - (b.made || 0);
 function sortPages(list){
   const byId = {}; list.forEach(n => { byId[n.id] = n; });
-  const key = n => { const twin = n.twin && byId[n.twin] ? byId[n.twin] : null, s = twin || n; return { p: splitSeries(s.title), at: s.made || 0, second: twin ? 1 : 0 }; };
+  const key = n => {
+    const twin = n.twin && byId[n.twin] ? byId[n.twin] : null, s = twin || n; let p = splitSeries(s.title);
+    const m = /^\s*S(\d{1,5})P(\d+)(.*)$/i.exec(String(s.title || "")), r = m && splitSeries(m[3]);     /* "S1P4 Loop" is page 4 too */
+    if (m) p = { stem: "S" + ("0000" + Number(m[1])).slice(-5) + "P", num: Number(m[2]), sub: (r ? r.stem : m[3]).trim(), no: r ? r.num : 0 };
+    return { p, at: s.made || 0, second: twin ? 1 : 0 };
+  };
   return list.map(n => [n, key(n)]).sort(([, a], [, b]) => {
-    if (a.p && b.p){ if (a.p.stem === b.p.stem && a.p.num !== b.p.num) return a.p.num - b.p.num; if (a.p.stem !== b.p.stem) return a.p.stem < b.p.stem ? -1 : 1; }
+    if (a.p && b.p){
+      if (a.p.stem === b.p.stem && a.p.num !== b.p.num) return a.p.num - b.p.num; if (a.p.stem !== b.p.stem) return a.p.stem < b.p.stem ? -1 : 1;
+      if ((a.p.sub || "") !== (b.p.sub || "")) return (a.p.sub || "") < (b.p.sub || "") ? -1 : 1; if ((a.p.no || 0) !== (b.p.no || 0)) return (a.p.no || 0) - (b.p.no || 0);
+    }
     else if (a.p) return -1; else if (b.p) return 1;
     return a.at - b.at || a.second - b.second;
   }).map(x => x[0]);

@@ -2621,6 +2621,26 @@
   body.pctouch #paper, body.pctouch #pracPaper{ cursor:crosshair } .m5feet.pcfeet{ margin-top:4px }
   @media print{ .pcbar{ display:none } }
   /* A piece of the page ==== end */
+  /* Files that become pages ==== begin */
+  body.m5{
+    --i-file-input:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M4 11V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1'/%3E%3Cpath d='M4 15h8'/%3E%3Cpath d='m9 18 3-3-3-3'/%3E%3C/svg%3E");
+  }
+  .ffstage{ position:fixed; left:-12000px; top:0; width:794px; --z:1; visibility:hidden; pointer-events:none }
+  .ffstage .peekpage{ margin:0 } .ffstage .prevpeek-body{ min-height:0; padding:0 }
+  .ffpic{ width:100%; background:var(--slab) }
+  .prevpeek-body figure.imgblock figcaption, .nextpeek-body figure.imgblock figcaption{ line-height:1.35 }
+  dialog.ffdlg{ width:min(600px, calc(100vw - 28px)); border:1px solid var(--m5-line); border-radius:20px; font-family:inherit }
+  dialog.ffdlg[open]{ display:block; overflow:hidden }
+  .ffbody{ max-height:calc(100dvh - 26px); overflow-y:auto; overscroll-behavior:contain; padding:20px 14px 14px }
+  .ffx{ position:absolute; right:10px; top:10px; z-index:1 }
+  .ffbody h3{ margin:0 46px 2px 10px; font-family:inherit; font-size:19px; font-weight:650; line-height:1.3; letter-spacing:0; text-transform:none; overflow-wrap:anywhere }
+  .ffsum{ margin:0 10px 12px; font-size:14px; color:var(--ink-2) }
+  .ffwarn{ margin:0 10px 10px; padding:9px 12px; border-radius:var(--m5-r); background:var(--m5-soft); font-size:13.5px; line-height:1.4 }
+  .ffstrip{ display:flex; gap:12px; overflow-x:auto; overscroll-behavior-x:contain; padding:3px 10px 14px }
+  .ffmini{ --z:.18; flex:none; width:143px; height:202px; overflow:hidden; border-radius:7px; background:var(--field); box-shadow:0 0 0 1px var(--rule); pointer-events:none }
+  .ffmini .peekpage{ margin:0; box-shadow:none } .ffmore{ flex:none; align-self:center; padding:0 12px; font-size:15px; color:var(--ink-2) }
+  .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  /* Files that become pages ==== end */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
      so that a table looks the same on the page, in the pages above and below, on the
@@ -2918,6 +2938,7 @@
         <button type="button" class="ghost" id="camBtn" title="Take a photo">Camera</button>
         <button type="button" class="ghost" id="fileBtn" title="Attach a PDF or any file">Attach</button>
         <button type="button" class="ghost" id="pdfPagesBtn" title="Bring a PDF in as pages you can write on">PDF&#8594;pages</button>
+        <button type="button" class="ghost" id="ffBtn" title="Open a file as pages: from Claude, Word, a web page, LaTeX, a table, a drawing">File&#8594;pages</button>
         <button type="button" class="ghost" id="quoteBtn">&ldquo;&rdquo;</button>
         <button type="button" class="ghost" id="ruleBtn">&mdash;</button>
         <button type="button" class="ghost" id="foldBtn" title="Collapsible section">&#9662;</button>
@@ -4786,7 +4807,11 @@ var MarginCore = (function(){
     function keyFor(n){
       var twin = (n && n.conflictOf && byId[n.conflictOf]) ? byId[n.conflictOf] : null;
       var src = twin || n;
-      return { p: splitSeries(src && src.title), at: (src && src.createdAt) || 0, second: twin ? 1 : 0 };
+      /* S1P4 is page 4 also when it has a name: "S1P4 Loop", "S1P4_topic". Such a page counted as
+         one without a number and went to the end of its section, behind S1P9 (b222). */
+      var p = splitSeries(src && src.title), m = /^\s*S(\d{1,5})P(\d+)(.*)$/i.exec(String((src && src.title) || "")), r;
+      if (m){ r = splitSeries(m[3]); p = { stem: "S" + ("0000" + Number(m[1])).slice(-5) + "P", num: Number(m[2]), sub: (r ? r.stem : m[3]).trim(), no: r ? r.num : 0 }; }
+      return { p: p, at: (src && src.createdAt) || 0, second: twin ? 1 : 0 };
     }
     return list.slice().sort(function(a, b){
       var ka = keyFor(a), kb = keyFor(b);
@@ -4794,6 +4819,8 @@ var MarginCore = (function(){
       if (pa && pb){
         if (pa.stem === pb.stem && pa.num !== pb.num) return pa.num - pb.num;
         if (pa.stem !== pb.stem) return pa.stem < pb.stem ? -1 : 1;
+        if ((pa.sub || "") !== (pb.sub || "")) return (pa.sub || "") < (pb.sub || "") ? -1 : 1;     /* S1P4, S1P4w1, S1P4w2 */
+        if ((pa.no || 0) !== (pb.no || 0)) return (pa.no || 0) - (pb.no || 0);
       } else if (pa && !pb) return -1;
       else if (!pa && pb) return 1;
       if (ka.at !== kb.at) return ka.at - kb.at;
@@ -5640,25 +5667,42 @@ var MarginCore = (function(){
      run in parallel these are read-modify-write races on the same store and
      two pages can end up with the same number. */
   function insertPageAfter(nbId, afterNoteId){
-    return pagesInOrder(nbId).then(function(list){
-      var after = null;
+    return insertPagesAfter(nbId, afterNoteId, [""]).then(function(r){ return r.pages[0]; });
+  }
+  /* The same for several pages at once, each with its name or without one (b222).
+     Answer: the new pages, and which titles were moved up, so that it can be undone. */
+  function insertPagesAfter(nbId, afterNoteId, names){
+    return Promise.all([pagesInOrder(nbId), sectionsIn(nbId)]).then(function(got){
+      var list = got[0], after = null, k = names.length, moved = [], pages = [];
       list.forEach(function(n){ if (n.id === afterNoteId) after = n; });
-      var p = after ? splitSeries(after.title) : null;
+      var q = after && ordinaryPages([after], got[1]).length ? splitSecPage(after.title) : null;      /* a working page S2P2w1 counts its own kind */
+      var p = after && !q ? splitSeries(after.title) : null;
       var sec = after ? (after.sectionId || null) : null;
       /* A page put in BETWEEN two pages belongs to whatever they belong to.
          Without this an inserted page dropped out of its chunk and split one
          heading into three - the sitting before it, the new page on its own,
          and the same sitting again underneath. */
       var join = { chunkId: (after && after.chunkId) || null };
-      if (!p) return createNote(nbId, "", sec, join);   /* unnumbered: nothing to shift */
-      var plan = renumberPlan(list.map(function(n){ return n.title; }), p.stem, p.num + 1);
-      return plan.reduce(function(chain, step){
-        return chain.then(function(){
-          return saveNote(list[step.index].id, { title: step.to });
-        });
-      }, Promise.resolve()).then(function(){
-        return createNote(nbId, seriesName(p.stem, p.num + 1, p.pad), sec, join);
+      if (q) ordinaryPages(list, got[1]).forEach(function(n){
+        var t = splitSecPage(n.title);
+        if (t && t.s === q.s && t.p > q.p) moved.push({ id: n.id, from: n.title, to: secPageName(t.s, t.p + k, t.suffix), num: t.p });
       });
+      else if (p) list.forEach(function(n){
+        var t = splitSeries(n.title);
+        if (t && t.stem === p.stem && t.num > p.num) moved.push({ id: n.id, from: n.title, to: seriesName(t.stem, t.num + k, t.pad), num: t.num });
+      });
+      moved.sort(function(a, b){ return b.num - a.num; });        /* highest first: two pages never hold the same number */
+      return moved.reduce(function(chain, m){
+        return chain.then(function(){ return saveNote(m.id, { title: m.to }); });
+      }, Promise.resolve()).then(function(){
+        return names.reduce(function(chain, name, i){
+          return chain.then(function(){
+            name = String(name || "").trim();
+            var t = q ? secPageName(q.s, q.p + 1 + i, name ? " " + name : "") : p ? seriesName(p.stem, p.num + 1 + i, p.pad) : name;
+            return createNote(nbId, t, sec, join).then(function(n){ pages.push(n); });
+          });
+        }, Promise.resolve());
+      }).then(function(){ return { pages: pages, moved: moved }; });
     });
   }
 
@@ -8252,7 +8296,7 @@ var MarginCore = (function(){
     splitSecPage:splitSecPage, secPageName:secPageName, planSecPageNames:planSecPageNames,
     sectionNumber:sectionNumber, sectionDisplayName:sectionDisplayName,
     renumberPlan:renumberPlan, sortPages:sortPages, suggestNotebookName:suggestNotebookName,
-    suggestPageTitle:suggestPageTitle, insertPageAfter:insertPageAfter,
+    suggestPageTitle:suggestPageTitle, insertPageAfter:insertPageAfter, insertPagesAfter:insertPagesAfter,
     INK_TOOLS:INK_TOOLS, INK_COLOURS:INK_COLOURS, INK_WIDTHS:INK_WIDTHS,
     INK_WIDTH_LABELS:INK_WIDTH_LABELS, W_FINE:W_FINE, W_MED:W_MED, W_BROAD:W_BROAD,
     newStroke:newStroke, distToSeg:distToSeg, strokeHit:strokeHit, simplify:simplify,
@@ -16859,7 +16903,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "fileBtn", name: "Attach", brief: "Pin a PDF or any file to this page.",
         more: "Shows as a small label you can tap to open." },
       { id: "pdfPagesBtn", name: "PDF to pages", brief: "Bring each PDF page in as a page you can write on.",
-        more: "A large PDF becomes many note pages, in order, inside this notebook." }
+        more: "A large PDF becomes many note pages, in order, inside this notebook." },
+      { id: "ffBtn", name: "File to pages", brief: "Open what Claude gives you, or any document, as pages.",
+        more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." }
     ]},
     { group: "Bars and lists", items: [
       { id: "favBar", name: "Favourites bar", brief: "A floating strip of the tools you use most.",
@@ -26291,7 +26337,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var SIMPLE_BAR_ALL = SIMPLE_BAR_DEFAULTS.concat([
     "pracBtn","focusBtn","jumpTop","jumpBottom","outlineBtn","recBtn","pinBtn",
     "fmtStrike","fmtSup","fmtSub","fmtH3","mathBtn","calloutBtn","codeBtn",
-    "linkBtn","tagBtn","camBtn","fileBtn","pdfPagesBtn","quoteBtn","ruleBtn",
+    "linkBtn","tagBtn","camBtn","fileBtn","pdfPagesBtn","ffBtn","quoteBtn","ruleBtn",
     "foldBtn","mdBtn","pngBtn","printBtn","fmtClear","fmtHighlights",
     "rulerBtn","customColour","eraseMode","inkInput","replayBtn","inkClear","inkDone"
   ]);
@@ -26747,6 +26793,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (t === "dragover"){ $("paper").classList.add("dropping"); return; }
       $("paper").classList.remove("dropping");
       var files = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+      if (typeof ffTakes === "function" && ffTakes(files)){ ffOpen(files); return; }        /* a document: as pages, or only hung on this one (b222) */
       (function next(){ if (!files.length) return; attachFile(files.shift()).then(next); })();
     });
   });
@@ -29061,7 +29108,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     rulerBtn: ["ruler", "Ruler"], fmtBold: ["bold", "Bold"], fmtItalic: ["italic", "Italic"], fmtUnder: ["underline", "Underline"], fmtStrike: ["strikethrough", "Strike through"],
     fmtSup: ["superscript", "Raised"], fmtSub: ["subscript", "Lowered"], fmtUl: ["list", "Bullets"], fmtOl: ["list-ordered", "Numbers"], fmtTodo: ["square-check-big", "Tick box"],
     fmtH1: ["heading-1", "Title"], fmtH2: ["heading-2", "Heading"], fmtH3: ["heading-3", "Small heading"], fmtBody: ["pilcrow", "Plain text"], fmtClear: ["remove-formatting", "Clear the styling"],
-    imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], mathBtn: ["sigma", "Formula"],
+    imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], ffBtn: ["file-input", "File from Claude, as pages"], mathBtn: ["sigma", "Formula"],
     calloutBtn: ["message-square-quote", "Callout"], codeBtn: ["code", "Code"], linkBtn: ["link", "Link"], quoteBtn: ["quote", "Quote"], ruleBtn: ["minus", "Line across"],
     foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"],
     edgeList: ["file-text", "Pages", "Pages. Hold: stay open"], edgeSec: ["layers", "Sections", "Sections. Hold: stay open"], edgeRail: ["notebook", "Notebooks", "Notebooks. Hold: stay open"]
@@ -29150,7 +29197,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
     var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
-  function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
+  function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
   function m5Style(m){ m5Items(m, "Size of the words", ["fmtH1", "fmtH2", "fmtH3", "fmtBody"]); }
   function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["mdBtn", "pngBtn", "printBtn"]); }
   function m5Colours(m){
@@ -30152,6 +30199,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (k) Array.prototype.forEach.call(document.querySelectorAll('.pgpic[data-pic="' + id + '"]'), function(x){ if (!!x.dataset.big === big && x.inSight !== false) lhPut(x, k); });
     }).catch(function(){}).then(function(){ lhSoon(8); });
   }
+  /* a drawing (SVG) has to be shown once before its dots can be taken; without this its place stayed empty (b222) */
+  function lhBits(blob){
+    if (!/svg/.test(blob.type)) return Promise.resolve(blob);
+    return new Promise(function(res, rej){ var u = URL.createObjectURL(blob), im = new Image(); im.onload = function(){ URL.revokeObjectURL(u); res(im); }; im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error("no picture")); }; im.src = u; });
+  }
   function lhDraw(id, big){
     var n = lh.by[id], name = id + (big ? "L" : "S"), had = lh.kept[name];
     if (!n) return Promise.resolve(null);
@@ -30165,7 +30217,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return Promise.all(ids.map(function(i){
         return C.getAsset(i).then(function(p){
           if (!p || !(p.blob instanceof Blob) || !p.blob.size || typeof createImageBitmap !== "function") return null;
-          return createImageBitmap(p.blob, { resizeWidth: big ? LH_L : LH_S, resizeQuality: "medium" }).then(function(bm){ return { id: i, bm: bm, part: (p.pct || 70) / 100 }; });
+          return lhBits(p.blob).then(function(src){ return createImageBitmap(src, { resizeWidth: big ? LH_L : LH_S, resizeQuality: "medium" }); }).then(function(bm){ return { id: i, bm: bm, part: (p.pct || 70) / 100 }; });
         }).catch(function(){ return null; });
       })).then(function(pics){
         var k = { key: key, cv: lhPaint(n, (a && a.strokes) || [], pics.filter(Boolean), big ? LH_L : LH_S, big) };
@@ -30273,6 +30325,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m.appendChild(m5El("h4", "", $("listTitle").textContent));
     lhRow(m, "Select pages", "square-check-big", function(){ $("pickBtn").click(); }, $("pickBtn").classList.contains("on"));
     lhRow(m, "Insert a page after this one", "file-plus", function(){ $("insertPageBtn").click(); });
+    if ($("ffBtn")) lhRow(m, "Open a file as pages", "file-input", function(){ $("ffBtn").click(); });
     lhRow(m, "Start a new chunk at this page", "layers", function(){ $("addChunkBtn").click(); });
     lhRow(m, "Number the pages S1P1, S1P2 \u2026", "list-ordered", function(){ $("fixNamesBtn").click(); });
     lhRow(m, "Name and colour of the notebook", "notebook", function(){ $("editNotebook").click(); });
@@ -30697,6 +30750,710 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   if (m5.on) try { pcStart(); } catch (e) { console.error("a piece of the page: the plain bar stays", e); }
   /* ================= A piece of the page, end ================= */
+
+  /* ================= Files that become pages, begin (b222) =================
+     What Claude hands over as a file, or anybody else, opens here as real pages: words to go on
+     writing in, formulas, tables, drawings. Not a chip that opens elsewhere, and no screenshot.
+       ffRead(file)      a file -> documents: { title, html, pics }
+       ffCut(doc)        a document -> pages of about one sheet, cut where a person would cut
+       ffPut(pages, to)  pages into a notebook, one step for Undo
+     Ways in: the paperclip, the dots of the page list, home; a file dropped anywhere; "Share" from
+     another app on the tablet (manifest.webmanifest, sw.js).
+     Nothing in a file can run: it is read as words, or shown to a frame without scripts and without
+     a way out to the web. Nothing is stored that a paste would not store. */
+  var ff = { on: false, full: 1150 };                    /* full: how much of a page (1500 high) is filled before the next one begins */
+  var FF_KIND = { md:"md", markdown:"md", mdown:"md", mkd:"md", mdx:"md", txt:"txt", text:"txt", html:"html", htm:"html", xhtml:"html", svg:"svg", csv:"csv", tsv:"csv", docx:"docx",
+                  tex:"tex", ltx:"tex", ipynb:"ipynb", zip:"zip", pdf:"pdf", json:"json", png:"img", jpg:"img", jpeg:"img", gif:"img", webp:"img", bmp:"img", avif:"img" };
+  var FF_CODE = /^(py|js|mjs|cjs|ts|tsx|jsx|c|h|cpp|hpp|cc|ino|java|kt|m|r|jl|go|rs|rb|php|sh|bash|bat|ps1|sql|css|scss|xml|yaml|yml|toml|ini|cfg|v|sv|vhd|vhdl|sp|cir|spice|net|asc|lua|pl|swift|cs|asm|s|log|bib|mmd|dot|diff|patch)$/;
+
+  function ffExt(name){ var m = /\.([a-z0-9]{1,8})$/i.exec(String(name || "").trim()); return m ? m[1].toLowerCase() : ""; }
+  function ffStem(name){ return String(name || "").replace(/^.*[\/\\]/, "").replace(/\.[a-z0-9]{1,8}$/i, "").replace(/ ?\(\d+\)$/, "").replace(/[_\s]+/g, " ").trim().slice(0, 80); }
+  /* what kind of file it is: by its ending, then by what it says it is, then by how it begins */
+  function ffKind(name, type, head){
+    var x = ffExt(name), t = String(type || "").toLowerCase(), h = String(head || "");
+    if (FF_KIND[x]) return x === "txt" && /^\s*<svg[\s>]/i.test(h) ? "svg" : FF_KIND[x];
+    if (FF_CODE.test(x)) return "code";
+    if (/^image\/svg/.test(t)) return "svg";
+    if (/^image\//.test(t)) return "img";
+    if (/pdf/.test(t) || /^%PDF/.test(h)) return "pdf";
+    if (/wordprocessingml/.test(t)) return "docx";
+    if (/^PK\x03\x04/.test(h)) return /word\//.test(h) ? "docx" : "zip";
+    if (/html/.test(t) || /^\s*(<!doctype html|<html[\s>])/i.test(h)) return "html";
+    if (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(h)) return "svg";
+    if (/markdown/.test(t)) return "md";
+    if (/csv|tab-separated/.test(t)) return "csv";
+    if (/json/.test(t)) return "json";
+    if (/^text\//.test(t) || (h && !/[\x00-\x08\x0e-\x1f]/.test(h))) return "txt";
+    return "";
+  }
+  function ffText(blob){ return blob.arrayBuffer().then(function(b){
+    var u = new Uint8Array(b), code = u[0] === 255 && u[1] === 254 ? "utf-16le" : u[0] === 254 && u[1] === 255 ? "utf-16be" : "utf-8";
+    try { return new TextDecoder(code, { fatal: code === "utf-8" }).decode(b).replace(/^\uFEFF/, ""); } catch (e) { return new TextDecoder("windows-1252").decode(b); }
+  }); }
+  function ffHead(file){ return file.slice(0, 2048).arrayBuffer().then(function(b){ return String.fromCharCode.apply(null, new Uint8Array(b)); }).catch(function(){ return ""; }); }
+
+  /* The pictures of one document. keep() answers with a mark that stands in the text until the page is
+     there; own: pictures that came along in the same .zip, by their name. */
+  function ffDoc(title, own){
+    var d = { title: title || "", html: "", pics: [], notes: [] };
+    d.keep = function(src, cap){
+      var p = { cap: String(cap || "").replace(/\s+/g, " ").trim() }, s;
+      if (src instanceof Blob) p.blob = src;
+      else if (own && !/^data:/i.test(src)){ p.blob = own(src); if (!p.blob) return ""; }
+      else if (/^data:(?!image\/svg)/i.test(src)) p.blob = C.dataToBlob(String(src).replace(/\s+/g, ""));
+      if (p.blob && /svg/.test(p.blob.type)) return "";                                       /* a drawing comes as text */
+      if (!p.blob){ s = C.Md.svg(src); if (s.error){ d.notes.push("One drawing could not be shown: " + s.error + "."); return ""; } p.blob = new Blob([s.s], { type: "image/svg+xml" }); p.w = s.w; p.h = s.h; }
+      d.pics.push(p); return '<i data-pic="' + (d.pics.length - 1) + '"></i>';
+    };
+    return d;
+  }
+  /* the size of every picture; one that cannot be shown goes */
+  function ffSizes(d){
+    return Promise.all(d.pics.map(function(p, i){
+      if (p.w) return null;
+      return new Promise(function(res){
+        var u = URL.createObjectURL(p.blob), im = new Image(), end = function(ok){ URL.revokeObjectURL(u); if (ok){ p.w = im.naturalWidth; p.h = im.naturalHeight; } else { d.pics[i] = null; d.notes.push("One picture is in a form that cannot be shown."); } res(); };
+        im.onload = function(){ end(im.naturalWidth > 0); }; im.onerror = function(){ end(false); }; im.src = u;
+      }).then(function(){
+        /* a photograph of twelve million dots is made as small as every other picture here */
+        var q = d.pics[i]; if (!q || Math.max(q.w, q.h) <= MAX_IMG) return null;
+        return shrink(q.blob).then(function(r){ q.blob = r.blob; q.w = r.w; q.h = r.h; }).catch(function(){});
+      });
+    })).then(function(){ return d; });
+  }
+
+  /* ---- one kind of file after the other ---- */
+
+  /* Markdown. A page may be ended on purpose: \newpage or \pagebreak, or <!-- page --> on a line of its own. */
+  var FF_BREAK = /^[ \t]*(?:\\(?:newpage|pagebreak|clearpage)|<!--\s*(?:new ?|page ?)?(?:page|break)\s*-->|\f)[ \t]*$/i;
+  function ffMarkdown(d, text){
+    var part = [[]], code = "", head = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/.exec(text), m;
+    if (head && /^[\w-]+[ \t]*:/m.test(head[1])){ m = /^title[ \t]*:[ \t]*["']?(.+?)["']?[ \t]*$/mi.exec(head[1]); if (m) d.title = m[1]; text = text.slice(head[0].length); }     /* the lines some programs put on top */
+    text.split(/\r?\n/).forEach(function(ln){
+      var f = /^ {0,3}(`{3,}|~{3,})/.exec(ln); if (f){ if (!code) code = f[1]; else if (ln.trim().indexOf(code) === 0) code = ""; }
+      if (code || f){ part[part.length - 1].push(ln); return; }
+      if (FF_BREAK.test(ln)) return part.push([]);
+      /* a picture by its name: it came along in the same .zip, or only its name is here */
+      part[part.length - 1].push(ln.replace(/!\[([^\]]*)\]\(\s*<?(?!https?:|data:)([^)\s>]+)>?(?:\s+["'][^)]*["'])?\s*\)/g, function(all, alt, u){
+        var k = d.own ? d.keep(u, alt) : ""; return k ? "\uE010" + (d.pics.length - 1) + "\uE011" : "*" + (alt || u) + "*";
+      }));
+    });
+    d.html = part.map(function(L){ return C.Md.toHtml(L.join("\n"), { figure: d.keep }); })
+      .filter(function(h){ return h.replace(/<p><br><\/p>/g, "").trim(); }).join(FF_CUT)
+      .replace(/<p>\s*((?:\uE010\d+\uE011\s*)+)<\/p>/g, "$1").replace(/\uE010(\d+)\uE011/g, '<i data-pic="$1"></i>');
+    return d;
+  }
+  var FF_CUT = '<hr data-cut="1">';
+
+  /* A web page, such as Claude makes them. It is shown to a frame in which nothing runs and which may fetch
+     nothing, so that its drawings can be asked what they look like: their colours stand in its styles. */
+  function ffHtml(d, text){
+    return new Promise(function(res){
+      var f = document.createElement("iframe"), done = false;
+      f.setAttribute("sandbox", "allow-same-origin"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+      f.style.cssText = "position:fixed;left:-9999px;top:0;width:900px;height:1200px;border:0;visibility:hidden";
+      function go(){ if (done) return; done = true; var out = null; try { out = ffHtmlTake(d, f.contentDocument); } catch (e) { console.error("file", e); } f.remove(); res(out); }
+      f.onload = go; setTimeout(go, 6000);
+      f.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">' + text;
+      document.body.appendChild(f);
+    }).then(function(html){ d.html = html == null ? tidyWords(text, d.keep).html : html; if (!/^\s*</.test(d.html)) d.html = "<p>" + d.html + "</p>"; return d; });
+  }
+  var FF_LOOK = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "color", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
+                 "dominant-baseline", "letter-spacing", "marker-start", "marker-mid", "marker-end", "stop-color", "stop-opacity", "visibility", "clip-path", "mask", "transform", "transform-origin", "transform-box"];
+  function ffDrawing(svg, win){
+    var box = svg.getBoundingClientRect(), copy = svg.cloneNode(true), a = [svg].concat(Array.prototype.slice.call(svg.querySelectorAll("*"))), b = [copy].concat(Array.prototype.slice.call(copy.querySelectorAll("*"))), gone = [];
+    a.forEach(function(e, i){
+      if (/^(title|desc|style|script|metadata)$/i.test(e.nodeName)) return;
+      var c = win.getComputedStyle(e), s = "";
+      if (c.display === "none" && !/^(defs|marker|symbol|clipPath|mask|pattern|linearGradient|radialGradient|stop|filter|fe\w+)$/.test(e.nodeName) && !e.closest("defs,symbol")){ if (i) gone.push(b[i]); return; }
+      FF_LOOK.forEach(function(k){ var v = c.getPropertyValue(k); if (v && v !== "normal" && !(v === "none" && /^(marker|clip|mask|transform|stroke-dash)/.test(k)) && !(k === "transform-origin" || k === "transform-box" ? c.transform === "none" : false)) s += k + ":" + v.replace(/url\("?[^)#]*#([^)"]*)"?\)/g, "url(#$1)").replace(/"/g, "'") + ";"; });
+      b[i].removeAttribute("class"); b[i].setAttribute("style", s);
+    });
+    gone.forEach(function(e){ e.remove(); });
+    Array.prototype.forEach.call(copy.querySelectorAll("style,script"), function(e){ e.remove(); });
+    if (box.width > 1 && box.height > 1){
+      if (!copy.getAttribute("viewBox")) copy.setAttribute("viewBox", "0 0 " + Math.round(parseFloat(svg.getAttribute("width")) || box.width) + " " + Math.round(parseFloat(svg.getAttribute("height")) || box.height));
+      copy.setAttribute("width", Math.round(box.width)); copy.setAttribute("height", Math.round(box.height));
+    }
+    /* the ground it stands on in the page it came from */
+    for (var e = svg, g = ""; e && e.nodeType === 1; e = e.parentElement){ g = win.getComputedStyle(e).backgroundColor; if (g && !/rgba\([^)]*, 0\)|transparent/.test(g)) break; g = ""; }
+    copy.setAttribute("style", (copy.getAttribute("style") || "") + "background:" + (g || "#fff"));
+    return new XMLSerializer().serializeToString(copy);
+  }
+  function ffHtmlTake(d, doc){
+    var win = doc.defaultView, t = doc.querySelector("title"), n = 0, holes = doc.querySelectorAll("canvas").length;
+    if (t && t.textContent.trim()) d.title = t.textContent.trim().slice(0, 80);
+    Array.prototype.slice.call(doc.querySelectorAll("svg")).forEach(function(s){
+      if (s.parentElement && s.parentElement.closest("svg")) return;
+      var r = s.getBoundingClientRect(), w = r.width || parseFloat(s.getAttribute("width")) || 300, h = r.height || parseFloat(s.getAttribute("height")) || 150;
+      if ((w < 60 && h < 60) || s.closest("button,nav,.katex,mjx-container")){ if (!s.closest(".katex,mjx-container")) s.remove(); return; }             /* a small sign beside a word is not a figure */
+      var fig = s.closest("figure"), cap = fig && fig.querySelector("figcaption"), tt = s.querySelector("title"), im = doc.createElement("img");
+      im.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(ffDrawing(s, win)));
+      im.setAttribute("alt", ((cap && cap.textContent) || s.getAttribute("aria-label") || (tt && tt.textContent) || "").trim().slice(0, 300)); if (cap) cap.remove();
+      s.parentNode.replaceChild(im, s); n++;
+    });
+    Array.prototype.forEach.call(doc.querySelectorAll("nav,dialog,template,[aria-hidden=true]:not(.katex-html)"), function(e){ e.remove(); });
+    Array.prototype.forEach.call(doc.querySelectorAll("figure"), function(f){                          /* the words under a picture belong to it */
+      var im = f.querySelector("img"), c = f.querySelector("figcaption"); if (im && c && f.querySelectorAll("img").length === 1){ im.setAttribute("alt", c.textContent.trim().slice(0, 300)); c.remove(); }
+    });
+    if (holes || (doc.scripts.length && !n && (doc.body.textContent || "").trim().length < 200)) d.notes.push("Part of this file is drawn by a program when it is opened in a browser. That part is not here: ask Claude for it as an SVG drawing or a picture.");
+    var im1 = 0; Array.prototype.forEach.call(doc.querySelectorAll("img"), function(i){ if (/^https?:/i.test(i.getAttribute("src") || "")) im1++; });
+    if (im1) d.notes.push((im1 === 1 ? "One picture" : im1 + " pictures") + " on the web " + (im1 === 1 ? "was" : "were") + " not fetched.");
+    return tidyWords(doc.body.innerHTML, d.keep).html;
+  }
+
+  /* a table out of figures: .csv, .tsv */
+  function ffCsv(d, text, tab){
+    var sep = tab || (/\t/.test(text.split("\n")[0]) && !/,/.test(text.split("\n")[0])) ? "\t" : (text.split("\n")[0].split(";").length > text.split("\n")[0].split(",").length ? ";" : ","), rows = [[""]], q = false, i, c;
+    text = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+    for (i = 0; i < text.length; i++){
+      c = text.charAt(i); var r = rows[rows.length - 1];
+      if (q){ if (c === '"'){ if (text.charAt(i + 1) === '"'){ r[r.length - 1] += '"'; i++; } else q = false; } else r[r.length - 1] += c; }
+      else if (c === '"' && !r[r.length - 1]) q = true; else if (c === sep) r.push(""); else if (c === "\n") rows.push([""]); else r[r.length - 1] += c;
+    }
+    if (rows.length > 2000){ d.notes.push("Only the first 2,000 of " + rows.length + " lines are here."); rows.length = 2000; }
+    var w = rows.reduce(function(a, r){ return Math.max(a, r.length); }, 0), num = [];
+    for (i = 0; i < w; i++) num.push(rows.length > 1 && rows.slice(1).every(function(r){ return !r[i] || /^\s*[-+\u2212]?[\d.,\s]*\d[\d.,]*\s*(e[-+]?\d+)?\s*%?\s*$/i.test(r[i]); }));
+    var line = function(r, t){ var s = ""; for (var k = 0; k < w; k++) s += "<" + t + (num[k] ? ' class="ar"' : "") + ">" + (C.Md.esc((r[k] || "").trim()).replace(/\n/g, "<br>") || "<br>") + "</" + t + ">"; return "<tr>" + s + "</tr>"; };
+    d.html = w ? '<table class="mdt"><thead>' + line(rows[0], "th") + "</thead><tbody>" + rows.slice(1).map(function(r){ return line(r, "td"); }).join("") + "</tbody></table>" : "";
+    return d;
+  }
+
+  /* a notebook of Jupyter: its words, its programs, what they printed and drew */
+  function ffIpynb(d, text){
+    var nb = JSON.parse(text), out = [], str = function(x){ return Array.isArray(x) ? x.join("") : String(x == null ? "" : x); }, pre = function(s){ s = s.replace(/\u001b\[[\d;]*m/g, "").replace(/\s+$/, ""); if (s.trim()) out.push("<pre>" + C.Md.esc(s.slice(0, 20000)) + "</pre>"); };
+    (nb.cells || []).forEach(function(c){
+      var s = str(c.source);
+      if (c.cell_type === "markdown"){
+        Object.keys(c.attachments || {}).forEach(function(k){ var a = c.attachments[k], t = Object.keys(a)[0]; s = s.split("attachment:" + k).join("data:" + t + ";base64," + str(a[t]).replace(/\s+/g, "")); });
+        out.push(C.Md.toHtml(s, { figure: d.keep }).replace(/<p><br><\/p>$/, "")); return;
+      }
+      pre(s);
+      (c.outputs || []).forEach(function(o){
+        var b = o.data || {};
+        if (o.text) return pre(str(o.text));
+        if (b["image/svg+xml"]) return out.push(d.keep(str(b["image/svg+xml"])));
+        if (b["image/png"] || b["image/jpeg"]) return out.push(d.keep("data:image/" + (b["image/png"] ? "png" : "jpeg") + ";base64," + str(b["image/png"] || b["image/jpeg"]).replace(/\s+/g, "")));
+        if (b["text/html"] && /<table/i.test(str(b["text/html"]))) return out.push(tidyWords(str(b["text/html"]), d.keep).html);
+        if (b["text/latex"]) return out.push(C.Md.toHtml(str(b["text/latex"])));
+        if (b["text/plain"]) return pre(str(b["text/plain"]));
+        if (o.output_type === "error") pre((o.ename || "Error") + ": " + (o.evalue || ""));
+      });
+    });
+    d.html = out.join(""); return d;
+  }
+
+  /* LaTeX, as far as words, lists, tables and formulas go: it is turned into Markdown and read as that */
+  function ffTex(d, text){
+    var s = text.replace(/\r\n?/g, "\n").replace(/(^|[^\\])%[^\n]*\n?/g, function(m, a){ return a + (/\n$/.test(m) ? "\n" : ""); }), m, kept = [], hold = function(x){ kept.push(x); return "\uE012" + (kept.length - 1) + "\uE013"; };
+    if ((m = /\\title\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(s))) d.title = ffTexWords(m[1]).replace(/[*`$]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+    var doc = /\\begin\{document\}([\s\S]*?)(\\end\{document\}|$)/.exec(s); if (doc) s = doc[1];
+    s = s.replace(/\\begin\{(verbatim|lstlisting|minted)\}(?:\[[^\]]*\])?(?:\{[^}]*\})?\n?([\s\S]*?)\\end\{\1\}/g, function(x, e, c){ return "\n\n" + hold("```\n" + c.replace(/\s+$/, "") + "\n```") + "\n\n"; });
+    s = s.replace(/\\begin\{(equation|align|gather|multline|eqnarray|displaymath|alignat|flalign)(\*?)\}(?:\{\d+\})?([\s\S]*?)\\end\{\1\2\}/g, function(x, e, st, c){
+      c = c.replace(/\\(label|tag)\*?\{[^}]*\}|\\nonumber|\\notag/g, "").replace(/\n\s*\n/g, "\n").trim();
+      if (/^(align|eqnarray|alignat|flalign|multline)/.test(e) || (/\\\\|&/.test(c) && !/\\begin\{/.test(c))) c = (e === "gather" ? "\\begin{gathered}" : "\\begin{aligned}") + c.replace(/&\s*(=|\\approx|\\le|\\ge|<|>)\s*&/g, "&$1") + (e === "gather" ? "\\end{gathered}" : "\\end{aligned}");
+      return "\n\n" + hold("$$\n" + c + "\n$$") + "\n\n"; });
+    s = s.replace(/\\\[([\s\S]*?)\\\]|\$\$([\s\S]*?)\$\$/g, function(x, a, b){ return "\n\n" + hold("$$\n" + (a || b || "").replace(/\\label\{[^}]*\}/g, "").replace(/\n\s*\n/g, "\n").trim() + "\n$$") + "\n\n"; });
+    s = s.replace(/\\\(([\s\S]*?)\\\)|(^|[^\\])\$([^$]+?)\$/g, function(x, a, p, b){ return (p || "") + hold("$" + (a || b).replace(/\s+/g, " ").trim() + "$"); });
+    s = s.replace(/\\begin\{tabular[x*]?\}(?:\{[^{}]*\})?(?:\[[^\]]*\])?\{((?:[^{}]|\{[^{}]*\})*)\}([\s\S]*?)\\end\{tabular[x*]?\}/g, function(x, cols, c){
+      var al = cols.replace(/\{[^{}]*\}|[|@!<>*\s\d]/g, "").split(""), rows = c.replace(/\\(hline|toprule|midrule|bottomrule|cline\{[^}]*\}|cmidrule(\([^)]*\))?\{[^}]*\})/g, "").split(/\\\\(?:\[[^\]]*\])?/).map(function(r){ return r.trim(); }).filter(Boolean)
+        .map(function(r){ return r.split(/(?:^|[^\\])&|^&/).length < 2 ? [r] : r.replace(/([^\\])&/g, "$1\uE014").replace(/^&/, "\uE014").split("\uE014"); }), w = rows.reduce(function(a, r){ return Math.max(a, r.length); }, 0);
+      if (!rows.length) return "";
+      var one = function(r){ var o = []; for (var i = 0; i < w; i++) o.push(ffTexWords((r[i] || "").replace(/\\multicolumn\{\d+\}\{[^}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g, "$1")).replace(/\s+/g, " ").replace(/\|/g, "\\|").trim()); return "| " + o.join(" | ") + " |"; };
+      return "\n\n" + hold([one(rows[0]), "|" + rows[0].concat(new Array(w)).slice(0, w).map(function(q, i){ return al[i] === "r" ? "---:" : al[i] === "c" ? ":---:" : "---"; }).join("|") + "|"].concat(rows.slice(1).map(one)).join("\n")) + "\n\n"; });
+    s = s.replace(/\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}/g, function(x, f){ return "\n\n![" + f.replace(/^.*\//, "") + "](" + f.trim().replace(/\s/g, "%20") + ")\n\n"; });
+    s = s.replace(/\\(part|chapter)\*?(?:\[[^\]]*\])?\{((?:[^{}]|\{[^{}]*\})*)\}/g, "\n\n# $2\n\n").replace(/\\section\*?(?:\[[^\]]*\])?\{((?:[^{}]|\{[^{}]*\})*)\}/g, "\n\n## $1\n\n").replace(/\\(?:subsection|subsubsection)\*?(?:\[[^\]]*\])?\{((?:[^{}]|\{[^{}]*\})*)\}/g, "\n\n### $1\n\n").replace(/\\(?:sub)?paragraph\*?\{((?:[^{}]|\{[^{}]*\})*)\}/g, "\n\n**$1** ");
+    s = s.replace(/\\caption(?:\[[^\]]*\])?\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g, "\n\n*$1*\n\n").replace(/\\begin\{abstract\}/g, "\n\n**Abstract.** ").replace(/\\(maketitle|tableofcontents|centering|noindent|bigskip|medskip|smallskip|hfill|vfill|par)\b/g, "\n");
+    /* lists, the inner ones first */
+    for (var i = 0; i < 8 && /\\begin\{(itemize|enumerate|description)\}/.test(s); i++) s = s.replace(/\\begin\{(itemize|enumerate|description)\}(?:\[[^\]]*\])?((?:(?!\\begin\{(?:itemize|enumerate|description)\})[\s\S])*?)\\end\{\1\}/g, function(x, e, c){
+      var k = 0; return "\n" + c.split(/\\item\b/).slice(1).map(function(it){ var lab = /^\s*\[((?:[^\[\]]|\{[^{}]*\})*)\]/.exec(it); if (lab) it = it.slice(lab[0].length); k++; return (e === "enumerate" ? k + ". " : "- ") + (lab ? "**" + lab[1] + "** " : "") + it.trim().replace(/\n\s*\n/g, "\n").replace(/\n/g, "\n   "); }).join("\n") + "\n"; });
+    s = s.replace(/\\(?:begin|end)\{(quote|quotation)\}/g, "\n\n").replace(/\\(?:begin|end)\{[^}]*\}(?:\[[^\]]*\])?/g, "\n");
+    s = ffTexWords(s).replace(/\n[ \t]*\n[ \t\n]*/g, "\n\n");
+    for (i = 0; i < 4 && /\uE012/.test(s); i++) s = s.replace(/\uE012(\d+)\uE013/g, function(x, k){ return kept[+k]; });
+    return ffMarkdown(d, (m && d.title && !/^# /m.test(s) ? "# " + d.title + "\n\n" : "") + s.trim());
+  }
+  function ffTexWords(s){
+    var one = "((?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*)";
+    for (var i = 0; i < 4; i++) s = s.replace(new RegExp("\\\\(?:textbf|mathbf|bm)\\s*\\{" + one + "\\}", "g"), "**$1**").replace(new RegExp("\\\\(?:emph|textit|textsl)\\s*\\{" + one + "\\}", "g"), "*$1*").replace(new RegExp("\\\\(?:texttt|verb\\*?)\\s*\\{" + one + "\\}", "g"), "`$1`")
+      .replace(new RegExp("\\\\(?:underline|textrm|textsf|textsc|mbox|text|uppercase|footnotesize|small|large|Large)\\s*\\{" + one + "\\}", "g"), "$1").replace(new RegExp("\\\\footnote\\s*\\{" + one + "\\}", "g"), " ($1)");
+    return s.replace(/\\href\{([^}]*)\}\{([^}]*)\}/g, "[$2]($1)").replace(/\\url\{([^}]*)\}/g, "<$1>").replace(/~?\\(?:cite|citep|citet|parencite|textcite)(?:\[[^\]]*\])*\{([^}]*)\}/g, " [$1]").replace(/\\(?:ref|eqref|autoref|cref|Cref)\{([^}]*)\}/g, "($1)").replace(/\\label\{[^}]*\}/g, "")
+      .replace(/\\SI\{([^}]*)\}\{([^}]*)\}|\\qty\{([^}]*)\}\{([^}]*)\}/g, function(m, a, b, c, e){ return (a || c) + " " + (b || e).replace(/\\/g, ""); }).replace(/\\(?:vspace|hspace|setlength|setcounter|bibliographystyle|bibliography|thispagestyle|pagestyle|input|include)\*?(?:\[[^\]]*\])?\{[^}]*\}(?:\{[^}]*\})?/g, "")
+      .replace(/``|''/g, '"').replace(/---/g, " \u2013 ").replace(/([^-|:\s])--([^-|:])/g, "$1\u2013$2").replace(/~/g, " ").replace(/\\\\(\[[^\]]*\])?/g, "\n").replace(/\\(ldots|dots)\b/g, "\u2026").replace(/\\(LaTeX|TeX)\b\s?(\{\})?/g, "$1 ").replace(/\\(textdegree|degree)\b/g, "\u00B0").replace(/\\[,;:! ]/g, " ")
+      .replace(/\\([%&#_${}])/g, "$1").replace(/\\(?:item|today|and|author|date|newline|linebreak|clearpage|newpage|pagebreak)\b(?:\{[^}]*\})?/g, "\n").replace(/\\[a-zA-Z]+\*?(?:\[[^\]]*\])?/g, "").replace(/[{}]/g, "");
+  }
+
+  /* ---- .zip, and .docx, which is one ----
+     Its table of contents stands at the end; every file in it can be unpacked by itself. */
+  function ffZip(buf){
+    var v = new DataView(buf), n = v.byteLength, at = -1, i, p, list = [], dec = new TextDecoder();
+    for (i = n - 22; i >= 0 && i > n - 65558; i--) if (v.getUint32(i, true) === 0x06054b50){ at = i; break; }
+    if (at < 0) throw new Error("it is cut off, or it is not a .zip file");
+    for (i = v.getUint16(at + 10, true), p = v.getUint32(at + 16, true); i > 0 && p + 46 <= n && v.getUint32(p, true) === 0x02014b50; i--){
+      var nl = v.getUint16(p + 28, true), f = { name: dec.decode(new Uint8Array(buf, p + 46, nl)), locked: v.getUint16(p + 8, true) & 1, how: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), full: v.getUint32(p + 24, true), at: v.getUint32(p + 42, true) };
+      if (!/\/$/.test(f.name)) list.push(f);
+      p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    function find(name){ name = String(name).replace(/^\.?\//, ""); return list.filter(function(f){ return f.name === name; })[0]; }
+    return { list: list, find: find, get: function(f){
+      f = typeof f === "string" ? find(f) : f; if (!f) return Promise.resolve(null);
+      if (f.locked) return Promise.reject(new Error("it has a password"));
+      if (f.full > 120e6) return Promise.reject(new Error("a file in it is too large")); 
+      var from = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), raw = new Uint8Array(buf, from, f.size);
+      if (f.how === 0) return Promise.resolve(new Blob([raw]));
+      if (f.how !== 8) return Promise.reject(new Error("a file in it is packed in a way this app does not know"));
+      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+    } };
+  }
+  var FF_PIC = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif", svg: "image/svg+xml" };
+
+  /* ---- a Word document: headings, words, lists, tables, pictures, formulas ---- */
+  function ffDocx(d, buf){
+    var z = ffZip(buf), xml = function(name){ return z.get(name).then(function(b){ return b ? b.text() : ""; }).then(function(t){ return t ? new DOMParser().parseFromString(t, "application/xml") : null; }).catch(function(){ return null; }); };
+    return Promise.all([xml("word/document.xml"), xml("word/_rels/document.xml.rels"), xml("word/numbering.xml"), xml("word/styles.xml")]).then(function(r){
+      if (!r[0]) throw new Error("there is no Word text in it");
+      var rel = {}, style = {}, abs = {}, num = {}, media = {}, E = C.Md.esc;
+      function kid(e, name){ for (var k = e && e.firstElementChild; k; k = k.nextElementSibling) if (k.localName === name) return k; return null; }
+      function kids(e, name){ var a = []; for (var k = e && e.firstElementChild; k; k = k.nextElementSibling) if (!name || k.localName === name) a.push(k); return a; }
+      function at(e, name){ if (!e) return null; for (var i = 0; i < e.attributes.length; i++) if (e.attributes[i].localName === name) return e.attributes[i].value; return null; }
+      function val(e, name){ return at(kid(e, name), "val"); }
+      function on(e, name){ var k = kid(e, name); if (!k) return false; var v = at(k, "val"); return !(v === "0" || v === "false" || v === "none"); }
+      if (r[1]) kids(r[1].documentElement).forEach(function(x){ rel[at(x, "Id")] = { to: at(x, "Target"), out: at(x, "TargetMode") === "External" }; });
+      if (r[3]) kids(r[3].documentElement, "style").forEach(function(x){ var pp = kid(x, "pPr"), rp = kid(x, "rPr"); style[at(x, "styleId")] = { name: String(val(x, "name") || "").toLowerCase(), lev: val(pp, "outlineLvl"), on: val(x, "basedOn"), num: kid(pp, "numPr"), b: on(rp, "b"), i: on(rp, "i"), mono: /consol|courier|mono|menlo/i.test(at(kid(rp, "rFonts"), "ascii") || "") }; });
+      if (r[2]){
+        kids(r[2].documentElement, "abstractNum").forEach(function(x){ var l = {}; kids(x, "lvl").forEach(function(y){ l[at(y, "ilvl")] = val(y, "numFmt"); }); abs[at(x, "abstractNumId")] = l; });
+        kids(r[2].documentElement, "num").forEach(function(x){ num[at(x, "numId")] = abs[val(x, "abstractNumId")] || {}; });
+      }
+      var titled = Array.prototype.some.call(r[0].getElementsByTagName("*"), function(e){ return e.localName === "pStyle" && (style[at(e, "val")] || {}).name === "title"; });
+      function head(id){
+        for (var k = 0, s = style[id]; s && k < 6; k++, s = style[s.on]){ var m = /^(?:heading|\u00fcberschrift|titre|titolo) (\d)/.exec(s.name); if (m) return Number(m[1]) + (titled ? 1 : 0); if (s.name === "title") return 1; if (s.name === "subtitle") return 0; if (s.lev != null && Number(s.lev) < 6) return Number(s.lev) + 1 + (titled ? 1 : 0); }
+        return 0;
+      }
+      /* the pictures of the document, unpacked once */
+      var want = {}; Array.prototype.forEach.call(r[0].getElementsByTagName("*"), function(e){ if (e.localName === "blip" || e.localName === "imagedata"){ var id = at(e, "embed") || at(e, "id"); if (id && rel[id] && !rel[id].out) want[id] = 1; } });
+      return Promise.all(Object.keys(want).map(function(id){
+        var path = rel[id].to.charAt(0) === "/" ? rel[id].to.slice(1) : "word/" + rel[id].to, t = FF_PIC[ffExt(path)];
+        if (!t){ d.notes.push("One picture is in a form that only Word shows (" + ffExt(path) + ")."); return null; }
+        return z.get(path).then(function(b){ return !b ? null : t === "image/svg+xml" ? b.text().then(function(x){ media[id] = x; }) : (media[id] = b.slice(0, b.size, t)); }).catch(function(){});
+      })).then(function(){
+        function run(e){
+          var p = kid(e, "rPr"), s = "", st = style[val(p, "rStyle")] || {}, m = /consol|courier|mono|menlo/i.test(at(kid(p, "rFonts"), "ascii") || "") || st.mono;
+          kids(e).forEach(function(k){
+            var n = k.localName;
+            if (n === "t") s += E(k.textContent).replace(/&quot;/g, '"'); else if (n === "tab") s += " "; else if (n === "br") s += at(k, "type") === "page" ? "\uE015" : at(k, "type") === "column" ? "" : "<br>"; else if (n === "cr") s += "<br>"; else if (n === "noBreakHyphen") s += "\u2011";
+            else if (n === "sym"){ var c = parseInt(at(k, "char"), 16); if (c) s += c >= 0xF000 ? "\u2022" : String.fromCharCode(c); }
+            else if (n === "drawing" || n === "pict" || n === "object" || n === "AlternateContent") s += pics(k);
+          });
+          if (!s || /^(<br>|\uE015|<i data-pic="\d+"><\/i>)+$/.test(s) || !s.replace(/<[^>]*>/g, "").trim()) return s;
+          var v = val(p, "vertAlign");
+          if (m) s = "<code>" + s + "</code>";
+          if (v === "superscript") s = "<sup>" + s + "</sup>"; else if (v === "subscript") s = "<sub>" + s + "</sub>";
+          if (on(p, "strike")) s = "<s>" + s + "</s>"; if (on(p, "u")) s = "<u>" + s + "</u>"; if (on(p, "i") || st.i) s = "<i>" + s + "</i>"; if (on(p, "b") || st.b) s = "<b>" + s + "</b>";
+          return s;
+        }
+        function pics(e){
+          var s = "", cap = "";
+          Array.prototype.forEach.call(e.getElementsByTagName("*"), function(k){
+            if (k.localName === "docPr"){ cap = at(k, "descr") || ""; if (/\.(png|jpe?g|gif|svg|emf)$|^(a |an )?(picture|image|diagram|chart|screenshot)?$|ai-generated/i.test(cap.trim())) cap = ""; }
+            else if ((k.localName === "blip" || k.localName === "imagedata") && media[at(k, "embed") || at(k, "id")]) s += d.keep(media[at(k, "embed") || at(k, "id")], cap);
+          });
+          return s;
+        }
+        function line(e){
+          return kids(e).map(function(k){
+            var n = k.localName;
+            if (n === "r") return run(k);
+            if (n === "hyperlink"){ var t = line(k), l = rel[at(k, "id")]; return l && l.out && /^(https?:|mailto:)/i.test(l.to) && t ? '<a class="ilink ext" href="' + E(l.to) + '" target="_blank" rel="noopener">' + t.replace(/<\/?u>/g, "") + "</a>" : t; }
+            if (n === "oMath") return maths(k, false);
+            if (n === "oMathPara") return kids(k, "oMath").map(function(m){ return maths(m, true); }).join("");
+            if (n === "ins" || n === "smartTag" || n === "fldSimple" || n === "customXml") return line(k);
+            if (n === "sdt") return line(kid(k, "sdtContent") || k);
+            return "";
+          }).join("").replace(/<\/b><b>|<\/i><i>|<\/code><code>|<\/u><u>/g, "");
+        }
+        function maths(e, block){ var x = ffOmml(e).trim(); return x ? '<span class="math' + (block ? " block" : "") + '" data-tex="' + E(x) + '" contenteditable="false"></span>' : ""; }
+        function table(e){
+          var rows = kids(e, "tr").map(function(tr){
+            var hd = on(kid(tr, "trPr"), "tblHeader");
+            return { hd: hd, c: [].concat.apply([], kids(tr, "tc").map(function(tc){
+              var pr = kid(tc, "tcPr"), vm = kid(pr, "vMerge"), span = Math.min(12, Number(val(pr, "gridSpan")) || 1), jc = "", s = vm && at(vm, "val") !== "restart" ? "" : kids(tc).map(function(k){ if (k.localName === "tbl") return table(k); if (k.localName !== "p") return ""; jc = jc || val(kid(k, "pPr"), "jc") || ""; return line(k).replace(/\uE015/g, ""); }).filter(Boolean).join("<br>");
+              return [{ s: s, a: /right|end/.test(jc) ? "ar" : /center/.test(jc) ? "ac" : "" }].concat(new Array(span - 1).fill({ s: "", a: "" }));
+            })) };
+          }).filter(function(r){ return r.c.length; });
+          if (!rows.length) return "";
+          var look = kid(kid(e, "tblPr"), "tblLook"), first = rows[0].hd || at(look, "firstRow") === "1" || (parseInt(at(look, "val") || "0", 16) & 0x20) > 0;
+          if (rows.length === 1 && rows[0].c.length === 1) return "<blockquote>" + rows[0].c[0].s + "</blockquote>";                                    /* a box around words */
+          var tr = function(r, t){ return "<tr>" + r.c.map(function(c){ return "<" + t + (c.a ? ' class="' + c.a + '"' : "") + ">" + (t === "th" ? c.s.replace(/<\/?b>/g, "") : c.s || "<br>") + "</" + t + ">"; }).join("") + "</tr>"; };
+          return '<table class="mdt">' + (first ? "<thead>" + tr(rows[0], "th") + "</thead>" : "") + "<tbody>" + rows.slice(first ? 1 : 0).map(function(r){ return tr(r, "td"); }).join("") + "</tbody></table>";
+        }
+        var out = [], list = [], code = [];
+        function shut(){
+          if (code.length){ out.push("<pre>" + code.join("\n").replace(/<br>/g, "\n").replace(/<[^>]*>/g, "") + "</pre>"); code = []; }
+          if (!list.length) return;
+          var s = "", open = [];                                                    /* [tag, level] */
+          list.forEach(function(x){
+            while (open.length && (open[open.length - 1][1] > x.lev || (open[open.length - 1][1] === x.lev && open[open.length - 1][0] !== x.tag))) s += "</li></" + open.pop()[0] + ">";
+            if (open.length && open[open.length - 1][1] === x.lev) s += "</li>"; else { s += "<" + x.tag + ">"; open.push([x.tag, x.lev]); }
+            s += "<li>" + (x.s || "<br>");
+          });
+          while (open.length) s += "</li></" + open.pop()[0] + ">";
+          out.push(s); list = [];
+        }
+        function walk(host){
+          kids(host).forEach(function(e){
+            var n = e.localName;
+            if (n === "sdt") return walk(kid(e, "sdtContent") || e);
+            if (n === "ins" || n === "customXml") return walk(e);
+            if (n === "tbl"){ shut(); var t = table(e); if (t) out.push(t); return; }
+            if (n !== "p") return;
+            var pp = kid(e, "pPr"), id = val(pp, "pStyle"), st = style[id] || {}, h = head(id), s = line(e), np = kid(pp, "numPr") || (h ? null : st.num), nid = np && val(np, "numId"), lev = Number(np && val(np, "ilvl")) || Math.max(0, (Number((/^list .*(\d)$/.exec(st.name || "") || [])[1]) || 1) - 1);
+            if (on(pp, "pageBreakBefore")){ shut(); out.push(FF_CUT); }
+            var bits = s.split("\uE015");                                          /* a page ended by hand */
+            bits.forEach(function(s, i){
+              if (i){ shut(); out.push(FF_CUT); }
+              if (!s.replace(/<br>/g, "").trim()) return;
+              var bare = s.replace(/<[^>]*>/g, "").trim();
+              if (!bare && !/<i data-pic|class="math/.test(s)) return;
+              if (h){ shut(); h = Math.min(3, h); out.push("<h" + h + ">" + s.replace(/<\/?b>/g, "") + "</h" + h + ">"); return; }
+              if (np && nid && nid !== "0"){ if (code.length) shut(); list.push({ tag: /^(bullet|none)$/.test((num[nid] || {})[lev] || "bullet") ? "ul" : "ol", lev: lev, s: s }); return; }
+              if (/code|preformatted|source/.test(st.name || "") || st.mono || /^<code>(?:(?!<code>)[\s\S])*<\/code>$/.test(s)){ if (list.length) shut(); code.push(s); return; }
+              shut();
+              if (/^(<i data-pic="\d+"><\/i>)+$/.test(s)) out.push(s);
+              else if (/quote/.test(st.name || "")) out.push("<blockquote>" + s + "</blockquote>");
+              else out.push("<p>" + (/caption/.test(st.name || "") ? "<i>" + s.replace(/<\/?i>/g, function(x){ return s.indexOf("data-pic") >= 0 ? x : ""; }) + "</i>" : s) + "</p>");
+            });
+          });
+        }
+        walk(kid(r[0].documentElement, "body") || r[0].documentElement); shut();
+        d.html = out.join(""); return d;
+      });
+    });
+  }
+  /* Word's own way of writing formulas, as LaTeX */
+  var FF_BIG = { "\u2211":"\\sum", "\u220F":"\\prod", "\u222B":"\\int", "\u222C":"\\iint", "\u222D":"\\iiint", "\u222E":"\\oint", "\u22C3":"\\bigcup", "\u22C2":"\\bigcap", "\u2210":"\\coprod" };
+  var FF_HAT = { "\u0302":"\\hat", "\u0303":"\\tilde", "\u0304":"\\bar", "\u0305":"\\overline", "\u0307":"\\dot", "\u0308":"\\ddot", "\u20D7":"\\vec", "\u030C":"\\check", "\u0306":"\\breve", "\u20D1":"\\vec" };
+  function ffOmml(e){
+    var a = function(x, name){ if (!x) return null; for (var i = 0; i < x.attributes.length; i++) if (x.attributes[i].localName === name) return x.attributes[i].value; return null; };
+    var kid = function(x, name){ for (var k = x && x.firstElementChild; k; k = k.nextElementSibling) if (k.localName === name) return k; return null; };
+    var all = function(x){ var s = ""; for (var k = x && x.firstElementChild; k; k = k.nextElementSibling) s += one(k); return s; };
+    var many = function(x, name){ var r = []; for (var k = x && x.firstElementChild; k; k = k.nextElementSibling) if (k.localName === name) r.push(k); return r; };
+    var arg = function(x, name){ return "{" + all(kid(x, name)).trim() + "}"; }, prop = function(x, box, name){ var p = kid(kid(x, box), name); return p ? (a(p, "val") == null ? "" : a(p, "val")) : null; }, yes = function(v){ return v != null && v !== "0" && v !== "off" && v !== "false"; };
+    var words = function(t){ return t.replace(/[\\{}$%#_&^~]/g, function(c){ return c === "\\" ? "\\backslash " : c === "&" ? "&" : c === "^" ? "\\wedge " : c === "~" ? "\\sim " : "\\" + c; }).replace(/\u2061/g, "").replace(/\u00A0/g, "\\ "); };
+    function one(x){
+      var n = x.localName, s, b, c, t;
+      if (n === "r"){
+        t = many(x, "t").map(function(k){ return k.textContent; }).join(""); var pr = kid(x, "rPr");
+        if (pr && kid(pr, "nor")) return "\\text{" + t.replace(/[{}\\]/g, "") + "}";
+        if (/^(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|arcsin|arccos|arctan|ln|log|exp|lim|max|min|sup|inf|det|dim|arg|gcd)$/.test(t.trim())) return "\\" + t.trim() + " ";
+        s = words(t); return /^[A-Za-z]{2,}$/.test(t.trim()) && kid(pr, "sty") && a(kid(pr, "sty"), "val") === "p" ? "\\mathrm{" + s + "}" : s;
+      }
+      if (n === "f"){ s = prop(x, "fPr", "type"); return s === "noBar" ? "\\genfrac{}{}{0pt}{}" + arg(x, "num") + arg(x, "den") : s === "lin" || s === "skw" ? arg(x, "num") + "/" + arg(x, "den") : "\\frac" + arg(x, "num") + arg(x, "den"); }
+      if (n === "sSup") return arg(x, "e") + "^" + arg(x, "sup");
+      if (n === "sSub") return arg(x, "e") + "_" + arg(x, "sub");
+      if (n === "sSubSup") return arg(x, "e") + "_" + arg(x, "sub") + "^" + arg(x, "sup");
+      if (n === "sPre") return "{}_" + arg(x, "sub") + "^" + arg(x, "sup") + arg(x, "e");
+      if (n === "rad"){ t = all(kid(x, "deg")).trim(); return "\\sqrt" + (t && !yes(prop(x, "radPr", "degHide")) ? "[" + t + "]" : "") + arg(x, "e"); }
+      if (n === "nary"){ c = prop(x, "naryPr", "chr"); b = all(kid(x, "sub")).trim(); t = all(kid(x, "sup")).trim(); s = FF_BIG[c || "\u222B"] || words(c || ""); if (prop(x, "naryPr", "limLoc") === "undOvr" && /int/.test(s)) s += "\\limits"; return s + (b ? "_{" + b + "}" : "") + (t ? "^{" + t + "}" : "") + " " + all(kid(x, "e")); }
+      if (n === "d"){
+        b = prop(x, "dPr", "begChr"); c = prop(x, "dPr", "endChr"); t = prop(x, "dPr", "sepChr"); b = b == null ? "(" : b; c = c == null ? ")" : c;
+        var fence = function(y){ return !y ? "." : ({ "{":"\\{", "}":"\\}", "\u2016":"\\|", "\u27E8":"\\langle ", "\u27E9":"\\rangle ", "\u2308":"\\lceil ", "\u2309":"\\rceil ", "\u230A":"\\lfloor ", "\u230B":"\\rfloor " })[y] || y; };
+        return "\\left" + fence(b) + many(x, "e").map(all).join(t == null ? "|" : words(t)) + "\\right" + fence(c);
+      }
+      if (n === "func"){ s = all(kid(x, "fName")).trim(); return (/^\\/.test(s) || !/^[A-Za-z]+$/.test(s) ? s : "\\operatorname{" + s + "}") + " " + arg(x, "e"); }
+      if (n === "acc") return (FF_HAT[prop(x, "accPr", "chr") || "\u0302"] || "\\hat") + arg(x, "e");
+      if (n === "bar") return (prop(x, "barPr", "pos") === "top" ? "\\overline" : "\\underline") + arg(x, "e");
+      if (n === "limLow"){ s = all(kid(x, "e")).trim(); return (/^\\(lim|max|min|sup|inf)$/.test(s) ? s : "\\underset" + arg(x, "lim") + "{" + s + "}") + (/^\\(lim|max|min|sup|inf)$/.test(s) ? "_" + arg(x, "lim") : ""); }
+      if (n === "limUpp") return "\\overset" + arg(x, "lim") + arg(x, "e");
+      if (n === "m") return "\\begin{matrix}" + many(x, "mr").map(function(r){ return many(r, "e").map(all).join(" & "); }).join(" \\\\ ") + "\\end{matrix}";
+      if (n === "eqArr") return "\\begin{aligned}" + many(x, "e").map(all).join(" \\\\ ") + "\\end{aligned}";
+      if (n === "groupChr"){ c = prop(x, "groupChrPr", "chr"); return (c === "\u23DE" ? "\\overbrace" : "\\underbrace") + arg(x, "e"); }
+      if (n === "borderBox") return "\\boxed" + arg(x, "e");
+      return /Pr$/.test(n) ? "" : all(x);
+    }
+    return all(e);
+  }
+
+  /* ---- a file, whatever it is -> { docs, pdf, other } ---- */
+  function ffRead(file, name, own){
+    name = name || file.name || "";
+    return ffHead(file).then(function(h){
+      var k = ffKind(name, file.type, h), d = ffDoc(ffStem(name), own), one = function(d){ return { docs: [d] }; }; d.own = !!own; d.from = String(name || "").replace(/^.*\//, "");
+      if (k === "pdf") return { pdf: [file] };
+      if (k === "img"){ d.html = d.keep(file.type ? file : file.slice(0, file.size, FF_PIC[ffExt(name)] || "image/png"), ""); return one(d); }
+      if (k === "zip") return file.arrayBuffer().then(ffUnpack);
+      if (k === "docx") return file.arrayBuffer().then(function(b){ return ffDocx(d, b); }).then(one);
+      if (k === "json" && /^\s*\{\s*"(app|format|version)"\s*:\s*("margin"|\d+)/i.test(h) && /"(notebooks|notes|exportedAt|device|format)"/.test(h)) return { backup: true };
+      if (!k) return { other: [file] };
+      return ffText(file).then(function(t){
+        if (k === "json" && /"nbformat"/.test(t)) k = "ipynb";
+        if (k === "md" || (k === "txt" && C.Md.looks(t))) return ffMarkdown(d, t);
+        if (k === "html") return ffHtml(d, t);
+        if (k === "csv") return ffCsv(d, t, ffExt(name) === "tsv");
+        if (k === "tex") return ffTex(d, t);
+        if (k === "ipynb") return ffIpynb(d, t);
+        if (k === "svg"){ var m = /<title>([^<]{1,200})<\/title>/i.exec(t); d.html = d.keep(t, m ? m[1] : ""); if (!d.html) d.html = "<pre>" + C.Md.esc(t.slice(0, 20000)) + "</pre>"; return d; }
+        if (k === "txt"){ d.html = t.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map(function(p){ return p.trim() ? "<p>" + C.Md.esc(p.replace(/^\n+|\s+$/g, "")).replace(/&quot;/g, '"').replace(/\n/g, "<br>") + "</p>" : ""; }).join(""); return d; }
+        d.title = d.from || d.title; d.html = "<pre>" + C.Md.esc(t.slice(0, 200000)).replace(/&quot;/g, '"') + "</pre>"; if (t.length > 200000) d.notes.push("Only the beginning of this long file is here."); return d;
+      }).then(one);
+    });
+  }
+  /* a .zip: every document in it, with the pictures that belong to it */
+  function ffUnpack(buf){
+    var z = ffZip(buf), all = z.list.filter(function(f){ return !/(^|\/)(\.|__MACOSX\/|node_modules\/)/.test(f.name); }), kind = function(f){ return ffKind(f.name, "", ""); }, media = {}, used = {}, out = { docs: [], pdf: [], other: [] };
+    var pics = all.filter(function(f){ return FF_PIC[ffExt(f.name)]; }).slice(0, 300);
+    function own(src){
+      var p; try { p = decodeURIComponent(String(src).replace(/^data:image\/own,/, "")); } catch (e) { p = String(src); } p = p.replace(/^(\.{0,2}\/)+/, "").split(/[?#]/)[0];
+      var n = Object.keys(media).filter(function(k){ return k === p || k.slice(-p.length - 1) === "/" + p; })[0]; if (n) used[n] = 1; return n ? media[n] : null;
+    }
+    return pics.reduce(function(ch, f){ return ch.then(function(){ return z.get(f); }).then(function(b){ media[f.name] = b.slice(0, b.size, FF_PIC[ffExt(f.name)]); }); }, Promise.resolve()).then(function(){
+      var docs = all.filter(function(f){ return /^(md|txt|html|csv|docx|tex|ipynb|pdf)$/.test(kind(f)); }), sort = function(a, b){ return (/readme/i.test(b.name) - /readme/i.test(a.name)) || a.name.localeCompare(b.name, undefined, { numeric: true }); };
+      if (!docs.length && !pics.length) docs = all.filter(function(f){ return kind(f) === "code"; });
+      if (docs.length > 40){ docs = docs.sort(sort).slice(0, 40); out.cut = true; }
+      return docs.sort(sort).reduce(function(ch, f){
+        return ch.then(function(){ return z.get(f); }).then(function(b){ return kind(f) === "pdf" ? { pdf: [new File([b], f.name.replace(/^.*\//, ""), { type: "application/pdf" })] } : ffRead(b, f.name, own); }).then(function(r){ ["docs", "pdf", "other"].forEach(function(k){ out[k] = out[k].concat(r[k] || []); }); });
+      }, Promise.resolve());
+    }).then(function(){
+      var loose = pics.filter(function(f){ return !used[f.name]; });
+      if (!loose.length) return out;
+      var d = ffDoc("Pictures"); d.from = "";
+      return loose.sort(function(a, b){ return a.name.localeCompare(b.name, undefined, { numeric: true }); }).reduce(function(ch, f){
+        return ch.then(function(){ return ffExt(f.name) === "svg" ? media[f.name].text() : media[f.name]; }).then(function(x){ d.html += d.keep(x, ffStem(f.name)); }); }, Promise.resolve()).then(function(){ if (d.html) out.docs.push(d); return out; });
+    });
+  }
+
+  /* ---- a document -> pages ----
+     It is laid out once, out of sight, exactly as a page lays out words; then it is known how high every
+     piece is. A page ends: where the writer ended it; before a new part (#) if there are several; and
+     before the piece that would not fit any more. A heading never stands alone at the foot. */
+  function ffStage(){
+    var h = m5El("div", "prevpeek ffstage"), p = m5El("div", "peekpage"), b = m5El("div", "prevpeek-body"); p.appendChild(b); h.appendChild(p); document.body.appendChild(h);
+    return { all: h, body: b };
+  }
+  function ffShow(el, d){                                              /* a piece as it will look: its pictures as empty frames of the right size, or filled */
+    var x = el.cloneNode(true), set = function(i){
+      var p = d.pics[Number(i.getAttribute("data-pic"))]; if (!p){ i.remove(); return null; }
+      var t = document.createElement("template"); t.innerHTML = C.Md.picture("x", p.w, p.h, p.cap); var f = t.content.firstChild; f.style.width = f.getAttribute("data-pct") + "%"; f.dataset.pic = i.getAttribute("data-pic");
+      var im = m5El("div", "ffpic"); im.style.aspectRatio = p.w + " / " + p.h; f.appendChild(im); if (p.cap) f.appendChild(m5El("figcaption", "", p.cap)); return f;
+    };
+    if (x.matches && x.matches("i[data-pic]")) return set(x);
+    if (x.querySelectorAll) Array.prototype.slice.call(x.querySelectorAll("i[data-pic]")).forEach(function(i){ var f = set(i); if (f) i.parentNode.replaceChild(f, i); });
+    return x;
+  }
+  function ffWords(el){ var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll("span.math"), function(m){ m.textContent = (m.getAttribute("data-tex") || "").replace(/\\(?:text|mathrm|mathbf|left|right|,|;)|[\\{}$]/g, " "); }); return (c.textContent || "").replace(/\s+/g, " ").trim(); }
+  function ffCut(d){
+    var t = document.createElement("template"), st = ffStage(), pages = [], full = ff.full, src = [];
+    t.innerHTML = d.html;
+    Array.prototype.slice.call(t.content.childNodes).forEach(function(n){
+      if (n.nodeType === 3){ if (!n.nodeValue.trim()) return; var p = document.createElement("p"); p.appendChild(n.cloneNode()); n = p; }
+      if (n.nodeType === 1) src.push(n);
+    });
+    try {
+      var shown = src.map(function(e){ var x = e.matches("hr[data-cut]") ? m5El("span") : ffShow(e, d); if (x) st.body.appendChild(x); return x; });
+      renderMath(st.body);
+      var top = function(e){ return e.getBoundingClientRect().top; }, foot = st.body.appendChild(m5El("div")), items = [];
+      src.forEach(function(e, i){
+        if (!shown[i]) return;
+        var next = null; for (var k = i + 1; k < src.length && !next; k++) next = shown[k];
+        var h = Math.max(0, top(next || foot) - top(shown[i])), parts = null, long = h > full * .8, tag = e.nodeName;
+        if (e.matches("hr[data-cut]")) return items.push({ cut: true });
+        /* a long table, list or program is cut between two lines of it */
+        if (long && tag === "TABLE" && shown[i].tBodies[0]) parts = ffSlice(shown[i].tBodies[0].rows, shown[i].tHead ? shown[i].tHead.offsetHeight : 0, function(a, b){ var c = e.cloneNode(true), r = c.tBodies[0].rows; for (var j = r.length - 1; j >= 0; j--) if (j < a || j >= b) r[j].remove(); return c; });
+        else if (long && (tag === "UL" || tag === "OL")) parts = ffSlice(shown[i].children, 0, function(a, b){ var c = e.cloneNode(false); for (var j = a; j < b; j++) c.appendChild(e.children[j].cloneNode(true)); if (tag === "OL") c.setAttribute("start", (parseInt(e.getAttribute("start"), 10) || 1) + a); return c; });
+        else if (long && tag === "PRE"){ var L = e.textContent.split("\n"), per = h / L.length, step = Math.max(12, Math.floor(full * .72 / per)); parts = []; for (var j = 0; j < L.length; j += step){ var c = e.cloneNode(false); c.textContent = L.slice(j, j + step).join("\n"); parts.push({ e: c, h: Math.min(step, L.length - j) * per + 48 }); } }
+        if (parts) parts.forEach(function(x, j){ items.push({ e: x.e, h: x.h, go: j > 0 }); }); else items.push({ e: e, h: h, head: /^H[1-3]$/.test(tag) ? Number(tag.charAt(1)) : 0 });
+      });
+      var parts1 = items.filter(function(x){ return x.head === 1; }).length, page = null, left = function(i){ var s = 0; for (; i < items.length && !items[i].cut; i++){ if (parts1 > 1 && items[i].head === 1) break; s += items[i].h; } return s; };
+      var begin = function(hard){ page = { list: [], h: 0, hard: hard }; pages.push(page); };
+      begin(true);
+      items.forEach(function(x, i){
+        if (x.cut){ if (page.list.length) begin(true); return; }
+        if (page.list.length){
+          var fits = page.h + x.h <= full, rest = left(i);
+          if (x.head === 1 && parts1 > 1 && (page.h > full * .3 || page.h + rest > full)) begin(true);
+          else if (!fits && !(rest <= full * .22 && page.h + rest <= full * 1.2)){                    /* two lines are not worth a page of their own */
+            var tail = []; while (page.list.length > 1 && page.list[page.list.length - 1].head){ var y = page.list.pop(); page.h -= y.h; tail.unshift(y); }
+            begin(false); tail.forEach(function(y){ page.list.push(y); page.h += y.h; });
+          } else if (x.head && x.head < 3 && page.h > full * .8 && rest > full * .22) begin(false);
+        }
+        page.list.push(x); page.h += x.h;
+      });
+    } finally { st.all.remove(); }
+    pages = pages.filter(function(p){ return p.list.length; });
+    var last = "", k = 1;
+    pages.forEach(function(p, i){
+      var hd = p.list.filter(function(x){ return x.head; }).sort(function(a, b){ return a.head - b.head; })[0], first = p.list[0].head ? p.list[0] : null, name = (i === 0 ? (hd && hd.head === 1 && hd) : first || (hd && hd.head < 3 && p.list.indexOf(hd) < 3 && hd)) || null;
+      var w = name ? ffWords(name.e).replace(/^(?:\d+(?:\.\d+)*[.)]?|[IVX]+\.)\s+(?=\S)/, "") : i === 0 ? d.title : "";
+      if (w){ last = w; k = 1; } else { k++; w = (last || d.title || "Page").slice(0, 52) + " (" + k + ")"; }
+      p.title = w.length > 60 ? w.slice(0, 58).replace(/\s+\S*$/, "") + "\u2026" : w;
+      p.html = p.list.map(function(x){ return x.e.outerHTML; }).join("");
+      if (!/<\/(p|h[1-3]|ul|ol)>$/.test(p.html)) p.html += "<p><br></p>";
+      p.doc = d; delete p.list;
+    });
+    if (pages.length && d.from) pages[0].from = d.from;
+    return pages;
+  }
+  function ffSlice(rows, head, make){
+    var out = [], a = 0, h = head, i, one = Array.prototype.map.call(rows, function(r){ return r.getBoundingClientRect().height; });
+    for (i = 0; i < one.length; i++){ if (i > a && h + one[i] > ff.full * .9){ out.push({ e: make(a, i), h: h }); a = i; h = head; } h += one[i]; }
+    out.push({ e: make(a, one.length), h: h + 28 }); return out;
+  }
+
+  /* ---- pages into a notebook. to: { nbId, after } or { nbId, sec } (sec: null = the section "From Claude", made if it is missing) ---- */
+  function ffPut(pages, to){
+    var names = pages.map(function(p){ return p.title; }), made = [], moved = [], fresh = null, nbId = to.nbId;
+    return flush().then(function(){
+      if (to.after) return C.insertPagesAfter(nbId, to.after, names).then(function(r){ made = r.pages; moved = r.moved; });
+      return C.sectionsIn(nbId).then(function(secs){
+        var s = secs.filter(function(x){ return to.sec ? x.id === to.sec : !x.kind && String(x.name || "").trim().toLowerCase() === "from claude"; })[0];
+        return s || C.createSection(nbId, "From Claude", "blue").then(function(x){ fresh = x; return x; });
+      }).then(function(s){
+        return C.suggestPageTitle(nbId, s.id).then(function(first){
+          var q = C.splitSecPage(first);
+          return names.reduce(function(ch, name, i){ return ch.then(function(){ return C.createNote(nbId, C.secPageName(q.s, q.p + i, " " + name), s.id); }).then(function(n){ made.push(n); }); }, Promise.resolve());
+        });
+      });
+    }).then(function(){
+      return pages.reduce(function(ch, p, i){
+        return ch.then(function(){ if (pages.length > 3) ffNote("Page " + (i + 1) + " of " + pages.length + "\u2026"); return ffFill(p, made[i].id); }).then(function(html){ return C.saveNote(made[i].id, { html: ffFrom(p) + html }); });
+      }, Promise.resolve());
+    }).then(function(){
+      ffNote("");
+      var ids = made.map(function(n){ return n.id; }), each = function(list, fn){ return list.reduce(function(ch, x){ return ch.then(function(){ return fn(x); }); }, Promise.resolve()); };
+      /* the titles that moved up go back too, unless they were changed since */
+      var titles = function(a, b){ return each(a === "to" ? moved.slice().reverse() : moved, function(m){ return C.getNote(m.id).then(function(n){ return n && n.title === m[a] ? C.saveNote(m.id, { title: m[b] }) : null; }); }); };
+      pushBigOp({ label: ids.length + (ids.length === 1 ? " page" : " pages") + " from a file",
+        undo: function(){ return each(ids, function(id){ return C.deleteNote(id); }).then(function(){ return fresh ? C.notesIn(nbId).then(function(l){ return l.some(function(n){ return n.sectionId === fresh.id; }) ? null : C.deleteSection(fresh.id); }) : null; }).then(function(){ return titles("to", "from"); }).then(function(){ return refreshLists(); }).then(function(){ go(to.after ? { nbId: nbId, noteId: to.after } : { nbId: nbId }); }); },
+        redo: function(){ return titles("from", "to").then(function(){ return fresh ? C.updateSection(fresh.id, { deletedAt: null }) : null; }).then(function(){ return each(ids, function(id){ return C.restoreNote(id); }); }).then(function(){ return refreshLists(); }).then(function(){ go({ nbId: nbId, noteId: ids[0] }); }); } });
+      state.nbId = nbId;
+      return refreshLists().then(function(){ go({ nbId: nbId, noteId: ids[0] }); hint((ids.length === 1 ? "One page is there" : ids.length + " pages are there") + (to.after ? ", right after the one you had open" : fresh || !to.sec ? ", in the section \u201cFrom Claude\u201d" : "") + ". Undo takes " + (ids.length === 1 ? "it" : "them") + " out again."); return made; });
+    }).catch(function(e){
+      ffNote("");
+      /* half of it is worse than nothing: what was made goes to Recently deleted, the numbers go back */
+      return made.reduce(function(ch, n){ return ch.then(function(){ return C.deleteNote(n.id); }); }, Promise.resolve()).then(function(){ return moved.slice().reverse().reduce(function(ch, m){ return ch.then(function(){ return C.saveNote(m.id, { title: m.from }); }); }, Promise.resolve()); }).catch(function(){}).then(function(){ throw e; });
+    });
+  }
+  function ffFrom(p){ var n = new Date(); return p.from ? '<p class="fromclaude">From ' + C.Md.esc(p.from) + " \u00b7 " + n.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][n.getMonth()] + " " + n.getFullYear() + "</p>" : ""; }
+  /* the pictures of a page become records of that page; then its markup can name them */
+  function ffFill(p, noteId){
+    var ids = {}, want = []; p.html.replace(/<i data-pic="(\d+)"><\/i>/g, function(m, k){ if (want.indexOf(k) < 0) want.push(k); });
+    return want.reduce(function(ch, k){ return ch.then(function(){ var q = p.doc.pics[k]; return q ? C.createImage(noteId, q.blob, q.w, q.h).then(function(a){ ids[k] = a.id; }) : null; }); }, Promise.resolve())
+      .then(function(){ return p.html.replace(/<i data-pic="(\d+)"><\/i>/g, function(m, k){ var q = p.doc.pics[k]; return ids[k] ? C.Md.picture(ids[k], q.w, q.h, q.cap) : ""; }); });
+  }
+  /* on the page in hand, below everything that is there, the handwriting too */
+  function ffHere(pages){
+    var host = $("body"), id = state.note.id, S = noteSurface;
+    if (typeof snapText === "function") snapText();
+    return pages.reduce(function(ch, p){ return ch.then(function(all){ return ffFill(p, id).then(function(h){ return all + ffFrom(p) + h; }); }); }, Promise.resolve("")).then(function(html){
+      if (!state.note || state.note.id !== id) throw new Error("another page was opened meanwhile");
+      var low = 0, lead = Number(cfg.lineHeight) || 28, z = zoomOf(S) || 1, box = host.getBoundingClientRect(), end = 0;
+      S.strokes.forEach(function(s){ for (var i = 1; i < s.pts.length; i += 3) if (s.pts[i] > low) low = s.pts[i]; });
+      Array.prototype.forEach.call(host.children, function(e){ if ((e.textContent || "").trim() || e.querySelector("figure,hr") || e.matches("figure,hr,table")) end = Math.max(end, (e.getBoundingClientRect().bottom - box.top) / z); });
+      while (host.lastElementChild && host.lastElementChild.tagName === "P" && !host.lastElementChild.textContent.trim() && !host.lastElementChild.querySelector("figure,span,i")) host.lastElementChild.remove();
+      for (var n = low > end ? Math.ceil((low - end) / lead) + 1 : end ? 1 : 0; n > 0; n--){ var e = document.createElement("p"); e.appendChild(document.createElement("br")); host.appendChild(e); }
+      var t = document.createElement("template"); t.innerHTML = html; var first = t.content.firstElementChild; host.appendChild(t.content);
+      renderMath(host);
+      return hydrateImages().then(function(){ if (typeof snapText === "function") snapText(); return saveHost(host); }).then(function(){ if (first && first.isConnected) first.scrollIntoView({ block: "center" }); hint("It stands below what was there. Undo takes it out again."); });
+    });
+  }
+
+  /* ---- the window that shows what is in the file, and asks where to ---- */
+  function ffNote(s){ if (s){ $("noticeText").textContent = s; $("notice").hidden = false; } else $("notice").hidden = true; }
+  function ffOpen(files){
+    files = Array.prototype.slice.call(files || []).filter(function(f){ return f && f.size !== undefined; }); if (!files.length || ff.busy) return Promise.resolve();
+    var job = { docs: [], pdf: [], other: [], files: files }; ff.busy = true;
+    ffNote("Reading " + (files.length === 1 ? files[0].name : files.length + " files") + "\u2026");
+    return files.reduce(function(ch, f){
+      return ch.then(function(){ return ffRead(f); }).then(function(r){ if (r.backup) job.backup = true; ["docs", "pdf", "other"].forEach(function(k){ job[k] = job[k].concat(r[k] || []); }); });
+    }, flush()).then(function(){ return Promise.all(job.docs.map(ffSizes)); }).then(function(){
+      job.pages = [].concat.apply([], job.docs.map(ffCut)); ffNote(""); ff.busy = false;
+      if (job.backup) return say("That is a backup of Margin itself. Open it in Settings, Sync and backup, \u201cOpen a backup file\u201d.");
+      if (!job.pages.length && !job.pdf.length) return job.other.length && state.note && state.view === "note" ? job.other.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f); }); }, Promise.resolve()).then(function(){ hint("This kind of file cannot be shown as a page. It hangs on this page as a small button."); })
+        : say(job.other.length ? "This kind of file cannot be shown as a page. Ask Claude for it as Markdown (.md), Word, PDF or a picture." : "There is nothing in that file that can be shown.");
+      ffAsk(job);
+    }).catch(function(e){ ffNote(""); ff.busy = false; console.error("file", e); say("Could not open " + (files.length === 1 ? files[0].name : "the files") + ": " + (e && e.message ? e.message : e) + "."); });
+  }
+  function ffAsk(job){
+    var D = ff.dlg, pages = job.pages, body = ff.body, notes = [], here = state.view === "note" && state.note ? state.note : null, plain = here && !C.isWorkingPage(here) && !C.isSummaryPage(here);
+    var n = pages.length + (job.pdf.length ? 0 : 0), figs = job.docs.reduce(function(a, d){ return a + d.pics.filter(Boolean).length; }, 0), tabs = pages.reduce(function(a, p){ return a + (p.html.match(/<table/g) || []).length; }, 0), some = function(k, w){ return k ? k + " " + w + (k === 1 ? "" : "s") : ""; };
+    job.docs.forEach(function(d){ d.notes.forEach(function(x){ if (notes.indexOf(x) < 0) notes.push(x); }); });
+    body.textContent = "";
+    body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf[0].name));
+    body.appendChild(m5El("p", "ffsum", [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")].filter(Boolean).join(" \u00b7 ")));
+    if (pages.length) body.appendChild(ffStrip(pages));
+    notes.slice(0, 3).forEach(function(x){ body.appendChild(m5El("p", "ffwarn", x)); });
+    var list = m5El("div", "ffrows"); body.appendChild(list);
+    function row(icon, words, sub, fn){ var b = m5El("button", "m5item ffrow"); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); var s = m5El("span"); s.appendChild(m5El("b", "", words)); if (sub) s.appendChild(m5El("small", "", sub)); b.appendChild(s); b.addEventListener("click", function(){ if (ff.busy) return; fn(); }); list.appendChild(b); return b; }
+    function put(to){
+      D.close(); ff.busy = true;
+      return (pages.length ? ffPut(pages, to) : Promise.resolve()).then(function(){ return job.pdf.reduce(function(ch, f){ return ch.then(function(){ state.nbId = to.nbId; return importPdfAsPages(f); }); }, Promise.resolve()); })
+        .catch(function(e){ console.error("file", e); say("Could not put it into the notebook: " + (e && e.message ? e.message : e) + ". Nothing was changed."); }).then(function(){ ff.busy = false; });
+    }
+    var it = n === 1 || (!n && job.pdf.length === 1) ? "it" : "them", nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0];
+    if (pages.length && plain) row("file-plus", "Right after this page", C.displayTitle(here) + (nb ? " \u00b7 " + nb.name : ""), function(){ put({ nbId: state.nbId, after: here.id }); });
+    if (pages.length && nb) row("layers", "In the section \u201cFrom Claude\u201d", nb.name, function(){ put({ nbId: nb.id }); });
+    if (!pages.length && nb) row("file-plus", "As pages of this notebook", nb.name, function(){ put({ nbId: nb.id }); });
+    if (pages.length && n <= 2 && here && state.nbId) row("arrow-down-to-line", "On this page, below what is there", C.displayTitle(here), function(){ D.close(); ff.busy = true; ffHere(pages).catch(function(e){ say("Could not put it on the page: " + (e && e.message ? e.message : e) + "."); }).then(function(){ ff.busy = false; }); });
+    var others = function(){
+      list.textContent = "";
+      list.appendChild(m5El("p", "ffsum", pages.length ? "Which notebook? " + (it === "it" ? "It goes" : "They go") + " into its section \u201cFrom Claude\u201d." : "Which notebook?"));
+      var seen = {}, books = []; (state.recent || []).forEach(function(id){ var x = (state.allNotes || []).filter(function(q){ return q.id === id; })[0]; if (x && !seen[x.notebookId]){ seen[x.notebookId] = 1; books.push(x.notebookId); } });
+      (state.notebooks || []).forEach(function(b){ if (!seen[b.id]) books.push(b.id); });
+      books.map(function(id){ return (state.notebooks || []).filter(function(b){ return b.id === id && !b.deletedAt; })[0]; }).filter(Boolean).slice(0, 60).forEach(function(b){ row("notebook", b.name, "", function(){ put({ nbId: b.id }); }); });
+      row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].name), function(){ C.createNotebook(pages.length ? pages[0].title : ffStem(job.pdf[0].name), "blue").then(function(b){ return C.ensureDefaultSection(b.id).then(function(s){ put({ nbId: b.id, sec: s[0] && s[0].id }); }); }); });
+    };
+    if (nb) row("notebook", "In another notebook\u2026", "", others); else others();
+    if (state.note && state.view === "note" && job.files.length && !job.shared) row("paperclip", "Only hang the file on this page", "a small button that opens it", function(){ D.close(); job.files.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f); }); }, Promise.resolve()); });
+    if (!D.open) D.showModal();
+    body.scrollTop = 0; var b1 = list.querySelector("button"); if (b1) b1.focus({ preventScroll: true });
+  }
+  /* how the pages will look: the pages themselves, small */
+  function ffStrip(pages){
+    var s = m5El("div", "ffstrip"); s.setAttribute("aria-hidden", "true");
+    pages.slice(0, 12).forEach(function(p){
+      var c = m5El("div", "ffmini"), in1 = m5El("div", "prevpeek"), pg = m5El("div", "peekpage"), b = m5El("div", "prevpeek-body"), t = document.createElement("template"); t.innerHTML = p.html;
+      Array.prototype.slice.call(t.content.childNodes).forEach(function(e){ if (e.nodeType !== 1) return; var x = ffShow(e, p.doc); if (x) b.appendChild(x); });
+      Array.prototype.forEach.call(b.querySelectorAll("figure[data-pic]"), function(f){ var q = p.doc.pics[Number(f.dataset.pic)], im = document.createElement("img"), box = f.querySelector(".ffpic"); im.alt = ""; if (!q.url) q.url = URL.createObjectURL(q.blob); im.src = q.url; if (box) f.replaceChild(im, box); });
+      renderMath(b); pg.appendChild(b); in1.appendChild(pg); c.appendChild(in1); s.appendChild(c);
+    });
+    if (pages.length > 12) s.appendChild(m5El("span", "ffmore", "+" + (pages.length - 12)));
+    return s;
+  }
+
+  /* what another app shared with Margin */
+  function ffShared(){
+    if (!/[?&]shared=/.test(location.search)) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (!window.caches) return;
+    caches.open("margin-shared").then(function(box){
+      return box.keys().then(function(keys){
+        return keys.reduce(function(ch, k){ return ch.then(function(all){ return box.match(k).then(function(r){ return r.blob().then(function(b){ var name = ""; try { name = decodeURIComponent(r.headers.get("x-name") || ""); } catch (e) {} all.push(new File([b], name || "shared", { type: r.headers.get("content-type") || b.type })); return all; }); }); }); }, Promise.resolve([]))
+          .then(function(files){ return Promise.all(keys.map(function(k){ return box.delete(k); })).then(function(){ return files; }); });
+      });
+    }).then(function(files){ ffReady(function(){ ffOpen(files); }); }).catch(function(e){ console.error("shared", e); });
+  }
+  /* once the notebooks are there and the last page is open again */
+  function ffReady(fn){ var n = 0; (function look(){ if (state.notebooks && state.allNotes && (n > 8 || state.view)) return setTimeout(fn, 350); if (n++ < 100) setTimeout(look, 200); })(); }
+
+  function ffStart(){
+    if (!m5.on) return;                                    /* it is part of the new dress; without it everything is as it was */
+    var D = ff.dlg = document.createElement("dialog"); D.id = "ffDlg"; D.className = "ffdlg"; D.setAttribute("aria-label", "A file");
+    var x = m5Btn("x", "Not now", function(){ D.close(); }); x.classList.add("ffx"); ff.body = m5El("div", "ffbody"); D.appendChild(x); D.appendChild(ff.body); document.body.appendChild(D);
+    D.addEventListener("click", function(e){ if (e.target === D) D.close(); });
+    D.addEventListener("close", function(){ ff.body.textContent = ""; });
+    var f = ff.pick = document.createElement("input"); f.type = "file"; f.multiple = true; f.hidden = true; f.id = "ffFile"; document.body.appendChild(f);
+    f.addEventListener("change", function(){ var a = Array.prototype.slice.call(f.files || []); f.value = ""; ffOpen(a); });
+    $("ffBtn").addEventListener("click", function(){ f.click(); });
+    if ($("homeAddNb")){ var hb = m5El("button", "btn", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
+    /* dropped outside the page the browser would open the file itself, and Margin would be gone */
+    var files = function(e){ return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
+    document.addEventListener("dragover", function(e){ if (files(e)) e.preventDefault(); });
+    document.addEventListener("drop", function(e){ if (!files(e) || e.defaultPrevented) return; e.preventDefault(); ffOpen(e.dataTransfer.files); });
+    ff.on = true;
+    ffShared();
+  }
+  /* a file dropped on the page: a picture lies down where it always did; a document asks where to */
+  function ffTakes(files){ return ff.on && Array.prototype.some.call(files || [], function(f){ return /^(md|txt|html|svg|csv|docx|tex|ipynb|zip|pdf)$/.test(ffKind(f.name, f.type, "")); }); }
+  try { ffStart(); } catch (e) { console.error("files as pages stay away", e); }
+  /* ================= Files that become pages, end ================= */
 
   /* ---------------- boot ---------------- */
   C.open().then(function(){
