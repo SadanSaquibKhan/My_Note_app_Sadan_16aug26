@@ -34,14 +34,23 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b224 — live since 28 Dec 2026, 13:08** (chat MG-01; with his word). **Claude can put words or a figure at the foot of a page he has**, not
+- Current build: **b225 — live since 28 Dec 2026, 13:25** (chat MG-01, with his word; MG-04 built most of it). **The new sync: two devices on one page are joined, never
+  replaced.** Words are joined block by block, handwriting stroke by stroke; where both changed the same words, both are kept and a bar over the page shows the other one.
+  Writing wins against deleting. The page that is open takes in what arrives by itself. Also: a page made longer on one device is as long on the other; a
+  recording over several pages is not lost with the page it was begun on; the last words typed before leaving a page can be undone; the backup file holds the sound and
+  no longer the sync password. The server is `sync-server/worker.js`, version 2, online since 13:14 the same day; app and server work with each other's older version too. Not yet seen on his devices.
+  *Stored data: no migration, `DB_VERSION` still 6. New beside the old: two small databases (`margin-sync`, `margin-safety`), records `kind: "version"` (the version that lost
+  a clash) and `px:<page>` (how long a page is). Older builds open everything.* **The way back to b224:** `git checkout 73e8089 -- index.html sw.js sync-client.js`,
+  `python tests/bump.py . <next number>`, commit those three files, push. The server can stay; its own way back: Cloudflare, `margin-sync`, Deployments, the version `3c09d390` (four months old, put there by hand), three dots, Rollback.
+  **A push to `main` that changes `sync-server/` is now a release of the server** (connected to this repo on 28 Dec, 13:12). Before one: `tests/realserver.mjs`.
+- The build before it: **b224 — live since 28 Dec 2026, 13:08** (chat MG-01; with his word). **Claude can put words or a figure at the foot of a page he has**, not
   only make new pages (he asked for that in another chat on 28 Dec, 10:19). The link (version 1.2, `to_page`) lays a record beside the page; the app puts
   it on the page, below everything that is there, says so in one line with *Show*, and Undo takes it out. Never while the pen or the keyboard is at work. If the page
   was last written on another device, the line asks first. Not yet seen on the tablet. *Stored data: a new kind of record in `assets` (`kind: "addition"`), added
   beside the page; no migration; an older build stores it and shows nothing. An edited record now always gets a later time than the version it was made
   on.* **The way back to b223:** `git checkout 302b8d0 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push. (The link:
   `git checkout bfad0ed -- claude-link`.)
-- The build before it: **b223 — live since 28 Dec 2026, 10:50** (chat MG-01). **Pages for Claude, and everything between Claude and Margin for as few tokens
+- **b223 — live since 28 Dec 2026, 10:50** (chat MG-01). **Pages for Claude, and everything between Claude and Margin for as few tokens
   as possible** (his wishes of 28 Dec, 08:14: "I only download like 50 pages of it, and then I give to Claude. Claude should be able to
   read it really well"; 09:13: "try to make it least expensive in terms of usage of tokens"). **1.** Pages he picks become one file that
   Claude reads well, also without the internet: three dots, *Give pages to Claude* (in the page list too). Handwriting, pictures and typed words stand closely
@@ -376,7 +385,7 @@ That's it. Everything it needs to catch up is in those two files.
   class recordings do not copy. Grey page-divider during a chip drag is
   brief; lasso on typed text still has some reports.
 - **Sync (Phase 0 + Phase 1 shipped, pictures in b148).** Server:
-  `https://margin-sync.khanssk89.workers.dev`. Password is NOT in the app —
+  `https://margin-sync.khanssk89.workers.dev` (version 2 since b225, see above). Password is NOT in the app —
   each device stores it locally. Ink erases now leave a `removed` map so a
   stroke wiped on one device does not come back from the other. Audio stays
   manual.
@@ -436,13 +445,9 @@ only thing they share, so the repo is the memory.**
 - **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
   connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
   (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
-- **On `claude/mg01-b225`, waits for his word too** (chat MG-01): the new sync (MG-04, its ten faults repaired) joined with b224. How it goes live, server and app, and the
-  ways back: `parallel/MG-04.md`, section 4, on that branch. He was asked for both on 28 Dec, 12:02.
-- The other chats are paused, app unchanged except MG-04. He asked whether to start one of them (28 Dec, 08:14); the answer: **none, chat
-  MG-01 goes through them one after the other**, MG-04 first, because sync must be right before his main notes go into the
-  app ("I have not started putting all the main notes"), then MG-03, MG-06. Each gets the newest `main` before anything is built. MG-05 is closed: part A is b214, the rest is MG-01's.
+- **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
+  device that made it. Next in chat MG-01: MG-03 (recording), then MG-06 (leftovers); both start by merging the newest `main` into their branch. He starts none of the other chats.
 - `claude/mg03-recording` @ `ed512a1` (MG-03, paused) — app unchanged so far; plan and tests only.
-- `claude/mg04-sync` (MG-04) — repaired by MG-01 on 28 Dec; goes live as b225 (above), is not merged by itself.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -617,6 +622,7 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b225** `c6e7316` - **the new sync.** See "Sync that joins, and never losing a note" in `AGENTS.md` and `parallel/MG-04.md`. *Does this touch stored data? Is there a migration?* **No migration, `DB_VERSION` still 6, nothing that was there is rewritten.** New beside it: what both sides last agreed on (`margin-sync`), the copies made before the first sync (`margin-safety`), a version that lost a clash (`kind: "version"`), the length of a page that was made longer (`px:<page>`). Before / after with the same tests: two devices on one page 9 of 34 / all; the ten faults 5 of 30 / 30 of 30; random worlds 300 of 300 with the new server; with the old one about 1 in 100 ends with new handwriting in the trash, so the server went first (online 13:14; on Cloudflare's own engine with a table of the old kind 21 of 21, `tests/realserver.mjs`). Run on this very state: 30 suites, 913 checks, upright at the tablet's size and 10 suites, 385 checks, sideways, 0 failed (two checks were first written for the old engine or for upright only; adapted and run again). Not checked, only he can: his own two devices, the Samsung keyboard. — *Claude, MG-01 (built by MG-04)*
 - **b224** `73e8089` - **Claude can put words or a figure at the foot of a page he has.** See "From Claude, for a page he has" in `AGENTS.md`: the link adds a record beside the page, the app lays it down (`ad…`, `ffFoot`), once, with Undo; a device the page was not last written on asks first and takes the page from storage again before anything is laid on it. With it: what is put on a page from a file no longer lands twice as far below the handwriting as it should. *Does this touch stored data? Is there a migration?* **No migration. One new kind of record** (`assets`, `kind: "addition"`), only ever added; it stays after it was laid down, marked `done`. `touch()` gives an edited record a time later than the version it was made on. Run on this very state: 25 suites, 800 checks, upright at the tablet's size and 11 suites, 396 checks, sideways, 0 failed; without a browser the same results as b223, `claudelink.mjs` 95. New scenes in `claudelive-browser.mjs` (36). Not checked, only he can: the real tablet. — *Claude, MG-01*
 - **b223** `302b8d0` - **pages for Claude as one file, figures in TikZ, and the link for a fraction of the tokens.** The block `tc…` (see "Pages for Claude, figures in TikZ, and what tokens cost" in `AGENTS.md`): the pages he picks are laid out out of sight, cut into strips, empty stretches closed, only as large as his smallest letters need, and packed on few full sheets (PDF with the words behind the pictures) or into one picture. A switch in the window makes it page by page instead, for people. The block "MG-01 drawings": TikZ, circuitikz and pgfplots become drawings, without the internet; what it does not know it names and draws nothing. The link 1.1: `list`, `read`, `add_page`, `keep_text`; the old names are still answered. With it: neighbour pages with handwriting only are no longer called "(this page is empty)". *Does this touch stored data? Is there a migration?* **No migration, no new store or field.** Making a file for Claude only reads. A figure in TikZ is stored as an ordinary picture (SVG, the lines it was made from inside it); the older builds show it. The link still only adds; what Claude keeps of handwriting goes into a table of its own (`claude_text`), not among the notes. Run on this very state: 25 suites, 785 checks, upright at the tablet's size and 11 suites, 381 checks, sideways, 0 failed; without a browser the same results as b222 plus `tikz.mjs` (44), `claudelink.mjs` (86). New: `toclaude-browser.mjs` (31). Not checked, only he can: the real tablet, his own pages in a file, the "Share" sheet. — *Claude, MG-01*
 - **b222** `deb9ef3` - **a file from Claude opens as real pages.** The block `ff…` (see "Files that become pages" in `AGENTS.md`): what kind of file it is, one reader for each kind (Markdown, Word with its formulas, a web page, LaTeX, .csv, .svg, .ipynb, a .zip of these), the text cut into pages of about one sheet, a window that shows them small and asks where to, pages put in as one step for Undo. Nothing in a file can run. Ways in: paperclip, page list, home, drop, and "Share" from other apps (`share_target` in the manifest, `takeShared` in `sw.js`). With it: a page with a name behind its number ("S1P4 Loop") stands at its number, in the app and in the link. *Does this touch stored data? Is there a migration?* **No migration, no new store or field.** Pages, pictures and at most one section ("From Claude") are written by the same functions as a paste, an import and "+ Section". The order of pages is only shown differently. The older builds open everything. Run on this very state: 24 suites, 747 checks, upright at the tablet's size and 8 suites sideways, 0 failed; the ninth sideways one (`sheetrun`) was cut off by its time limit after 27 of 52 checks, none of them failed, and was run whole with b223 (corrected 28 Dec: this line first said that all nine were complete). Without a browser the same results as before. New: `files-browser.mjs` (35). Not checked, only he can: the real tablet, "Share" from the Claude app, files of his own. — *Claude, MG-01*

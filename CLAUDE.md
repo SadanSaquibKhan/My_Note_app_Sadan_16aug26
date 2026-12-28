@@ -676,7 +676,8 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - Undo steps move along with what came in (`histMoved`, `histCatchUp`), so an Undo never takes the other device's words away.
 - **What travels beside the pages:** settings in `meta` except `localMetaKey`; the length of a page that was made longer, `px:<page>` (`pagesLonger`); the longer one counts.
 - **A recording belongs to all pages it went on over:** `soundStays` and `purge` hand it to the next one that stays.
-- The server (`sync-server/worker.js`, version 2) and the app can be updated in either order. Private rows are `store: "meta"` with an id beginning `sync`; a new `store` name
+- **A push to `main` that changes `sync-server/` puts the server online by itself** (Cloudflare, since 28 Dec 2026), like `claude-link/`. Run `server2.mjs` and
+  `realserver.mjs` (Cloudflare's own engine) before one. The server (`sync-server/worker.js`, version 2) and the app can be updated in either order. Private rows are `store: "meta"` with an id beginning `sync`; a new `store` name
   would make older builds throw.
 - Tests: `syncfaults.mjs`, `syncsim.mjs` (random worlds; run 300 after any change of the engine, with `WORKER=` the old server too), `merge3`, `server2`, `backupall`,
   `soundstays`; in the browser `twodevices`, `syncfiles`, `badmoments`, `update` (needs `MARGIN_OLDDIR`), `backup-browser`.
