@@ -27756,8 +27756,35 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var h = Math.max((Number(depth) || 0) + 400, pageFloorPx());
     return Math.max(0, Math.round(h - pageFloorPx()));
   }
-  function savePageExtra(){
+  function savePageExtra(id){
     C.setMeta("pageExtra", pageExtra);
+    if (id) C.setMeta("px:" + id, pageExtra[id] || 0);         /* the other device is told (MG-04) */
+  }
+  /* A page made longer on one device is longer on the other too. The list "pageExtra" stays this device's own, as it was; beside it each such
+     page has a small record of its own, "px:<page>", which travels like a setting (an older build passes it over). Without it, what was
+     written in the added part lay out of sight on the other device, under the page that follows. Never shorter: the longer of two counts. */
+  function pagesLonger(keys){
+    keys = (keys || []).filter(function(k){ return /^px:./.test(k); }); if (!keys.length) return Promise.resolve(0);
+    return Promise.all(keys.map(function(k){ return C.getMeta(k, 0).then(function(v){ return { id: k.slice(3), more: Number(v) || 0 }; }); })).then(function(l){
+      l = l.filter(function(x){ return x.more > (pageExtra[x.id] || 0) && x.more < 200000; }); if (!l.length) return 0;
+      l.forEach(function(x){ pageExtra[x.id] = x.more; }); C.setMeta("pageExtra", pageExtra);
+      whenFree(function(){
+        var p = $("paper"), was = prevPad(), up = $("prevPeekInk"), dn = $("nextPeekInk"), h = function(id){ return Math.round(pageHeightOf(id)) + "px"; };
+        if (state.note) growForInk();
+        if (!$("prevPeek").hidden && !$("prevPeek").classList.contains("thin") && up.getAttribute("data-for")) $("prevPeekBody").style.minHeight = h(up.getAttribute("data-for"));
+        if (!$("nextPeek").hidden && dn.getAttribute("data-for")) $("nextPeekBody").style.minHeight = h(dn.getAttribute("data-for"));
+        var d = prevPad() - was; if (d) p.scrollTop += d;            /* the page above has grown: what is being looked at stays where it is */
+        if (state.note) redrawAll();
+      });
+      return l.length;
+    });
+  }
+  /* once at every start: what was made longer before this build, or arrived while nobody looked */
+  function shareLengths(){
+    return C.allMeta().then(function(m){
+      var ids = Object.keys(pageExtra).filter(function(id){ return pageExtra[id] > 0 && !(Number(m["px:" + id]) >= pageExtra[id]); });
+      return ids.reduce(function(ch, id){ return ch.then(function(){ return C.setMeta("px:" + id, pageExtra[id]); }); }, Promise.resolve()).then(function(){ return pagesLonger(Object.keys(m)); });
+    }).catch(function(e){ console.error("length of pages", e); });
   }
   function clientToPageY(clientY){
     var paper = $("paper");
@@ -27777,7 +27804,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.noteId) return;
     var add = Math.round(pageFloorPx() / 2);
     pageExtra[state.noteId] = (pageExtra[state.noteId] || 0) + add;
-    savePageExtra();
+    savePageExtra(state.noteId);
     growForInk();
     hint("Page made longer.");
   }
@@ -29930,6 +29957,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (drawn > 30) warmDropAll(); else if (drawn) warmBackSoon();
     if (info.meta.indexOf("inkPin") >= 0) loadInkPin();
     if (info.meta.indexOf("cfg") >= 0) whenFree(loadCfg);
+    pagesLonger(info.meta);
     if (sound && typeof loadAudio === "function" && state.note) whenFree(function(){ loadAudio(); });
     if (files) hydrateFiles();
     var figs = Object.keys(pics).length ? Array.prototype.filter.call(document.querySelectorAll("#body figure.imgblock, #pracText figure.imgblock"), function(f){ return pics[f.getAttribute("data-img")]; }) : [];
@@ -32124,7 +32152,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         p.box.maxY += 34;
       }
       var S = pracSurface, low = pcFoot(S), y = low ? low + 26 : 40, id = prac.rec.id, miss = y + (p.box.maxY - p.box.minY) + 30 - pageHeightOf(id);
-      if (miss > 0){ pageExtra[id] = (pageExtra[id] || 0) + Math.ceil(miss); savePageExtra(); $("pracText").style.minHeight = Math.round(pageHeightOf(id)) + "px"; }
+      if (miss > 0){ pageExtra[id] = (pageExtra[id] || 0) + Math.ceil(miss); savePageExtra(id); $("pracText").style.minHeight = Math.round(pageHeightOf(id)) + "px"; }
       return pcDrop(S, p, pcSide(p), y).then(function(){
         pcShow(S, y, y + p.box.maxY - p.box.minY);
         hint("In " + sheetName(prac.rec).replace(/^S/, "s") + ", still selected: drag it where you want it.");
@@ -33513,6 +33541,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (m && typeof m === "object") pageInkDepth = m;
     });
     C.getMeta("pageExtra", null).then(function(ex){
+      setTimeout(shareLengths, 4000);
       if (ex && typeof ex === "object"){
         pageExtra = ex;
         return;

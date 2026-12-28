@@ -213,6 +213,19 @@ try {
     for (const [d, n] of [[A, "tablet"], [B, "laptop"]]){ const r = await d.note(p.n), k = await d.ink(p.n); T.eq(n + ": the page stays, with what was written", r && !r.deletedAt && k && k.n === 1, { deleted: r && r.deletedAt, ink: k && k.n }); }
   }
 
+  if (want("longer")){
+    T.head("a page made longer on the tablet, and written on below its old foot:");
+    const p = await page("Longer", 4), H = d => d.ev(`document.getElementById("body").offsetHeight`), before = [await H(A), await H(B)];
+    const foot = d => d.call(function(up){ const P = document.getElementById("paper"), b = document.getElementById("body"); P.scrollTop += b.getBoundingClientRect().bottom - P.getBoundingClientRect().bottom + 30; const r = b.getBoundingClientRect(); return [r.left + r.width * .5, r.bottom - 60]; });
+    await foot(A); await sleep(900); const at = await foot(A); await sleep(500); await A.approach(); await A.pen([at]); await sleep(40); await A.pen([at]); await sleep(900);
+    const grown = await H(A); T.eq("two taps at the foot make it longer on the tablet", grown > before[0] + 500, [before, grown]);
+    const deep = await A.call(function(){ const P = document.getElementById("paper"), b = document.getElementById("body"), z = b.getBoundingClientRect().width / b.offsetWidth; P.scrollTop += b.getBoundingClientRect().top + 1750 * z - P.getBoundingClientRect().top - P.clientHeight * .5; const r = b.getBoundingClientRect(); return [r.left + r.width * .3, r.top + 1750 * z]; }); await sleep(900);
+    await A.pen(line(deep[0], deep[1], deep[0] + 160, deep[1] + 10, 20)); await sleep(900); await settle();
+    const seen = await B.call(async function(id){ const S = await MarginCore.getPageInk(id); let y = 0; ((S && S.strokes) || []).forEach(s => { for (let i = 1; i < s.pts.length; i += 3) y = Math.max(y, s.pts[i]); }); return { low: Math.round(y), high: document.getElementById("body").offsetHeight }; }, p.n);
+    T.eq("on the laptop the page is as long, and what was written there can be seen", seen.low > before[1] && seen.high === grown, { seen, grown, before });
+    await B.reload(); await B.open(p.nb, p.n, 900); T.eq("and after a restart too", (await H(B)) === grown, await H(B));
+  }
+
   if (want("sheet")){
     T.head("the same working sheet open on both:");
     const p = await page("Sheet", 6);

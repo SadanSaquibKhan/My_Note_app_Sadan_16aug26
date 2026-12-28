@@ -24,9 +24,36 @@ eq("the place on the page is revealed", has(/function revealOp\(op\)/));
 eq("leaving a page parks BEFORE the id is wiped",
    has(/park BEFORE clearing the id/) &&
    has(/parkPageUndo\(\$\("body"\)\.dataset\.noteId\)/));
-eq("a pending typed snap is flushed when the page is parked",
-   has(/if \(textHist && textHist\.timer\)/) &&
-   has(/if \(typeof snapText === "function"\) snapText\(\);/));
+/* b210: run the real park/snap code. The old bug: a typed change is only
+   snapped after a pause, so leaving sooner parked a stack without it. */
+function fnSrc(name){
+  const m = html.match(new RegExp("\\n  function " + name + "\\([^\\n]*\\}(?=\\n)|\\n  function " + name + "\\([\\s\\S]*?\\n  \\}"));
+  if (!m) eq("could extract " + name, false);
+  return m ? m[0] : "";
+}
+function parkRun(currentId){
+  const src = ["histFor", "activeEditHost", "textHistNow", "snapText", "parkPageUndo"].map(fnSrc).join("\n");
+  const body = { innerHTML: "a b", dataset: { noteId: "p8" } };   // p8's words, last one not yet snapped
+  return new Function("body", "currentId", `
+    var textHists = {}, pageUndo = {}, ink = { active: "note" }, prac = { open: false };
+    var state = { noteId: currentId, nbId: "nb", sectionId: "s" }, noteSurface = { undo: [], redo: [] };
+    var $ = function(){ return body; }, seq = 0;
+    function serializeHost(el){ return el.innerHTML; }
+    function nextSeq(){ return ++seq; }
+    function caretPagePos(){ return null; }
+    function clearInkRedoAll(){} function paintTextUndo(){} function paintGlobalUndo(){}
+    ${src}
+    var h = histFor("p8"); h.last = "a"; h.timer = setTimeout(function(){}, 0);
+    parkPageUndo("p8");
+    return pageUndo.p8.textPast.map(function(x){ return x.html; });
+  `)(body, currentId);
+}
+eq("a pending typed snap is flushed when the page is parked (page still current)",
+   parkRun("p8").join("|") === "a");
+/* render() and lightOpen() set state.noteId to the NEW page before they park the
+   old one, so this is the order the app really runs. */
+eq("...and also when state.noteId already names the page being opened",
+   parkRun("p9").join("|") === "a");
 eq("the typing Undo button uses the same jump",
    has(/holdRepeat\(\$\("textUndo"\), function\(\)\{/) &&
    has(/if \(typeof globalUndo === "function"\) globalUndo\(\)/));
@@ -45,8 +72,15 @@ eq("typed snaps store the caret's page x/y",
 eq("text undo/redo keep that spot and scroll to it",
    has(/atX: entry\.atX, atY: entry\.atY/) &&
    has(/revealXY\(entry\.atX, entry\.atY\)/));
-eq("opening another page to undo does not restore the old scroll",
-   has(/if \(state\.nbId && !swapping\(\) && !undoReveal\)/));
+/* The old bug: the page's remembered scroll was restored on top of the jump
+   to the change. Run the real condition that guards the restore. */
+{
+  const m = html.match(/if \((state\.nbId && !swapping\(\)[^\n]*)\)\{\s*\n\s*var openingId/);
+  const restores = undoReveal => !!m && !!new Function("state", "swapping", "undoReveal", "chipDrag", "chipLand",
+    "return (" + m[1] + ");")({ nbId: "nb" }, () => false, undoReveal, null, null);
+  eq("opening another page to undo does not restore the old scroll",
+     restores(null) === true && restores({ atY: 220 }) === false && restores({}) === false);
+}
 eq("after the dest page undoes, it scrolls to the stored spot",
    has(/if \(loc && loc\.atY != null/) && has(/revealXY\(loc\.atX, loc\.atY\)/));
 eq("already looking at the change: do not jump",
