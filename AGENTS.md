@@ -646,6 +646,20 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
   beside the lists) cannot come to the top, the page above is taken for the one in hand, and what is written goes there.
 - Tests: `look-browser.mjs` (three sizes; b212 passes 22 of the first 60).
 
+### What comes from Claude (b221, by MG-07)
+
+- **One translator, standing twice.** The block "MG-07 words" (`C.Md`: `toHtml`, `fromHtml`, `looks`, `svg`, `picture`, `esc`) is the same,
+  letter for letter, in `index.html` and in `claude-link/worker.js`. Change `parallel/MG-07/src/words.js`, then `node parallel/MG-07/build.mjs`.
+  Everything that turns Markdown into a page or back goes through it: a paste, the link, a file, "Save as text". Never write a second one.
+- **The program for the link copies two things of the app:** the order of pages and sections (`splitSeries`, `sortPages`, `sectionsIn`,
+  `coverSpans`) and the shape of a page, section and picture record (`createNote`, `createSection`, `createImage`, `imageSlotChunks`). Change
+  one of them in the app and change it there too; `tests/claudelink.mjs` compares the order on 200 made-up notebooks.
+- **It never changes or deletes.** There is no UPDATE, REPLACE or DELETE on the table `records` in `worker.js`, and a test fails if one appears.
+- What is pasted is read as a document of its own (DOMParser), where nothing runs; a drawing is taken apart and written anew (`Md.svg`).
+  Pictures on the web are not fetched by the link: a hostile text could make Claude carry notes out that way.
+- A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
+- Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
+
 ### A piece of the page (b219)
 
 The block after the lists (`A piece of the page`, names in `pc…`): what can be done with something circled, or touched.
@@ -657,8 +671,9 @@ The block after the lists (`A piece of the page`, names in `pc…`): what can be
   be copied: that piece becomes a picture of its own.
 - **A pasted picture or file is a copy that belongs to its page** (`pcOwn`). `purge` erases assets by `noteId`: two pages with one
   record means that erasing one for good empties the other. Never let two pages share an asset. **Copies made before b219 still
-  share one:** the repair (`purge` hands such a picture to the page that still shows it) is built and tested on the branch
-  `claude/mg01-copied-pictures`; it touches what is erased for good, so it waits for the user's word.
+  share one.** That is why `purge` (since b221) first asks every page that stays what it shows (`data-img`, `data-file`) and hands such a
+  record to it (`noteId`) instead of erasing it, and why several things are erased in one call (`purgeItems`): one by one, a
+  picture two of them shared would be handed on to the second. It may only ever spare something, never erase more.
 - **A picture's place is counted from the page's words, in page units: `pcPut(fig, host, S, x, y)`.** The words begin 36 units inside
   the page, and a width read off the screen is right at 100 % only. `data-y` is not rounded while something is being dragged: a
   slow pen did not move it at all. A figure without `data-free="1"` stands in the text: Undo has to put it back there
