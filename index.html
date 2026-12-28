@@ -599,7 +599,8 @@
     border-radius:3px; font-family:var(--mono); font-size:10px;
     letter-spacing:.1em; text-transform:uppercase; color:var(--ink-2);
   }
-  .peekempty{font-style:italic}
+  /* it keeps the place of a line and says nothing: a page with handwriting only has no typed word either, and was called empty */
+  .peekempty{visibility:hidden}
 
   /* ---- a previewed page lays out exactly like the page ----
      Generated from the #body rules above rather than written again by
@@ -3900,7 +3901,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b222";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b223";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
