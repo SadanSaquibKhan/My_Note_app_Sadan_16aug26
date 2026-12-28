@@ -41,6 +41,8 @@ async function open(fx, i){ await openNote(cdp, fx, i, { immerse: false, settle:
   if (await ev(cdp, `document.getElementById("paper").getBoundingClientRect().left > 100`)) { await ev(cdp, `document.querySelector(".m5side") && document.querySelector(".m5side").click()`); await sleep(500); }     /* the lists folded away, as while writing */
   if (await ev(cdp, `innerHeight > innerWidth`)) for (let k = 0; k < 12 && await ev(cdp, `window.MarginDiag.zoom().ratio < 1.45`); k++){ await ev(cdp, `document.getElementById("zoomIn").click()`); await sleep(120); }
   await sleep(300); }
+/* on its side the screen shows less than half a page: a word below its foot is brought into sight first */
+const into = w => call(cdp, function(w){ const p = document.getElementById("paper"), r = p.getBoundingClientRect(), b = window.__R.box(w); if (b && (b.t < r.top + 20 || b.b > r.bottom - 60)) p.scrollTop += b.t - (r.top + r.height * .4); return new Promise(f => setTimeout(f, 350)); }, w);
 const tap = async (x, y, ms = 60) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] }); await sleep(ms); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
 
 try {
@@ -110,11 +112,11 @@ try {
   const mk = await call(cdp, function(){ return [window.__R.alpha({ page: 1, x: 330, y: 60 }), window.__R.alpha({ page: 1, x: 560, y: 60 })]; });
   T.eq("marker and pencil written later are faint too", mk[0] != null && mk[0] < 45 && mk[1] < 60, mk);
   await call(cdp, function(){ document.getElementById("audioStop").click(); }); await sleep(500);
-  const all = await call(cdp, (a, b) => [window.__R.alpha(a), window.__R.alpha(b)], W1[1], W1[3]); T.eq("stopped: everything is full again", all[0] > 200 && all[1] > 200, all);
+  const all = []; for (const w of [W1[1], W1[3]]){ await into(w); all.push(await call(cdp, w => window.__R.alpha(w), w)); } T.eq("stopped: everything is full again", all[0] > 200 && all[1] > 200, all);
 
   T.head("tap a word to hear it, with nothing playing:");
   await open(fx, 0);
-  const w0 = W1[3]; let b0 = await call(cdp, w => window.__R.box(w), w0);
+  const w0 = W1[3]; await into(w0); let b0 = await call(cdp, w => window.__R.box(w), w0);
   await tap((b0.l + b0.r) / 2, (b0.t + b0.b) / 2); await sleep(500);
   let st = await call(cdp, function(){ const h = document.getElementById("hearHere"), r = h && !h.hidden ? h.getBoundingClientRect() : null; return { plays: window.__R.plays, at: r ? [r.left, r.top, r.width, r.height] : null, text: h ? h.innerText.trim() : "" }; });
   T.eq("a tap starts no sound by itself", st.plays === 0, st);
@@ -123,11 +125,13 @@ try {
   if (near){ await tap(st.at[0] + st.at[2] / 2, st.at[1] + st.at[3] / 2); await sleep(700); }
   let pl = await call(cdp, function(){ return { plays: window.__R.plays, t: window.__R.aud ? window.__R.aud.currentTime : null }; });
   T.eq("which starts the sound a little before that word", pl.plays >= 1 && pl.t > w0.t - 4 && pl.t < w0.t + 1.5, pl);
-  await call(cdp, function(){ if (window.__R.aud) document.getElementById("audioStop").click(); }); await open(fx, 0);
+  await call(cdp, function(){ if (window.__R.aud) document.getElementById("audioStop").click(); }); await open(fx, 0); await into(w0); b0 = await call(cdp, w => window.__R.box(w), w0);
   await tap((b0.l + b0.r) / 2 + 200, (b0.t + b0.b) / 2 + 48); await sleep(400);
   T.eq("empty paper offers nothing", await call(cdp, function(){ const h = document.getElementById("hearHere"); return !h || h.hidden; }));
+  await call(cdp, function(){ document.getElementById("paper").scrollTop = 0; }); await sleep(400);
   await tap((await call(cdp, w => window.__R.box(w), old)).l + 45, (await call(cdp, w => window.__R.box(w), old)).t + 15); await sleep(400);
   T.eq("a word from before the recording offers nothing", await call(cdp, function(){ const h = document.getElementById("hearHere"); return !h || h.hidden; }));
+  await into(w0); b0 = await call(cdp, w => window.__R.box(w), w0);
   await touchDrag(cdp, { x: (b0.l + b0.r) / 2, y0: (b0.t + b0.b) / 2, y1: (b0.t + b0.b) / 2 - 120, steps: 12, stepMs: 16 }); await sleep(900);
   T.eq("scrolling with the finger on a word offers nothing", await call(cdp, function(){ const h = document.getElementById("hearHere"); return !h || h.hidden; }));
   await open(fx, 4);
