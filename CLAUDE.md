@@ -659,6 +659,20 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
 - Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
 
+### From Claude, for a page he has (b224)
+
+The link can put something at the foot of a page that exists (`add_page` with `to_page`). **Neither the link nor the server ever changes a page.**
+- The link only adds: a record in `assets` with `kind: "addition"` (`{ noteId, html, createdAt }`), and the pictures in it as ordinary ones of that page.
+  An older build stores the record and shows nothing; nothing gets lost by going back.
+- The app lays it down (`ad…`, the block after "Pages for Claude"; `ffFoot` finds the place, below the lowest stroke and the last word; the same
+  function serves "On this page, below what is there" for files). Order: page saved first, then `C.additionDone` puts `done` on the record.
+  Switched off in between, the next look finds `data-add="<id>"` in the page and only marks it. The record keeps its markup for good.
+- **A device lays something down by itself only if the page was last written on it** (`note.editedOn`), because typed text knows one version
+  only, the newest: a laptop with an older copy that wrote by itself would push out words typed on the tablet. Every other device asks with one line
+  (`#adPill`, "Show"), and so does a page open for reading only. Never while hands are at work (`adBusy`).
+- Looked for when a page is opened, when a flick has come to rest, when something has arrived, and when Margin is seen again (`adSoon`).
+- Tests: the last part of `claudelive-browser.mjs`; `claudelink.mjs`.
+
 ### Pages for Claude, figures in TikZ, and what tokens cost (b223)
 
 - **Everything that goes to Claude is paid for by the user, in tokens** (his wish of 28 Dec 2026, 09:13: "make it least expensive in terms of

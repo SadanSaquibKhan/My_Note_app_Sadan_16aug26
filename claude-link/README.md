@@ -17,6 +17,8 @@ Four tools (1.0 had seven; their names are still answered, `BEFORE` in `worker.j
 - `add_page`: a new page from Markdown, with formulas, tables and drawings (TikZ or SVG). New rows with new names,
   in the shape the app itself writes. The page says "From Claude" and the date, and goes into the section named,
   or into "From Claude" (made if it is not there).
+  With `to_page` (1.2) it goes to the foot of a page that exists: not into the page, but beside it, as a record of its own
+  (`assets`, kind `addition`). The app lays it down below everything that is there; Undo takes it out.
 - `keep_text`: what Claude has read in a page's handwriting, kept as text beside the notes. It is used instead of the
   picture until a stroke is added, and `find` looks through it.
 - Never: change or delete a note. There is no UPDATE, REPLACE or DELETE on the table `records` in `worker.js`,
