@@ -161,10 +161,11 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
     }
     var ITEM = /^( *)([-*+\u2022]|\d{1,9}[.)])( +|$)(.*)$/;
     var LINE = /^ {0,3}([-*_])( *\1){2,} *$/;
+    var DRAW = /^\s*\\begin\{(tikzpicture|circuitikz)\}/, BARE = /^\s*\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset|definecolor|begin\{(document|tikzpicture|circuitikz)\})/;
     function starts(L, i){
       /* does something other than plain words begin on this line? */
       var s = L[i];
-      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>])/i.test(s) || LINE.test(s) ||
+      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>]|\\begin\{(tikzpicture|circuitikz)\})/i.test(s) || LINE.test(s) ||
              /^ {0,3}([-*+\u2022]|1[.)]) +\S/.test(s) || isTable(L, i);
     }
 
@@ -224,6 +225,11 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
             out.push({ h: '<div class="callout" data-kind="' + (warn ? "Mistake" : kind) + '"><b class="cotitle">' + kind + '</b><div class="cobody">' + (glue(pieces(buf, st), true) || "<br>") + "</div></div>" });
           } else out.push({ h: "<blockquote>" + (glue(pieces(buf, st), true) || "<br>") + "</blockquote>" });
           continue;
+        }
+        if (BARE.test(ln)){                                                       /* a drawing in TikZ without a fence around it, perhaps with the head of its file */
+          for (buf = [], j = i; j < n && !DRAW.test(L[j]) && (!L[j].trim() || BARE.test(L[j]) || /^\s*%/.test(L[j])); j++) buf.push(L[j]);
+          m = j < n && DRAW.exec(L[j]); if (m) for (; j < n; j++){ buf.push(L[j]); if (L[j].indexOf("\\end{" + m[1] + "}") >= 0) break; }
+          if (m && j < n){ out.push({ h: figure("%tikz\n" + buf.join("\n"), "", st) }); i = j + 1; if (i < n && /^\s*\\end\{document\}\s*$/.test(L[i])) i++; continue; }
         }
         if (/^ {0,3}<svg[\s>]/i.test(ln)){
           for (buf = [], j = i; j < n; j++){ buf.push(L[j]); if (/<\/svg>\s*$/i.test(L[j])) break; }
@@ -321,7 +327,7 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
     var CODE = /[;{}]\s*$|^\s*(import|from|def|class|for|while|if|elif|else|return|print|var|let|const|function|sudo|echo|pip|npm|cd|end|SELECT)\b.*[(){}=:;]|^\s*[\w.]+ *(=|\+=|<-) *\S/;
     function looks(text){
       var s = String(text || ""), L = s.split(/\r?\n/), i, n = 0, code = 0, full = 0;
-      if (/^ {0,3}(```|~~~)/m.test(s)) return true;
+      if (/^ {0,3}(```|~~~|\\begin\{(tikzpicture|circuitikz)\})/m.test(s) || (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(s) && /<\/svg>\s*$/i.test(s))) return true;
       for (i = 0; i < L.length; i++){
         if (!L[i].trim()) continue;
         full++;
@@ -1254,7 +1260,7 @@ const TILE_H = 1080, TILE_PTS = 15000;   /* one picture of handwriting: units of
         }, null, st, ax);
       }
 
-      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(clean);
+      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)(\\end\s*\{document\}|$)/.exec(clean);
       go(whole ? clean.slice(0, whole.index) + whole[1] : clean, base());
       if (!out.length || !(box.x1 > box.x0)) stop("there is nothing to draw in it");
       var pad = 7, X = box.x0 - pad, Y = box.y0 - pad, W = Math.max(24, box.x1 - box.x0 + 2 * pad), H = Math.max(18, box.y1 - box.y0 + 2 * pad); if (W > 5000 || H > 7000) stop("it is " + Math.round(W / U) + " by " + Math.round(H / U) + " cm large");

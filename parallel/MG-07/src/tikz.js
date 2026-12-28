@@ -676,7 +676,7 @@
         }, null, st, ax);
       }
 
-      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(clean);
+      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)(\\end\s*\{document\}|$)/.exec(clean);
       go(whole ? clean.slice(0, whole.index) + whole[1] : clean, base());
       if (!out.length || !(box.x1 > box.x0)) stop("there is nothing to draw in it");
       var pad = 7, X = box.x0 - pad, Y = box.y0 - pad, W = Math.max(24, box.x1 - box.x0 + 2 * pad), H = Math.max(18, box.y1 - box.y0 + 2 * pad); if (W > 5000 || H > 7000) stop("it is " + Math.round(W / U) + " by " + Math.round(H / U) + " cm large");

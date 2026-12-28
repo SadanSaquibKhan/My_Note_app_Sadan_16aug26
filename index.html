@@ -6068,10 +6068,11 @@ var MarginCore = (function(){
     }
     var ITEM = /^( *)([-*+\u2022]|\d{1,9}[.)])( +|$)(.*)$/;
     var LINE = /^ {0,3}([-*_])( *\1){2,} *$/;
+    var DRAW = /^\s*\\begin\{(tikzpicture|circuitikz)\}/, BARE = /^\s*\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset|definecolor|begin\{(document|tikzpicture|circuitikz)\})/;
     function starts(L, i){
       /* does something other than plain words begin on this line? */
       var s = L[i];
-      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>])/i.test(s) || LINE.test(s) ||
+      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>]|\\begin\{(tikzpicture|circuitikz)\})/i.test(s) || LINE.test(s) ||
              /^ {0,3}([-*+\u2022]|1[.)]) +\S/.test(s) || isTable(L, i);
     }
 
@@ -6131,6 +6132,11 @@ var MarginCore = (function(){
             out.push({ h: '<div class="callout" data-kind="' + (warn ? "Mistake" : kind) + '"><b class="cotitle">' + kind + '</b><div class="cobody">' + (glue(pieces(buf, st), true) || "<br>") + "</div></div>" });
           } else out.push({ h: "<blockquote>" + (glue(pieces(buf, st), true) || "<br>") + "</blockquote>" });
           continue;
+        }
+        if (BARE.test(ln)){                                                       /* a drawing in TikZ without a fence around it, perhaps with the head of its file */
+          for (buf = [], j = i; j < n && !DRAW.test(L[j]) && (!L[j].trim() || BARE.test(L[j]) || /^\s*%/.test(L[j])); j++) buf.push(L[j]);
+          m = j < n && DRAW.exec(L[j]); if (m) for (; j < n; j++){ buf.push(L[j]); if (L[j].indexOf("\\end{" + m[1] + "}") >= 0) break; }
+          if (m && j < n){ out.push({ h: figure("%tikz\n" + buf.join("\n"), "", st) }); i = j + 1; if (i < n && /^\s*\\end\{document\}\s*$/.test(L[i])) i++; continue; }
         }
         if (/^ {0,3}<svg[\s>]/i.test(ln)){
           for (buf = [], j = i; j < n; j++){ buf.push(L[j]); if (/<\/svg>\s*$/i.test(L[j])) break; }
@@ -6228,7 +6234,7 @@ var MarginCore = (function(){
     var CODE = /[;{}]\s*$|^\s*(import|from|def|class|for|while|if|elif|else|return|print|var|let|const|function|sudo|echo|pip|npm|cd|end|SELECT)\b.*[(){}=:;]|^\s*[\w.]+ *(=|\+=|<-) *\S/;
     function looks(text){
       var s = String(text || ""), L = s.split(/\r?\n/), i, n = 0, code = 0, full = 0;
-      if (/^ {0,3}(```|~~~)/m.test(s)) return true;
+      if (/^ {0,3}(```|~~~|\\begin\{(tikzpicture|circuitikz)\})/m.test(s) || (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(s) && /<\/svg>\s*$/i.test(s))) return true;
       for (i = 0; i < L.length; i++){
         if (!L[i].trim()) continue;
         full++;
@@ -7161,7 +7167,7 @@ var MarginCore = (function(){
         }, null, st, ax);
       }
 
-      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(clean);
+      var text = String(src).replace(/\r\n?/g, "\n").replace(/^\s*%\s*tikz\b[^\n]*\n?/, ""), clean = text.replace(/(^|[^\\])%[^\n]*/g, "$1"), whole = /\\begin\s*\{document\}([\s\S]*?)(\\end\s*\{document\}|$)/.exec(clean);
       go(whole ? clean.slice(0, whole.index) + whole[1] : clean, base());
       if (!out.length || !(box.x1 > box.x0)) stop("there is nothing to draw in it");
       var pad = 7, X = box.x0 - pad, Y = box.y0 - pad, W = Math.max(24, box.x1 - box.x0 + 2 * pad), H = Math.max(18, box.y1 - box.y0 + 2 * pad); if (W > 5000 || H > 7000) stop("it is " + Math.round(W / U) + " by " + Math.round(H / U) + " cm large");
@@ -17625,7 +17631,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "ffBtn", name: "File to pages", brief: "Open what Claude gives you, or any document, as pages.",
         more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." },
       { id: "tcBtn", name: "Pages to Claude", brief: "This page, a section, or from page to page, as one PDF that Claude reads.",
-        more: "Handwriting, photographs and drawings as you see them, typed words as text. The first sheet tells Claude what the file is and how to write back. Works without the net. With that sheet off it is a plain PDF for anybody." }
+        more: "Handwriting, photographs and drawings as you see them, typed words as text. The pages are packed closely, so that it costs Claude few tokens; the first lines tell it what the file is and how to write back. Works without the net. With that switched off it is a plain PDF, page by page, for anybody." }
     ]},
     { group: "Bars and lists", items: [
       { id: "favBar", name: "Favourites bar", brief: "A floating strip of the tools you use most.",
@@ -31520,7 +31526,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     d.keep = function(src, cap){
       var p = { cap: String(cap || "").replace(/\s+/g, " ").trim() }, s;
       if (src instanceof Blob) p.blob = src;
-      else if (own && !/^data:/i.test(src)){ p.blob = own(src); if (!p.blob) return ""; }
+      else if (own && !/^\s*(data:|<|%tikz)/i.test(src)){ p.blob = own(src); if (!p.blob) return ""; }
       else if (/^data:(?!image\/svg)/i.test(src)) p.blob = C.dataToBlob(String(src).replace(/\s+/g, ""));
       if (p.blob && /svg/.test(p.blob.type)) return "";                                       /* a drawing comes as text */
       if (!p.blob){ s = C.Md.svg(src); if (s.error){ d.notes.push("One drawing could not be shown: " + s.error + "."); return ""; } p.blob = new Blob([s.s], { type: "image/svg+xml" }); p.w = s.w; p.h = s.h; }
@@ -31670,6 +31676,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ((m = /\\title\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(s))) d.title = ffTexWords(m[1]).replace(/[*`$]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
     var doc = /\\begin\{document\}([\s\S]*?)(\\end\{document\}|$)/.exec(s); if (doc) s = doc[1];
     s = s.replace(/\\begin\{(verbatim|lstlisting|minted)\}(?:\[[^\]]*\])?(?:\{[^}]*\})?\n?([\s\S]*?)\\end\{\1\}/g, function(x, e, c){ return "\n\n" + hold("```\n" + c.replace(/\s+$/, "") + "\n```") + "\n\n"; });
+    /* drawings in TikZ stay whole; what the head of the file defines for them goes along */
+    var defs = (doc ? text.slice(0, text.indexOf("\\begin{document}")) : "").replace(/(^|[^\\])%[^\n]*/g, "$1").match(/\\(tikzset|pgfplotsset|definecolor|colorlet|tikzstyle|ctikzset|pgfmathsetmacro|def|newcommand)[^\n]*(\n(?=[^\\\n])[^\n]*)*/g) || [];
+    s = s.replace(/(?:\\resizebox\*?\{[^{}]*\}\{[^{}]*\}\{%?\s*|\\scalebox\{[^{}]*\}\{%?\s*)?\\begin\{(tikzpicture|circuitikz)\}([\s\S]*?)\\end\{\1\}(?:\s*\})?/g, function(x, e){
+      var a = x.indexOf("\\begin{" + e), t = x.slice(a, x.lastIndexOf("\\end{" + e) + e.length + 6), own = defs.filter(function(q){ return /^\\(tikzset|pgfplotsset|definecolor|colorlet|tikzstyle|ctikzset)/.test(q) || t.indexOf((/\\(?:def|pgfmathsetmacro|newcommand)\s*\{?(\\[a-zA-Z]+)/.exec(q) || ["", "\uE000"])[1]) >= 0; });
+      return "\n\n" + hold("```tikz\n" + (own.length ? own.join("\n").trim() + "\n" : "") + t + "\n```") + (/\}\s*$/.test(x) && a === 0 ? "}" : "") + "\n\n"; });
     s = s.replace(/\\begin\{(equation|align|gather|multline|eqnarray|displaymath|alignat|flalign)(\*?)\}(?:\{\d+\})?([\s\S]*?)\\end\{\1\2\}/g, function(x, e, st, c){
       c = c.replace(/\\(label|tag)\*?\{[^}]*\}|\\nonumber|\\notag/g, "").replace(/\n\s*\n/g, "\n").trim();
       if (/^(align|eqnarray|alignat|flalign|multline)/.test(e) || (/\\\\|&/.test(c) && !/\\begin\{/.test(c))) c = (e === "gather" ? "\\begin{gathered}" : "\\begin{aligned}") + c.replace(/&\s*(=|\\approx|\\le|\\ge|<|>)\s*&/g, "&$1") + (e === "gather" ? "\\end{gathered}" : "\\end{aligned}");
@@ -32180,14 +32191,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Pages leave Margin as one file that Claude reads well and that anybody can open: a PDF. Every
      sheet of it is a picture of what you see, handwriting, photographs, drawings and all. The typed
      words lie over it as text, formulas as LaTeX, so they are read letter by letter and not guessed.
-     A page longer than a sheet is cut where nothing is written, and the name of the page (S1P3)
-     stands over every sheet, so that both of you can speak about it. For Claude a first sheet says
-     what the file is, which pages are in it, and how to write something back that Margin opens.
-     Claude looks at the pictures in a PDF of up to 100 pages (more than that: words only), so a long
-     notebook becomes several files. Without that first sheet it is a plain PDF for anybody: one file,
-     with the lines of the paper. The file is made here, without the net; nothing is sent anywhere
-     before you say where. No page is changed and nothing is stored. */
-  var tc = { on: false, busy: false, stop: false, sheets: 96, bytes: 28e6, wide: 1600, plain: { sheets: 1e9, bytes: 180e6 } };
+     Two ways. For Claude (tcTight): few, full sheets, because every sheet costs the same number of
+     tokens whether a line stands on it or a hundred; the name of the page (S1P3) stands over each, and
+     a few lines on top say what the file is and how to write something back that Margin opens. If all of it
+     fits on part of a sheet, it is a picture instead, which costs only as much as it is large. Plain
+     (tcSheet): page by page with the lines of the paper, for anybody.
+     Claude looks at the pictures in a PDF of up to 100 sheets (more than that: words only), so a very
+     long notebook becomes several files. The file is made here, without the net; nothing is sent
+     anywhere before you say where. No page is changed and nothing is stored. */
+  var tc = { on: false, busy: false, stop: false, sheets: 98, bytes: 28e6, look: .75, wide: 1600, plain: { bytes: 180e6 } };
 
   /* ---- which pages: { page: 1 } { section: 1 } { book: 1 } { from, to } { ids } ---- */
   function tcBook(){                                                    /* the notebook in reading order, and what hangs off its pages */
@@ -32227,20 +32239,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return C.reviveAsset(f.getAttribute("data-img")).then(function(){ return C.getAsset(f.getAttribute("data-img")); }).then(function(p){
           if (!p || !(p.blob instanceof Blob) || !p.blob.size) return null;
           if (p.w && p.h) reserveBox(f, p.w, p.h, im);
-          return lhBits(p.blob).then(function(src){ return src instanceof Blob ? createImageBitmap(src) : src; }).then(function(bm){ return { im: im, bm: bm }; });
+          return lhBits(p.blob).then(function(src){ return src instanceof Blob ? createImageBitmap(src) : src; }).then(function(bm){ return { im: im, bm: bm, drawn: /svg/.test(p.blob.type) }; });
         }).catch(function(){ return null; });
       })).then(function(pics){
         var pg = st.body.parentNode.getBoundingClientRect(), off = $("paper") && $("paper").clientWidth ? inkInset($("paper")) : (typeof ink.pin === "number" ? ink.pin : ink.insetSeen || 0);
         var rect = function(e){ var r = e.getBoundingClientRect(); return { x: r.left - pg.left, y: r.top - pg.top, w: r.width, h: r.height }; };
         var strokes = ((a && a.strokes) || []).filter(function(s){ return s && s.pts && s.pts.length > 2; });
-        var P = { n: n, off: off, strokes: strokes, pics: pics.filter(Boolean).map(function(p){ var r = rect(p.im); r.bm = p.bm; r.pdf = !!p.im.closest(".pdfpage"); return r; }), text: tcText(st.body, pg), x0: 0, x1: 794, end: 0, pdf: 0 };
+        var P = { n: n, off: off, strokes: strokes, pics: pics.filter(Boolean).map(function(p){ var r = rect(p.im); r.bm = p.bm; r.drawn = p.drawn; r.pdf = !!p.im.closest(".pdfpage"); return r; }), text: tcText(st.body, pg), x0: 0, x1: 794, end: 0, pdf: 0 };
         strokes.forEach(function(s){
           var p = s.pts, w = s.width * (s.tool === "marker" ? 2 : 1), i, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (i = 0; i + 1 < p.length; i += 3){ if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i+1] < y0) y0 = p[i+1]; if (p[i+1] > y1) y1 = p[i+1]; }
-          s = { s: s, y0: y0 - w, y1: y1 + w }; P.end = Math.max(P.end, s.y1); P.x0 = Math.min(P.x0, x0 - off - 8); P.x1 = Math.max(P.x1, x1 - off + 8); (P.ink = P.ink || []).push(s);
+          s = { s: s, y0: y0 - w, y1: y1 + w, x0: x0 - off - w, x1: x1 - off + w }; P.end = Math.max(P.end, s.y1); P.x0 = Math.min(P.x0, x0 - off - 8); P.x1 = Math.max(P.x1, x1 - off + 8); (P.ink = P.ink || []).push(s);
         });
         P.pics.forEach(function(r){ P.end = Math.max(P.end, r.y + r.h); P.x0 = Math.min(P.x0, r.x); P.x1 = Math.max(P.x1, r.x + r.w); if (r.pdf) P.pdf = r.y + r.h; });
         P.text.forEach(function(t){ P.end = Math.max(P.end, t.y + t.h); });
-        P.words = !!P.text.length || !!st.body.querySelector("table,hr,figcaption,.callout,pre,.math"); P.x0 = Math.max(-700, P.x0); P.x1 = Math.min(1700, P.x1);
+        P.boxes = Array.prototype.map.call(st.body.querySelectorAll("table,hr,figcaption,.callout,pre,blockquote,.math"), rect).filter(function(r){ return r.w > 0 && r.h > 0; });
+        P.words = !!P.text.length || !!P.boxes.length; P.x0 = Math.max(-700, P.x0); P.x1 = Math.min(1700, P.x1);
         P.end = Math.max(P.end + 18, 300); P.ink = P.ink || []; return P;
       });
     });
@@ -32258,7 +32271,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     return out;
   }
-  /* ---- where a long page is cut ----
+  /* ---- plain: where a long page is cut ----
      A sheet is as high as A4. The cut goes where the fewest things are crossed; if something has to be
      cut through, the next sheet begins a little higher, so that it is whole on one of the two. */
   function tcCuts(P){
@@ -32305,18 +32318,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     x.fillStyle = "#1a1d1b"; P.text.forEach(function(t){ if (t.y < cut[1] && t.y + t.h > cut[0]){ x.font = Math.round(t.h * .8) + "px sans-serif"; x.fillText(t.s, t.x, t.y + t.h * .78, Math.max(10, t.w)); } });
   }
 
-  /* ---- one sheet -> its picture ---- */
+  /* ---- plain: one sheet -> its picture ---- */
   var TC_HEAD = 30;
-  function tcSheet(st, P, cut, label, plain){
+  function tcSheet(st, P, cut, label){
     var w = P.x1 - P.x0, h = cut[1] - cut[0], k = Math.min(2.1, tc.wide / w), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round((h + TC_HEAD) * k);
     var x = cv.getContext("2d", { willReadFrequently: true }), grid = { grid: 26, graph: 12, dot: 24 }[cfg.template], i;
     x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = "#4a5560"; x.font = "600 13px sans-serif"; x.textBaseline = "alphabetic"; x.fillText(label, 12, 19, w - 24);
     x.fillStyle = "#c9d0d6"; x.fillRect(0, TC_HEAD - 2, w, 1);
     x.save(); x.beginPath(); x.rect(0, TC_HEAD, w, h); x.clip(); x.translate(-P.x0, TC_HEAD - cut[0]);
-    /* paper: squares can be part of a drawing; plain lines only make handwriting harder to read, so they are for people */
     if (P.n.html && /data-pdfpage/.test(P.n.html)) grid = 0;
-    if (grid || (!plain && cfg.template === "lined" && !P.pdf)){
+    if (grid || (cfg.template === "lined" && !P.pdf)){
       x.strokeStyle = grid ? "#e6ebef" : "#dfe6ec"; x.lineWidth = .8; x.beginPath(); var step = grid || Number(cfg.lineHeight) || 28;
       for (i = Math.ceil(cut[0] / step) * step; i < cut[1]; i += step){ x.moveTo(0, i); x.lineTo(794, i); } if (grid) for (i = 0; i <= 794; i += step){ x.moveTo(i, cut[0]); x.lineTo(i, cut[1]); } x.stroke();
     }
@@ -32348,9 +32360,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function tcZip(u8){ return new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer().then(function(a){ return new Uint8Array(a); }); }
 
   /* ---- the PDF itself ----
-     sheets: { img, text: [{ s, x, y, w, h }] in dots of the picture, k: dots per unit, title: the page that begins here } */
+     sheets: { img, text: [{ s, x, y, w, h }] in dots of the picture, pt: how wide the sheet is, title: the pages that begin here } */
   function tcPdf(sheets, title){
-    var parts = [], at = 0, xref = [], enc = new TextEncoder(), code = {}, chars = [], W = 595;
+    var parts = [], at = 0, xref = [], enc = new TextEncoder(), code = {}, chars = [];
     var put = function(x){ var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); at += u.length; }, open = function(id){ xref[id] = at; put(id + " 0 obj\n"); }, obj = function(id, s){ open(id); put(s + "\nendobj\n"); }, stream = function(id, dict, data){ open(id); put("<<" + dict + "/Length " + data.length + ">>stream\n"); put(data); put("\nendstream\nendobj\n"); };
     var hex4 = function(n){ return ("000" + n.toString(16)).slice(-4); }, uni = function(s){ var o = "<FEFF"; for (var i = 0; i < s.length; i++) o += hex4(s.charCodeAt(i)); return o + ">"; }, num = function(v){ return String(Math.round(v * 100) / 100); };
     var glyphs = function(s){ var o = ""; Array.from(s).forEach(function(c){ if (!code["_" + c]){ chars.push(c); code["_" + c] = chars.length; } o += hex4(code["_" + c]); }); return o; };
@@ -32359,7 +32371,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     put("%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n");
     return sheets.reduce(function(ch, s){
       return ch.then(function(){
-        var H = W * s.img.h / s.img.w, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(H) + " 0 0 cm /I Do Q\n";
+        var W = s.pt, H = W * s.img.h / s.img.w, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(H) + " 0 0 cm /I Do Q\n";
         if (s.text.length){ t += "BT 3 Tr\n"; s.text.forEach(function(x){
           var size = Math.max(3, x.h * .78 * f), n = Array.from(x.s).length, wide = n * .5 * size; if (!n || !(x.w > 0)) return;
           t += "/F " + num(size) + " Tf " + num(Math.max(5, Math.min(900, 100 * x.w * f / wide))) + " Tz 1 0 0 1 " + num(x.x * f) + " " + num(H - (x.y + x.h * .8) * f) + " Tm <" + glyphs(x.s) + "> Tj\n"; }); t += "ET\n"; }
@@ -32388,75 +32400,180 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
   }
 
-  /* ---- the first sheet: what this is, and how to answer ---- */
-  function tcFirst(job, part, parts, from, list){
-    var W = 1600, k = 2, cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), y = 44, text = [], w = W / k; cv.width = W; cv.height = 2262;
-    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.setTransform(k, 0, 0, k, 0, 0); x.textBaseline = "alphabetic";
-    function say(s, size, bold, colour, gap, left){
-      x.font = (bold ? "650 " : "") + size + "px sans-serif"; x.fillStyle = colour || "#1a1d1b"; left = left || 48; var line = "", put = function(l){ y += size * 1.42; if (y > 1100) return; x.fillText(l, left, y); text.push({ s: l, x: left * k, y: (y - size) * k, w: x.measureText(l).width * k, h: size * 1.25 * k }); };
-      s.split(" ").forEach(function(q){ var t = line ? line + " " + q : q; if (line && x.measureText(t).width > w - left - 44){ put(line); line = q; } else line = t; }); if (line) put(line); y += gap || 0;
-    }
-    say(job.title, 25, true, "", 2);
-    say(job.about + (parts > 1 ? " This is file " + part + " of " + parts + "." : ""), 14.5, false, "#4a5560", 16);
-    {
-      say("For Claude", 17, true, "", 2);
-      ["Each sheet shows a page as it looks in the notebook. Handwriting, sketches and photographs are only in the picture of the sheet, so look at the sheets themselves; typed words and formulas are there as text too.",
-       "The line on top of a sheet gives the name of its page: S1P3 is section 1, page 3. A long page goes on over several sheets (\u201csheet 2 of 3\u201d). Please use these names when you speak about a page.",
-       "If a word in the handwriting cannot be read for certain, say which one, and do not guess silently."].forEach(function(s){ say(s, 14.5, false, "", 6); });
-      y += 8; say("If something is to be written back into these notes", 17, true, "", 2);
-      ["Margin opens a Markdown file (.md) as pages. One # heading begins each page; about 350 words, or 200 words and a figure, fill one.",
-       "Formulas: $\u2026$ in a line, $$\u2026$$ on a line of its own. Tables, lists, - [ ] tick boxes, code and > quotes as usual.",
-       "Figures: SVG, in a block that begins with ```svg and, on the same line, the words to stand under it. A viewBox about 720 wide, letters of 14 or more, lines of 2, plain colours, no styles from outside. Mermaid is not drawn."].forEach(function(s){ say(s, 14.5, false, "", 6); });
-      y += 8;
-    }
-    say("What is in this file", 17, true, "", 2);
-    var room = Math.floor((1096 - y) / 20), two = list.length > room, many = Math.min(list.length, room * (two ? 2 : 1)), top = y;
-    list.slice(0, many).forEach(function(l, i){
-      if (i === room) y = top; var left = i >= room ? w / 2 + 12 : 48, s = l.label, end = (l.count > 1 ? "sheets " : "sheet ") + (from + l.at) + (l.count > 1 ? " to " + (from + l.at + l.count - 1) : ""); x.font = "13.5px sans-serif"; x.fillStyle = "#1a1d1b";
-      var wide = (two ? w / 2 - 70 : w - 100) - x.measureText(end).width - 12; while (s.length > 4 && x.measureText(s).width > wide) s = s.slice(0, -2).trim() + "\u2026"; y += 20;
-      x.fillText(s, left, y); x.fillStyle = "#4a5560"; x.fillText(end, left + wide + 12, y); text.push({ s: s + " (" + end + ")", x: left * k, y: (y - 13) * k, w: (wide + 12 + x.measureText(end).width) * k, h: 17 * k });
+  /* ---- for Claude: few, full sheets ----
+     Measures in dots of a sheet 1600 wide; Claude sees it about 950 wide (SEE). Every page is drawn by itself as a
+     strip: stretches with nothing on them closed up, and only as large as his smallest letters need to be read
+     (READ dots high for Claude). Strips narrow enough stand in two columns, the others take the whole width. */
+  var TT = { W: 1600, H: 2164, M: 16, G: 28, N: 34, TOP: 232, SEE: .595, READ: 9.5 };
+  /* how high he writes a small letter: the pen goes up and down all the time, most often by just that */
+  function tcLetter(ink){
+    var ups = new Int32Array(64), all = 0, count = function(h){ h = Math.abs(h); if (h > 3 && h < 64){ ups[h | 0]++; all++; } };
+    ink.forEach(function(q){
+      if (q.s.tool === "marker") return; var p = q.s.pts, way = 1, top = p[1], turn = p[1], y;
+      for (var i = 1; i < p.length; i += 3){ y = p[i]; if (way > 0 ? y > top : y < top) top = y; else if (Math.abs(top - y) > 2.5){ count(top - turn); turn = top; top = y; way = -way; } }
+      count(top - turn);
     });
-    if (many < list.length){ y = 1100; x.fillStyle = "#4a5560"; x.fillText("and " + (list.length - many) + " more", 48, y + 14); }
-    return tcPack(cv).then(function(img){ return { img: img, text: text, title: "About this file" }; });
+    if (all < 8) return 0; var l = 0, seen = 0; while (l < 63 && seen + ups[l] < all * .6) seen += ups[l++]; return l;
+  }
+  function tcStrips(st, P, label, q){
+    var L = [], letter = tcLetter(P.ink), keep = Math.max(20, letter * 1.2), bands = [], T = 0, x0 = 1e9, x1 = -1e9, col = (TT.W - 2 * TT.M - TT.G) / 2, one = function(a, b, y, h, much){ L.push([Math.max(0, y), y + h, much]); if (a < x0) x0 = a; if (b > x1) x1 = b; };
+    P.ink.forEach(function(s){ one(s.x0, s.x1, s.y0, s.y1 - s.y0, 4); }); P.text.forEach(function(t){ one(t.x, t.x + t.w, t.y, t.h, 5); }); P.pics.forEach(function(r){ one(r.x, r.x + r.w, r.y, r.h, 60); }); P.boxes.forEach(function(r){ one(r.x, r.x + r.w, r.y, r.h, 3); });
+    if (!L.length) return Promise.resolve([{ label: label + " (empty)", name: label, two: true, w: 100, h: 0, text: [], cost: [0], k: 1 }]);
+    x0 = Math.max(P.x0, x0 - 8); x1 = Math.min(P.x1, x1 + 8);
+    var w = Math.max(240, x1 - x0), k = Math.max(letter ? TT.READ / (TT.SEE * letter) : .6, P.words ? .85 : .6); P.pics.forEach(function(r){ k = Math.max(k, r.drawn ? 1.5 : 1.97); });
+    var two = w * k <= col; k = Math.min(k, (TT.W - 2 * TT.M) / w);
+    L.sort(function(a, b){ return a[0] - b[0]; }).forEach(function(r){ var b = bands[bands.length - 1]; if (b && r[0] - b.b <= keep * 1.5) b.b = Math.max(b.b, r[1]); else bands.push({ a: r[0], b: r[1] }); });
+    bands.forEach(function(b, i){ b.a -= i ? keep / 2 : 4; b.b += i < bands.length - 1 ? keep / 2 : 6; b.t = T; T += b.b - b.a; });
+    /* one that is only a little too long for a sheet is made to fit, also under the words on top of the first one */
+    var room = TT.H - 2 * TT.M - TT.N - TT.TOP, over = T * k / room; if (over > 1 && over < 1.3 && !two) k /= over;
+    var n = Math.ceil(T) + 2, d = new Int32Array(n + 1), to = function(y){ for (var i = 0; i < bands.length; i++) if (y <= bands[i].b) return Math.max(0, y - bands[i].a) + bands[i].t; return T; };
+    L.forEach(function(r){ var a = Math.max(0, Math.floor(to(r[0]))), b = Math.min(n, Math.ceil(to(r[1]))); if (b > a){ d[a] += r[2]; d[b] -= r[2]; } }); for (var i = 1; i < n; i++) d[i] += d[i - 1];
+    /* a very long one in pieces, for the memory */
+    var parts = [], at = 0, most = 5000 / k; while (T - at > most * 1.2){ var c = tcBreak(d, at + most * .7, at + most); parts.push([at, c]); at = c; } parts.push([at, T]);
+    return parts.reduce(function(ch, part, j){ return ch.then(function(out){ return draw(part[0], part[1]).then(function(cv){
+      var S = { label: label, name: label, two: two, q: q, w: w * k, h: (part[1] - part[0]) * k, k: k, cv: cv, cost: d.subarray(Math.floor(part[0]), Math.ceil(part[1]) + 1), on: j > 0, hand: P.ink.length > 0, pic: P.pics.length, text: [] };
+      P.text.forEach(function(t){ var y = to(t.y + t.h / 2) - t.h / 2; if (y + t.h / 2 >= part[0] && y + t.h / 2 < part[1]) S.text.push({ s: t.s, x: (t.x - x0) * k, y: (y - part[0]) * k, w: t.w * k, h: t.h * k }); });
+      out.push(S); return out; }); }); }, Promise.resolve([]));
+    function draw(t0, t1){
+      var cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), z = k * q, own = bands.filter(function(b){ return b.t < t1 && b.t + b.b - b.a > t0; }); cv.width = Math.max(1, Math.round(w * z)); cv.height = Math.max(1, Math.round((t1 - t0) * z));
+      x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = "high";
+      var ya = own[0].a, yb = own[own.length - 1].b, whole = yb - ya <= 2600, words = !P.words || tc.hand ? Promise.resolve([]) : (whole ? [[ya, yb]] : own.map(function(b){ return [b.a, b.b]; })).reduce(function(c2, r){ return c2.then(function(l){ return tcWords(st, x0, r[0], w, r[1] - r[0], z).then(function(im){ l.push({ a: r[0], b: r[1], im: im }); return l; }, function(){ return l; }); }); }, Promise.resolve([]));
+      return words.then(function(ims){
+        var grid = P.n.html && /data-pdfpage/.test(P.n.html) ? 0 : { grid: 26, graph: 12, dot: 24 }[cfg.template], dark = document.body.classList.contains("dark"), i;
+        own.forEach(function(b){
+          var a = Math.max(b.a, b.a + t0 - b.t), e = Math.min(b.b, b.a + t1 - b.t);
+          x.save(); x.setTransform(z, 0, 0, z, -x0 * z, (b.t - b.a - t0) * z); x.beginPath(); x.rect(x0, a, w, e - a); x.clip();
+          if (grid){ x.strokeStyle = "#e6ebef"; x.lineWidth = .8; x.beginPath(); for (i = Math.ceil(a / grid) * grid; i < e; i += grid){ x.moveTo(x0, i); x.lineTo(x1, i); } for (i = Math.ceil(x0 / grid) * grid; i <= x1; i += grid){ x.moveTo(i, a); x.lineTo(i, e); } x.stroke(); }
+          P.pics.forEach(function(r){ if (r.y < e && r.y + r.h > a) x.drawImage(r.bm, r.x, r.y, r.w, r.h); });
+          if (P.words && !ims.length) tcByHand(x, P, [a, e]); ims.forEach(function(m){ if (m.a < e && m.b > a) x.drawImage(m.im, x0, m.a, w, m.b - m.a); });
+          x.translate(-P.off, 0); if (dark) document.body.classList.remove("dark");
+          try { P.ink.forEach(function(s){ if (s.y0 < e && s.y1 > a) drawStroke(x, s.s, true); }); } finally { if (dark) document.body.classList.add("dark"); }
+          x.restore();
+        });
+        return cv;
+      });
+    }
+  }
+  /* the place between two heights where the fewest things are crossed, the lower the better */
+  function tcBreak(d, from, to){ var best = to, cost = 1e9; for (var i = Math.floor(Math.min(to, d.length - 1)); i > from; i--){ var c = d[i] * 100 + (to - i) * .25; if (c < cost){ cost = c; best = i; } } return best; }
+
+  /* strips one under the other in a column. from: { i, y } the strip and how far it is used up -> { put, used, i, y } */
+  function tcColumn(Q, from, end, room, fresh, best){
+    var i = from.i, off = from.y, y = 0, put = [];
+    while (i < end){
+      var s = Q[i], left = s.h - off;
+      if (y + TT.N + left <= room + .5){ put.push({ s: s, a: off, b: s.h, y: y, on: s.on || off > 0 }); y += TT.N + left + 12; i++; off = 0; continue; }
+      var most = room - y - TT.N, d = s.cost; if (most < 150 || !s.h) break;
+      var cut = tcBreak(d, (off + most * .55) / s.k, (off + most) / s.k), hit = d[Math.floor(cut)] > 0;
+      if (hit && (y > 0 || !best) && left + TT.N <= fresh) break;                    /* whole on the next one rather than cut through */
+      cut = Math.min(s.h, cut * s.k); put.push({ s: s, a: off, b: cut, y: y, on: s.on || off > 0 }); y += TT.N + cut - off + 12;
+      off = hit ? Math.max(off + 1, cut - 44 * s.k) : cut; break;
+    }
+    return { put: put, used: Math.max(0, y - 12), i: i, y: off };
+  }
+  /* the next sheet out of the strips that wait; what is used up leaves the queue */
+  function tcFill(Q, top){
+    var at = { i: 0, y: 0 }, y = TT.M + top, put = [], col = (TT.W - 2 * TT.M - TT.G) / 2, fresh = TT.H - 2 * TT.M, bars = [];
+    while (at.i < Q.length){
+      var room = TT.H - TT.M - y, two = Q[at.i].two, end = at.i, a, b, sum = 0; if (room < 190 && put.length) break;
+      while (end < Q.length && Q[end].two === two){ sum += Q[end].h + TT.N + 12; end++; } sum -= at.y;
+      if (!two){ a = tcColumn(Q, at, end, room, fresh, !put.length); b = null; }
+      else for (var h = Math.min(room, Math.max(60, sum / 2)); ; h = Math.min(room, h + 24)){ a = tcColumn(Q, at, end, h, h < room ? h : fresh, h < room || !put.length); b = tcColumn(Q, a, end, h, h < room ? h : fresh, h < room || !put.length); if (h >= room || b.i >= end) break; }
+      if (!a.put.length) break;
+      a.put.forEach(function(p){ put.push({ p: p, x: TT.M, y: y + p.y }); }); if (b) b.put.forEach(function(p){ put.push({ p: p, x: TT.M + col + TT.G, y: y + p.y }); });
+      var used = Math.max(a.used, b ? b.used : 0); if (b && b.put.length) bars.push([TT.M + col + TT.G / 2, y, used]);
+      at = b || a; y += used + 16; if (at.i < end) break;
+    }
+    var gone = at.i; if (gone < Q.length && at.y > 0){ var s = Q[gone], rest = {}; for (var key in s) rest[key] = s[key]; rest.skip = (s.skip || 0) + at.y; rest.h = s.h - at.y; rest.on = true; rest.cost = s.cost.subarray(Math.floor(at.y / s.k)); rest.text = s.text.map(function(t){ return { s: t.s, x: t.x, y: t.y - at.y, w: t.w, h: t.h }; }); Q[gone] = rest; }
+    Q.splice(0, gone); return { put: put, bars: bars, h: Math.min(TT.H, y - 16 + TT.M) };
+  }
+  /* what stands on top of the file: what it is, and how to answer */
+  function tcHead(job, part, W, picture){
+    var x, y = 0, text = [], lines = [], cv = document.createElement("canvas"); x = cv.getContext("2d");
+    function say(s, size, bold, colour, gap){ x.font = (bold ? "650 " : "") + size + "px sans-serif"; var line = "", put = function(l){ y += size * 1.36; lines.push([l, size, bold, colour, y]); text.push({ s: l, x: TT.M, y: y - size + TT.M, w: x.measureText(l).width, h: size * 1.25 }); }; s.split(" ").forEach(function(o){ var t = line ? line + " " + o : o; if (line && x.measureText(t).width > W - 2 * TT.M){ put(line); line = o; } else line = t; }); if (line) put(line); y += gap; }
+    say(job.title + (part > 1 ? ", part " + part : ""), 28, true, "#1a1d1b", 2);
+    say(job.about + " For Claude: the name over each piece is its page (S1P3: section 1, page 3); please use these names. " + (W < TT.W ? "Empty" : "Left column first, then the right one; empty") + " space was taken out. " + (picture ? "" : "Handwriting, sketches and photographs are only in the picture, typed words and formulas are here as text too. ") + "If a written word cannot be read for certain, say which.", 20, false, "#333b42", 4);
+    say("To give something back that opens in Margin as pages: a Markdown file, one # heading for each page (about 350 words), formulas in $\u2026$, figures in ```tikz blocks (circuitikz and pgfplots too) or ```svg, their caption on the same line.", 20, false, "#333b42", 12);
+    return { h: y, text: text, draw: function(x){ lines.forEach(function(l){ x.font = (l[2] ? "650 " : "") + l[1] + "px sans-serif"; x.fillStyle = l[3]; x.fillText(l[0], TT.M, l[4] + TT.M); }); x.fillStyle = "#c9d0d6"; x.fillRect(TT.M, y + TT.M - 6, W - 2 * TT.M, 1); } };
+  }
+  /* one sheet: what stands on it, drawn. Q loses what is used up. q: dots of the canvas to a dot of the sheet */
+  function tcCompose(job, Q, part, q, picture){
+    /* a single page that fits into one column: a narrow sheet */
+    var slim = job.list.length === 1 && Q.length === 1 && Q[0].two, W = slim ? Math.max(620, Q[0].w) + 2 * TT.M : TT.W, head = part ? tcHead(job, part, W, picture) : null; if (slim && Q[0].h + head.h + TT.N + 2 * TT.M > TT.H){ slim = false; W = TT.W; head = tcHead(job, part, W, picture); }
+    var F = slim ? { put: [{ p: { s: Q[0], a: 0, b: Q[0].h, y: 0, on: false }, x: TT.M, y: TT.M + head.h }], bars: [], h: head.h + TT.N + Q.splice(0, 1)[0].h + 2 * TT.M } : tcFill(Q, head ? head.h : 0);
+    var cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), text = head ? head.text.slice() : [], names = []; cv.width = Math.round(W * q); cv.height = Math.round(F.h * q);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.setTransform(q, 0, 0, q, 0, 0); x.textBaseline = "alphabetic"; x.imageSmoothingQuality = "high"; if (head) head.draw(x);
+    F.bars.forEach(function(b){ x.fillStyle = "#c9d0d6"; x.fillRect(b[0], b[1], 1, b[2]); });
+    F.put.forEach(function(u){
+      var p = u.p, s = p.s, name = s.label + (p.on ? ", goes on" : ""), h = p.b - p.a, skip = (s.skip || 0) + p.a; x.font = "650 20px sans-serif"; x.fillStyle = "#0b5c50"; x.fillText(name, u.x, u.y + 21); var nw = x.measureText(name).width;
+      text.push({ s: name + (s.hand ? " [handwriting]" : "") + (s.pic ? " [picture]" : ""), x: u.x, y: u.y + 4, w: nw, h: 22 }); if (!p.on) names.push(s.name);
+      if (s.cv && h > 0) x.drawImage(s.cv, 0, skip * s.q, s.cv.width, h * s.q, u.x, u.y + TT.N, s.cv.width / s.q, h);
+      s.text.forEach(function(t){ var mid = t.y + t.h / 2; if (mid >= p.a && mid < p.b) text.push({ s: t.s, x: u.x + t.x, y: u.y + TT.N + t.y - p.a, w: t.w, h: t.h }); });
+    });
+    text.forEach(function(t){ t.x *= q; t.y *= q; t.w *= q; t.h *= q; }); names = names.join(", ");
+    return { cv: cv, text: text, W: W, title: names.length > 70 ? names.slice(0, 68) + "\u2026" : names };
+  }
+  var tcTokens = function(w, h){ return Math.ceil(w / 28) * Math.ceil(h / 28); };           /* what a picture costs Claude */
+  function tcTight(job, tell, st){
+    var Q = [], files = [[]], size = 0, q = job.list.length === 1 ? 2 : 1, count = 0;
+    function sheet(){
+      var file = files[files.length - 1]; if (file.length && (file.length >= tc.sheets || size > tc.bytes)){ files.push(file = []); size = 0; }
+      var o = tcCompose(job, Q, file.length ? 0 : files.length, q, false);
+      return tcPack(o.cv).then(function(img){ o.cv.width = o.cv.height = 1; size += img.data.length; count++; file.push({ img: img, text: o.text, pt: o.W * 595 / TT.W, title: o.title }); });
+    }
+    /* If all of it fits on less than a sheet, a picture is cheaper: a PDF's sheet is always looked at in full size. */
+    function picture(){
+      if (count || much() > TT.H * .8) return Promise.resolve(null); var rest = Q.slice(), o = tcCompose(job, rest, 1, tc.look, true), cost = tcTokens(o.cv.width, o.cv.height); if (rest.length || cost > 1100) return Promise.resolve(null);
+      return tcPack(o.cv).then(function(i){ return new Promise(function(res, rej){ o.cv.toBlob(function(b){ if (b) res({ picture: b, cost: cost, sheets: 1 }); else rej(new Error("no picture")); }, i.jpeg ? "image/jpeg" : "image/png", .88); }); });
+    }
+    function much(){ return Q.reduce(function(a, s){ return a + (s.h + TT.N) / (s.two ? 2 : 1); }, 0); }
+    function empty(all){ return Q.length && (all || much() > TT.H * 1.6) ? sheet().then(function(){ return empty(all); }) : Promise.resolve(); }
+    return job.list.reduce(function(ch, it, i){
+      return ch.then(function(){
+        if (tc.stop) throw new Error("stopped"); tell(i, job.list.length);
+        return new Promise(function(r){ setTimeout(r, 0); }).then(function(){ return tcLay(st, it.n); }).then(function(P){
+          var name = it.as || C.displayTitle(it.n), go = function(){ return tcStrips(st, P, name, q); };
+          return go().then(function(l){
+            try { if (l[0].cv) l[0].cv.getContext("2d").getImageData(0, 0, 1, 1); return l; } catch (e) { if (tc.hand) throw e; tc.hand = true; return go(); }
+          }).then(function(l){ l.forEach(function(s){ Q.push(s); }); P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); return empty(false); });
+        });
+      });
+    }, Promise.resolve()).then(picture).then(function(one){ return one || empty(true).then(function(){ files.sheets = count; return files; }); });
   }
 
-  /* ---- the whole job. job: { list: [{ n, as }], title, about, name, claude } -> [File] ---- */
+  /* ---- plain, for anybody: page by page, with the lines of the paper ---- */
+  function tcPlain(job, tell, st){
+    var files = [[]], size = 0, count = 0;
+    return job.list.reduce(function(ch, it, i){
+      return ch.then(function(){
+        if (tc.stop) throw new Error("stopped"); tell(i, job.list.length);
+        return new Promise(function(r){ setTimeout(r, 0); }).then(function(){ return tcLay(st, it.n); }).then(function(P){
+          var cuts = tcCuts(P), name = it.as || C.displayTitle(it.n), file = files[files.length - 1]; if (file.length && size > tc.plain.bytes){ files.push(file = []); size = 0; }
+          return cuts.reduce(function(c2, cut, j){
+            var draw = function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : "")); };
+            return c2.then(draw).then(function(cv){
+              try { cv.getContext("2d").getImageData(0, 0, 1, 1); return cv; } catch (e) { if (tc.hand) throw e; tc.hand = true; return draw(); }
+            }).then(function(cv){
+              var k = cv.width / (P.x1 - P.x0), text = [{ s: name + (j ? " (goes on)" : ""), x: 12 * k, y: 6 * k, w: 200 * k, h: 16 * k }];
+              P.text.forEach(function(t){ var mid = t.y + t.h / 2; if (mid >= cut[0] && mid < cut[1]) text.push({ s: t.s, x: (t.x - P.x0) * k, y: (t.y - cut[0] + TC_HEAD) * k, w: t.w * k, h: t.h * k }); });
+              return tcPack(cv).then(function(img){ cv.width = cv.height = 1; size += img.data.length; count++; file.push({ img: img, text: text, pt: 595, title: j ? "" : name }); });
+            });
+          }, Promise.resolve()).then(function(){ P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); });
+        });
+      });
+    }, Promise.resolve()).then(function(){ files.sheets = count; return files; });
+  }
+  /* ---- the whole job. job: { list: [{ n, as }], title, about, name, claude } -> [File]; .sheets; .cost: what reading it costs Claude at most, in tokens ---- */
   function tcMake(job, tell){
-    var st = ffStage(), sheets = [], idx = [], waitFor = function(){ return new Promise(function(r){ setTimeout(r, 0); }); }; st.all.classList.add("tcstage"); tc.stop = false;
-    return flush().then(function(){
-      return job.list.reduce(function(ch, it, i){
-        return ch.then(function(){
-          if (tc.stop) throw new Error("stopped"); tell(i, job.list.length);
-          return waitFor().then(function(){ return tcLay(st, it.n); }).then(function(P){
-            var cuts = tcCuts(P), name = it.as || C.displayTitle(it.n), at = sheets.length;
-            idx.push({ label: name, at: at, count: cuts.length });
-            return cuts.reduce(function(c2, cut, j){
-              var draw = function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : ""), job.claude); };
-              return c2.then(draw).then(function(cv){
-                try { cv.getContext("2d").getImageData(0, 0, 1, 1); return cv; } catch (e) { if (tc.hand) throw e; tc.hand = true; return draw(); }
-              }).then(tcDone.bind(null, P, cut, name, j));
-            }, Promise.resolve()).then(function(){ P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); });
-          });
-        });
-      }, Promise.resolve());
-      function tcDone(P, cut, name, j, cv){
-        var k = cv.width / (P.x1 - P.x0), text = [{ s: name + (j ? " (goes on)" : ""), x: 12 * k, y: 6 * k, w: 200 * k, h: 16 * k }];
-        P.text.forEach(function(t){ var mid = t.y + t.h / 2; if (mid >= cut[0] && mid < cut[1]) text.push({ s: t.s, x: (t.x - P.x0) * k, y: (t.y - cut[0] + TC_HEAD) * k, w: t.w * k, h: t.h * k }); });
-        if (job.claude && P.ink.some(function(s){ return s.y0 < cut[1] && s.y1 > cut[0]; })) text.push({ s: "[There is handwriting on this sheet. It is in the picture of the sheet.]", x: 12 * k, y: (TC_HEAD + 1) * k, w: 300 * k, h: 8 * k });
-        return tcPack(cv).then(function(img){ cv.width = cv.height = 1; sheets.push({ img: img, text: text, title: j ? "" : name }); });
-      }
-    }).then(function(){
-      st.all.remove();
-      /* Claude looks at the pictures of up to 100 pages in one PDF; a file is also kept small enough for a Project */
-      var files = [], cur = null, most = job.claude ? tc : tc.plain; idx.forEach(function(l){ var size = 0; for (var i = l.at; i < l.at + l.count; i++) size += sheets[i].img.data.length; if (!cur || (cur.sheets + l.count > most.sheets && cur.sheets) || (cur.size + size > most.bytes && cur.sheets)){ cur = { list: [], sheets: 0, size: 0 }; files.push(cur); } cur.list.push(l); cur.sheets += l.count; cur.size += size; });
-      return files.reduce(function(ch, f, i){
-        return ch.then(function(out){
-          var a = f.list[0].at, own = sheets.slice(a, a + f.sheets);
-          return (job.claude ? tcFirst(job, i + 1, files.length, 2, f.list.map(function(l){ return { label: l.label, at: l.at - a, count: l.count }; })).then(function(one){ return [one]; }) : Promise.resolve([])).then(function(one){ return tcPdf(one.concat(own), job.title); }).then(function(b){
-            out.push(new File([b], (job.name + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")).replace(/[\\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110) + ".pdf", { type: "application/pdf" })); out.sheets = (out.sheets || 0) + own.length + (job.claude ? 1 : 0); return out;
-          });
-        });
-      }, Promise.resolve([]));
+    var st = ffStage(); st.all.classList.add("tcstage"); tc.stop = false;
+    return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){
+      st.all.remove(); var letters = 0, fit = function(n){ return n.replace(/[\\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110); };
+      if (files.picture){ var t = files.picture.type, one = [new File([files.picture], fit(job.name) + (/png/.test(t) ? ".png" : ".jpg"), { type: t })]; one.sheets = 1; one.cost = files.cost; one.picture = true; return one; } files.forEach(function(f){ f.forEach(function(s){ s.text.forEach(function(t){ letters += t.s.length + 1; }); }); });
+      return files.reduce(function(ch, own, i){
+        return ch.then(function(out){ return tcPdf(own, job.title + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")).then(function(b){
+          out.push(new File([b], fit(job.name + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")) + ".pdf", { type: "application/pdf" })); return out;
+        }); });
+      }, Promise.resolve([])).then(function(out){ out.sheets = files.sheets; out.cost = Math.round((files.sheets * 1568 + letters / 3.6) / 100) * 100; return out; });
     }).catch(function(e){ st.all.remove(); throw e; });
   }
 
@@ -32468,7 +32585,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!flat.length && !here) return say("There is no page in this notebook yet.");
       var ids = pre && pre.ids && pre.ids.length ? pre.ids : null, how = ids ? "ids" : here ? "page" : "book", a = Math.max(0, at), b = Math.min(flat.length - 1, a + 9), o = { extra: false, claude: tc.forClaude !== false }, T = function(n){ return C.displayTitle(n); };
       body.textContent = "";
-      body.appendChild(m5El("h3", "", "Give pages to Claude")); body.appendChild(m5El("p", "ffsum", "One PDF with everything on them: handwriting, photographs, drawings, typed words. It works without the net."));
+      body.appendChild(m5El("h3", "", "Give pages to Claude")); body.appendChild(m5El("p", "ffsum", "One file with everything on them: handwriting, photographs, drawings, typed words. It works without the net."));
       var seg = m5El("div", "tcwhat"), rng = m5El("div", "tcrange"), sum = m5El("p", "ffsum tcsum"), opts = m5El("div", "tcopts"), foot = m5El("div", "tcfoot"); body.appendChild(seg); body.appendChild(rng); body.appendChild(opts); body.appendChild(sum); body.appendChild(foot);
       var choices = [ids ? ["ids", "The " + ids.length + " you selected", ""] : null, here ? ["page", at >= 0 || !here.worksFor ? "This page" : "This sheet", T(here)] : null, inSec.length ? ["section", "This section", inSec.length + (inSec.length === 1 ? " page" : " pages")] : null, ["book", "The whole notebook", flat.length + (flat.length === 1 ? " page" : " pages")], flat.length > 1 ? ["range", "From \u2026 to \u2026", ""] : null].filter(Boolean);
       choices.forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.what = c[0]; q.appendChild(m5El("b", "", c[1])); if (c[2]) q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ how = c[0]; paint(); }); seg.appendChild(q); });
@@ -32476,11 +32593,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var s1 = pickOne("From", a, function(v){ a = v; if (b < a) b = a; }), s2 = pickOne("to", b, function(v){ b = v; if (b < a) a = b; });
       function sw(words, sub, key){ var l = m5El("label", "tcsw"), i = document.createElement("input"), t = m5El("span"); i.type = "checkbox"; i.checked = o[key]; t.appendChild(m5El("b", "", words)); t.appendChild(m5El("small", "", sub)); l.appendChild(i); l.appendChild(t); i.addEventListener("change", function(){ o[key] = i.checked; if (key === "claude") tc.forClaude = i.checked; paint(); }); opts.appendChild(l); return l; }
       sw("Short notes and working pages too", "each behind the page it belongs to", "extra");
-      sw("A first sheet that explains the file to Claude", "off: a plain PDF, with the lines of the paper, for anybody", "claude");
+      sw("Packed closely, for Claude", "few sheets, so it costs few tokens; off: a plain PDF, page by page, for anybody", "claude");
       function list(){ return how === "ids" ? ids.map(function(id){ return (state.notes || []).concat(state.allNotes || []).filter(function(n){ return n.id === id; })[0]; }).filter(Boolean).sort(function(x, y){ return (book.place[x.id] == null ? 1e9 : book.place[x.id]) - (book.place[y.id] == null ? 1e9 : book.place[y.id]); }) : how === "page" ? [here] : how === "section" ? inSec : how === "book" ? flat : flat.slice(a, b + 1); }
       function paint(){
         var l = list(); Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(q.dataset.what === how)); }); rng.hidden = how !== "range"; s1.value = a; s2.value = b;
-        sum.textContent = l.length === 1 ? "1 page." : l.length + " pages, " + T(l[0]) + " to " + T(l[l.length - 1]) + "." + (l.length > 90 && o.claude ? " Claude looks at 100 sheets in one file, so it becomes several files." : "");
+        sum.textContent = l.length === 1 ? "1 page." : l.length + " pages, " + T(l[0]) + " to " + T(l[l.length - 1]) + "." + "";
         foot.textContent = ""; var go = m5El("button", "tcgo", "Make the file"); go.type = "button"; go.addEventListener("click", function(){ run(l); }); foot.appendChild(go);
       }
       function run(l){
@@ -32489,7 +32606,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         tc.busy = true; [seg, rng, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
         var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt);
         tcWith(book, l, o.extra).then(function(all){ job.list = all; return tcMake(job, function(i, n){ sum.textContent = "Page " + (i + 1) + " of " + n + "\u2026"; fill.style.width = Math.round(100 * i / n) + "%"; }); }).then(function(files){
-          tc.busy = false; var size = files.reduce(function(q, f){ return q + f.size; }, 0); sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + (files.sheets === 1 ? "1 sheet" : files.sheets + " sheets") + " \u00b7 " + (size > 1e6 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB");
+          tc.busy = false; var size = files.reduce(function(q, f){ return q + f.size; }, 0); sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + (files.picture ? "a picture" : files.sheets === 1 ? "1 sheet" : files.sheets + " sheets") + (o.claude ? ", about " + String(files.cost).replace(/(\d)(?=(\d{3})+$)/g, "$1,") + " tokens for Claude" : "") + " \u00b7 " + (size > 1e6 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB");
           foot.textContent = ""; tc.files = files;
           var can = false; try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: files })); } catch (e) {}
           if (can){ var sh = m5El("button", "tcgo", "Give it to Claude\u2026"); sh.type = "button"; sh.title = "Opens the list of apps: choose Claude"; sh.addEventListener("click", function(){ navigator.share({ files: files, title: job.title }).then(function(){ D.close(); }).catch(function(e){ if (e && e.name !== "AbortError") say("This device would not hand it over: " + e.message + " Save the file instead, and attach it in Claude."); }); }); foot.appendChild(sh); foot.appendChild(m5El("p", "ffsum", "The list of apps opens. Choose Claude.")); }
