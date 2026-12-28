@@ -250,6 +250,7 @@
     function fence(code, info, st){
       var lang = (/^\S*/.exec(info) || [""])[0].toLowerCase(), more = info.slice(lang.length).trim();
       if (lang === "math" || lang === "katex") return "<p>" + maths(code, true) + "</p>";
+      if (/^(tikz|circuitikz|pgfplots|tikzpicture)$/.test(lang) || (/^(latex|tex|)$/.test(lang) && /^\s*(\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset)[^\n]*\s*|%[^\n]*\n)*\\begin\s*\{(tikzpicture|circuitikz|document)\}/.test(code) && /\\begin\s*\{(tikzpicture|circuitikz)\}/.test(code))) return figure("%tikz\n" + code, more, st);
       if (lang === "svg" && /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(code)) return figure(code, more, st);
       return "<pre>" + esc(code) + "</pre>";
     }
@@ -259,7 +260,7 @@
     function figure(src, cap, st){
       var h = st.opt.figure ? st.opt.figure(src, cap || "") : null;
       if (h) return h;
-      return /^data:/i.test(src) ? "<p>" + esc2(cap || "picture") + "</p>" : "<pre>" + esc(src) + "</pre>";
+      return /^data:/i.test(src) ? "<p>" + esc2(cap || "picture") + "</p>" : "<pre>" + esc(src.replace(/^%tikz\n/, "")) + "</pre>";
     }
 
     function toHtml(text, opt){
@@ -463,6 +464,7 @@
     }
     function svg(src){
       src = String(src || "");
+      if (typeof Tikz === "object" && Tikz.is(src)) return Tikz.svg(src);           /* a drawing in TikZ: the block after this one */
       if (/^data:image\/svg/i.test(src)) try {                                 /* the same thing packed as data */
         var c = src.indexOf(","), d = src.slice(c + 1);
         src = /;base64/i.test(src.slice(0, c)) ? decodeURIComponent(atob(d.replace(/\s+/g, "")).replace(/[^]/g, function(x){ return "%" + ("0" + x.charCodeAt(0).toString(16)).slice(-2); })) : decodeURIComponent(d);
