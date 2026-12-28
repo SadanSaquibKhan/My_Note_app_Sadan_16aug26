@@ -2623,6 +2623,12 @@
   /* What floats over a page belongs to a page (b230, his third change: the shortcuts bar lay over the notebooks). Where no page
      is open none of it is there; it comes back where it was with the next page. A recording and its player stay. */
   body:not([data-view="note"]) :is(.favbar, .favdot, .navchip, .dockrail, .shortstrip, .edgestack, .edgetab, .scrolldot, .zoompop){ display:none !important }
+  /* The bar without notebook tabs (his way): on Home and in the lists there is room, so the sync state and the icon for changes stand at the
+     right as they always do. The arrow is there only when there is somewhere to go back to. */
+  body.m5.m5nopage .m5top .chrometabs[hidden] ~ .top{ display:contents }
+  body.m5.m5nopage .m5top .chrometabs[hidden] ~ .top #backBtn{ order:-1 }
+  body.m5.m5nopage .m5top .chrometabs[hidden] ~ .top .topright{ display:flex; margin-left:auto }
+  body.m5[data-view="home"]:not(.homein) .m5top #backBtn{ display:none !important }
   /* home: the pages you were on, then the folders, then the books with their first page as cover */
   body.m5 .homeboard{ padding:16px 20px 40px; background:var(--bg) }
   body.m5 .homebar{ margin:0 0 8px; gap:4px } body.m5 .homebar h2, body.m5 .homesub{ font-size:16px; font-weight:600; letter-spacing:0; margin:0 } body.m5 .homesub{ margin:26px 0 10px }
@@ -10221,6 +10227,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     bookHost.textContent = "";
     var gid = state.homeGroupId || "";
     var here = gid ? state.groups.filter(function(g){ return g.id === gid; })[0] : null;
+    document.body.classList.toggle("homein", !!here);
     if ($("homeTitle")) $("homeTitle").textContent = here ? here.name : "Folders";
     if ($("homeAll")) $("homeAll").hidden = !here;
     if ($("homeBooksTitle")) $("homeBooksTitle").textContent = here ? "Notebooks in this folder" : "Notebooks";
@@ -10252,7 +10259,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!folders.length){
       folderHost.innerHTML = here
         ? ""
-        : '<div class="empty">No folders yet. Tap <b>Folder</b> to make one.</div>';
+        : '<div class="empty">No folders yet. Tap <b>New folder</b> to make one.</div>';
     }
 
     var books = (state.notebooks || []).filter(function(nb){
@@ -10274,7 +10281,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       bookHost.appendChild(card);
     });
     if (!books.length){
-      bookHost.innerHTML = '<div class="empty">No notebooks here. Tap <b>Notebook</b> to make one.</div>';
+      bookHost.innerHTML = '<div class="empty">No notebooks here. Tap <b>New notebook</b> to make one.</div>';
     }
   }
   if ($("homeAll")) $("homeAll").addEventListener("click", function(){
@@ -11571,7 +11578,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   if ($("chromeHome")) $("chromeHome").addEventListener("click", function(e){
     e.preventDefault(); e.stopPropagation();
-    flush();
+    flush(); state.homeGroupId = null;                /* the house is the top of Home, also from inside a folder */
     go({});
   });
   if ($("topTabsBtn")) $("topTabsBtn").addEventListener("click", function(){
@@ -11775,6 +11782,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       host.appendChild(b);
     });
   }
+  /* what is made while a folder is open on Home belongs in it (b230: it went to the top, out of sight) */
+  function homeFolder(){ return state.view === "home" && state.homeGroupId || ""; }
   function openGroupDialog(g){
     gpEditing = g || null;
     gpColour = g ? (g.colour || "slate") : "slate";
@@ -11782,7 +11791,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("gpName").value = g ? g.name : "";
     $("gpDelete").style.display = g ? "" : "none";
     buildGpSwatches();
-    fillGroupSelect($("gpParent"), g ? g.parentId : "", g ? g.id : null);
+    fillGroupSelect($("gpParent"), g ? g.parentId : homeFolder(), g ? g.id : null);
     $("gpDlg").showModal();
     setTimeout(function(){ $("gpName").focus(); }, 30);
   }
@@ -11942,7 +11951,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("nbDelete").style.display = nb ? "" : "none";
     $("nbDuplicate").style.display = nb ? "" : "none";
     buildSwatches();
-    fillGroupSelect($("nbGroup"), nb ? nb.groupId : "", null);
+    fillGroupSelect($("nbGroup"), nb ? nb.groupId : homeFolder(), null);
     $("nbDlg").showModal();
     /* A new notebook arrives pre-named with the next in the series, selected
        rather than just filled in, so typing over it costs one keystroke. */
@@ -12315,6 +12324,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   $("backBtn").addEventListener("click", function(){
     flush();
+    if (state.view === "home" && state.homeGroupId){                 /* in a folder on Home: one folder up (b230; it did nothing there) */
+      var g = (state.groups || []).filter(function(x){ return x.id === state.homeGroupId; })[0];
+      state.homeGroupId = g && g.parentId || null; paintHomeBoard(); return;
+    }
     if (document.body.dataset.view === "note") go({nbId:state.nbId});
     else go({});
   });
@@ -34440,7 +34453,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function copy(el){
       if (el.nodeType === 3) return document.createTextNode(el.nodeValue);
       if (el.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|OPTION)$/i.test(el.tagName) || el.id === "cgDlg" || el.className === "pengrid") return null;
-      var cs = getComputedStyle(el); if (cs.display === "none") return null;
+      var cs = getComputedStyle(el);
+      if (cs.display === "none"){                 /* not in the picture, but the rules for its neighbours look at it ("the bar without tabs"): its bare name stays */
+        if (el.parentNode === body || typeof el.className !== "string" || /^(INPUT|TEXTAREA|SELECT|IMG|CANVAS|VIDEO|AUDIO|DIALOG)$/.test(el.tagName) || !/^[A-Za-z][\w-]*$/.test(el.tagName)) return null;
+        var h = document.createElement(el.tagName); if (el.id) h.id = el.id; if (el.className) h.className = el.className; if (el.hidden) h.setAttribute("hidden", ""); h.style.cssText = "display:none!important"; return h;
+      }
       var c = /^[A-Za-z_][\w.-]*$/.test(el.tagName) ? el.cloneNode(false) : document.createElement("span"), r = el.getBoundingClientRect(), tag = el.tagName, flat = cs.display === "contents" || (!r.width && !r.height);
       c.removeAttribute("contenteditable"); c.removeAttribute("autofocus");
       for (var ai = c.attributes.length - 1; ai >= 0; ai--) if (!/^[A-Za-z_][\w.-]*$/.test(c.attributes[ai].name)) c.removeAttribute(c.attributes[ai].name);

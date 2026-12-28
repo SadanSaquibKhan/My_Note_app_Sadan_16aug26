@@ -44,6 +44,30 @@ try {
   await tap("#railTog"); await sleep(400);
   T.eq("the arrow in the list folds it away again", !(await box("#railPane")) && !!(await box("#homeFind")));
 
+  T.head("a folder opened on Home:");
+  const title = () => ev(cdp, `document.getElementById("homeTitle").textContent`);
+  const openFolder = () => call(cdp, function(){ const c = [...document.querySelectorAll("#homeFolders .homecard")].find(c => /Research work/.test(c.textContent)); if (c) c.click(); return !!c; });
+  await home(); await openFolder(); await sleep(400);
+  T.eq("(setup) it is open", (await title()) === "Research work");
+  await tap("#homeAddNb"); await sleep(500);
+  T.eq("a new notebook is to go into it", await call(cdp, function(){ const g = document.getElementById("nbGroup"); return g.selectedOptions[0] && /Research work/.test(g.selectedOptions[0].textContent); }));
+  await call(cdp, function(){ document.getElementById("nbDlg").close(); }); await tap("#homeAddGroup"); await sleep(400);
+  T.eq("and a new folder too", await call(cdp, function(){ const g = document.getElementById("gpParent"); return g.selectedOptions[0] && /Research work/.test(g.selectedOptions[0].textContent); }));
+  await call(cdp, function(){ document.getElementById("gpDlg").close(); }); await sleep(200);
+  await tap("#chromeHome"); await sleep(500);
+  T.eq("the house leads out of it", (await title()) === "Folders");
+  T.head("the bar without notebook tabs (his way):");
+  await call(cdp, function(){ document.getElementById("topTabsBtn").click(); }); await sleep(400);
+  const bar = async () => { const r = {}; for (const f of ["#backBtn", ".m5side", "#syncChip", "#cgBtn"]) r[f] = await box(f); return r; };
+  const w = await ev(cdp, "innerWidth"), b0 = await bar();
+  T.eq("no arrow at the top of Home, where it would lead nowhere", !b0["#backBtn"] && !!b0[".m5side"], b0);
+  T.eq("the icon for changes stands at the right, with the state of the sync", b0["#cgBtn"] && b0["#cgBtn"].l > w - 140 && b0["#syncChip"] && b0["#syncChip"].l > w - 260, b0);
+  await openFolder(); await sleep(400); const b2 = await bar();
+  T.eq("in a folder it is there, first of all", b2["#backBtn"] && b2["#backBtn"].l < b2[".m5side"].l, b2);
+  await tap("#backBtn"); await sleep(400);
+  T.eq("and leads one folder up", (await title()) === "Folders" && !(await box("#backBtn")));
+  await call(cdp, function(){ document.getElementById("topTabsBtn").click(); }); await sleep(400);
+
   T.head("the five lists open on a screen of any shape:");
   for (const [id, name] of [["weakRow", "Weak topics"], ["pracAllRow", "All rough working"], ["marksRow", "Bookmarks"], ["starredRow", "Starred"], ["trashRow", "Recently deleted"]]){
     await home(); await tap("#" + id); await sleep(700); const l = await box("#listPane");
