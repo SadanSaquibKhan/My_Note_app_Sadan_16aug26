@@ -2646,6 +2646,8 @@
   .ffmini{ --z:.18; flex:none; width:143px; height:202px; overflow:hidden; border-radius:7px; background:var(--field); box-shadow:0 0 0 1px var(--rule); pointer-events:none }
   .ffmini .peekpage{ margin:0; box-shadow:none } .ffmore{ flex:none; align-self:center; padding:0 12px; font-size:15px; color:var(--ink-2) }
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  /* home: the buttons stand beside the word, as with the folders, and not under the floating bar at the edge */
+  body.m5 .lhbar .homesub{ flex:none; margin-right:8px }
   /* Files that become pages ==== end */
   /* Pages for Claude ==== begin */
   body.m5{
@@ -31468,7 +31470,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var f = ff.pick = document.createElement("input"); f.type = "file"; f.multiple = true; f.hidden = true; f.id = "ffFile"; document.body.appendChild(f);
     f.addEventListener("change", function(){ var a = Array.prototype.slice.call(f.files || []); f.value = ""; ffOpen(a); });
     $("ffBtn").addEventListener("click", function(){ f.click(); });
-    if ($("homeAddNb")){ var hb = m5El("button", "btn", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
+    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
     /* dropped outside the page the browser would open the file itself, and Margin would be gone */
     var files = function(e){ return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
     document.addEventListener("dragover", function(e){ if (files(e)) e.preventDefault(); });
@@ -31605,6 +31607,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       .then(function(im){ return im.decode ? im.decode().then(function(){ return im; }, function(){ return im; }) : im; });
   }
 
+  /* a browser that cannot draw the page's own styles, or does not let them be read back: the words alone, every line in its place */
+  function tcByHand(x, P, cut){
+    x.fillStyle = "#1a1d1b"; P.text.forEach(function(t){ if (t.y < cut[1] && t.y + t.h > cut[0]){ x.font = Math.round(t.h * .8) + "px sans-serif"; x.fillText(t.s, t.x, t.y + t.h * .78, Math.max(10, t.w)); } });
+  }
+
   /* ---- one sheet -> its picture ---- */
   var TC_HEAD = 30;
   function tcSheet(st, P, cut, label, plain){
@@ -31622,7 +31629,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     x.imageSmoothingQuality = "high";
     P.pics.forEach(function(r){ if (r.y < cut[1] && r.y + r.h > cut[0]) x.drawImage(r.bm, r.x, r.y, r.w, r.h); });
-    return (P.words ? tcWords(st, P.x0, cut[0], w, h, k).then(function(im){ x.drawImage(im, P.x0, cut[0], w, h); }) : Promise.resolve()).then(function(){
+    return (!P.words ? Promise.resolve() : tc.hand ? Promise.resolve(tcByHand(x, P, cut)) : tcWords(st, P.x0, cut[0], w, h, k).then(function(im){ x.drawImage(im, P.x0, cut[0], w, h); }, function(){ tcByHand(x, P, cut); })).then(function(){
       x.translate(-P.off, 0);
       var dark = document.body.classList.contains("dark"); if (dark) document.body.classList.remove("dark");                       /* the colours of the light paper; nothing is shown in between */
       try { P.ink.forEach(function(s){ if (s.y0 < cut[1] && s.y1 > cut[0]) drawStroke(x, s.s, true); }); } finally { if (dark) document.body.classList.add("dark"); }
@@ -31712,7 +31719,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     say("What is in this file", 17, true, "", 2);
     var room = Math.floor((1096 - y) / 20), two = list.length > room, many = Math.min(list.length, room * (two ? 2 : 1)), top = y;
     list.slice(0, many).forEach(function(l, i){
-      if (i === room) y = top; var left = i >= room ? w / 2 + 12 : 48, s = l.label, end = "sheet " + (from + l.at) + (l.count > 1 ? " to " + (from + l.at + l.count - 1) : ""); x.font = "13.5px sans-serif"; x.fillStyle = "#1a1d1b";
+      if (i === room) y = top; var left = i >= room ? w / 2 + 12 : 48, s = l.label, end = (l.count > 1 ? "sheets " : "sheet ") + (from + l.at) + (l.count > 1 ? " to " + (from + l.at + l.count - 1) : ""); x.font = "13.5px sans-serif"; x.fillStyle = "#1a1d1b";
       var wide = (two ? w / 2 - 70 : w - 100) - x.measureText(end).width - 12; while (s.length > 4 && x.measureText(s).width > wide) s = s.slice(0, -2).trim() + "\u2026"; y += 20;
       x.fillText(s, left, y); x.fillStyle = "#4a5560"; x.fillText(end, left + wide + 12, y); text.push({ s: s + " (" + end + ")", x: left * k, y: (y - 13) * k, w: (wide + 12 + x.measureText(end).width) * k, h: 17 * k });
     });
@@ -31731,7 +31738,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             var cuts = tcCuts(P), name = it.as || C.displayTitle(it.n), at = sheets.length;
             idx.push({ label: name, at: at, count: cuts.length });
             return cuts.reduce(function(c2, cut, j){
-              return c2.then(function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : ""), job.claude); }).then(tcDone.bind(null, P, cut, name, j));
+              var draw = function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : ""), job.claude); };
+              return c2.then(draw).then(function(cv){
+                try { cv.getContext("2d").getImageData(0, 0, 1, 1); return cv; } catch (e) { if (tc.hand) throw e; tc.hand = true; return draw(); }
+              }).then(tcDone.bind(null, P, cut, name, j));
             }, Promise.resolve()).then(function(){ P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); });
           });
         });
