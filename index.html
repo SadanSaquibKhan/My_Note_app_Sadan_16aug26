@@ -4071,7 +4071,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b226";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b227";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -34270,7 +34270,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         });
       })(rules);
     });
-    cg.css = out.join("\n") + "\n.tcroot *,.tcroot *::before,.tcroot *::after{animation:none!important;transition:none!important;caret-color:transparent!important}"; cg.cssFor = key;
+    cg.css = out.join("\n") + "\n.tcroot *,.tcroot *::before,.tcroot *::after{animation:none!important;transition:none!important;caret-color:transparent!important;scrollbar-width:none!important}"; cg.cssFor = key;
     return cg.css;
   }
   function cgDraw(o){
@@ -34320,7 +34320,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     o = o && o.files ? o : null;
     if (cg.dlg.open){ if (o) cgAdd(o.files); return; }
     if (!o && (!cg.copy || Date.now() - cg.copyAt > 3000)) cgSnap();
-    var c = o ? null : cg.copy; cg.copy = null;
+    var c = o ? null : cg.copy; cg.copy = null; cg.go = null; cg.went = false;
     cg.where = c ? c.where : cgWhere();
     /* what was begun and not saved is still here; of the screens only the one he drew on */
     cg.pics = cg.pics.filter(function(p){ return !p.own || p.marks.length; });
@@ -34338,7 +34338,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var b = cg.body; b.textContent = ""; cg.dlg.classList.remove("cgwide");
     b.appendChild(cg.head = m5El("h3", "", "What should be different?"));
     var t = cg.text = document.createElement("textarea"); t.id = "cgText"; t.rows = 4; t.placeholder = "Speak, or type here."; t.value = cgKept(CG.words); t.setAttribute("aria-label", "What should be different");
-    t.addEventListener("input", function(){ cgKeep(CG.words, t.value || null); });
+    t.addEventListener("input", function(){ cg.went = false; cgKeep(CG.words, t.value || null); });
     b.appendChild(t);
     var row = m5El("div", "cgtalk"), mic = cg.mic = m5El("button", "cgmic"); mic.type = "button"; mic.appendChild(m5Ico(m5El("i"), "mic")); mic.appendChild(m5El("span", "", "Speak")); mic.addEventListener("click", function(){ cgTalk(!cg.talk); }); row.appendChild(mic);
     var lang = m5El("button", "cglang", cgKept("margin-change-lang") === "hi-IN" ? "\u0939\u093f\u0928\u094d\u0926\u0940" : "English"); lang.type = "button"; lang.title = "The language you speak";
@@ -34485,22 +34485,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var row = function(icon, words, sub, fn, cls){ var b = m5El("button", "m5item ffrow" + (cls ? " " + cls : "")); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); var t = m5El("span"); t.appendChild(m5El("b", "", words)); if (sub) t.appendChild(m5El("small", "", sub)); b.appendChild(t); b.addEventListener("click", fn); f.appendChild(b); return b; };
     if (s.fresh.length) row("square-check-big", s.fresh.length === 1 ? s.fresh[0].n.title + " is done" : s.fresh.length + " changes are done", "in b" + Math.max.apply(null, s.fresh.map(function(x){ return x.b; })) + ". Tap to see what to try", function(){ cgSee(s.fresh[0].n); }, "cgready");
     if (n) row("notebook", n === 1 ? "One change is waiting" : n + " changes are waiting", "Tap to look at them, or to change them", function(){ cgSee(s.open[s.open.length - 1]); });
-    row("external-link", "Open the builder chat", n ? "Say there: build my changes" : "Claude, who builds Margin", cgChat);
+    row("external-link", "Open the builder chat", cg.go ? "Ready. Tap once more" : n ? "Say there: build my changes" : "Claude, who builds Margin", cgChat);
   }
   function cgSee(n){ cgSeen(); cg.dlg.close(); if ($("setDlg") && $("setDlg").open) $("setDlg").close(); flush().then(function(){ goNote(n); }); }
   function cgSeen(){ var s = cg.state; if (!s || !s.fresh.length) return; var l = cgKept(CG.seen).split(",").filter(Boolean); s.fresh.forEach(function(x){ if (l.indexOf(x.n.id) < 0) l.push(x.n.id); }); cgKeep(CG.seen, l.slice(-400).join(",")); s.fresh = []; cgPaint(); }
-  /* Everything has to be with Claude before the chat opens: once Margin is out of sight nothing is copied any more. */
+  /* Everything has to be with Claude before the chat opens: once Margin is out of sight nothing is copied any more. But a browser
+     lets a page open another one only for five seconds after a tap; if the copying took longer, the row says so and asks for a
+     second tap, instead of nothing happening. */
+  function cgGo(url){ cg.go = null; cg.went = true; window.open(url, "_blank", "noopener"); }
   function cgChat(){
-    var s = cg.state || { open: [] }, b = this;
+    if (cg.go) return cgGo(cg.go);
+    var s = cg.state || { open: [] }, b = this, began = Date.now();
     (cg.text.value.trim() || cg.pics.some(function(p){ return !p.own || p.marks.length; }) ? (cg.stay = true, cgSave()) : Promise.resolve()).then(function(){
       cg.stay = false; s = cg.state || s;
       var words = s.open.length ? "Build my changes. They are in Margin, notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d: " + s.open.map(function(n){ return n.title; }).join(", ") + "." : "", url = s.chat || "https://claude.ai/new?q=" + encodeURIComponent(words || "Margin: ");
       if (words && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words).catch(function(){});
       var t = b && b.querySelector ? b.querySelector("small") : null; if (t) t.textContent = "Taking your changes along\u2026";
-      return cgSent(4000).then(function(ok){
-        if (t) t.textContent = ok ? "They are with Claude. Say there: build my changes" : "The copy is still on its way. Leave Margin open for a minute";
+      return cgSent(Math.max(500, 4000 - (Date.now() - began))).then(function(ok){
         if (!ok && s.open.length) hint("Your changes are safe here, but not all of them have been copied yet. Leave Margin open for a minute, then tell Claude.");
-        window.open(url, "_blank", "noopener");
+        var a = navigator.userActivation;
+        if (a && !a.isActive){ cg.go = url; return cgFoot(); }
+        if (t) t.textContent = ok ? "They are with Claude. Say there: build my changes" : "The copy is still on its way. Leave Margin open for a minute";
+        cgGo(url);
       });
     }).catch(function(){ cg.stay = false; });
   }
@@ -34512,7 +34518,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   /* asked before the app may load a new build: is there something here that lives nowhere else yet? */
-  function cgOpenWork(){ return !!(cg.busy || (cg.dlg && cg.dlg.open) || cg.pics.some(function(p){ return !p.own || p.marks.length; })); }
+  function cgOpenWork(){ return !!(cg.busy || cg.talk || (cg.dlg && cg.dlg.open && !cg.went) || cg.pics.some(function(p){ return !p.own || p.marks.length; })); }
 
   function cgStart(){
     if (!m5.on || !ff.on) return;
