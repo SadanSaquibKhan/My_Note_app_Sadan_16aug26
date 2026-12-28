@@ -671,6 +671,10 @@ The link can put something at the foot of a page that exists (`add_page` with `t
 - **A device lays something down by itself only if the page was last written on it** (`note.editedOn`), because typed text knows one version
   only, the newest: a laptop with an older copy that wrote by itself would push out words typed on the tablet. Every other device asks with one line
   (`#adPill`, "Show"), and so does a page open for reading only. Never while hands are at work (`adBusy`).
+- Before a tap on "Show" lays anything down, the page is taken from storage again (`adFresh`): after a pull the page on the screen can be older than the one
+  in storage (the engine of today does not refresh the page in hand), and saving it would push out the newer words.
+- `touch()` gives an edited record a time that is always later than the version it was made on, also when the other device's clock runs ahead.
+  Before, such an edit could lose against the very version it had changed.
 - Looked for when a page is opened, when a flick has come to rest, when something has arrived, and when Margin is seen again (`adSoon`).
 - Tests: the last part of `claudelive-browser.mjs`; `claudelink.mjs`.
 
