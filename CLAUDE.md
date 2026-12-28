@@ -336,46 +336,37 @@ session (cache-cold) or a page they've already been to (cache-warm) — the
 fix should be complete for the warm case.
 
 **The two nav chips (`#secChip` blue = this section, `#bookChip` grey = the
-whole notebook).** A chip is a *seek*, like a scrollbar: where the chip sits
-is where you are, page and all. Two earlier designs both put the chip and the
-scroll-driven swap in charge of the page at the same moment and they argued
-across the join — that argument is the up-down-up-down bounce. `pageHandover`
-now stands down entirely while `chipDrag` is set. Because of that, a drag that
-never gets its `pointerup` would leave page-turning dead for the session, so
-`lostpointercapture` ends it and a document-level listener catches a release
-the chip never hears (it must listen on the way **up**, so the chip's own
-handler goes first). Further rules learned the hard way:
-- The join is a single point in the track: one pixel either side is "foot of
-  this page" or "head of the next", and a resting hand crosses it many times a
-  second. `CHIP_STICK` (~4% of the track) keeps the page you are on until the
-  chip has genuinely travelled past. Without it every crossing asked for a
-  whole page load.
-- Only **one** page load may be in flight (`chipLoading()`), and which page is
-  scrolled is decided by what is **mounted** (`$("body").dataset.noteId`),
-  never by `state.noteId` — those disagree for a few hundred ms after a page
-  is asked for, and landing on the strength of the new id scrolls the old page
-  with the new page's measurements.
-- A page fraction is read the way a scrollbar reads it: 0 = head of the page at
-  the top of the screen, 1 = its **foot at the bottom** (`pageScrollFor`).
-  Reading 1 as "one whole page further down" leaves the page entirely above the
-  screen and the reader inside the next page's band, past the hand-over line —
-  so the page turns itself the moment you let go.
-- `listProgress` returns **-1** for "this page is not in this list", which is
-  not the same as 0 ("you are at the top"). `sectionPageList` follows the open
-  page's own section, not whichever section the panel happens to show.
-- `CHIP_STICK` is **22% of the current page's share of the track**, not 4% of
-  the whole notebook. Four per cent of a 20-page book was almost a whole page,
-  so the chip sat still and then jumped.
-- A chip drag onto a **neighbour** must overscroll the current page into that
-  neighbour's peek (`driveChipPeek`) and remount only once `chipPeekReady`
-  says the peek has crossed the same 40%/60% lines finger-scrolling uses.
-  Remounting earlier, then `landOnPage(0)`, is the sudden jump at the join:
-  frac 0 means "head at the top of the screen", but at the join the head is
-  still halfway down. After a neighbour swap, skip `landOnPage` until the
-  chip has travelled further into the new page.
-- Neighbour remounts go through `openPage(n, true)` so `render()` runs on
-  this turn. Waiting on hashchange left the finger on a page that had already
-  gone.
+whole notebook) are one scroll bar over all pages (b229).** Asked for six times.
+Until b228 the body of a page and the join were moved by two different sums, so
+the page crawled, raced over the join and stood still at both ends of it, and each
+repair left another fault. Now there is **one number, `p` from 0 to 1**: how far
+down all the pages of the list, laid under each other with the lines between them
+(`chipMap`). The place of the chip on its track is `p` and nothing else; the spot of
+the screen it speaks of goes along with it (top edge at 0, middle at a half, bottom
+edge at 1), so 0 is the head of the first page at the top and 1 the foot of the last
+one at the foot.
+- `chipRead` reads `p` from what is **drawn** (`pagesHere`: the page in hand and the two
+  bands), `chipPut` puts the view there with a scroll. The same sum forwards and backwards:
+  never add a second one beside it.
+- **One loop moves the view** (`chipRun`, `chipTick`), some forty milliseconds behind the
+  finger, or a slow hand would move the page in jerks (one pixel of the finger can be seventy of
+  the page). While it runs `pageHandover` turns nothing by itself, only when `chipStep` asks, in the
+  same frame, with the view in its place, by the same 40 / 60 lines as under a finger, and always
+  as a light turn. A page turn keeps the picture still, so `p` does not even know about it.
+- A page that is not next door is opened (`chipFar`), one at a time, and lands where the finger is
+  **by then** (`chipLand = { id, map, p }`, `chipLanded`). One that never comes is written off after
+  `CHIP_LOAD_LOST_MS`, or one failed read would freeze the rest of the drag.
+- While a chip is held its table stays as it was when it was taken (`map.len`); a typed page that turns
+  out longer (`pageSeen`, `chipLong`) goes by whole, a little faster, and nothing shifts under the finger.
+- Which page is scrolled is decided by what is **mounted** (`$("body").dataset.noteId`), never by
+  `state.noteId`: those disagree for a few hundred ms after a page is asked for.
+- `listProgress` returns **-1** for "this page is not in this list", which is not the same as 0
+  ("you are at the top"). `sectionPageList` follows the open page's own section, not whichever section
+  the panel happens to show.
+- A drag that never gets its `pointerup` is ended by `lostpointercapture` and by a document-level listener.
+- Test: `chipdrag-browser.mjs` looks at every painted frame: never still under a moving finger, never
+  backwards, one speed, no line passed over, the number names the page in the middle of the screen, the
+  handwriting lies on its page, letting go moves nothing.
 - Lasso hit-tests (`elPageBox`, `lassoInCatch`, `lassoHitHandle`,
   `pageToClient`) must call a file-scope `zoom()` / `zoomOf()`. The only
   `zoom()` used to live inside `makeSurface`, so a corner tap threw and
