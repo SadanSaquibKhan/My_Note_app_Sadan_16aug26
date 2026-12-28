@@ -10,7 +10,7 @@
         -> { now, records:[...] } changed since <since>, without the caller's own.
 
    Version 2 (MG-04):
-     GET  /hello                 { v:2, files, used, limit, now }
+     GET  /hello                 { v:2, words, files, used, limit, now }
      GET  /changes?after=&device= everything written after that number, in order.
                                  The server numbers every write itself, so nothing
                                  is missed because a clock was wrong.
@@ -25,6 +25,7 @@
                                  devices can never write over each other unseen.
                                  (was = -1: a piece of something, always written.)
      /files/<name>               sound, pictures, files: see below.
+     POST /words                 what is said into the app, written down: see below.
 
    Nothing here ever deletes a note, a row or a file.
    The table looks after itself: the first request after an update adds the one
@@ -127,6 +128,8 @@ export default {
     const arg = (k) => Number(url.searchParams.get(k) || 0) || 0;
 
     try {
+      if (path === "/words" && req.method === "POST") return await words(req, env);       // needs no table
+
       /* ---------------- builds up to b210 ---------------- */
       if (path === "/pull" && req.method === "GET") {
         const since = arg("since");
@@ -177,7 +180,7 @@ export default {
 
       if (path === "/hello") {
         const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
-        return json({ ok: true, v: 2, now, files: !!env.FILES, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env) });
+        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env) });
       }
 
       if (path === "/changes" && req.method === "GET") {
@@ -246,6 +249,41 @@ export default {
     }
   },
 };
+
+/* ---------------- speech, written down (b231) ----------------
+     POST /words   {"lang":"en","before":"the words so far","vad":true}   one line
+                   <the sound as base64>                                  the rest
+        -> { text }
+   The speech model is Whisper, on this same Cloudflare account ("Workers AI", the
+   binding AI in wrangler.toml). Neither the sound nor the words are kept here.
+   The free plan gives 10,000 "neurons" a day, about three and a half hours of
+   speaking. When they are used up the answer is 429 and `until` (midnight UTC);
+   on the free plan nothing is ever charged.
+   The sound comes as base64 already and is handed on as it is: to pack it here
+   would take more than the ten milliseconds a free request may think. */
+const EARS = "@cf/openai/whisper-large-v3-turbo";
+async function words(req, env) {
+  if (!env.AI) return json({ error: "this server has no speech model" }, 501);
+  const t = await req.text(), i = t.slice(0, 3000).indexOf("\n");
+  if (i < 2) return json({ error: "the first line is missing" }, 400);
+  let h;
+  try { h = JSON.parse(t.slice(0, i)); } catch (e) { return json({ error: "the first line cannot be read" }, 400); }
+  const sound = t.slice(i + 1);
+  if (!sound) return json({ text: "" });
+  if (sound.length > 4000000) return json({ error: "too long for one request" }, 413);
+  const ask = { audio: sound, task: "transcribe" };
+  if (/^[a-z]{2}$/.test(h.lang || "")) ask.language = h.lang;
+  if (h.before) ask.initial_prompt = String(h.before).slice(-400);
+  if (h.vad) ask.vad_filter = true;
+  try {
+    const r = await env.AI.run(EARS, ask);
+    return json({ text: String((r && r.text) || "").trim() });
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/neurons|daily free|free allocation/i.test(m)) return json({ error: "the free amount for today is used up", until: Math.floor(Date.now() / 864e5 + 1) * 864e5 }, 429);
+    return json({ error: m }, 503);
+  }
+}
 
 /* ---------------- the file store ----------------
    A file's name is worked out from its contents, and it lies in the bucket in

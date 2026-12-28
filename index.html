@@ -2745,10 +2745,13 @@
   .cgmic{ flex:1 1 auto; min-height:52px; display:flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:14px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:16.5px; font-weight:600; cursor:pointer }
   .cgmic i{ width:22px; height:22px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
   .cgmic.on{ background:#c62f22; color:#fff; animation:cgbeat 1.4s ease-in-out infinite }
+  .cgmic.on.hears{ animation:none; box-shadow:0 0 0 calc(var(--lvl, 0) * 11px) rgba(198,47,34,.26) }        /* it swells with the voice: so he sees that he is heard */
+  .cgmic.busy{ color:var(--ink-2) } .cgmic span{ font-variant-numeric:tabular-nums }
+  .cgwho{ margin:7px 2px 0; font-size:12.5px; line-height:1.35; color:var(--ink-2) }
   @keyframes cgbeat{ 50%{ box-shadow:0 0 0 7px rgba(198,47,34,.18) } }
   @media (prefers-reduced-motion:reduce){ .cgmic.on{ animation:none } }
   .cglang{ flex:none; min-width:78px; border:0; border-radius:14px; background:transparent; color:var(--ink-2); font:inherit; font-size:14px; cursor:pointer }
-  .cgsay{ margin:10px 0 0 }
+  .cgsay{ margin:10px 0 0 } .cgsay button{ margin-left:8px; min-height:36px; padding:0 12px; border:0; border-radius:10px; background:var(--m5-soft2); color:var(--ink); font:inherit; font-weight:600; cursor:pointer }
   .cgpics{ display:flex; gap:10px; margin:12px 0 14px; overflow-x:auto; padding:2px }
   .cgpic{ position:relative; flex:none } .cgsee{ display:block; width:92px; height:128px; padding:0; border:1px solid var(--m5-line); border-radius:12px; background:var(--m5-soft); overflow:hidden; position:relative; cursor:pointer }
   .cgsee img{ width:100%; height:100%; object-fit:cover; object-position:top; display:block }
@@ -34569,7 +34572,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     cg.where = c ? c.where : cgWhere();
     /* what was begun and not saved is still here; of the screens only the one he drew on */
     cg.pics = cg.pics.filter(function(p){ return !p.own || p.marks.length; });
-    cgFill(); cg.dlg.showModal();
+    cgFill(); cg.dlg.showModal(); spAsk(); cg.skip = false; if (SP.stuck) cgStuck(); cgMicLook();
     if (c){
       var p = { own: true, marks: [], wait: true }; cg.pics.unshift(p); cgPics();
       cgDraw(c).then(function(r){ p.blob = r.blob; p.w = r.w; p.h = r.h; p.wait = false; cgPics(); }).catch(function(e){ cgWhy(e); cg.pics = cg.pics.filter(function(q){ return q !== p; }); cgPics(); cgNoPic(); });
@@ -34589,11 +34592,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var row = m5El("div", "cgtalk"), mic = cg.mic = m5El("button", "cgmic"); mic.type = "button"; mic.appendChild(m5Ico(m5El("i"), "mic")); mic.appendChild(m5El("span", "", "Speak")); mic.addEventListener("click", function(){ cgTalk(!cg.talk); }); row.appendChild(mic);
     var lang = m5El("button", "cglang", cgKept("margin-change-lang") === "hi-IN" ? "\u0939\u093f\u0928\u094d\u0926\u0940" : "English"); lang.type = "button"; lang.title = "The language you speak";
     lang.addEventListener("click", function(){ var hi = cgKept("margin-change-lang") !== "hi-IN"; cgKeep("margin-change-lang", hi ? "hi-IN" : "en-IN"); lang.textContent = hi ? "\u0939\u093f\u0928\u094d\u0926\u0940" : "English"; if (cg.talk){ cgTalk(false); cgTalk(true); } });
-    row.appendChild(lang); b.appendChild(row);
+    row.appendChild(lang); b.appendChild(row); b.appendChild(cg.who = m5El("p", "cgwho")); cgWho();
     b.appendChild(cg.strip = m5El("div", "cgpics"));
     var save = cg.save = m5El("button", "tcgo", "Save"); save.type = "button"; save.addEventListener("click", cgSave); b.appendChild(save);
     b.appendChild(cg.foot = m5El("div", "cgfoot"));
-    cgPics(); cgFoot();
+    cgPics(); cgFoot(); cgMicLook();
   }
   function cgPics(){
     if (!cg.strip || !cg.strip.isConnected) return;
@@ -34640,14 +34643,188 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     back.addEventListener("click", function(){ marks.pop(); back.disabled = !marks.length; paint(); });
     ok.addEventListener("click", function(){
       now = null; paint(); p.marks = marks;
-      (marks.length ? cgPack(cv) : Promise.resolve({ blob: p.raw || p.blob })).then(function(r){ if (!p.raw) p.raw = p.blob; p.blob = r.blob; }).then(function(){ URL.revokeObjectURL(im.src); cgFill(); cg.text.value = keep; });
+      (marks.length ? cgPack(cv) : Promise.resolve({ blob: p.raw || p.blob })).then(function(r){ if (!p.raw) p.raw = p.blob; p.blob = r.blob; }).then(function(){ URL.revokeObjectURL(im.src); if (keep && !cgKept(CG.words)) cgKeep(CG.words, keep); cgFill(); if (!cg.text.value) cg.text.value = keep; if (SP.stuck) cgStuck(); cgMicLook(); });
     });
     foot.appendChild(back); foot.appendChild(ok); b.appendChild(foot);
     im.onload = paint; im.src = URL.createObjectURL(p.raw || p.blob);
   }
 
-  /* ---- speaking ----
-     Chrome writes down what is said (it needs the net for that). On Android it stops at every pause, and hands the same words back
+  /* ---- speaking (b231) ----
+     His fourth change, 28 Dec 2026: "it stops, and I have to tap again ... not as flawless as Claude's microphone ... which model is it?"
+     Until b230 only Chrome wrote it down (Google's recogniser; no Claude in it, no tokens). On Android that one ends at every pause and
+     needs a good part of a second to begin again, and what is said in between is gone. No page can change that.
+     So the sound is taken here without a break (spHear), cut in the pauses into parts of some seconds, and every part goes to his own
+     sync server, which has a speech model beside it (POST /words: Whisper). A part keeps its place in the queue until it is written
+     down, also when the net is away for a while (spPump). Without such a server Chrome writes it down as before. */
+  var SP = { key: "margin-words", q: [], busy: false, stuck: "", t: 0, ask: null,
+    /* words it could not know. It is told them as "what was said before", which also shows it how to write: in sentences. */
+    about: "Notes about my app Margin: notebook, section, page, short note, working page, toolbar, eraser, side button, S Pen, lasso, zoom, sync, Samsung Notes, Claude." };
+  function spKnown(){ var k = cgKept(SP.key); return !sync.url || !sync.key ? false : k === "1 " + sync.url ? true : k === "0 " + sync.url ? false : null; }
+  /* Does this server write down speech? Asked when the window opens. The answer is remembered, so the next time nothing is waited for. */
+  function spAsk(){
+    if (!sync.url || !sync.key || navigator.onLine === false) return Promise.resolve(spKnown());
+    var url = sync.url;
+    SP.ask = syncFetch("/hello").then(function(h){ cgKeep(SP.key, (h && h.words ? "1 " : "0 ") + url); return spKnown(); }, function(e){
+      if (e && (e.status === 404 || e.status === 405)) cgKeep(SP.key, "0 " + url); return spKnown(); }).then(function(k){ SP.ask = null; cgWho(); return k; });
+    return SP.ask;
+  }
+  /* The microphone without a break: tenths of a second of 16,000 numbers each. Nothing that could be a word is left out here; the
+     silence before the first word is, and steady noise alone. o: on(), level(0..1, tenths), part({ pcm, sec, sure }), end(why, heard) */
+  var SP_EAR = 'class M extends AudioWorkletProcessor{constructor(){super();this.n=0;this.b=new Float32Array(Math.round(sampleRate/10));this.port.onmessage=()=>{this.over=true;this.port.postMessage(this.b.slice(0,this.n));this.port.postMessage("end")}}' +
+    'process(i){const c=i[0]&&i[0][0];if(this.over)return false;if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===this.b.length){this.port.postMessage(this.b);this.n=0;this.b=new Float32Array(this.b.length)}}return true}}registerProcessor("margin-ear",M)';
+  function spHear(o){
+    var AC = window.AudioContext || window.webkitAudioContext, ctx = null, stream = null, src = null, node = null, over = false, asked = false, t = 0;
+    var buf = [], es = [], floor = [], said = 0, quiet = 0, all = 0, sent = 0, still = 0, deaf = 0, mute = 0;
+    function shut(why){
+      if (over) return; over = true; clearTimeout(t); clearInterval(mute);
+      if (buf.length) cut(buf.length);
+      try { if (node) node.disconnect(); if (src) src.disconnect(); } catch (e) {}
+      if (stream) stream.getTracks().forEach(function(k){ k.onended = null; k.stop(); });
+      if (ctx) ctx.close().catch(function(){});
+      if (!cfg.wakeLock && !rec.mr && !playing()) releaseWake();
+      o.end(why || "", sent);
+    }
+    /* the first n tenths become a part; what is only steady noise does not */
+    function cut(n){
+      var f = buf.splice(0, n), e = es.splice(0, n), top = Math.max.apply(null, e), low = floor.length ? floor.slice().sort(function(a, b){ return a - b; })[Math.min(2, floor.length - 1)] : 0, loud = said;
+      said = 0; quiet = 0; if (!f.length || (!loud && top < Math.max(.004, low * 2))) return;
+      sent++; f = spJoin(f, ctx ? ctx.sampleRate : 16000); o.part({ pcm: f, sec: f.length / 16000, sure: loud >= 3 });
+    }
+    /* the quietest twenty thousandths of a second in and around this tenth: there it is parted, so that no word is cut in two */
+    function split(at){
+      var a = spFlat([buf[at - 1], buf[at], buf[at + 1]]), w = Math.max(8, Math.round(a.length / 15)), step = w >> 2, best = 0, low = Infinity;
+      for (var i = 0; i + w <= a.length; i += step){ var e = 0; for (var k = i; k < i + w; k++) e += a[k] * a[k]; if (e < low){ low = e; best = i; } }
+      best += w >> 1; buf.splice(at - 1, 3, a.slice(0, best), a.slice(best)); var x = es.splice(at - 1, 3, 0, 0); es[at - 1] = Math.max(x[0], x[1]); es[at] = Math.max(x[1], x[2]); return at;
+    }
+    function hear(f){
+      var e = 0, i; for (i = 0; i < f.length; i++) e += f[i] * f[i]; e = f.length ? Math.sqrt(e / f.length) : 0; all++;
+      floor.push(e); if (floor.length > 50) floor.shift();
+      var low = floor.slice().sort(function(a, b){ return a - b; })[Math.min(2, floor.length - 1)], loud = e > Math.max(.004, Math.min(.012, low * 2.5));
+      buf.push(f); es.push(e); if (loud){ said++; quiet = 0; still = 0; } else { quiet++; still++; }
+      o.level(Math.min(1, Math.sqrt(e) * 2.2), all);
+      if (!said && Math.max.apply(null, es) < .004){ while (buf.length > 4){ buf.shift(); es.shift(); } }          /* silence: only its last moment is kept, for a soft beginning */
+      else if ((buf.length >= 80 && quiet >= 6) || (buf.length >= 25 && quiet >= 14)) cut(buf.length - 3);          /* a short breath does not end a sentence, so not too often */
+      else if (buf.length >= 250){ var at = buf.length - 80; for (i = at; i < buf.length - 1; i++) if (es[i] < es[at]) at = i; cut(split(at)); }          /* no pause in 25 seconds: at the quietest moment of the last eight */
+      if (still > 900) shut("Nothing was said for a minute and a half, so I have stopped listening.");
+    }
+    function begin(){
+      if (over) return;
+      requestWake();
+      var k = stream.getAudioTracks()[0];
+      k.onended = function(){ shut("The microphone was taken away. What you said until then is written down."); };
+      mute = setInterval(function(){ deaf = k.muted ? deaf + 1 : 0; if (deaf > 2) shut("Another app has the microphone. What you said until then is written down."); }, 1000);
+      src = ctx.createMediaStreamSource(stream);
+      var on = false, take = function(f){ if (!on){ on = true; o.on(); } hear(f); }, out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+      function old(){                                              /* a browser without the newer way */
+        node = ctx.createScriptProcessor(4096, 1, 1); var rest = [], n = Math.round(ctx.sampleRate / 10);
+        node.onaudioprocess = function(ev){ if (over) return; var c = ev.inputBuffer.getChannelData(0); for (var i = 0; i < c.length; i++){ rest.push(c[i]); if (rest.length === n){ take(new Float32Array(rest)); rest = []; } } };
+        node.finish = function(){ shut(""); }; src.connect(node); node.connect(out);
+      }
+      if (!ctx.audioWorklet || !window.AudioWorkletNode) return old();
+      var u = URL.createObjectURL(new Blob([SP_EAR], { type: "text/javascript" }));
+      return ctx.audioWorklet.addModule(u).then(function(){
+        URL.revokeObjectURL(u); if (over) return;
+        node = new AudioWorkletNode(ctx, "margin-ear", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" });
+        node.port.onmessage = function(ev){ if (over) return; if (ev.data === "end") return shut(""); if (ev.data.length) take(ev.data); };
+        node.finish = function(){ node.port.postMessage("end"); };
+        src.connect(node); node.connect(out);
+      }, function(e){ console.error("ear", e); if (!over) old(); });
+    }
+    try { ctx = new AC({ sampleRate: 16000 }); } catch (e) { try { ctx = new AC(); } catch (e2) { ctx = null; } }
+    if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ over = true; setTimeout(function(){ o.end("This browser does not give Margin the microphone. Tap into the box and use the microphone of the keyboard.", 0); }, 0); return { stop: function(){} }; }
+    try { var w = ctx.resume(); if (w && w.catch) w.catch(function(){}); } catch (e) {}
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then(function(s){ stream = s; if (over) return s.getTracks().forEach(function(k){ k.stop(); }); return begin(); }).catch(function(e){
+      shut(/NotAllowed|Security/.test(e && e.name) ? "Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard." : /NotFound/.test(e && e.name) ? "No microphone was found." : "The microphone could not be started" + (e && e.name ? " (" + e.name + ")" : "") + "."); });
+    return { stop: function(){ if (over || asked) return; asked = true; if (node && node.finish){ t = setTimeout(function(){ shut(""); }, 400); node.finish(); } else shut(""); } };
+  }
+  /* tenths of a second put together, as whole numbers, 16,000 a second whatever the machine gave */
+  function spFlat(f){ var n = 0, a; f.forEach(function(x){ n += x.length; }); a = new Float32Array(n); n = 0; f.forEach(function(x){ a.set(x, n); n += x.length; }); return a; }
+  function spJoin(f, rate){
+    var i, k, a = spFlat(f);
+    if (rate !== 16000){ var q = rate / 16000, b = new Float32Array(Math.floor(a.length / q)); for (i = 0; i < b.length; i++){ var s = 0, c = 0; for (k = Math.floor(i * q); k < (i + 1) * q && k < a.length; k++){ s += a[k]; c++; } b[i] = c ? s / c : 0; } a = b; }
+    var out = new Int16Array(a.length); for (i = 0; i < a.length; i++) out[i] = Math.max(-1, Math.min(1, a[i])) * 32767; return out;
+  }
+  /* as a .wav, in letters */
+  function spWav(pcm){
+    var h = new DataView(new ArrayBuffer(44)), n = pcm.length * 2, put = function(at, t){ for (var i = 0; i < t.length; i++) h.setUint8(at + i, t.charCodeAt(i)); };
+    put(0, "RIFF"); h.setUint32(4, 36 + n, true); put(8, "WAVEfmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, 16000, true); h.setUint32(28, 32000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); put(36, "data"); h.setUint32(40, n, true);
+    var all = new Uint8Array(44 + n), t = ""; all.set(new Uint8Array(h.buffer)); all.set(new Uint8Array(pcm.buffer, pcm.byteOffset, n), 44);
+    for (var i = 0; i < all.length; i += 32766) t += btoa(String.fromCharCode.apply(null, all.subarray(i, i + 32766)));       /* 32766 = a multiple of three: the pieces can be put one behind the other */
+    return t;
+  }
+  /* The queue: one part after the other, each told the words before it. A part that cannot be written down now stays, and everything behind it waits. */
+  function spPump(){
+    if (SP.busy || SP.stuck || !SP.q.length) return cgMicLook();
+    var p = SP.q[0], before = (cg.text ? cg.text.value : "").replace(/\s+/g, " ").trim().slice(-220); SP.busy = true; cgMicLook();
+    if (p.lang === "en" && before.length < 60) before = SP.about + (before ? " " + before : "");
+    syncFetch("/words", { method: "POST", text: JSON.stringify({ lang: p.lang, before: before || undefined, vad: p.sure ? undefined : true }) + "\n" + spWav(p.pcm) }).then(function(r){
+      SP.busy = false; if (SP.q[0] === p) SP.q.shift(); cgAddWords(spClean(r && r.text, p)); spPump();
+    }, function(e){
+      SP.busy = false; p.tries = (p.tries || 0) + 1; var st = e && e.status || 0; console.error("words", st, e);
+      if (st === 400 || st === 413){ if (SP.q[0] === p) SP.q.shift(); cgSay("About " + Math.round(p.sec) + " seconds could not be written down."); return spPump(); }
+      if (st === 404 || st === 501) cgKeep(SP.key, "0 " + sync.url);
+      if (navigator.onLine !== false && p.tries % 4 && !(st >= 400 && st < 500) && st !== 501){ clearTimeout(SP.t); SP.t = setTimeout(spPump, [0, 900, 2500, 6000][p.tries % 4]); return; }
+      SP.stuck = st === 429 ? "used" : st === 401 ? "key" : st ? "server" : "net"; cgStuck(); cgMicLook();
+    });
+  }
+  function spAgain(){ if (!SP.stuck) return; SP.stuck = ""; cgSay(""); spPump(); }
+  window.addEventListener("online", function(){ if (SP.stuck === "net") spAgain(); });
+  /* What such a model says when it hears nothing at all, and what it was told beforehand, are not his words. */
+  function spClean(t, p){
+    t = String(t || "").replace(/\[[^\]]{0,40}\]|\((?:music|silence|applause|inaudible|noise)\)|\u266a/gi, " ").replace(/\s+/g, " ").trim();
+    if (!t || !/[^\s.,!?\u2026-]/.test(t)) return "";
+    if ((!p.sure || p.sec < 2.5) && /^(?:(?:thank you|thanks)(?: (?:so|very) much)?(?: for watching)?|you|bye|bye-bye|subtitles by .*|please subscribe.*)[.! ]*$/i.test(t)) return "";
+    if (t.length > 24 && SP.about.toLowerCase().indexOf(t.toLowerCase().replace(/[.\s]+$/, "")) >= 0) return "";
+    return t;
+  }
+  /* the words go to the end; the caret and what he is typing meanwhile stay as they are */
+  function cgAddWords(t){
+    if (!t) return;
+    var e = cg.text, v = e ? e.value : cgKept(CG.words); t = (v && !/\s$/.test(v) ? " " : "") + (!v || /[.!?\u0964]\s*$/.test(v) ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+    if (e && e.setRangeText) e.setRangeText(t, v.length, v.length, "preserve"); else if (e) e.value = v + t;
+    if (e) e.scrollTop = e.scrollHeight; cgKeep(CG.words, v + t);
+  }
+  function cgStuck(){
+    var sec = Math.round(SP.q.reduce(function(a, p){ return a + p.sec; }, 0)) || 1;
+    cgSay("The last " + (sec === 1 ? "second is" : sec + " seconds are") + " not written down yet: " + (SP.stuck === "net" ? "there is no connection" : SP.stuck === "used" ? "the free amount of your server for today is used up (it begins anew at 5:30 in the morning, Indian time)" : SP.stuck === "key" ? "the server does not accept the password of this device" : "the server does not answer") + ". They are kept here.");
+    var b = m5El("button", "", "Try again"); b.type = "button"; b.addEventListener("click", spAgain); if (cg.note) cg.note.appendChild(b);
+  }
+  function cgWho(){
+    var e = cg.who; if (!e || !e.isConnected) return;
+    e.textContent = spKnown() ? "Whisper on your own server writes it down and keeps nothing. It uses no Claude tokens." : "Chrome writes it down. It uses no Claude tokens.";
+  }
+  /* what stands on the button: always worked out from how things are */
+  function cgMicLook(){
+    var m = cg.mic, T = cg.talk; if (!m || !m.isConnected) return;
+    var on = !!(T && T.on), wait = SP.q.length && !SP.stuck || cg.ending;
+    if (cg.skip && !SP.stuck){ cg.skip = false; if (cg.save && !cg.busy) cg.save.textContent = "Save"; }          /* they have arrived after all */
+    m.classList.toggle("on", on); m.classList.toggle("hears", on && !!T.own); m.classList.toggle("busy", !on && !!(T || wait)); m.setAttribute("aria-pressed", String(!!T));
+    m.lastChild.textContent = on ? "Listening" + (T.own && T.sec ? " " + Math.floor(T.sec / 60) + ":" + ("0" + T.sec % 60).slice(-2) + " \u00b7" : "\u2026") + " tap to stop" : T ? "One moment\u2026" : wait ? "Writing it down\u2026" : "Speak";
+  }
+  function cgTalk(on){
+    if (!on){ if (cg.talk) cg.talk.stop(); return; }
+    if (cg.talk) return;
+    if (rec.on || rec.mr) return cgSay("A recording is running and has the microphone. Type it, or write on the picture with the pen.");
+    var k = spKnown(); cgSay(""); if (SP.stuck) spAgain();
+    if (k === true && navigator.onLine !== false) return cgTalkOwn();
+    if (k === false || navigator.onLine === false || !sync.url || !sync.key) return cgTalkChrome();
+    /* the very first time: the question is on its way */
+    var T = cg.talk = { stop: function(){ if (cg.talk === T) cg.talk = null; cgMicLook(); } }; cgMicLook();
+    Promise.race([SP.ask || spAsk(), new Promise(function(r){ setTimeout(r, 1500); })]).then(function(){ if (cg.talk !== T) return; cg.talk = null; if (spKnown()) cgTalkOwn(); else cgTalkChrome(); });
+  }
+  function cgTalkOwn(){
+    var lang = cgKept("margin-change-lang") === "hi-IN" ? "hi" : "en", T = cg.talk = { own: true, on: false, sec: 0 };
+    T.stop = function(){ if (T.over) return; T.over = true; if (cg.talk === T) cg.talk = null; cg.ending = T; cgMicLook(); T.ear.stop(); };
+    T.ear = spHear({
+      on: function(){ T.on = true; cgMicLook(); },
+      level: function(v, tenths){ if (cg.mic) cg.mic.style.setProperty("--lvl", v.toFixed(2)); if (Math.floor(tenths / 10) !== T.sec){ T.sec = Math.floor(tenths / 10); cgMicLook(); } },
+      part: function(p){ p.lang = lang; SP.q.push(p); spPump(); },
+      end: function(why, heard){ if (cg.talk === T) cg.talk = null; if (cg.ending === T) cg.ending = null; T.over = true; T.on = false; cgMicLook(); if (why) cgSay(why); else if (!heard) cgSay("I heard nothing. Tap \u201cSpeak\u201d to try again."); }
+    });
+    cgMicLook();
+  }
+
+  /* Without such a server Chrome writes it down. On Android it stops at every pause, and hands the same words back
      again and again, longer each time; so what has been heard is put together anew each time (cgJoin), and it is started again
      until he presses "Stop". A recording that is running keeps the microphone. */
   function cgJoin(parts){
@@ -34659,46 +34836,61 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     return out;
   }
-  function cgTalk(on){
+  function cgTalkChrome(){
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!on){ var t0 = cg.talk; cg.talk = null; if (t0){ clearTimeout(t0.t); try { t0.r.stop(); } catch (e) {} } cgMicIs(false); return; }
-    if (rec.on) return cgSay("A recording is running and has the microphone. Type it, or write on the picture with the pen.");
     if (!R) return cgSay("This browser cannot write down speech. Tap into the box and use the microphone of the keyboard.");
-    var T = cg.talk = { r: null, base: "", fails: 0, heard: false, t: 0 };
+    var T = cg.talk = { r: null, on: true, base: "", fails: 0, quiet: 0, heard: false, t: 0, seen: 0 };
+    function gone(why){ if (cg.talk === T) cg.talk = null; if (cg.ending === T) cg.ending = null; T.over = true; clearTimeout(T.t); clearInterval(T.watch); cgMicLook(); if (why) cgSay(why); }
+    /* the words said just before "Stop" come a moment later: they were lost until b230 */
+    T.stop = function(){ if (T.over) return; T.over = true; if (cg.talk === T) cg.talk = null; clearTimeout(T.t); clearInterval(T.watch); if (!T.live){ cgMicLook(); return; } cg.ending = T; T.last = true; cgMicLook(); setTimeout(function(){ if (cg.ending === T) gone(); }, 1800); try { T.r.stop(); } catch (e) { gone(); } };
+    /* now and then it falls silent without a word: no result, no end. He had to tap twice; now it is begun anew by itself. */
+    T.watch = setInterval(function(){ if (cg.talk === T && T.live && Date.now() - T.seen > 9000){ T.seen = Date.now(); try { T.r.abort(); } catch (e) {} } }, 1500);
     function start(){
       if (cg.talk !== T) return;
-      var r = T.r = new R(), began = Date.now(); T.base = cg.text.value.replace(/\s+$/, "");
-      r.lang = cgKept("margin-change-lang") || "en-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+      var r = T.r = new R(), began = Date.now(), put = null, cutAt = "", now = ""; T.base = cg.text.value.replace(/\s+$/, ""); T.seen = began;
+      var alive = function(){ T.seen = Date.now(); };
+      r.lang = cgKept("margin-change-lang") || "en-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; r.onsoundstart = r.onspeechstart = r.onaudiostart = alive;
       r.onresult = function(e){
-        if (cg.talk !== T && !T.last) return;
+        if (cg.talk !== T && !T.last) return; alive();
         var l = []; for (var i = 0; i < e.results.length; i++) l.push(e.results[i][0] && e.results[i][0].transcript);
         var said = cgJoin(l); if (!said) return; T.heard = true; T.fails = 0;
+        /* he has changed something by hand meanwhile: his text stands, only what comes from here on is added */
+        if (put != null && cg.text.value !== put){ T.base = cg.text.value.replace(/\s+$/, ""); cutAt = now; }
+        now = said; if (cutAt && said.toLowerCase().indexOf(cutAt.toLowerCase()) === 0){ said = said.slice(cutAt.length).trim(); if (!said) return; }
         if (!T.base || /[.!?\u0964]$/.test(T.base)) said = said.charAt(0).toUpperCase() + said.slice(1);
-        cg.text.value = (T.base ? T.base + " " : "") + said; cgKeep(CG.words, cg.text.value); cg.text.scrollTop = cg.text.scrollHeight;
+        put = cg.text.value = (T.base ? T.base + " " : "") + said; cgKeep(CG.words, cg.text.value); cg.text.scrollTop = cg.text.scrollHeight;
       };
       r.onerror = function(e){
         T.err = e.error;
-        if (/not-allowed|service-not-allowed/.test(e.error)){ cgTalk(false); cgSay("Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard."); }
-        else if (e.error === "network"){ cgTalk(false); cgSay("Speaking needs the net. Type it, or write on the picture with the pen. It is saved without the net too."); }
+        if (/not-allowed|service-not-allowed/.test(e.error)) gone("Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard.");
+        else if (e.error === "network") gone("Speaking needs the net. Type it, or write on the picture with the pen. It is saved without the net too.");
       };
       r.onend = function(){
-        if (cg.talk !== T) return;
+        T.live = false; if (T.last) return gone(); if (cg.talk !== T) return;
         if (Date.now() - began < 700) T.fails++;
-        if (T.fails > 3 || (!T.heard && ++T.quiet > 3)){ cgTalk(false); return cgSay("I heard nothing. Tap \u201cSpeak\u201d to try again."); }
+        if (T.fails > 3 || (!T.heard && ++T.quiet > 3)) return gone("I heard nothing. Tap \u201cSpeak\u201d to try again.");
         T.t = setTimeout(start, 120);
       };
-      T.quiet = T.quiet || 0;
-      try { r.start(); } catch (e) { cgTalk(false); cgSay("The microphone could not be started."); }
+      try { r.start(); T.live = true; } catch (e) { gone("The microphone could not be started."); }
     }
-    cgSay(""); cgMicIs(true); start();
+    cgMicLook(); start();
   }
-  function cgMicIs(on){ var m = cg.mic; if (!m || !m.isConnected) return; m.classList.toggle("on", on); m.setAttribute("aria-pressed", String(on)); m.lastChild.textContent = on ? "Listening\u2026 tap to stop" : "Speak"; }
   function cgSay(s){ var e = cg.note; if (!e || !e.isConnected){ if (!s) return; e = cg.note = m5El("p", "ffwarn cgsay"); cg.strip.parentNode.insertBefore(e, cg.strip); } e.textContent = s; e.hidden = !s; }
 
   /* ---- saving: a page of its own ---- */
   function cgSave(){
     if (cg.busy) return Promise.resolve();
-    var words = cg.text.value.trim(), pics = cg.pics.slice(); if (cg.talk) cgTalk(false);
+    if (cg.talk) cgTalk(false);
+    if (cg.skip && SP.stuck){ SP.q = []; SP.stuck = ""; cg.skip = false; }
+    if (cg.ending || SP.q.length){                                     /* the last words are still on their way */
+      cg.busy = true; cg.save.disabled = true; cg.save.textContent = "Writing it down\u2026"; if (SP.stuck) spAgain(); var from = Date.now();
+      return new Promise(function(res){ (function look(){ if ((!cg.ending && !SP.q.length) || SP.stuck || Date.now() - from > 45000) return res(); setTimeout(look, 80); })(); }).then(function(){
+        cg.busy = false; cg.save.disabled = false; cg.save.textContent = "Save";
+        if (!SP.q.length) return cgSave();
+        if (!SP.stuck) SP.stuck = "server"; cgStuck(); cg.skip = true; cg.save.textContent = "Save without them"; cgMicLook();
+      });
+    }
+    var words = cg.text.value.trim(), pics = cg.pics.slice();
     if (!words && !pics.some(function(p){ return !p.own || p.marks.length; })){ cgSay("Say in a few words what should be different, or draw on the picture."); return Promise.resolve(); }
     cg.busy = true; cg.save.disabled = true; cg.save.textContent = "Saving\u2026";
     var waits = 0, ready = function(){ return new Promise(function(res){ (function look(){ if (!cg.pics.some(function(p){ return p.wait; }) || ++waits > 80) return res(); setTimeout(look, 100); })(); }); }, title = "", note = null;
@@ -34764,7 +34956,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   /* asked before the app may load a new build: is there something here that lives nowhere else yet? */
-  function cgOpenWork(){ return !!(cg.busy || cg.talk || (cg.dlg && cg.dlg.open && !cg.went) || cg.pics.some(function(p){ return !p.own || p.marks.length; })); }
+  function cgOpenWork(){ return !!(cg.busy || cg.talk || cg.ending || SP.q.length || (cg.dlg && cg.dlg.open && !cg.went) || cg.pics.some(function(p){ return !p.own || p.marks.length; })); }
 
   function cgStart(){
     if (!m5.on || !ff.on) return;

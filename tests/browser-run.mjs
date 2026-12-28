@@ -25,7 +25,7 @@ const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 /* sync, backup, never losing a note (MG-04) */
 const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "backup-browser.mjs"];
 const SOUND = ["recfollow-browser.mjs", "recplayer-browser.mjs"];        /* the recording and its player (MG-03) */
-const CHANGES = ["changes-browser.mjs"];                                 /* what he wants changed: the icon (b227) */
+const CHANGES = ["changes-browser.mjs", "speaking-browser.mjs"];         /* what he wants changed: the icon (b227); every word he says into it (b231) */
 const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.mjs"];         /* pictures under the finger; every page where it was left (b228) */
 const CHIP = ["chipdrag-browser.mjs"];                                   /* the two page chips, one scroll bar over all pages (b229) */
 const B230 = ["sidebutton-browser.mjs", "home-browser.mjs"];             /* the pen's side button as Chrome on Android passes it on; Home (b230) */

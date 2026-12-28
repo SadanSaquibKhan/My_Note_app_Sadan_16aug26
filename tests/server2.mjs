@@ -59,4 +59,21 @@ const got = new Uint8Array(await (await fetch(srv.url + `/files/${name}/1`, { he
 eq("a piece that is not there is a plain 404", (await ask(srv, `/files/${"b".repeat(64)}/0`)).s === 404); eq("a strange name is refused", (await ask(srv, "/files/..%2f..%2fx")).s === 400);
 eq("the room used is counted", (await ask(srv, "/hello")).j.used === bytes.length); srv.env.FILES_LIMIT_GB = 0.001; eq("before the free part is full it says stop", (await ask(srv, `/files/${"c".repeat(64)}?n=900000`)).s === 507);
 delete srv.env.FILES; eq("without a file store it says so, and notes go on", (await ask(srv, "/hello")).j.files === false && (await ask(srv, `/files/${name}/0`)).s === 501);
+
+console.log("\nspeech, written down (b231):");
+const say = (head, sound, o = {}) => ask(srv, "/words", { ...o, text: (typeof head === "string" ? head : JSON.stringify(head)) + "\n" + sound });
+eq("without a speech model it says so, and hello says so too", (await say({ lang: "en" }, "AAAA")).s === 501 && (await ask(srv, "/hello")).j.words === false);
+let heard = null, gives = async () => ({ text: "  The eraser works. " }); srv.env.AI = { run: async (m, q) => { heard = { m, q }; return gives(); } };
+eq("with one, hello says it", (await ask(srv, "/hello")).j.words === true);
+eq("without the password nothing is written down", (await say({ lang: "en" }, "AAAA", { key: "wrong" })).s === 401 && heard === null);
+let q = await say({ lang: "en", before: "Notes about Margin." }, "UklGRg=="); eq("the sound goes on as it came, the words come back trimmed", q.s === 200 && q.j.text === "The eraser works." && heard.q.audio === "UklGRg==" && /whisper-large-v3-turbo/.test(heard.m), [q, heard]);
+eq("with the language and what was said before", heard.q.language === "en" && heard.q.initial_prompt === "Notes about Margin." && heard.q.task === "transcribe" && !("vad_filter" in heard.q));
+await say({ lang: "xx-nonsense", vad: true }, "UklGRg=="); eq("a language it does not know is left to the model; the filter for noise only when asked", !("language" in heard.q) && heard.q.vad_filter === true);
+eq("no sound: no words, and the model is not asked", (heard = null, (await say({ lang: "en" }, "")).j.text === "") && heard === null);
+eq("a request without its first line is refused", (await ask(srv, "/words", { text: "UklGRg==" })).s === 400 && (await say("{broken", "UklGRg==")).s === 400);
+eq("too much at once is refused", (await say({ lang: "en" }, "A".repeat(4000001))).s === 413);
+gives = async () => { throw new Error("4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage."); };
+q = await say({ lang: "en" }, "UklGRg=="); eq("the free amount used up: 429, and until when", q.s === 429 && q.j.until > Date.now() && q.j.until % 864e5 === 0 && q.j.until - Date.now() <= 864e5, q);
+gives = async () => { throw new Error("3040: Capacity temporarily exceeded, please try again."); }; eq("busy: 503, try again", (await say({ lang: "en" }, "UklGRg==")).s === 503);
+eq("nothing of it is kept", srv.db.prepare("SELECT COUNT(*) AS n FROM records WHERE body LIKE '%UklGR%' OR body LIKE '%eraser works%'").get().n === 0);
 await srv.close(); console.log("\n" + ok + " passed, " + bad + " failed"); process.exitCode = bad ? 1 : 0;
