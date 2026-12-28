@@ -50,7 +50,7 @@ export async function waitFor(cdp, expr, label, timeout = 20000){
 /* bars: false puts the floating favourites bar away before the app starts: it is up
    by default since b213, and a suite that writes anywhere on the page would write on
    it. The joins suite looks at the bars themselves and asks for true. */
-export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false } = {}){
+export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, android = false } = {}){
   if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
   if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
   if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
@@ -62,6 +62,8 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false, screenWidth: width, screenHeight: height });
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  /* android: the app is told it runs in Chrome on the tablet (what the pen's side button does there, see _chromepen.mjs) */
+  if (android) await cdp.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36", platform: "Linux armv81" });
   /* remember the last transform each canvas was given, so a test can tell
      where the handwriting was actually drawn */
   await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `
