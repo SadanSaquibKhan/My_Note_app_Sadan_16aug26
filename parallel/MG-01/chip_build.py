@@ -494,9 +494,11 @@ rep("""    var w = el.offsetWidth || 56;
     return (lefty ? -1 : 1) * Math.round(w * CHIP_TUCK_FRAC);
   }""", """    var w = el.offsetWidth || 56;
     var lefty = document.body.classList.contains("lefty");
-    /* Side by side at the same height, as on the first and the last page always: the blue one then stays out, or of the
-       grey one only a strip of ten pixels was left to take hold of. */
-    if (el.id === "secChip" && Math.abs((parseFloat(el.style.top) || 0) - (parseFloat($("bookChip").style.top) || 0)) < 34) return 0;
+    /* Side by side at the same height, as on the first and the last page always: the blue one then goes only as far as
+       the grey one shows, or of that one a strip of ten pixels was left to take hold of. (40 and 8: where the two stand.) */
+    var g = $("bookChip");
+    if (el.id === "secChip" && Math.abs((parseFloat(el.style.top) || 0) - (parseFloat(g.style.top) || 0)) < 34)
+      return (lefty ? -1 : 1) * Math.max(0, Math.round(40 - 8 - (g.offsetWidth || 48) * (1 - CHIP_TUCK_FRAC) - 1));
     return (lefty ? -1 : 1) * Math.round(w * CHIP_TUCK_FRAC);
   }""")
 rep("""      var at = listProgress(c[2], here);
@@ -512,6 +514,9 @@ rep("""      var at = listProgress(c[2], here);
 rep("""    if (!id || (typeof chipDrag === "object" && chipDrag)) return;
     C.setMeta("nplace:" + id""", """    if (!id || chipDrag || chipRun.on) return;
     C.setMeta("nplace:" + id""")
+
+# the folded pen button of the page-only view stands a little further from the edge, clear of the two chips on the first page
+rep("""(p.alone = p.alone || { x: .9, y: 0, fold: 1 })""", """(p.alone = p.alone || { x: .88, y: 0, fold: 1 })""")
 
 pathlib.Path(repo, "index.html").write_text(s, encoding="utf-8")
 for w in ["pageTagDrag", "pageTagTimer", "handover.queued", "driveChip", "chipSeek", "chipChase", "landOnPage", "pageFracNow", "pageScrollFor", "progressToPlace", "placeForDrag", "chipPeek", "revealChipJoin", "armChipHandover", "pageStick", "pageBand", "CHIP_STICK", "CHIP_SEEK", "applyChipPlace", "listVirtual", "peekSlope", "chipLoading"]:
