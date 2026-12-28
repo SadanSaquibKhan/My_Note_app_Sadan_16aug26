@@ -81,7 +81,8 @@ try {
   T.eq("does not end what the pen is writing", after.length === n0 + 1 && Math.abs(end - L[L.length - 1][0]) < 2, { strokes: after.length - n0, reached: Math.round(end), of: L[L.length - 1][0] });
 
   T.head("saving:");
-  await call(cdp, function(){ const C = MarginCore, f = C.saveAsset; window.__saves = []; C.saveAsset = function(id, what){ if (what && what.strokes) __saves.push(performance.now()); return f.apply(C, arguments); }; });
+  await call(cdp, function(){ const C = MarginCore; window.__saves = [];      /* handwriting is kept with saveInk since the sync that joins (b225), with saveAsset before */
+    ["saveAsset", "saveInk"].forEach(function(k){ const f = C[k]; if (f) C[k] = function(id, what){ if (what && what.strokes) __saves.push(performance.now()); return f.apply(C, arguments); }; }); });
   await write(word(200, 158)); await sleep(250);
   const t0 = await ev(cdp, "performance.now()");
   await write(Array.from({ length: 140 }, (_, i) => [180 + i * 2.4, 184 + Math.sin(i / 5) * 6]), { ms: 9 });
