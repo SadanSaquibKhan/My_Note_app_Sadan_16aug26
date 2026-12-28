@@ -9,6 +9,8 @@ const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchP
 const hold = async (x, y, ms = 950) => { await touch("touchStart", [{ x, y, id: 1 }]); await sleep(ms); const m = await menus(); await ev(cdp, `["holdMenu", "imgMenu"].forEach(id => { document.getElementById(id).hidden = true; })`); await touch("touchEnd", []); await sleep(200); return m; };
 const tap = async (x, y) => { await touch("touchStart", [{ x, y, id: 1 }]); await sleep(60); await touch("touchEnd", []); await sleep(250); };
 const fig = k => call(cdp, function(k){ const f = document.querySelector(`#body figure[data-k="${k}"]`); if (!f) return null; const r = f.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, on: f.classList.contains("on"), pct: Number(f.getAttribute("data-pct")), x: f.getAttribute("data-x"), y: f.getAttribute("data-y"), lock: f.getAttribute("data-lock") }; }, k);
+/* on a tablet on its side the lower ones are out of sight: brought into it first */
+const see = async k => { await call(cdp, function(k){ const p = document.getElementById("paper"), r = p.getBoundingClientRect(), f = document.querySelector(`#body figure[data-k="${k}"]`).getBoundingClientRect(); if (f.top < r.top + 70 || f.bottom > r.bottom - 70) p.scrollTop += f.top - r.top - Math.max(80, (r.height - f.height) / 2); }, k); await sleep(450); return fig(k); };
 const menus = () => call(cdp, () => ({ page: !document.getElementById("holdMenu").hidden, pic: !document.getElementById("imgMenu").hidden }));
 const away = async () => { await ev(cdp, `document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`); await sleep(80); };
 const undo = async () => { await ev(cdp, `(() => { const b = document.getElementById("gUndo"), o = { bubbles: true, pointerId: 7 }; b.dispatchEvent(new PointerEvent("pointerdown", o)); b.dispatchEvent(new PointerEvent("pointerup", o)); })()`); await sleep(500); }, redo = async () => { await ev(cdp, `document.getElementById("gRedo").click()`); await sleep(500); };
@@ -50,13 +52,13 @@ try {
   await touchDrag(cdp, { x: f.r, y0: f.b, x1: f.r + 80, y1: f.b + 40, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("left");
   T.eq("the lower right corner stays under the finger (" + Math.round(g.r - f.r) + " for 80)", near(g.r - f.r, 80, 10) && near(g.l, f.l, 2), g.r - f.r);
   await undo(); h = await fig("left"); T.eq("Undo gives it its size back", h && near(h.r - h.l, f.r - f.l, 2), h && h.pct);
-  f = await fig("mid"); await tap(f.cx, f.cy); f = await fig("mid"); await touchDrag(cdp, { x: f.r, y0: f.b, x1: f.r + 60, y1: f.b + 30, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("mid");
+  f = await see("mid"); await tap(f.cx, f.cy); f = await fig("mid"); await touchDrag(cdp, { x: f.r, y0: f.b, x1: f.r + 60, y1: f.b + 30, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("mid");
   T.eq("one in the middle grows to both sides, the corner under the finger", near(g.r - f.r, 60, 10) && near(f.l - g.l, 60, 10), [g.r - f.r, f.l - g.l]); await undo();
-  f = await fig("free"); await tap(f.cx, f.cy); f = await fig("free"); await touchDrag(cdp, { x: f.l, y0: f.t, x1: f.l - 60, y1: f.t - 60, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("free");
+  f = await see("free"); await tap(f.cx, f.cy); f = await fig("free"); await touchDrag(cdp, { x: f.l, y0: f.t, x1: f.l - 60, y1: f.t - 60, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("free");
   T.eq("a placed one by its upper left corner: that corner follows, the opposite one stays", near(f.l - g.l, 60, 10) && near(g.r, f.r, 4) && near(g.b, f.b, 5), [f.l - g.l, g.r - f.r, g.b - f.b]); await undo();
 
   T.head("interrupted:");
-  f = await fig("free"); await tap(f.cx, f.cy); f = await fig("free");
+  f = await see("free"); await tap(f.cx, f.cy); f = await fig("free");
   await touch("touchStart", [{ x: f.cx, y: f.cy, id: 1 }]); for (let i = 1; i <= 8; i++){ await touch("touchMove", [{ x: f.cx - i * 5, y: f.cy, id: 1 }]); await sleep(12); } await touch("touchCancel", []); await sleep(250);
   g = await fig("free"); for (let i = 0; i < 8; i++){ await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 200 + i * 20, y: 500 + i * 10, pointerType: "pen" }); await sleep(15); } await sleep(150);
   h = await fig("free"); T.eq("a pen passing by afterwards does not carry it off", near(h.l, g.l, 1) && near(h.t, g.t, 1), [h.l - g.l, h.t - g.t]);
@@ -77,7 +79,7 @@ try {
 
   T.head("a page of a PDF is the page:");
   await call(cdp, function(){ const p = document.getElementById("paper"), f = document.querySelector('#body figure[data-k="pdf"]').getBoundingClientRect(); p.scrollTop += f.top - p.getBoundingClientRect().top - 150; }); await sleep(400);
-  f = await fig("pdf"); m = await hold(f.l + 30, f.cy); T.eq("a rest on it opens the page's menu", m.page && !m.pic, m); await away();
+  f = await see("pdf"); m = await hold(f.l + (f.r - f.l) * .4, f.cy); T.eq("a rest on it opens the page's menu", m.page && !m.pic, m); await away();
   T.eq("all four pictures are still there, once each", await ev(cdp, `["left","mid","free","pdf"].every(k => document.querySelectorAll('#body figure[data-k="' + k + '"]').length === 1)`));
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e)); }
 await tab.close();

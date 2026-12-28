@@ -198,6 +198,18 @@ try {
   await call(cdp, function(){ document.getElementById("setDlg").close(); }); await sleep(100);
   const ids = await call(cdp, async function(id){ const C = MarginCore; await C.updateNotebook(id, { deletedAt: Date.now() }); const n = await C.ownNotebook("nb_marginchanges", "Margin changes", "orange", [{ id: "sc_marginchangesopen", name: "Open" }]); return [id, n.id]; }, b.id);
   T.eq("tablet and laptop make the notebook under one and the same name; one thrown away stays thrown away", ids[0] === "nb_marginchanges" && ids[1] !== ids[0], ids);
+  T.head("a page with markup that no XML picture would take, and a picture that fails:");
+  await openNote(cdp, fx, 2, { immerse: false }); await sleep(500);
+  await call(cdp, function(){ const b = document.getElementById("body"), d = document.createElement("div"); d.id = "odd"; d.innerHTML = '<o:p>from Word</o:p><span @click="x" x:y="1" 9z="2">odd names</span><audio controls></audio>'; d.appendChild(document.createTextNode("half an emoji \ud83d and a bell \u0007")); b.appendChild(d); });
+  await touch("#cgBtn"); await pic(1); w = await win(); T.eq("odd names, half an emoji: the picture comes all the same", w.pics[0] === "This screen" && !w.say, w);
+  await press("Not now"); await sleep(120); await call(cdp, function(){ document.getElementById("odd").remove(); window.__xs = XMLSerializer.prototype.serializeToString; XMLSerializer.prototype.serializeToString = function(){ throw new Error("no memory left"); }; });
+  await touch("#cgBtn"); await waitFor(cdp, `!document.querySelector("#cgDlg .cgpic")`, "the failure", 9000); await sleep(100); w = await win();
+  T.eq("it says so, and names the way out", /picture of the screen did not work/.test(w.say) && /two buttons/.test(w.say), w.say);
+  await call(cdp, function(){ XMLSerializer.prototype.serializeToString = window.__xs; const t = document.getElementById("cgText"); t.value = "Without a picture"; t.dispatchEvent(new Event("input")); }); await press("^Save"); await waitFor(cdp, `!document.getElementById("cgDlg").open`, "saved", 15000); await sleep(200);
+  const bare = await call(cdp, async function(){ const C = MarginCore, l = []; for (const nb of await C.allNotebooks()) if (nb.name === "Margin changes") l.push(...await C.notesIn(nb.id)); const n = l.find(n => /Without a picture/.test(n.html)); return n ? n.html : ""; });
+  T.eq("his words are saved, and the line under them says why there is no picture", /no picture of the screen: no memory left</.test(bare), bare.slice(-200));
+  const errs1 = await ev(cdp, `JSON.stringify(window.__errs || [])`); T.eq("no error so far but the one made here", errs1 === '["the screen no memory left"]', errs1);
+
   T.head("the two floating bars, put on one another (as in his picture of 28 Dec):");
   await call(cdp, function(h){ const b = JSON.parse(localStorage.getItem("margin-bars") || "{}"); Object.assign(b, { favBar: true, jumpBar: true, favMin: false, jumpMin: false, favPos: { x: 6, y: Math.round(h * .16) }, jumpPos: { x: 6, y: h - 60 } }); localStorage.setItem("margin-bars", JSON.stringify(b)); }, H);
   await openNote(cdp, fx, 1, { immerse: false }); await ev(cdp, `document.getElementById("immerseBtn").click()`); await sleep(1200);

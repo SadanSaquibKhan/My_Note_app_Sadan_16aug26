@@ -26,7 +26,7 @@ const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "backup-browser.mjs"];
 const SOUND = ["recfollow-browser.mjs", "recplayer-browser.mjs"];        /* the recording and its player (MG-03) */
 const CHANGES = ["changes-browser.mjs"];                                 /* what he wants changed: the icon (b227) */
-const PLACES = ["pictures-browser.mjs", "places-browser.mjs"];           /* pictures under the finger; every page where it was left (b228) */
+const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.mjs"];         /* pictures under the finger; every page where it was left (b228) */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
