@@ -38,7 +38,7 @@ export function chromePen(cdp){
     const place = (x, y) => { const boxes = window.__cp && window.__cp.minds ? [] : [...document.querySelectorAll("[data-pengrid]")]; const was = boxes.map(b => b.style.overflow);
       boxes.forEach(b => { b.style.overflow = "visible"; }); const p = document.caretPositionFromPoint(x, y); boxes.forEach((b, i) => { b.style.overflow = was[i]; });
       return p ? canon(p.offsetNode, p.offset) : null; };
-    const menuAt = (x, y, target) => { const e = new PointerEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "", isPrimary: false, button: 0, buttons: 0, clientX: x, clientY: y });
+    const menuAt = (x, y, target, kind) => { const e = new PointerEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: kind || "", isPrimary: false, button: kind ? -1 : 0, buttons: 0, clientX: x, clientY: y });
       (target || document.elementFromPoint(x, y) || document.documentElement).dispatchEvent(e); if (!e.defaultPrevented) window.__cp.menus++; return !e.defaultPrevented; };
     /* what he would see marked in blue: chosen letters that belong to the app's own text and not to an invisible helper */
     const marked = () => { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return ""; const r = s.getRangeAt(0); let out = "";
@@ -53,7 +53,7 @@ export function chromePen(cdp){
       look(){ const m = marked(); if (m.length > this.seen.length) this.seen = m; },
       end(moved, x, y){ const s = getSelection(); let mx = 1, my = 1;
         if (s.rangeCount){ const r = s.getRangeAt(0).getBoundingClientRect(); if (r.height || r.width){ mx = r.left; my = (r.top + r.bottom) / 2; } }
-        const f = document.activeElement; const shown = menuAt(mx, my, f && f !== document.body && f !== document.documentElement ? f : null); this.look();
+        const f = document.activeElement; const shown = menuAt(mx, my, f && f !== document.body && f !== document.documentElement ? f : null, "mouse"); this.look();
         return { shown, left: marked() }; },
       tap(x, y){ const el = document.elementFromPoint(x, y), p = document.caretPositionFromPoint(x, y);
         if (p && can(p.offsetNode) && getComputedStyle(el).userSelect !== "none"){ const d = p.offsetNode.data; let a = p.offset, b = p.offset; while (a > 0 && /\w/.test(d[a - 1])) a--; while (b < d.length && /\w/.test(d[b])) b++; if (b === a) b = Math.min(d.length, a + 1); getSelection().setBaseAndExtent(p.offsetNode, a, p.offsetNode, b); }
@@ -65,6 +65,8 @@ export function chromePen(cdp){
     install,
     /* the pen in the air: real input */
     async air(x, y, held, n = 3, gap = 14){ for (let k = 0; k < n; k++){ await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + (k % 2), y, pointerType: "pen", button: "none", buttons: held ? 1 : 0, force: 0 }); await sleep(gap); } },
+    /* on some tablets the bare press in the air says contextmenu too, as a mouse's, between two reports of the hovering pen */
+    async airMenu(x, y){ await install(); return await call(cdp, function(x, y){ const e = new PointerEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 0, clientX: x, clientY: y }); document.elementFromPoint(x, y).dispatchEvent(e); if (!e.defaultPrevented) window.__cp.menus++; return !e.defaultPrevented; }, x, y); },
     /* a Chrome in which the clip IS minded: the fallback has to do */
     async minds(on){ await install(); await call(cdp, function(on){ window.__cp.minds = on; }, on); },
     async gone(){ await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -5, y: -5, pointerType: "pen", button: "none", buttons: 0 }).catch(() => {}); },

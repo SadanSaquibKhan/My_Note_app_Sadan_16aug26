@@ -1518,6 +1518,7 @@
   .pengrid.up{overflow:visible}
   .pengrid.off > i{visibility:hidden; pointer-events:none}
   .pengrid > i::selection{background:transparent; color:transparent}
+  @media print{ .pengrid{display:none} }
   /* stops Android's long-press callout appearing over pictures and links
      while Margin's own spot menu is opening */
   .paper, .paper img, .paper figure{-webkit-touch-callout:none}
@@ -21411,11 +21412,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      else minds them (.pengrid). Each step of the selection is a place on the glass, and those places go into the app as what
      they are, a pen with its eraser end down. Rings, pages, cutting, Undo and saving behind it are the code of any eraser. */
   var PB_ID = 9917, PB_CELL = 6;
-  var pb = { on: /Android/i.test(navigator.userAgent || ""), g: {}, air: false, airAt: 0, x: 0, y: 0, at: 0, armAt: 0, rub: null, rest: null,
-             restT: 0, endAt: 0, up: false, touchAt: 0, count: { air: 0, rubs: 0, places: 0, lost: 0, taps: 0 } };
-  /* The clip has never let Chrome's selection through on this device: then the sheet is laid over the page openly while the
-     button is down. Remembered, because it is the browser that decides it. */
-  try { pb.open = localStorage.getItem("margin-pensheet") === "open"; } catch (e) { pb.open = false; }
+  var pb = { on: /Android/i.test(navigator.userAgent || ""), g: {}, air: false, airAt: 0, x: 0, y: 0, at: 0, ts: 0, armAt: 0, rub: null, rest: null,
+             restT: 0, endAt: 0, up: false, touchAt: 0, act: {}, count: { air: 0, rubs: 0, places: 0, lost: 0, taps: 0 } };
+  /* Two things this device has taught, kept on it. "open": here the clip hides the sheet from Chrome's selection as well, so it
+     is laid over the page openly while the button is down. "knows": the button has been seen to work the new way here. */
+  function pbKeep(k, v){ try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  try { pb.open = localStorage.getItem("margin-pensheet") === "open"; pb.knows = localStorage.getItem("margin-penbtn") === "1"; } catch (e) {}
 
   function pbSheet(S){
     var sc = S && S.scroller, wrap = sc && sc.parentNode;
@@ -21484,6 +21486,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var s = window.getSelection();
     if (s && s.rangeCount && (pbOf(s.focusNode) || pbOf(s.anchorNode))) s.removeAllRanges();
   }
+  /* No finger and no mouse on the glass, nor a moment ago, and no pen: then a selection or a contextmenu can only come from
+     a pen whose button is down. */
+  function pbAlone(ms){ return penTouch.id === null && !Object.keys(pb.act).length && Date.now() - pb.touchAt >= ms; }
   /* what the pen's button is for just now: nothing (switched off, or only reading), or the eraser */
   function pbErases(){
     if (cfg.penButtonErase === false || ink.reading) return false;
@@ -21500,6 +21505,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pbStart(g, x, y){
     pb.count.rubs++;
+    if (!pb.knows){ pb.knows = true; pbKeep("margin-penbtn", "1"); }
     var was = pb.up, el;
     if (was) pbUp(false);                              /* what lies under the sheet takes the touch */
     el = document.elementFromPoint(x, y);
@@ -21565,7 +21571,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       r = pb.rub;
       if (!r) return;
     }
-    pb.count.places++;
+    pb.count.places++; pb.lost = 0;
+    if (!pb.up){ pb.sure = true; if (pb.open){ pb.open = false; pbKeep("margin-pensheet", ""); } }       /* found although it is clipped: it never has to lie open here */
+    else if (!pb.doubt){ pb.doubt = 1; pbUp(false); }                  /* found while it lay open. Was that needed? The next step will tell (pbLost) */
     r.tx = p.x; r.ty = p.y; r.last = nowMs();
     /* put together at the pen: the next step starts from here, nothing stays marked, and Android has no range to hang its handles on */
     r.off = s.focusOffset;
@@ -21574,25 +21582,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     clearTimeout(pb.restT);
     pb.restT = setTimeout(function(){ pbEnd(true); }, 1500);
   }
-  /* The selection came to no place on the sheet. Once is an accident (a bar under the pen); twice running without a rub means
-     that on this device the clip is minded after all, and the sheet has to lie open. */
+  /* The selection came to no place on the sheet: the pen is over a bar, or a caret in his words held the selection back, or
+     Chrome minds the clip here after all. The first settles itself. The start is put onto the sheet, which settles the
+     second. From the next step on the sheet lies open, which settles the third; that it was the third is known once a place
+     was found with the sheet open and none right after it was closed again, and then it is remembered. */
   function pbLost(s, g){
     pb.count.lost++;
-    if (pb.rub){ s.collapse(pb.rub.g.text, pb.rub.off > 0 ? pb.rub.off : 1); return; }
-    if (penTouch.id !== null) return;
+    if (penTouch.id !== null && penTouch.id !== PB_ID) return;
     pb.lost = Date.now() - (pb.lostAt || 0) < 1500 ? (pb.lost || 0) + 1 : 1; pb.lostAt = Date.now();
-    if (pb.lost >= 2 && !pb.open){ pb.open = true; try { localStorage.setItem("margin-pensheet", "open"); } catch (e) {} }
-    if (pb.open) pbUp(true);
-    pb.mine = pbOff(g, pb.x, pb.y);
-    s.collapse(g.text, pb.mine);
+    if (!pb.sure && !pb.up && (pb.doubt === 1 || pb.lost >= 2)){
+      if (pb.doubt === 1){ pb.doubt = 2; pb.open = true; pbKeep("margin-pensheet", "open"); }
+      pbUp(true);
+    }
+    var at = pb.rub ? Math.max(1, pb.rub.off) : pbOff(g, pb.x, pb.y);
+    if (!pb.rub) pb.mine = at;
+    s.collapse(pb.rub ? pb.rub.g.text : g.text, at);
   }
   /* A selection in his own words, or in a word of the app. A finger and a mouse may do that; a pen with its button down may not. */
   function pbForeign(s, e){
-    if (pb.rub){ if (e) e.stopImmediatePropagation(); s.collapse(pb.rub.g.text, pb.rub.off > 0 ? pb.rub.off : 1); return; }
-    var held = pb.air && Date.now() - pb.airAt < 6000;
-    var pen = held || (lastPointerKind === "pen" && Date.now() - pb.touchAt > 600);
-    if (penTouch.id !== null || !pen || ink.reading){ if (!s.isCollapsed && lastPointerKind === "touch") pbFinger(true); return; }
-    if (s.isCollapsed && !held) return;                /* a caret: the app's own doing */
+    if (pb.rub){ if (e) e.stopImmediatePropagation(); pbLost(s, pb.rub.g); return; }
+    var held = pb.air && Date.now() - pb.airAt < 6000 && pbAlone(300);
+    if (!held){
+      if (s.isCollapsed) return;                       /* a caret: his, or the app's own doing */
+      var host = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+      if (lastPointerKind === "touch" || ink.reading || !pbAlone(600) || !host || host.isContentEditable){ if (penTouch.id === null) pbFinger(true); return; }
+    }
     var S = pbSurface(pb.x, pb.y), g = S && pbSheet(S);
     if (!g || cfg.penButtonErase === false) return;
     if (e) e.stopImmediatePropagation();
@@ -21618,7 +21632,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return;
     }
     if (!pen){
-      if (t === "pointerdown" && e.pointerType === "touch") pb.touchAt = Date.now();
+      if (t === "pointerdown"){ pb.act[e.pointerId] = 1; pb.touchAt = Date.now(); }
+      else if (t === "pointerup" || t === "pointercancel"){ delete pb.act[e.pointerId]; pb.touchAt = Date.now(); }
       if (t === "pointerdown" && pb.up && pbOf(e.target)) pbPass(e);
       return;
     }
@@ -21641,9 +21656,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (t === "pointerout" || t === "pointerleave") return;
     if (pb.off) pbFinger(false);
     var held = btnIsHeld(e);
-    if (held && !pb.air) pb.count.air++;
+    if (held && !pb.air){ pb.count.air++; if (!pb.knows){ pb.knows = true; pbKeep("margin-penbtn", "1"); } }
     pb.air = held; if (held) pb.airAt = Date.now();
-    pb.x = e.clientX; pb.y = e.clientY; pb.at = Date.now();
+    pb.x = e.clientX; pb.y = e.clientY; pb.at = Date.now(); pb.ts = e.timeStamp;
     pbArm();
     if (pb.open && held !== pb.up && cfg.penButtonErase !== false) pbUp(held);
     if (pb.up && pbOf(e.target)){ penDetected(e); ringAt(e); }           /* the page itself does not hear of it now */
@@ -21660,24 +21675,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (S.scroller.setPointerCapture) try { S.scroller.setPointerCapture(e.pointerId); } catch (err) {}
     (el && S.scroller.contains(el) ? el : S.scroller).dispatchEvent(new PointerEvent("pointerdown", o));
   }
-  /* The nib lifted after a touch with the button: that is all Chrome says about it. A tap without moving says the same. */
+  /* The nib lifted after a touch with the button: that is all Chrome says about it. A tap without moving says the same.
+     Some tablets also say it for the bare press in the air: that one comes in the middle of the pen's own reports from the
+     air, and as a mouse's; a tap comes after a silence as long as the touch was, and as nobody's or a finger's. */
   function pbMenu(e){
-    if (!pb.on || penTouch.id !== null && penTouch.id !== PB_ID) return;               /* a nib resting on the glass is another matter (ownMenu) */
+    if (penTouch.id !== null && penTouch.id !== PB_ID) return;                          /* a nib resting on the glass is another matter (ownMenu) */
     var stop = function(){ e.preventDefault(); e.stopImmediatePropagation(); };
     if (pb.rub || pb.rest){ stop(); pbEnd(false); return; }
     if (Date.now() - pb.endAt < 400){ stop(); pbClear(); return; }
     var held = pb.air && Date.now() - pb.airAt < 6000;
-    if (lastPointerKind !== "pen" && !held) return;
-    if (Date.now() - pb.touchAt < 700) return;                                          /* a finger's long press */
-    if (lastContactEnd && Date.now() - lastContactEnd < 180) return;
-    var f = e.target && e.target.closest ? e.target.closest("input, textarea, select, dialog") : null;
-    if (f || !(held || (pb.count.rubs && btnHoldMode()))) return;                      /* never yet seen what the button can do here: the old way, below */
+    if (!pbAlone(held ? 0 : 700) || (lastContactEnd && Date.now() - lastContactEnd < 180)) return;
+    if (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog")) return;
+    if (!held && !(pb.knows && btnHoldMode())) return;                                  /* never yet seen what the button can do here: the old way, ownMenu */
     stop(); pbClear();
+    if (e.pointerType === "mouse" || (pb.ts && e.timeStamp && e.timeStamp - pb.ts < 30)) return;                    /* pressed in the air */
     if (!pbErases() || (!btnHoldMode() && !pb.air)) return;
-    var x = e.clientX, y = e.clientY, S = pbSurface(x, y), g = S && pbSheet(S);
-    if (!g || !(x > 1 && y > 1)) return;
-    var el = document.elementFromPoint(x, y);
-    if (!el || !S.scroller.contains(el)) return;                                        /* a bar, a button: not the page */
+    var x = e.clientX, y = e.clientY, S = pbSurface(x, y), g = S && pbSheet(S), el = document.elementFromPoint(x, y);
+    if (!g || !(x > 1 && y > 1) || !el || !S.scroller.contains(el)) return;             /* a bar, a button: not the page */
     pb.count.taps++;
     pbStart(g, x, y); pbEnd(false);
   }
@@ -34358,7 +34372,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     function copy(el){
       if (el.nodeType === 3) return document.createTextNode(el.nodeValue);
-      if (el.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|OPTION)$/i.test(el.tagName) || el.id === "cgDlg") return null;
+      if (el.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|OPTION)$/i.test(el.tagName) || el.id === "cgDlg" || el.className === "pengrid") return null;
       var cs = getComputedStyle(el); if (cs.display === "none") return null;
       var c = /^[A-Za-z_][\w.-]*$/.test(el.tagName) ? el.cloneNode(false) : document.createElement("span"), r = el.getBoundingClientRect(), tag = el.tagName, flat = cs.display === "contents" || (!r.width && !r.height);
       c.removeAttribute("contenteditable"); c.removeAttribute("autofocus");

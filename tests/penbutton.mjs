@@ -268,7 +268,7 @@ eq("contextmenu with the nib down is the hold gesture, not the button",
    has(/if \(penDown \|\| looksLikeLongPress\(\)\)\{/));
 eq("Unidentified no longer erases", !/k === "Unidentified"/.test(html));
 eq("the double tap goes through the one door", has(/eraserToggle\("a double tap"\);/));
-eq("hold-still goes through it too", has(/eraserOn\("holding the nib down"\);/) &&
+eq("hold-still goes through it too", has(/eraserOn\(NIB_REST, springErase\.told\);/) &&
    has(/function springEraseOff\(\)\{[\s\S]{0,200}?eraserOff\(\);/));
 eq("crossing onto a toolbar no longer cancels a hold mid-rub",
    has(/if \(penNibOnGlass\(e\) \|\| penDown\) return;  \/\* still writing \*\//));

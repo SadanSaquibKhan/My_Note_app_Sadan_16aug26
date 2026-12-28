@@ -12,7 +12,7 @@ console.log("holding the nib erases only while it is held:");
 eq("the hold no longer toggles outright", !/penHold\.fired = true;\s*togglePenEraser/.test(html));
 eq("it goes through holdEraseFired", has(/penHold\.fired = true;\s*holdEraseFired\(\);/));
 eq("spring is the default, latch is the opt-out",
-   has(/if \(cfg\.holdEraseMode === "latch"\)\{ togglePenEraser\("holding the nib down"\); return; \}/) &&
+   has(/var NIB_REST = "holding the nib down";/) && has(/if \(cfg\.holdEraseMode === "latch"\)\{ togglePenEraser\(NIB_REST\); return; \}/) &&
    has(/holdEraseMode: "spring"/));
 /* b125: a bare pointerleave also fires when the pointer crosses from the
    canvas onto the page or a toolbar, and acting on that cancelled the hold
@@ -30,9 +30,11 @@ eq("it restores the tool you were using, from the one shared memory",
 eq("it does nothing if the eraser is already on (no fighting the latch)",
    has(/if \(springErase\.on \|\| ink\.tool === "eraser"\) return;/));
 eq("a stroke that has already travelled is writing, not a hold",
-   has(/if \(d > 8 \|\| st\.pts\.length >= 9\)\{ clearPenHold\(\); return; \}/));
+   has(/if \(\(x1 - x0\) \* z0 > 6 \|\| \(y1 - y0\) \* z0 > 6\)\{ clearPenHold\(\); return; \}/));
+/* b230: three trembling points were already "writing" (st.pts.length >= 9), so on the tablet this clock almost never went off */
+eq("and it is judged by the room it takes, never by the number of its points", !/st\.pts\.length >= 9/.test(html));
 eq("a loop that comes back to the start still counts as writing",
-   has(/penHold\.travel \+= Math\.sqrt/) && has(/if \(penHold\.travel > 10/));
+   has(/if \(step >= 2\)\{ penHold\.travel \+= step;/) && has(/if \(penHold\.travel > 10/));
 eq("the mark made while holding still is taken back out",
    has(/S\.strokes = S\.strokes\.filter\(function\(x\)\{ return x\.id !== st\.id; \}\);\s*S\.drawing = \{ erasing: true, removed: \[\] \};/));
 eq("the contextmenu route uses the same rule too",
@@ -41,15 +43,16 @@ eq("the contextmenu route uses the same rule too",
   function feed(moves){
     let travel = 0, x = 0, y = 0, lx = 0, ly = 0, armed = true;
     for (const m of moves){
-      const dx = m[0] - lx, dy = m[1] - ly;
-      travel += Math.sqrt(dx * dx + dy * dy);
-      lx = m[0]; ly = m[1];
+      const dx = m[0] - lx, dy = m[1] - ly, step = Math.sqrt(dx * dx + dy * dy);
+      if (step >= 2){ travel += step; lx = m[0]; ly = m[1]; }
       if (travel > 10 || Math.abs(m[0] - x) > 10 || Math.abs(m[1] - y) > 10) armed = false;
     }
     return { travel, armed };
   }
   const hold = feed([[0,0],[1,0],[1,1],[0,1],[0,0]]);
   eq("jitter of a still nib stays a hold", hold.armed === true && hold.travel < 10);
+  const still = feed(Array.from({ length: 200 }, (_, k) => [0.5 * Math.sin(k * 1.9), 0.5 * Math.cos(k * 2.7)]));
+  eq("two hundred trembling reports of a still nib stay a hold", still.armed === true && still.travel < 10);
   const oh = feed([[0,0],[8,0],[12,4],[8,8],[0,4],[0,0]]);
   eq("a small letter that returns home is writing", oh.armed === false && oh.travel > 10);
 }

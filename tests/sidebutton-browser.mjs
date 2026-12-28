@@ -67,6 +67,10 @@ try {
   await pen.air(XC(3) + 145, Y(3) + 30, false, 3); await sleep(120);
   T.eq("and the eraser does not stay behind", (await tool()) === "pen", await tool());
 
+  await pen.air(XC(4) + 50, Y(4) + 2, true, 1); await pen.airMenu(XC(4) + 50, Y(4) + 2); await pen.air(XC(4) + 50, Y(4) + 2, true, 3); await sleep(80);
+  T.eq("a contextmenu for the bare press in the air is not a tap: the word under the hovering pen stays", await has(W[4]) && (await tool()) === "eraser", await tool());
+  await pen.air(XC(4) + 50, Y(4) + 2, false, 3); await sleep(120);
+
   T.head("quick, slow, and resting:");
   /* five words in one sweep of seven steps, about 45 px each */
   await pen.air(XC(7) + 50, Y(7) - 26, true, 3); await pen.rub(line(XC(7) + 50, Y(7) - 24, XC(7) + 50, Y(11) + 24, 7), { stepMs: 16 }); await sleep(80);
@@ -123,11 +127,22 @@ try {
   const mk = await pen.seen(); T.eq("no menu, and at the end nothing is marked", mk.menus === 0 && await ev(cdp, "getSelection().rangeCount === 0 || getSelection().isCollapsed"), mk);
   await sleep(1200);
 
+  T.head("a finger's own selection is left alone:");
+  await call(cdp, function(){ document.body.classList.remove("penning"); const b = document.getElementById("body"), o = { bubbles: true, pointerId: 31, pointerType: "touch", clientX: 200, clientY: 120, buttons: 1, pressure: 0.5 }; b.dispatchEvent(new PointerEvent("pointerdown", o)); b.dispatchEvent(new PointerEvent("pointercancel", Object.assign({}, o, { buttons: 0 })));
+    const t = b.querySelectorAll("p")[1].firstChild; getSelection().setBaseAndExtent(t, 4, t, 8); });
+  await sleep(120);
+  T.eq("his marked word stays marked, and the sheet of letters steps aside for the handles", await ev(cdp, "String(getSelection())") === "own " && (await side()).off, [await ev(cdp, "String(getSelection())"), (await side()).off]);
+  await call(cdp, function(){ getSelection().removeAllRanges(); }); await sleep(800); await pen.air(X + 200, Y(6) + 30, false, 3); await sleep(80);
+  T.eq("and comes back with the pen", (await side()).off === false);
+
   T.head("across a bar that lies over the page:");
   await call(cdp, function(x, y){ const d = document.createElement("div"); d.id = "tbar"; d.textContent = "BAR"; d.style.cssText = "position:fixed;z-index:76;width:90px;height:26px;background:#eee;left:" + (x - 45) + "px;top:" + (y - 13) + "px"; document.body.appendChild(d); }, XC(8) + 50, Y(8) + STEP / 2);
   const nb = await ids(); await pen.air(XC(8) + 50, Y(8) - 26, true, 3); await pen.rub(line(XC(8) + 50, Y(8) - 24, XC(9) + 50, Y(9) + 20, 24)); await sleep(80);
   const nb2 = await ids(), gone = nb.filter(k => nb2.indexOf(k) < 0);
   T.eq("both words go, and nothing anywhere else", gone.length === 2 && gone.indexOf(W[8]) >= 0 && gone.indexOf(W[9]) >= 0, gone.map(k => W.indexOf(k)));
+  /* landing on the bar itself: nothing to rub there, and nothing may go wrong elsewhere */
+  await pen.air(XC(8) + 50, Y(8) + STEP / 2, true, 3); const nb3 = await ids(); await pen.rub(line(XC(8) + 40, Y(8) + STEP / 2, XC(8) + 62, Y(8) + STEP / 2 + 4, 10)); await sleep(80);
+  T.eq("a rub on the bar itself takes nothing", (await ids()).length === nb3.length, [nb3.length, (await ids()).length]);
   await ev(cdp, `document.getElementById("tbar").remove()`); await pen.air(XC(9) + 50, Y(9) + 30, false, 3); await sleep(200);
 
   T.head("resting the nib, without the button:");
@@ -188,8 +203,9 @@ try {
   T.eq("and it never had to be opened", w1 && !w1.open && !w1.up, w1);
 
   T.head("a Chrome that minds the clip after all: the sheet is laid open while the button is down:");
-  await pen.minds(true);
-  await sleep(700); for (const i of [0, 1, 2, 3]) if (!(await has(W[i]))) W[i] = await word(i);
+  await sleep(1200); await openNote(cdp, fx, 2); await pen.minds(true);          /* the app opened anew: what it has learnt about this Chrome is forgotten, what it has kept is not */
+  await pen.air(X + 300, Y(3), false, 2); await sleep(900);
+  for (const i of [0, 1, 2, 3]) if (!(await has(W[i]))) W[i] = await word(i);
   await sleep(700); await pen.seen();
   await pen.air(XC(0) + 50, Y(0) - 26, true, 3); await pen.rub(down(0, 24)); await pen.air(XC(0) + 50, Y(0) + 26, false, 3); await sleep(500);
   const w2 = await side(); T.eq("it finds that out on the first rub", w2 && w2.open, w2 && w2.count);
@@ -201,7 +217,11 @@ try {
   const last = await call(cdp, function(){ const s = window.MarginDiag.strokes().pop(), sh = document.getElementById("body").closest(".sheet").getBoundingClientRect(), z = window.MarginDiag.zoom().z, inset = window.MarginDiag.inkInset(); if (!s) return null; const xs = s.pts.filter((_, i) => i % 3 === 0).map(v => sh.left + (v - inset) * z); return [Math.round(xs[0]), Math.round(xs[xs.length - 1]), xs.length]; });
   T.eq("let go unseen, and the pen lands on the open sheet: the page gets that touch whole", (await ids()).length === nPass + 1 && last && Math.abs(last[0] - wave[0][0]) <= 2 && Math.abs(last[1] - wave[18][0]) <= 2 && last[2] >= 8, [nPass, (await ids()).length, last, wave[0], wave[18]]);
   const w3 = await side(); T.eq("and the sheet is gone from the way", w3 && !w3.up);
-  await pen.minds(false);
+  await sleep(1200); await openNote(cdp, fx, 2); await pen.minds(false); await pen.air(X + 300, Y(3), false, 2); await sleep(900);
+  T.eq("(setup) opened anew, it still lies open: that was kept", (await side()).open);
+  for (const i of [1, 3]) if (!(await has(W[i]))) W[i] = await word(i); await sleep(700);
+  await pen.air(XC(1) + 50, Y(1) - 26, true, 3); await pen.rub(down(1, 20)); await pen.air(XC(1) + 50, Y(1) + 26, false, 3); await sleep(80);
+  T.eq("Chrome changes its mind: the app notices during one rub, and that rub works", !(await has(W[1])) && !(await side()).open, await side());
 } catch (e) { T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
 finally { await tab.close(); }
 /* anywhere else there is no such Chrome, and no such sheet */

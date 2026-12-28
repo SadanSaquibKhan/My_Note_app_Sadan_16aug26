@@ -36,7 +36,7 @@ eq("Settings offers both ways, the hold first",
    !/Hold the side button with the nib close/.test(html));
 eq("help row says hold", has(/hold it: eraser; let go: the pen again/));
 eq("in the hold way a press is never counted: the touch takes the tool the button says",
-   has(/if \(typ === "pointerdown"\)\{\s*clearTimeout\(btnHold\.t\); btnHold\.want = null;\s*btnHold\.contact = true; btnHold\.at = Date\.now\(\);\s*if \(held\) btnHoldOn\(\); else btnHoldOff\(\);/));
+   has(/if \(typ === "pointerdown"\)\{\s*clearTimeout\(btnHold\.t\); btnHold\.want = null;\s*btnHold\.contact = true; btnHold\.at = Date\.now\(\);[\s\S]{0,320}?if \(held \|\| \(pb\.air && Date\.now\(\) - pb\.airAt < 250\)\) btnHoldOn\(\); else btnHoldOff\(\);/));
 eq("the doors that only say pressed are not listened to once the pen has shown the button as a state",
    has(/if \(btnHoldMode\(\)\)\{\s*if \(btnHold\.seen\) return false;/));
 eq("the press helper goes through the one shared gate",
