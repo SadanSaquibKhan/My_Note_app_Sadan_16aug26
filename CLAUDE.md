@@ -358,6 +358,9 @@ one at the foot.
   `CHIP_LOAD_LOST_MS`, or one failed read would freeze the rest of the drag.
 - While a chip is held its table stays as it was when it was taken (`map.len`); a typed page that turns
   out longer (`pageSeen`, `chipLong`) goes by whole, a little faster, and nothing shifts under the finger.
+- A typed page not seen yet is taken for as long as its lines say (`typedUnits`, `pageGuess`; how tall a line is, is learnt from the long pages seen: `guessed.k`). Without that it
+  counted as one sheet and went by at double speed the first time.
+- At the same height (always on the first and the last page) the folded blue chip stays out (`chipTuckX`): it left a strip of ten pixels of the grey one to take hold of.
 - Which page is scrolled is decided by what is **mounted** (`$("body").dataset.noteId`), never by
   `state.noteId`: those disagree for a few hundred ms after a page is asked for.
 - `listProgress` returns **-1** for "this page is not in this list", which is not the same as 0

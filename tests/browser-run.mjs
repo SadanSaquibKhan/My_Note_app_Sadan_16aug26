@@ -27,9 +27,10 @@ const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-bro
 const SOUND = ["recfollow-browser.mjs", "recplayer-browser.mjs"];        /* the recording and its player (MG-03) */
 const CHANGES = ["changes-browser.mjs"];                                 /* what he wants changed: the icon (b227) */
 const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.mjs"];         /* pictures under the finger; every page where it was left (b228) */
+const CHIP = ["chipdrag-browser.mjs"];                                   /* the two page chips, one scroll bar over all pages (b229) */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };

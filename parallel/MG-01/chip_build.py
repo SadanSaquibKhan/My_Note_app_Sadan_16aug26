@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""b228: the two page chips are one scroll bar over all pages.
+"""b229: the two page chips are one scroll bar over all pages.
    cp.py <repo> <clean index.html>   (writes <repo>/index.html from the clean one)"""
 import sys, re, pathlib
 repo, clean = sys.argv[1], sys.argv[2]
@@ -20,7 +20,7 @@ def cut(a, b, new, keep_b=True):
 # ---- 1. lengths, the table, the one number ----
 cut("""  function pageSpan(id){
     return (typeof pageHeightOf === "function") ? pageHeightOf(id) : 1500;
-  }""", """  function chipTrack(){""", """  /* ---- the two page chips are one scroll bar over all pages (b228) ----
+  }""", """  function chipTrack(){""", """  /* ---- the two page chips are one scroll bar over all pages (b229) ----
      The body of a page and the join used to be moved by two different sums: inside a page the
      chip scrolled page minus screen, and the last screenful was squeezed into a small slice of
      the track at the join. So the page crawled, raced over the join, and stood still at both
@@ -42,9 +42,31 @@ cut("""  function pageSpan(id){
      While a chip is held its table stays as it was when it was taken (len); a page that turns out
      longer (chipLong) goes by whole, only a little faster, and nothing shifts under the finger. */
   var pageSeen = {}, lineSeen = [12, 24];
-  function pageSpan(id){
-    return Math.max((typeof pageHeightOf === "function") ? pageHeightOf(id) : 1500, pageSeen[id] || 0);
+  function pageSpan(id, n){
+    return Math.max((typeof pageHeightOf === "function") ? pageHeightOf(id) : 1500, pageSeen[id] || pageGuess(n || pageById(id)));
   }
+  /* A typed page that has not been on the screen yet: its lines are counted, roughly, and taken for as tall as those of the long
+     pages seen so far (guessed.k). Without that such pages counted as one sheet, and went by at almost double the speed the first time. */
+  var guessed = { k: 1, of: {} };
+  function typedUnits(n){
+    var h = String(n && n.html || ""), c = n && guessed.of[n.id], u = 0;
+    if (c && c.was === h.length + ":" + n.lastEdited) return c.u;
+    if (h.length > 300){
+      var wide = 700, line = Math.max(20, wide / ((Number(cfg.fontSize) || 16) * .52)), lead = Number(cfg.lineHeight) || 28;
+      h = h.replace(/<figure\\b[^>]*>/gi, function(f){
+        if (/data-free="1"/.test(f)) return "";                                                     /* placed over the page: takes no room */
+        var pct = /data-pct="([\\d.]+)"/.exec(f), ar = /data-ar="([\\d.]+)"/.exec(f);
+        u += ((pct ? +pct[1] : 70) / 100 * 794 / Math.max(.1, ar ? +ar[1] : 1.4) + 20) / lead; return "";
+      });
+      h.split(/<\\/(?:p|div|li|h[1-6]|tr|blockquote|pre)>|<br\\s*\\/?>/i).forEach(function(s){
+        if (!/<(?:p|div|li|h[1-6]|tr|blockquote|pre)\\b/i.test(s) && !s.replace(/<[^>]*>/g, "").trim()) return;
+        u += 1.5 + Math.floor(s.replace(/<[^>]*>/g, "").replace(/&[a-z#\\d]+;/gi, "x").trim().length / line);
+      });
+    }
+    if (n) guessed.of[n.id] = { was: String(n.html || "").length + ":" + n.lastEdited, u: u };
+    return u;
+  }
+  function pageGuess(n){ return n ? typedUnits(n) * (Number(cfg.lineHeight) || 28) * guessed.k : 0; }
   function pageZoom(){ return (state && state.zoom) || 1; }
   function newSectionAt(a, b){ return (a && a.sectionId || "") !== (b && b.sectionId || ""); }
   /* The pages that are drawn right now, and where they are on the screen: the one in hand, the one
@@ -69,14 +91,20 @@ cut("""  function pageSpan(id){
       o.up = band("prevPeek", "prevPeekPage", "prevPeekInk");
       if ($("pageEnd") && !$("pageEnd").hidden) o.down = band("nextPeek", "nextPeekPage", "nextPeekInk");
     }
-    [o.live, o.up, o.down].forEach(function(p){ if (p && p.id) pageSeen[p.id] = p.h / z; });
+    [o.live, o.up, o.down].forEach(function(p){
+      if (!p || !p.id) return;
+      pageSeen[p.id] = p.h / z;
+      /* longer than its sheet: by its words. How tall such a line really is, is learnt from it. */
+      if (p !== o.live || p.h / z < pageHeightOf(p.id) + 60) return;
+      var u = typedUnits(pageById(p.id)); if (u > 20) guessed.k = Math.max(.4, Math.min(2.5, p.h / z / (u * (Number(cfg.lineHeight) || 28))));
+    });
     line(o.up, o.live); line(o.live, o.down);
     if (cfg.pageFlow === false) o.live.h = Math.max(1, r.height - v.height);
     return o;
   }
   /* how long page k of the list really is, with the line under it, as far as is known by now */
   function chipLong(m, k){
-    var n = m.list[k], nx = m.list[k + 1], h = pageSpan(n.id);
+    var n = m.list[k], nx = m.list[k + 1], h = pageSpan(n.id, n);
     return m.flat ? Math.max(40, h - m.view) : h + (nx ? lineSeen[newSectionAt(n, nx) ? 1 : 0] : 0);
   }
   /* the list as the chip sees it: where each page begins and how long it is */
@@ -433,7 +461,7 @@ rep("""      if (typeof restoreScroll === "function") restoreScroll(land * span,
 rep("""    } else if (chipLand != null && !swapping() && !chipDrag){""", """    } else if (chipLand != null && !swapping() && !chipDrag && !chipRun.on){""")
 
 rep("""  /* the sheet, as it believes itself to be */
-  diag.sheet = function(){""", """  /* where a page chip is taking the view (b228) */
+  diag.sheet = function(){""", """  /* where a page chip is taking the view (b229) */
   diag.chip = function(){ var m = chipRun.map || chipMap(pageOrder()), p = chipRead(m); return { on: chipRun.on, goal: chipRun.goal, p: chipRun.p, at: p, all: m.all, H: m.H, mid: chipMid(m, p || 0), len: m.len.map(Math.round) }; };
   /* the sheet, as it believes itself to be */
   diag.sheet = function(){""")
@@ -459,6 +487,26 @@ rep("""    (function attempt(){
       /* put the band back on: what was stored is a position within the page */""", """    (function attempt(){
       if (chipRun.on && chipRun.p !== chipRun.goal){ placeRestoring = false; if (typeof opening === "object" && opening) opening.id = null; return; }   /* a page chip has the view */
       /* put the band back on: what was stored is a position within the page */""")
+
+# at the same height (on the first and the last page always) the folded blue chip left a strip of ten pixels of the grey one
+rep("""    var w = el.offsetWidth || 56;
+    var lefty = document.body.classList.contains("lefty");
+    return (lefty ? -1 : 1) * Math.round(w * CHIP_TUCK_FRAC);
+  }""", """    var w = el.offsetWidth || 56;
+    var lefty = document.body.classList.contains("lefty");
+    /* Side by side at the same height, as on the first and the last page always: the blue one then stays out, or of the
+       grey one only a strip of ten pixels was left to take hold of. */
+    if (el.id === "secChip" && Math.abs((parseFloat(el.style.top) || 0) - (parseFloat($("bookChip").style.top) || 0)) < 34) return 0;
+    return (lefty ? -1 : 1) * Math.round(w * CHIP_TUCK_FRAC);
+  }""")
+rep("""      var at = listProgress(c[2], here);
+      if (at >= 0) placeChip(c[1], at);
+    });
+""", """      var at = listProgress(c[2], here);
+      if (at >= 0) placeChip(c[1], at);
+    });
+    if (held !== "sec") applyChipXform(secEl);                    /* the grey one may have come to its height, or left it */
+""")
 
 pathlib.Path(repo, "index.html").write_text(s, encoding="utf-8")
 for w in ["pageTagDrag", "pageTagTimer", "handover.queued", "driveChip", "chipSeek", "chipChase", "landOnPage", "pageFracNow", "pageScrollFor", "progressToPlace", "placeForDrag", "chipPeek", "revealChipJoin", "armChipHandover", "pageStick", "pageBand", "CHIP_STICK", "CHIP_SEEK", "applyChipPlace", "listVirtual", "peekSlope", "chipLoading"]:
