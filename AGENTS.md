@@ -646,6 +646,74 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
   beside the lists) cannot come to the top, the page above is taken for the one in hand, and what is written goes there.
 - Tests: `look-browser.mjs` (three sizes; b212 passes 22 of the first 60).
 
+### A piece of the page (b219)
+
+The block after the lists (`A piece of the page`, names in `pc…`): what can be done with something circled, or touched.
+- **`pcTake()` reads the piece at once** (strokes, typed blocks, pictures), **`pcDrop(S, piece, x, y)` puts it down** on either surface:
+  still selected, one step for Undo. "Short note" in the selection's bar goes to the short note `sheetBest` would show, below
+  what is there; "Main page" out of a sheet. They store what a paste stores, nothing else.
+- **A picture that is fixed to the page is never caught** (`data-lock`; every page of a PDF is one). It stands in `lasso.under`, not
+  in `lasso.pickedEls`: until b218 the bin took the page of the PDF along with the writing on it. What the frame shows of it can
+  be copied: that piece becomes a picture of its own.
+- **A pasted picture or file is a copy that belongs to its page** (`pcOwn`). `purge` erases assets by `noteId`: two pages with one
+  record means that erasing one for good empties the other. Never let two pages share an asset. **Copies made before b219 still
+  share one:** the repair (`purge` hands such a picture to the page that still shows it) is built and tested on the branch
+  `claude/mg01-copied-pictures`; it touches what is erased for good, so it waits for the user's word.
+- **A picture's place is counted from the page's words, in page units: `pcPut(fig, host, S, x, y)`.** The words begin 36 units inside
+  the page, and a width read off the screen is right at 100 % only. `data-y` is not rounded while something is being dragged: a
+  slow pen did not move it at all. A figure without `data-free="1"` stands in the text: Undo has to put it back there
+  (`Number(null)` is 0, and that is the top left corner).
+- **The look of a pen** (`pcLook`): writing stays writing, a highlight a highlight; the press of a ballpoint is written into the
+  points as in b216. "Change writing that is there" (`pc.on`) wraps `begin`, `extend`, `end` of both surfaces and leaves a `swap` for
+  Undo, with new ids, as every changed stroke must have. The eraser, the lasso, typing and a restart end it.
+- Test: `piece-browser.mjs`.
+
+### Only reading (b218)
+
+`ink.reading`, switched by `m5Read(on)` (three dots, "Only read"). Learnt from both apps he uses: nothing on the page can be
+written, moved or rubbed out by accident, and the way back is one tap, always in sight (`.m5readbar`, where the tools stood).
+- **One question, asked at four doors**: `mayDraw`, `setTypingEnabled`, `penDetected`, `setMode`. Clicks that would change the page
+  (tick boxes, pictures, folds) are stopped in the capture phase; links, sound and the page chips go on. **A new way to change a
+  page has to ask `ink.reading` too.**
+- It is never remembered: after a restart one can write.
+- Test: `reading-browser.mjs`.
+
+### The lists and home: small pictures of the pages (b217)
+
+The block after the Settings one (`The lists and home`), style and script. The rows are made where they always were (`paintNotes`,
+`paintRecent`, `paintHomeBoard`); `lhList`, `lhRecent`, `lhHome` dress them right afterwards, in the same task, so the list keeps
+its scroll. They find a row's page by `data-note` (home: `data-nb`, `data-group`): **a new kind of row that should get a picture
+needs that one attribute.** If the block throws, the lists are what they were.
+- **A picture** (`lhPic(id, big, far)`): a box whose size comes from the style alone. `lhDraw` reads `getPageInk` and the page's words
+  and pictures from storage, one page at a time, only when `handsBusy()` says no and no list slides, only for boxes in sight, and
+  keeps it in memory under `lastEdited` + light or dark + paper. **It only reads. Never call `getPageInk(id, {create:true})` here,
+  and never `warmInkLoad`: that memory belongs to the pages beside the open one.**
+- 400 small and 60 large pictures are kept; a large one lets go of its dots when it leaves the screen.
+- `cfg.listView` "rows", "grid", "names"; `cfg.homeSort` "own", "last", "name"; `state.sort` may be "pages" (by the numbers in the
+  names, so S1P10 comes after S1P9; pinned pages stay in their place).
+- The old buttons of the heads (Select, Insert, Chunk, S#P#, Edit, fold, New folder) are hidden and pressed by the menus behind the dots.
+- Inside the left list, the sections, home and the tabs the `--hl-*` colours are redefined: folders and notebooks need strong
+  colours, the words' highlighters pale ones.
+- Test: `lists-browser.mjs`.
+
+### The pens of one's own (b216)
+
+`presets` (meta "presets", settings, never a note): 0 to 16 pens `{tool, colour, width, even}`. Learnt from StarNote's pen box: one
+tap takes a pen up (`m5Take`), a second tap or holding it opens that pen's settings (`m5PenSet`), and what is changed there is
+changed on that pen. Opened from the tool's button the same window changes the pen in hand and offers "Keep this pen in the row".
+- **`even` = ballpoint: one thickness, however hard it is pressed.** Nothing new is stored: every point is given the press that
+  draws exactly the chosen thickness (`samePress()`), so an old build and another device draw the same line.
+- **Millimetres** (`m5Mm`, `m5Wide`): a page is A4, 794 units = 210 mm. A pen that feels the press draws about a third of `width`
+  at an ordinary press, a ballpoint all of it, the highlighter four times it.
+- `cfg.ownColours` = the last seven colours picked by hand. The six named colours follow the light and dark paper, own ones do not.
+- The pencil has no button of its own any more: `#tool_pen` stands for the one of the two last used. Only a real finger or pen gets
+  that; `.click()` from the app (favourites bar, tests) means the pen.
+- When the pens need the room the thicknesses and then the six colours leave the row (`m5Room`, classes `m5tight`, `m5tighter`).
+- **In `makeSurface` the settings were hidden by a parameter called `cfg`** (now `parts`): "double tap for the eraser" had never
+  worked and "double tap near the foot adds half a page" could not be switched off. Both read their switch now; the double tap is
+  off until it is asked for (config revision 3), because a small colon is two quick dots.
+- Test: `pens-browser.mjs` (b215 passes 3 of its first 13).
+
 ### Settings: a short first page (b215)
 
 The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
