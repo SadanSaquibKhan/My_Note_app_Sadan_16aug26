@@ -24,7 +24,9 @@ const hear = b64 => {
   for (let i = 0; i + 80 <= n; i += 80){ let e = 0; for (let k = 0; k < 80; k++) e += x(i + k) ** 2; const loud = Math.sqrt(e / 80) > bar;
     if (loud){ if (!on) on = { a: i }; on.b = i + 80; low = 0; } else if (on && ++low > 4){ out.push(on); on = null; } }
   if (on) out.push(on);
-  return { sec: n / 16000, words: out.map(w => { let z = 0; const a = w.a + 160, e = w.b - 160; for (let i = a + 1; i < e; i++) if ((x(i) >= 0) !== (x(i - 1) >= 0)) z++; const f = z / 2 / ((e - a) / 16000); return { k: Math.round(Math.log(f / F0) / Math.log(STEP)), ms: (w.b - w.a) / 16 }; }) };
+  /* the pitch, from where the wave goes through zero, in windows of 40 ms; the middle one counts (a busy test machine drops a few thousandths of a second now and then) */
+  const pitch = (a, e) => { const l = []; for (let s = a; s + 640 <= e; s += 320){ let first = -1, last = -1, z = 0; for (let i = s + 1; i < s + 640; i++){ const p = x(i - 1), q = x(i); if ((q >= 0) !== (p >= 0)){ const at = i - 1 + p / (p - q); if (first < 0) first = at; last = at; z++; } } if (z > 4) l.push((z - 1) / 2 / ((last - first) / 16000)); } l.sort((p, q) => p - q); return l[l.length >> 1] || 0; };
+  return { sec: n / 16000, words: out.map(w => ({ k: Math.round(Math.log(pitch(w.a + 160, w.b - 160) / F0) / Math.log(STEP)), ms: (w.b - w.a) / 16 })) };
 };
 const model = { run: async (m, q) => { const s = hear(q.audio); asked.push({ ...s, before: q.initial_prompt || "", lang: q.language, vad: !!q.vad_filter }); if (mood) return await mood(s, asked.length); return { text: s.words.map(w => w.ms < 110 ? "cut" : "w" + w.k).join(" ") + (s.words.length ? "." : "") }; } };
 srv.env.AI = model;
