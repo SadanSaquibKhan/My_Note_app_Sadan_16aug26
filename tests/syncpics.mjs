@@ -62,7 +62,7 @@ eq("imgdata rows are collected, not written to a missing store",
    /row\.store === "imgdata"\) return picture\(row, info\)/.test(client));
 eq("a later hydrate runs when only the picture bytes arrived, for that picture only",
    has(/if \(figs\.length\) whenFree\(function\(\)\{ hydrateImages\(\{ only:/));
-eq("push sends pictures in small batches", /size \+ j\.size > 700000/.test(client) && /each\(bySize\(tails\)/.test(client));
+eq("push sends pictures in small batches", /size \+ j\.size > 700000/.test(client) && /return whatever\(tails\)/.test(client) && /function whatever\(rows\) \{\s*return each\(bySize\(rows\)/.test(client));
 
 if (bad) console.log("\n" + bad + " failed");
 process.exitCode = bad ? 1 : 0;
