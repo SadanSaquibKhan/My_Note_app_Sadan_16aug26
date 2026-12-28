@@ -34,7 +34,15 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b226 — live since 28 Dec 2026, 15:20** (chat MG-01, after the plan of chat MG-03; he asked at 13:07 for "maximum burden to be taken by you").
+- Current build: **b227 — live since 28 Dec 2026, 16:29** (chat MG-01; his wish of 28 Dec, 14:41: "I will press that icon … speak that change I want … This is really
+  important. Please do it"). **One icon for everything he wants changed.** A speech bubble in the top row (in the page-only view on the shortcuts bar, also in Settings): a tap opens a small
+  window that has the picture of the screen in it already, drawn by the app itself; he can draw on it in red, add screenshots (picked, pasted, or through Android's "Share"),
+  speak or type, and save. It becomes "Change 7" in the notebook "Margin changes", section "Open"; nothing is built by that. The same icon opens the builder chat, where he says "build my changes":
+  see **"When he says: build my changes"** in Part 2. "Done in b…" comes back to the page, and the icon turns green. Also: the two floating bars no longer cover each other (seen in his picture).
+  Not yet seen on the tablet: whether Chrome writes down what he says there, and whether the button opens the Claude app or Chrome. *Stored data: ordinary pages and pictures in an
+  ordinary notebook, no new kind of record, no migration.* **The way back to b226:** `git checkout b4219cd -- index.html sw.js`, `python tests/bump.py . <next number>`,
+  commit those two files, push. (The link: `git checkout a31e13b -- claude-link`.)
+- The build before it: **b226 — live since 28 Dec 2026, 15:20** (chat MG-01, after the plan of chat MG-03; he asked at 13:07 for "maximum burden to be taken by you").
   **The recording follows the handwriting.** While it plays, the page goes to the word that was being written, on whichever page; what comes later is faint. A finger on a
   word offers what was said then (a small button with the time; the tap alone never starts sound). One slim player with a slider that shows where he wrote, speed 0.5 to 2,
   ten seconds back and on. Behind the sound waves in the top row: all recordings of the notebook, to play, rename, save as a file, delete. A pause beside Stop.
@@ -42,11 +50,11 @@ That's it. Everything it needs to catch up is in those two files.
   tablet: whether a far voice is clearer that way is his to judge. *Stored data: no migration. Two optional fields in a recording's record (`pauses`, `name`), which older
   builds pass over; a typed line keeps the moment it was begun.* **The way back to b225:** `git checkout c6e7316 -- index.html sw.js`, `python tests/bump.py . <next number>`,
   commit those two files, push.
-- The build before it: **b225 — live since 28 Dec 2026, 13:25** (chat MG-01, with his word; MG-04 built most of it). **The new sync: two devices on one page are joined, never
+- **b225 — live since 28 Dec 2026, 13:25** (chat MG-01, with his word; MG-04 built most of it). **The new sync: two devices on one page are joined, never
   replaced.** Words are joined block by block, handwriting stroke by stroke; where both changed the same words, both are kept and a bar over the page shows the other one.
   Writing wins against deleting. The page that is open takes in what arrives by itself. Also: a page made longer on one device is as long on the other; a
   recording over several pages is not lost with the page it was begun on; the last words typed before leaving a page can be undone; the backup file holds the sound and
-  no longer the sync password. The server is `sync-server/worker.js`, version 2, online since 13:14 the same day; app and server work with each other's older version too. Not yet seen on his devices.
+  no longer the sync password. The server is `sync-server/worker.js`, version 2, online since 13:14 the same day; app and server work with each other's older version too. **Seen on his tablet: it copied with the new server at 14:37 and 15:59, all 32 notebooks with as many pages as before;** the laptop, and one page open on both, not yet.
   *Stored data: no migration, `DB_VERSION` still 6. New beside the old: two small databases (`margin-sync`, `margin-safety`), records `kind: "version"` (the version that lost
   a clash) and `px:<page>` (how long a page is). Older builds open everything.* **The way back to b224:** `git checkout 73e8089 -- index.html sw.js sync-client.js`,
   `python tests/bump.py . <next number>`, commit those three files, push. The server can stay; its own way back: Cloudflare, `margin-sync`, Deployments, the version `3c09d390` (four months old, put there by hand), three dots, Rollback.
@@ -412,6 +420,17 @@ saying something is fixed — because every round-trip to you is slow.
 
 ## PART 2 — The handoff rule (for every AI)
 
+### When he says: "build my changes"
+
+What he wants different he tells Margin itself (since b227): one icon, his words, the picture of his screen. So he explains nothing again in the chat. Whoever he says it to:
+1. Read all of them in one call with the **Margin connector**: `read`, notebook "Margin changes", section "Open" (older tool list: `read_section`). Each page: his words, a line that says
+   which build, which device and which page, the picture of the screen (his marks are red). Only the chat that builds Margin acts on them; for any other chat they are notes like any other.
+2. Copy his words into the prompts doc, one date line for each, as if he had typed them in the chat ("change 7, told in Margin").
+3. Build, test, release as always.
+4. When it is **live**: one line at the foot of each page that is done: `add_page`, `to_page` = that page's id, content "Done in b230: what to try, in one sentence." The app sees "Done in b…",
+   moves the page to "Done" and turns the icon green. What was not built stays in "Open"; say in the reply which ones, and why.
+5. A **new** builder chat makes itself known: `add_page`, notebook "Margin changes", section "Done", `make_new` true, title "Builder chat", content = its own address (`https://claude.ai/chat/…`). The newest such page counts.
+
 ### Several AIs, several accounts, one repo — how no work is lost
 
 Four kinds of worker have built this app: Claude Code, Grok Build and Codex on the
@@ -629,6 +648,9 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b227** `34b42cb` - **one icon for everything he wants changed** (chat MG-01, 28 Dec 2026). See "What he wants changed: one icon" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* Ordinary pages and
+  pictures in an ordinary notebook ("Margin changes") that the app makes at the first change; no new kind, no migration; the first section of a notebook now shows its own name if it has one. The link: that notebook gets
+  the same names of records there, its pictures come large. Checks: 33 suites, 1069 checks upright (876 x 1351, dots 2: the real size of his tablet, measured in his screenshot), 12 suites, 347 checks sideways, none failed; the link 98; all checks without a browser as before.
 - **b226** `b4219cd` - **the recording follows the handwriting, and a word can be asked for its sound.** See "The recording and its player" in `AGENTS.md` and `parallel/MG-03.md`. *Does this touch stored data? Is there a migration?* **No migration, nothing that was there is rewritten.** New and optional in a recording's own record: `pauses`, `name`. A typed line gets `data-at` once, when it is begun; old lines are no longer stamped when Record is pressed. Before / after with the same test, a made-up lecture of five pages: the slider led to the word at 7 of 18 moments / 18; while playing the word was on the screen 20 % of the time / 99 %; later writing flashed up in full at every movement of the page / never; an entry on the Back list per page / none. One hour in one file: any minute is reached at once and rightly, no index needed. Run on this very state: 32 suites, 1019 checks, upright at the tablet's size and 13 suites, 330 checks, sideways, 0 failed. Not checked, only he can: the tablet's microphone, a real lecture, the pen beside a playing recording. — *Claude, MG-01 (plan: MG-03)*
 - **b225** `c6e7316` - **the new sync.** See "Sync that joins, and never losing a note" in `AGENTS.md` and `parallel/MG-04.md`. *Does this touch stored data? Is there a migration?* **No migration, `DB_VERSION` still 6, nothing that was there is rewritten.** New beside it: what both sides last agreed on (`margin-sync`), the copies made before the first sync (`margin-safety`), a version that lost a clash (`kind: "version"`), the length of a page that was made longer (`px:<page>`). Before / after with the same tests: two devices on one page 9 of 34 / all; the ten faults 5 of 30 / 30 of 30; random worlds 300 of 300 with the new server; with the old one about 1 in 100 ends with new handwriting in the trash, so the server went first (online 13:14; on Cloudflare's own engine with a table of the old kind 21 of 21, `tests/realserver.mjs`). Run on this very state: 30 suites, 913 checks, upright at the tablet's size and 10 suites, 385 checks, sideways, 0 failed (two checks were first written for the old engine or for upright only; adapted and run again). Not checked, only he can: his own two devices, the Samsung keyboard. — *Claude, MG-01 (built by MG-04)*
 - **b224** `73e8089` - **Claude can put words or a figure at the foot of a page he has.** See "From Claude, for a page he has" in `AGENTS.md`: the link adds a record beside the page, the app lays it down (`ad…`, `ffFoot`), once, with Undo; a device the page was not last written on asks first and takes the page from storage again before anything is laid on it. With it: what is put on a page from a file no longer lands twice as far below the handwriting as it should. *Does this touch stored data? Is there a migration?* **No migration. One new kind of record** (`assets`, `kind: "addition"`), only ever added; it stays after it was laid down, marked `done`. `touch()` gives an edited record a time later than the version it was made on. Run on this very state: 25 suites, 800 checks, upright at the tablet's size and 11 suites, 396 checks, sideways, 0 failed; without a browser the same results as b223, `claudelink.mjs` 95. New scenes in `claudelive-browser.mjs` (36). Not checked, only he can: the real tablet. — *Claude, MG-01*
