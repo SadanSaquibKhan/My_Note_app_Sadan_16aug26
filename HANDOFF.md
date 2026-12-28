@@ -34,10 +34,19 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b221 — live since 28 Dec 2026** (chat MG-01; chat MG-07 built the link). Two things, both with his word ("Do as you
+- Current build: **b222 — live since 28 Dec 2026** (chat MG-01). **A file from Claude opens as real pages** (his wish of 28 Dec, 08:14:
+  "files which should be compatible with Claude"): Markdown, Word, a web page, LaTeX, a table (.csv), a drawing (.svg), a Jupyter
+  notebook, a .zip of these. Formulas, tables, lists and drawings keep their shape, long texts are cut into pages where a person would
+  cut. Ways in: the paperclip, the dots of the page list, "Open a file" at home, a file dropped on Margin, "Share" from another
+  app on the tablet (Margin stands in the list of apps once it is installed anew by Chrome, which can take a day). Undo takes the pages back. Also: a page called "S1P4 Loop"
+  now stands between S1P3 and S1P5 (it stood behind all numbered pages). Not yet seen on the tablet, "Share" and his own files neither.
+  *Stored data: new pages, pictures and at most one section, written as a paste or an import writes them; no new kind, no migration.*
+  **The way back to b221:** `git checkout 3a8cbae -- index.html sw.js manifest.webmanifest`, `python tests/bump.py . <next number>`, commit
+  those three files, push.
+- The build before it: **b221 — live since 28 Dec 2026, 09:01** (chat MG-01; chat MG-07 built the link). Two things, both with his word ("Do as you
   recommend. And yes", 28 Dec, 08:14): **1. the app's side of the Claude link**: what is pasted from Claude keeps its shape (tables,
   formulas, lists, code, drawings, web links that open on a tap), and the folder `claude-link/` holds the small program through which
-  Claude reads the notes and adds pages (online at Cloudflare since 28 Dec, 08:58, as `margin-claude`; it opens once he has typed the password there). **2. Copied pictures are safe:** a picture
+  Claude reads the notes and adds pages (online at Cloudflare since 28 Dec, 08:58, as `margin-claude`; he connected it with Claude at 09:09, reading and adding work on his real notes). **2. Copied pictures are safe:** a picture
   or a file that was copied to another page before b219 is no longer lost when the first page is erased for good. Not yet seen on
   the tablet. *Stored data: no migration, no new kind of record; a page with a table opens in older builds too (the words in their place, no lines).
   Erasing for good now hands a shared picture to the page that still shows it; it never erases more than before.* **The way back to b220:**
@@ -45,7 +54,7 @@ That's it. Everything it needs to catch up is in those two files.
 - **The notes in the app are test notes for now** (the user, 28 Dec 2026, 08:40: "I have made those notes just to test this app ... I will
   let you know the data will be important"). So work does not wait for a backup at the moment. THE DATA RULE stays as it is: every change
   still says what it does to stored data, and when he says that the notes count, "Data, Save notes" comes first again.
-- The build before it: **b220 — live since 28 Dec 2026, 05:30** (chat MG-01), together with b216 to b219: b219 with three small gaps
+- **b220 — live since 28 Dec 2026, 05:30** (chat MG-01), together with b216 to b219: b219 with three small gaps
   closed (a finger held on an empty spot offers Paste for a piece of a PDF too). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b220_28dec26_v1.md`. *Stored data: not touched, no migration.* **The way back to b219:** `git checkout
   87713df -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
@@ -406,11 +415,12 @@ only thing they share, so the repo is the memory.**
 **Parked work** (a branch someone must come back to — delete the line when merged):
 - **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
   ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
-- **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. GitHub is connected at Cloudflare for
-  this one repo (he did it on 28 Dec, 08:55), builds for other branches are off. Open: the sync password as the secret `SYNC_KEY` (he types it), then the
-  connector in Claude (`Margin_ClaudeLink_Steps_28dec26_v1.md`, his file).
-- **Files between Claude and Margin, both ways and without the net** (his wish of 28 Dec, 08:14), built in chat MG-01 on `claude/mg01-b222`
-  (a file from Claude opens as real pages) and `claude/mg01-b223` (chosen pages as one PDF that Claude reads well).
+- **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
+  connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
+  (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
+- **On `claude/mg01-b223`, coming next** (chat MG-01): chosen pages as one file that Claude reads well and cheaply (his wish of 28 Dec, 08:14), and
+  version 1.1 of the link, which costs him a fraction of the tokens (his wish of 09:13: "make it least expensive in terms of usage of tokens"):
+  handwriting as small pictures without the empty space, photographs as previews, short lists, figures in TikZ, kept text.
 - The other chats are paused, app unchanged except MG-04. He asked whether to start one of them (28 Dec, 08:14); the answer: **none, chat
   MG-01 goes through them one after the other**, MG-04 first, because sync must be right before his main notes go into the
   app ("I have not started putting all the main notes"), then MG-03, MG-06. Each gets the newest `main` before anything is built. MG-05 is closed: part A is b214, the rest is MG-01's.
@@ -592,6 +602,7 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b222** `deb9ef3` - **a file from Claude opens as real pages.** The block `ff…` (see "Files that become pages" in `AGENTS.md`): what kind of file it is, one reader for each kind (Markdown, Word with its formulas, a web page, LaTeX, .csv, .svg, .ipynb, a .zip of these), the text cut into pages of about one sheet, a window that shows them small and asks where to, pages put in as one step for Undo. Nothing in a file can run. Ways in: paperclip, page list, home, drop, and "Share" from other apps (`share_target` in the manifest, `takeShared` in `sw.js`). With it: a page with a name behind its number ("S1P4 Loop") stands at its number, in the app and in the link. *Does this touch stored data? Is there a migration?* **No migration, no new store or field.** Pages, pictures and at most one section ("From Claude") are written by the same functions as a paste, an import and "+ Section". The order of pages is only shown differently. The older builds open everything. Run on this very state: 24 suites, 747 checks, upright at the tablet's size and 9 suites, 283 checks, sideways, 0 failed; without a browser the same results as before. New: `files-browser.mjs` (35). Not checked, only he can: the real tablet, "Share" from the Claude app, files of his own. — *Claude, MG-01*
 - **b221** `3a8cbae` - **what comes from Claude keeps its shape, the small program for the Claude link, and copied pictures that outlive the page they came from.** The first two are MG-07's work (see `parallel/MG-07.md` and "What comes from Claude" in `AGENTS.md`), the third waited for his word. Repaired with it: a copied web page could run its own script while it was pasted. *Does this touch stored data? Is there a migration?* **No migration, no new store or field.** A paste puts tables, formulas and drawings on the page as before it put plain words; `claude-link/` only ever adds rows with new names; `purge` asks every page that stays what it shows and hands such a picture to it, so it can only spare something. Run on this very state: 23 suites, 712 checks, upright at the tablet's size and 8 suites, 267 checks, sideways, 0 failed; without a browser the same results as b214 plus `words` 66 / 0 and `claudelink` 77 / 0. Not checked, only he can: the real Cloudflare, the real tablet and pen. — *Claude, MG-07 and MG-01*
 
 - **b220** `2191df2` - **three small gaps of b219 closed.** A finger held on an empty spot offers Paste for a piece of a PDF too (there was nothing to circle, so there was no way to paste it); the colour window of a selection stays on the screen with the row of pens in it; the line at the top speaks of highlights when the highlighter is in hand. *Does this touch stored data? Is there a migration?* **No and no.** Run on it: `piece` 48, `penlasso` 34, `lists` 26, `reading` 17 upright and `piece` 48, `reading` 17 sideways, 0 failed; on b219 plus these lines plus the branch `claude/mg01-copied-pictures` nine suites sideways, `sheetrun`, `zoom`, `joins` and `penhold` among them (313 / 0). Suites without a browser: same results as b214. Not checked, only he can: the real tablet and pen. — *Claude, MG-01*

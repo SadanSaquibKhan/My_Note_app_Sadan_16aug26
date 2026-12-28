@@ -660,6 +660,21 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - A push to `main` that changes `claude-link/` goes online by itself once he has connected the repo at Cloudflare.
 - Tests: `words.mjs`, `claudelink.mjs`, `fromclaude-browser.mjs`, `claudelive-browser.mjs`.
 
+### Files that become pages (b222)
+
+The block after "From Claude" (`Files that become pages`, names in `ff…`). Sources of one build stand only in `index.html`; change them there.
+- **Three steps, kept apart:** `ffRead(file)` makes documents (`{ title, html, pics }`), one reader for each kind; `ffCut(doc)` cuts a document into pages
+  (laid out for real, out of sight, `ff.full` units high; a heading is never left alone at the foot, a long table goes on with its head on
+  the next page); `ffPut(pages, to)` writes them, all of it one step for Undo. A new kind of file needs a reader and nothing else.
+- **Every reader ends in `C.Md.toHtml` or in the page's own small set of tags.** Never put markup of a file on a page as it came. A web page is
+  shown to a frame without scripts and without a way to the web (`ffHtml`), only to ask what its drawings look like.
+- **What another app shares** comes as a form to `./share`. GitHub cannot take a form, so `sw.js` does (`takeShared`): it lays the files into
+  the cache `margin-shared` and opens the app, which takes the box empty (`ffShared`). The clean-up of old caches must spare that box.
+  The list of kinds in `manifest.webmanifest` is what makes Margin appear in the "Share" list.
+- **A page that has a name behind its number stands at its number** ("S1P4 Loop", `sortPages`). The link has the same rule in `claude-link/worker.js`;
+  `tests/claudelink.mjs` compares the two.
+- Tests: `files-browser.mjs`.
+
 ### A piece of the page (b219)
 
 The block after the lists (`A piece of the page`, names in `pc…`): what can be done with something circled, or touched.
