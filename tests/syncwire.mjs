@@ -40,7 +40,8 @@ eq("loads sync-client.js, by the revision it was written for (half of a new vers
 /* it used to be last-writer-wins by the clock (mergeRecord); now against the version
    both sides last agreed on, inside the one transaction that writes it */
 eq("what arrives is folded in with reconcile, in one storage step",
-   /return C\.modify\(store, id, function \(cur\) \{\s*res = reconcile\(/.test(client));
+   /return C\.modify\(store, id, function \(cur\) \{\s*res = look\(cur\); if \(res\.act !== "put"\) return null;/.test(client) &&
+   /function look\(cur\) \{\s*var r = reconcile\(\{ store: store, entry: E,/.test(client));
 eq("push sends what was written, not a full dump every time",
    /function mark\(store, recs\)/.test(client) && /C\.onWrote\(function\(store, recs\)\{/.test(html) &&
    !/dumpLightMap/.test(client));
@@ -70,7 +71,7 @@ eq("password-only fill uses the public server address, not a baked secret",
 eq("the new server's rows are read by number, not by time",
    /"\/changes\?after=" \+ num\(K\.seq\)/.test(client));
 eq("with the old server a stretch is read again, so nothing stamped early is skipped",
-   /look = st\.first \? 6 \* 3600000 : t - lookAt > 60000 \? 120000 : 10000;/.test(client) &&
+   /look = st\.first \? 6 \* 3600000 : t - deepAt > 300000 \? 900000 : t - lookAt > 60000 \? 120000 : 10000;/.test(client) &&
    /E\.at === Number\(row\.updated_at\)[^\n]*return \{ act: "skip" \};/.test(client));
 eq("once a day the two lists are compared whole", /function compare\(info\)/.test(client) && /> 86400000/.test(client));
 eq("sections are applied before notes",
