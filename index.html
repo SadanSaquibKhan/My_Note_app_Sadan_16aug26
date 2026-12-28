@@ -10733,6 +10733,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
   }
 
+  var secPlaceT = 0;
   function paintDoc(){
     var live = $("docLive"), blank = $("docBlank"), board = $("homeBoard");
     if (state.view === "home"){
@@ -10767,6 +10768,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (typeof deselectImage === "function") deselectImage();
       $("body").innerHTML = state.note.html || "";
       $("body").dataset.noteId = state.note.id;
+      /* a section opens at the page last used in it, whichever way that page was reached (b227) */
+      if (state.note.sectionId && (state.secPlace = state.secPlace || {})[state.note.sectionId] !== state.note.id){
+        state.secPlace[state.note.sectionId] = state.note.id;
+        clearTimeout(secPlaceT); secPlaceT = setTimeout(function(){ C.setMeta("secPlace", state.secPlace); }, 800);
+      }
       pageBase(state.note);
       /* size the sheet from the last measured ink BEFORE pictures decode,
          so the first scroll into this page does not grow under you */
@@ -10841,13 +10847,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                The record is written straight out rather than through
                savePlace(), because restoreScroll raises placeRestoring and
                savePlace stands down while that is up. */
-            if (state.nbId){
-              C.setMeta(placeKey(state.nbId), {
-                noteId: openingId, top: 0, left: 0, zoom: state.zoom, at: Date.now()
-              });
-            }
-            C.setMeta("nplace:" + openingId, { top: 0, left: 0, at: Date.now() });
-            restoreScroll(0, 0);
+            C.getMeta("nplace:" + openingId, null).then(function(own){
+              if (state.noteId !== openingId || swapping()){
+                if (typeof opening === "object" && opening && opening.id === openingId) opening.id = null;
+                return;
+              }
+              /* Where this page was left (b227): savePlace has always written that down, and nothing ever
+                 read it. The first time, and after being left at its top, it opens at its top. */
+              var k = own && own.zoom > 0 && state.zoom > 0 ? state.zoom / own.zoom : 1;
+              var most = Math.max(0, pageHeightOf(openingId) * (state.zoom || 1) - usablePageViewport().height * 0.55);
+              var top = own ? Math.min(most, (own.top || 0) * k) : 0, left = own ? (own.left || 0) * k : 0;
+              if (state.nbId) C.setMeta(placeKey(state.nbId), { noteId: openingId, top: top, left: left, zoom: state.zoom, at: Date.now() });
+              restoreScroll(top, left);
+            });
           }
         });
       }
@@ -11495,7 +11507,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      allows requestFullscreen. Not locked: writing never forces full screen.
      cfg is defined far below this line, so every read is guarded — touching it
      before it exists at boot would throw and abort the rest of the script. */
-  function fullLocked(){ return !!(typeof cfg === "object" && cfg && cfg.fullLock); }
+  /* Kept on this device, not in the settings the devices share (b227). It stood in `cfg`, which
+     does not know the name and so never read it back: it was forgotten each time Margin was closed. */
+  var fullKept = false; try { fullKept = localStorage.getItem("margin-full") === "1"; } catch (e) {}
+  function fullLocked(){ return fullKept; }
+  function fullKeep(on){ fullKept = !!on; try { localStorage.setItem("margin-full", on ? "1" : "0"); } catch (e) {} }
   function maybeAutoFull(){
     if (!fullLocked()) return;
     enterFull();
@@ -11528,11 +11544,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       clearHold();
       holdT = setTimeout(function(){
         holdT = 0; longFired = true;
-        if (typeof cfg !== "object" || !cfg) return;
-        cfg.fullLock = !cfg.fullLock;
-        if (typeof saveCfg === "function") saveCfg();
+        fullKeep(!fullLocked());
         paintFullScrBtn();
-        hint(cfg.fullLock
+        hint(fullLocked()
           ? "Full screen locked. Start writing and it fills the screen. Long-press again to unlock."
           : "Full-screen lock off.");
       }, LOCK_HOLD_MS);
@@ -11567,7 +11581,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      allows it from a real touch, and it drops full screen on an app-switch or
      Home. So: a single toggle in the shortcuts bar turns the mode on or off,
      and while it is on, the first touch anywhere (that is not the toggle
-     itself) restores full screen if the browser has dropped it. `cfg.fullLock`
+     itself) restores full screen if the browser has dropped it. `fullLocked()`
      is that mode; it already made writing fill the screen, now it keeps it. */
   function fullActive(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function paintJumpFull(){
@@ -11582,10 +11596,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!b) return;
     b.addEventListener("click", function(e){
       e.preventDefault(); e.stopPropagation();
-      if (typeof cfg !== "object" || !cfg) return;
       var goingOn = !(fullActive() || fullLocked());
-      cfg.fullLock = goingOn;
-      if (typeof saveCfg === "function") saveCfg();
+      fullKeep(goingOn);
       if (goingOn) enterFull(); else exitFull();
       paintFullScrBtn(); paintJumpFull();
       hint(goingOn
@@ -11598,11 +11610,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Any touch (except on a full-screen toggle) restores full screen while the
      mode is on and the browser has dropped it. capture-phase so it runs before
      the tap's own handler, and it never blocks that handler. */
-  document.addEventListener("pointerdown", function(e){
+  /* For a finger and for the pen the browser counts the LIFT as the touch that may ask for it, not the
+     landing; for a mouse it is the press. So both are listened to. */
+  ["pointerdown", "pointerup"].forEach(function(n){ document.addEventListener(n, function(e){
     if (!fullLocked() || fullActive()) return;
     if (e && e.target && e.target.closest && e.target.closest("#jumpFull, #fullScrBtn")) return;
+    if (n === "pointerdown" ? e.pointerType !== "mouse" : e.pointerType === "mouse") return;
     enterFull();
-  }, true);
+  }, true); });
   (function paintJumpFullWhenReady(){
     if (typeof cfg === "object" && cfg){ paintJumpFull(); return; }
     setTimeout(paintJumpFullWhenReady, 90);
@@ -19447,8 +19462,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       secs.forEach(function(s){
         var pages = (state.notes || []).filter(function(n){ return n.sectionId === s.id; });
         pages = C.sortPages(pages);
-        row(s.name, pages.length ? C.displayTitle(pages[0]) : "empty", function(){
-          if (pages[0]) go({ nbId: state.nbId, noteId: pages[0].id });
+        var dest = pages.filter(function(n){ return n.id === (state.secPlace || {})[s.id]; })[0] || pages[0];
+        row(s.name, dest ? C.displayTitle(dest) : "empty", function(){
+          if (dest) go({ nbId: state.nbId, noteId: dest.id });
           else addPageInSection(s.id);
         }, state.note && state.note.sectionId === s.id);
       });
@@ -21860,13 +21876,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function imgResize(delta){
     if (!pickedImage) return;
     if (lockedStop()) return;
+    snapText();
     var pct = Math.max(20, Math.min(100, Number(pickedImage.fig.getAttribute("data-pct") || 70) + delta));
     pickedImage.fig.setAttribute("data-pct", pct);
     pickedImage.fig.style.width = pct + "%";
     /* by the figure's own id, not the loaded record: the record may still be
        on its way and the size must save regardless */
     C.saveAsset(pickedImage.fig.getAttribute("data-img"), { pct: pct });
-    markDirty(); flush();
+    markDirty(); imgStep(pickedImage.fig); flush();
   }
   $("imgSmaller").addEventListener("click", function(){ imgResize(-10); });
   $("imgBigger").addEventListener("click", function(){ imgResize(10); });
@@ -21884,13 +21901,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("imgLock").addEventListener("click", function(){
     if (!pickedImage) return;
     var on = !isLocked(pickedImage.fig);
+    snapText();
     if (on) pickedImage.fig.setAttribute("data-lock", "1");
     else pickedImage.fig.removeAttribute("data-lock");
     pickedImage.fig.classList.toggle("locked", on);
     /* a locked picture shows no grips: they only offer moves it will refuse */
     if (on) stripAllGrips(); else addGrips(pickedImage.fig);
     paintImgBar();
-    markDirty(); flush();
+    markDirty(); imgStep(pickedImage.fig); flush();
     hint(on ? "Locked. It cannot be moved or resized until you unlock it."
             : "Unlocked.");
   });
@@ -22192,7 +22210,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Finger on an unselected picture: do not capture. Wait to see whether
        this is a scroll (mostly vertical) or a tap. */
     if (e.pointerType === "touch" && !fig.classList.contains("on")){
-      imgPend = { fig: fig, x: e.clientX, y: e.clientY, t: Date.now() };
+      imgPend = { fig: fig, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
       return;
     }
 
@@ -22229,8 +22247,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return;
     }
     var grip = (e.target.getAttribute && e.target.getAttribute("data-grip")) || null;
+    ink.active = fig.closest("#pracText") ? "practice" : "note";      /* Undo asks which of the two it was */
     imgAct = {
-      fig: fig, grip: grip, moved: false,
+      fig: fig, grip: grip, moved: false, id: e.pointerId,
       x0: e.clientX, y0: e.clientY,
       pct0: Number(fig.getAttribute("data-pct") || 70)
     };
@@ -22241,6 +22260,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }, true);
 
   document.addEventListener("pointermove", function(e){
+    if (imgPend && imgPend.id !== e.pointerId) return;
+    if (imgAct && imgAct.id !== e.pointerId) return;                   /* another finger, or the pen passing over */
     if (imgPend){
       var pdx = e.clientX - imgPend.x, pdy = e.clientY - imgPend.y;
       if (Math.abs(pdx) + Math.abs(pdy) < 10) return;
@@ -22254,6 +22275,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!imgAct) return;
     var dx = e.clientX - imgAct.x0, dy = e.clientY - imgAct.y0;
     if (!imgAct.moved && Math.abs(dx) + Math.abs(dy) < 8) return;
+    if (!imgAct.moved) imgBefore(imgAct);
     imgAct.moved = true;
     /* stop the page scrolling underneath while the picture is being handled */
     if (e.cancelable) e.preventDefault();
@@ -22261,12 +22283,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (imgAct.grip){
       /* the left-hand grips grow the picture when dragged outward, so the
          gesture matches the side you took hold of */
-      var host = (imgAct.fig.closest("#pracText") || $("body")).getBoundingClientRect().width || 600;
+      var fg = imgAct.fig, host = (fg.closest("#pracText") || $("body")).getBoundingClientRect().width || 600;
       var dir = (imgAct.grip === "nw" || imgAct.grip === "sw") ? -1 : 1;
-      var pct = Math.round(imgAct.pct0 + (dx * dir / host) * 200);
+      /* The corner stays under the finger (b227). Only a centred picture grows to both sides, and so by
+         twice the way; every other kind ran away from the finger at double its speed. */
+      var free = fg.getAttribute("data-free") === "1", both = !free && fg.getAttribute("data-align") === "center";
+      var pct = Math.round((imgAct.pct0 + (dx * dir / host) * (both ? 200 : 100)) * 10) / 10;
       pct = Math.max(15, Math.min(100, pct));
-      imgAct.fig.setAttribute("data-pct", pct);
-      imgAct.fig.style.width = pct + "%";
+      fg.setAttribute("data-pct", pct);
+      fg.style.width = pct + "%";
+      if (free){                                    /* the corner opposite stays where it is */
+        if (dir < 0) fg.setAttribute("data-x", (imgAct.at.x + imgAct.pct0 - pct).toFixed(2));
+        if (imgAct.grip.charAt(0) === "n"){
+          var zg = (fg.closest("#pracText") ? sheetZoom() : state.zoom) || 1;
+          fg.setAttribute("data-y", Math.max(0, Math.round(imgAct.at.y + (imgAct.at.h - fg.getBoundingClientRect().height) / zg)));
+        }
+        applyImagePlace(fg);
+      }
     } else {
       /* moved, not reordered: it follows the finger in both directions */
       var inSheet = imgAct.fig.closest("#pracText");
@@ -22284,7 +22317,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var nx = ((e.clientX - imgAct.offX - host.left) / Math.max(1, host.width)) * 100;
       var ny = (e.clientY - imgAct.offY - host.top) / z;
       nx = Math.max(-2, Math.min(98, nx));
-      ny = Math.max(0, ny);
+      ny = Math.max(0, Math.min(ny, host.height / z - 48));             /* never below the foot of the page, where no finger reaches it */
       imgAct.fig.setAttribute("data-x", nx.toFixed(2));
       imgAct.fig.setAttribute("data-y", Math.round(ny));
       applyImagePlace(imgAct.fig);
@@ -22292,8 +22325,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
   });
 
-  document.addEventListener("pointerup", function(e){
+  /* Undo knows what is done to a picture (b227): the page as it was before, and where the picture stands,
+     so that Undo shows it. Until now it took back whatever had been typed before that. */
+  function imgBefore(act){
+    var r = act.fig.getBoundingClientRect();
+    act.at = { x: Number(act.fig.getAttribute("data-x")) || 0, y: Number(act.fig.getAttribute("data-y")) || 0, h: r.height };
+    snapText();
+  }
+  function imgStep(fig){
+    if (!fig.closest("#body")) return snapText();
+    var r = fig.getBoundingClientRect(), b = $("body").getBoundingClientRect(), z = state.zoom || 1;
+    snapText({ x: (r.left - b.left) / z, y: (r.top - b.top) / z + Math.min(60, r.height / 2 / z) });
+  }
+  function imgUp(e){
+    if (imgPend && imgPend.id !== e.pointerId) return;
+    if (imgAct && imgAct.id !== e.pointerId) return;
     clearTimeout(imgHoldTimer);
+    if (e.type === "pointercancel") imgPend = null;                    /* the system took the finger: not a tap */
     if (imgPend){
       var pend = imgPend; imgPend = null;
       if (Math.abs(e.clientX - pend.x) + Math.abs(e.clientY - pend.y) < 10){
@@ -22315,15 +22363,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (act.grip){
       var pct = Number(act.fig.getAttribute("data-pct") || 70);
       C.saveAsset(act.fig.getAttribute("data-img"), { pct: pct });
-      markDirty(); flush();
+      markDirty(); imgStep(act.fig); flush();
       return;
     }
     /* it is already where it was dragged to; only the saving is left */
     if (act.lifted){
       growForInk();
-      markDirty(); flush();
+      markDirty(); imgStep(act.fig); flush();
     }
-  });
+  }
+  document.addEventListener("pointerup", imgUp);
+  /* without this a picture stayed in the hand after a call or a palm, and followed the next pointer that came by */
+  document.addEventListener("pointercancel", imgUp);
 
   /* tapping the page, away from any picture, puts it down again */
   onEditHost("pointerdown", function(e){
@@ -23017,8 +23068,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     hold.S = S || null;
     hold.x = e.clientX; hold.y = e.clientY; hold.moved = false;
     var ms = cfg.holdMs || 700;
+    /* A finger resting on a picture means the picture: its own menu, picked up before or not (b227).
+       It was the page's menu, and on a picture in hand both. One in hand has a clock of its own (imgHoldTimer). */
+    var fig = e.pointerType !== "pen" ? figOf(e.target) : null;
+    if (fig && fig.getAttribute("data-pdfpage") === "1") fig = null;            /* a PDF's page is the page */
+    if (fig && fig.classList.contains("on")) return;
     hold.timer = setTimeout(function(){
       if (hold.moved) return;
+      if (fig){ imgPend = null; openImageMenu(fig, hold.x, hold.y); return; }
       openHoldMenu(hold.x, hold.y, hold.S);
     }, ms);
   }
@@ -23809,6 +23866,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        that only the note had a way of opening: delete the sheet and the file
        went with it while the chip stayed behind, pointing at nothing. */
     var host = activeTextHost();
+    if (host.id !== "pracText") snapText();
     return C.createFile(owner, file, file.name, file.type).then(function(a){
       backOnPage(host, owner);
       var chip = document.createElement("span");
@@ -23822,7 +23880,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       } else host.appendChild(chip);
       return hydrateFiles().then(function(){
         if (host.id === "pracText") return flushPractice();
-        markDirty();
+        markDirty(); snapText();
         return flush();
       });
     });
@@ -24879,13 +24937,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       y: (rect.top - pr.top + paper.scrollTop - padv) / z
     };
   }
-  function snapText(){
+  function snapText(at){                              /* at: where on the page, when it is not the caret (a picture) */
     var where = activeEditHost();
     var hist = histFor(where.id);
     var html = serializeHost(where.el);
     if (html === hist.last) return;
     if (hist.last !== null){
-      var pos = where.sheet ? null : caretPagePos();
+      var pos = where.sheet ? null : at || caretPagePos();
       hist.past.push({
         html: hist.last, seq: nextSeq(),
         noteId: where.id, nbId: state.nbId, sheet: where.sheet,
@@ -24917,6 +24975,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function setBodyHTML(html, host){
     var el = host || activeEditHost().el;
     el.innerHTML = html;
+    if (pickedImage && pickedImage.fig && !pickedImage.fig.isConnected){ pickedImage = null; $("imgBar").hidden = true; }      /* the one in hand is another element now */
     renderMath(el); hydrateImages(); hydrateFiles();
   }
   function textUndo(){
@@ -25374,6 +25433,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function queueSavePlace(){
     clearTimeout(placeTimer);
     placeTimer = setTimeout(savePlace, 400);
+  }
+  /* leaving within those 400 ms: written down now, while it still is this page */
+  function placeNow(){
+    if (!placeTimer || (typeof openingNow === "function" && openingNow())) return;
+    clearTimeout(placeTimer); placeTimer = null; savePlace();
   }
   function loadPlace(nbId){ return C.getMeta(placeKey(nbId), null); }
 
@@ -29258,6 +29322,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Choosing an alignment is how you put a dragged picture back into the
        text, so the free placement is dropped and its inline position with it. */
     var fig = pickedImage.fig;
+    snapText();
     fig.removeAttribute("data-free");
     fig.removeAttribute("data-x");
     fig.removeAttribute("data-y");
@@ -29265,7 +29330,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     fig.style.left = ""; fig.style.top = ""; fig.style.zIndex = "";
     pickedImage.fig.setAttribute("data-align", how);
     applyImageAlign(pickedImage.fig);
-    markDirty(); flush();
+    markDirty(); imgStep(fig); flush();
   }
   function applyImageAlign(fig){
     if (fig.getAttribute("data-free") === "1"){ applyImagePlace(fig); return; }
@@ -30864,8 +30929,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   document.addEventListener("visibilitychange", function(){
     if (document.visibilityState === "hidden") flush();
   });
-  window.addEventListener("pagehide", flush);
+  window.addEventListener("pagehide", function(){ placeNow(); flush(); });
   window.addEventListener("hashchange", function(){
+    if (state.view === "note") placeNow();
     flush();
     C.setMeta("lastHash", location.hash || "#/");
     render();
