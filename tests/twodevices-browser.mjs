@@ -36,6 +36,7 @@ const sees = async (dev, words) => (await dev.bodyText()).replace(/\u00a0/g, " "
 
 try {
   A = await openDevice("tablet"); B = await openDevice("laptop");
+  const high = await A.ev("innerHeight"), Y1 = Math.round(high * .5627), Y2 = Math.round(high * .6431), Y3 = Math.round(high * .7235);      /* where the pen comes down: on the glass sideways too */
   await A.syncOn(srv.url); await B.syncOn(srv.url); await settle(1);
 
   if (want("show")){
@@ -122,11 +123,11 @@ try {
     T.head("both write with the pen on the open page:");
     const p = await page("Ink", 3);
     await A.approach(); await B.approach();
-    await A.pen(line(200, 700, 420, 700)); await sleep(1100);
-    await B.pen(line(200, 800, 420, 800)); await sleep(1100);
+    await A.pen(line(200, Y1, 420, Y1)); await sleep(1100);
+    await B.pen(line(200, Y2, 420, Y2)); await sleep(1100);
     await settle(2);
-    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) T.eq(n + " shows both strokes without opening the page again", await d.inkOn(310, 700) && await d.inkOn(310, 800), [await d.inkOn(310, 700), await d.inkOn(310, 800)]);
-    await A.pen(line(200, 900, 420, 900)); await sleep(1100); await settle(2);
+    for (const [d, n] of [[A, "tablet"], [B, "laptop"]]) T.eq(n + " shows both strokes without opening the page again", await d.inkOn(310, Y1) && await d.inkOn(310, Y2), [await d.inkOn(310, Y1), await d.inkOn(310, Y2)]);
+    await A.pen(line(200, Y3, 420, Y3)); await sleep(1100); await settle(2);
     const ia = await A.ink(p.n), ib = await B.ink(p.n);
     T.eq("one more stroke on the tablet: three on both", ia && ib && ia.n === 3 && ib.n === 3, [ia && ia.n, ib && ib.n]);
   }
@@ -148,7 +149,7 @@ try {
     T.eq("the laptop shows all five strokes", ib && ib.tags.join() === "l1,l2,t1,t2,t3", ib);
     const rows = await A.inkRows(p.n);
     T.eq("nothing was deleted: both records are still there", rows.length === 2 && rows.every(r => !r.deletedAt), rows);
-    await A.open(p.nb, p.n); await A.approach(); await A.pen(line(200, 800, 420, 800)); await sleep(1100); await settle(2);
+    await A.open(p.nb, p.n); await A.approach(); await A.pen(line(200, Y2, 420, Y2)); await sleep(1100); await settle(2);
     const ib2 = await B.ink(p.n);
     T.eq("one more stroke on the tablet: six on the laptop", ib2 && ib2.n === 6, ib2);
     /* a stroke of the record that is not the first one is erased; it must stay erased */
