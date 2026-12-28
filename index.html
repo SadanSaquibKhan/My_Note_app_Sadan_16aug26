@@ -18031,7 +18031,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      everyone else has the old value written to disk and keeps it for ever.
      These are the few defaults worth pushing through to an existing config,
      each one done exactly once. */
-  var CFG_REV = 3;
+  var CFG_REV = 4;
   function migrateCfg(saved){
     var rev = Number(saved && saved.cfgRev) || 0;
     if (rev < 2){
@@ -18043,6 +18043,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Two quick dots for the eraser never worked: the surface could not see its setting.
        Now it can, and a colon written small is two quick dots: it stays off until it is asked for. */
     if (rev < 3) cfg.tapErase = false;
+    /* The side button held = the eraser, as he asked for it a dozen times. It could not work before b230, so whoever has "press on, press off"
+       or "off" chose it only for want of the other. Once; whatever is chosen from here on stays. */
+    if (rev < 4){ cfg.penBtnMode = "hold"; cfg.penButtonErase = true; }
     cfg.cfgRev = CFG_REV;
     return rev !== CFG_REV;
   }

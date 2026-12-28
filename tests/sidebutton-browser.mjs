@@ -229,6 +229,14 @@ finally { await tab.close(); }
 /* anywhere else there is no such Chrome, and no such sheet */
 const pc = await openTab({ width: 876, height: 1300, dpr: 1 });
 try {
+  T.head("who had the makeshift gets the real thing, once:");
+  const mode = () => call(pc.cdp, async () => { const c = await MarginCore.getMeta("cfg", {}); return [c.penBtnMode, c.penButtonErase, c.cfgRev >= 4]; }), again = async () => { await pc.cdp.send("Page.reload"); await sleep(2500); };
+  await call(pc.cdp, async () => { const c = await MarginCore.getMeta("cfg", {}) || {}; c.penBtnMode = "toggle"; c.penButtonErase = false; c.cfgRev = 3; await MarginCore.setMeta("cfg", c); }); await again(); const m1 = await mode();
+  T.eq("\u201cpress on, press off\u201d and \u201coff\u201d become \u201cwhile it is held\u201d", m1.join() === "hold,true,true", m1);
+  await call(pc.cdp, () => { const e = document.getElementById("setPenBtnMode"); e.value = "toggle"; e.dispatchEvent(new Event("change", { bubbles: true })); }); await sleep(500); await again(); const m2 = await mode();
+  T.eq("chosen again after that, it stays chosen", m2.join() === "toggle,true,true", m2);
+  await call(pc.cdp, () => { const e = document.getElementById("setPenBtnMode"); e.value = "hold"; e.dispatchEvent(new Event("change", { bubbles: true })); }); await sleep(400);
+
   T.head("on the laptop:");
   const fx = await makeFixture(pc.cdp, { pages: 2, lines: 6 }); await openNote(pc.cdp, fx, 1);
   for (let k = 0; k < 4; k++){ await pc.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400 + k, y: 700, pointerType: "pen", buttons: 0 }); await sleep(20); }
