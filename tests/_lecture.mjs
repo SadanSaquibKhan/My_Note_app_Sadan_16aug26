@@ -31,7 +31,7 @@ export async function makeLecture(cdp, { ago = 3600, pages = 5, sound = true } =
       WORDS.filter(w => w.page === pn).forEach(w => { strokes = strokes.concat(word(w.x, w.y, w.t)); });
       if (pn === 1){
         strokes = strokes.concat(word(90, 60, -86400));                                 /* yesterday's writing */
-        strokes = strokes.concat(word(330, 60, 66, "marker", "yellow", 4).slice(0, 1), word(560, 60, 66, "pencil", "ink", 3).slice(0, 1));
+        strokes = strokes.concat(word(330, 60, 3, "marker", "yellow", 4).slice(0, 1), word(560, 60, 3, "pencil", "ink", 3).slice(0, 1));
       }
       if (strokes.length) await C.saveAsset(a.id, { strokes });
       made.push({ id: n.id, n: pn });

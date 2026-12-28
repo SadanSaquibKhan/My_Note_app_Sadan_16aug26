@@ -1276,7 +1276,6 @@
   .pressbox .hint.bad{color:var(--warn)}
   .recentsearch{border-bottom:1px solid var(--rule)}
   #body a.ilink.ext::after{content:" \2197"; font-size:.8em; opacity:.6}
-  #playSpeed{font-family:var(--mono); font-size:11px; min-width:38px}
   #readTime{color:var(--ink-2)}
   body.lefty .edgetab{left:auto; right:0; border-radius:6px 0 0 6px}
   body.lefty .scrolldot{right:auto; left:6px}
@@ -1370,7 +1369,6 @@
   }
   .tick.on{border-color:var(--live); background:var(--live-soft)}
   #todoCount.allDone{color:var(--rest)}
-  #playPos{flex:1 1 120px; accent-color:var(--live)}
   .rowsub mark{background:var(--hl-yellow); color:var(--ink); border-radius:2px; padding:0 1px}
   .pracgrip{
     flex:none; height:16px; cursor:ns-resize; display:flex; align-items:center; justify-content:center;
@@ -1440,8 +1438,6 @@
   .filechip:hover{border-color:var(--live); color:var(--live)}
   .filechip.missing{color:var(--warn); border-color:var(--warnline)}
 
-  .audiolist{display:flex; gap:6px; flex-wrap:wrap}
-  .audiolist .ghost{padding:6px 9px; min-height:32px}
   body.recording .lamp{background:var(--warn); box-shadow:0 0 0 3px rgba(155,44,30,.25)}
   #body .lit{background:var(--live-soft); border-radius:3px}
 
@@ -2074,7 +2070,7 @@
   .docbar > .segmented.modes{ order:2 }
   .docbar > .zoomer{ order:3 }
   .docbar > #immerseBtn{ order:4 }
-  .docbar > #recBtn{ order:5 }
+  .docbar > #recBtn, .docbar > #recPause, .docbar > #soundBtn{ order:5 }
   .docbar > #srcBadge{ order:6 }
   .docbar > #starBtn, .docbar > #markBtn{ order:7 }
   .docbar > #pracBtn, .docbar > #sumBtn{ order:8 }
@@ -2686,6 +2682,68 @@
   .adpill .adshow{padding:0 12px; font-weight:650; text-decoration:underline; text-underline-offset:3px} .adpill .adx{width:44px; display:grid; place-items:center; opacity:.8}
   .adpill .adx i{width:18px; height:18px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat}
   /* From Claude, for a page he has ==== end */
+  /* The recording and its player (b226) ==== begin */
+  :root{
+    --i-audio-lines:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 10v3'/%3E%3Cpath d='M6 6v11'/%3E%3Cpath d='M10 3v18'/%3E%3Cpath d='M14 8v7'/%3E%3Cpath d='M18 5v13'/%3E%3Cpath d='M22 10v3'/%3E%3C/svg%3E");
+    --i-play:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z'/%3E%3C/svg%3E");
+    --i-pause:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='14' y='3' width='5' height='18' rx='1'/%3E%3Crect x='5' y='3' width='5' height='18' rx='1'/%3E%3C/svg%3E");
+    --i-square:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E");
+    --i-rotate-ccw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E");
+    --i-rotate-cw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E");
+    --i-download:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3'/%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  }
+  #recBtn.on::before, body.m5 .m5top #recBtn.on::before{ animation:none; transform:scale(calc(.75 + var(--lvl, .2) * .75)); transition:transform .2s linear }
+  #recBtn.on.held::before{ transform:none; opacity:.55 }
+  body.m5 .m5top #recBtn.on{ margin-right:2px } body.m5 .m5top #recBtn.on.held{ background:var(--m5-soft2); color:var(--ink) }
+  body.m5 .m5top #recPause.on{ background:#c22f24; color:#fff }
+  #soundBtn{ position:relative } #recPause[hidden], #soundBtn[hidden]{ display:none !important }
+  #soundBtn.here::after{ content:""; position:absolute; top:7px; right:7px; width:7px; height:7px; border-radius:50%; background:var(--live) }
+  .recfloat{ display:none }
+  body[data-immerse="1"] .recfloat:not([hidden]){
+    position:fixed; z-index:78; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 15px 0 12px;
+    border:0; border-radius:20px; background:#c22f24; color:#fff; font-family:inherit; font-size:14px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; box-shadow:0 3px 14px var(--shadow);
+  }
+  .recfloat::before{ content:""; width:11px; height:11px; border-radius:50%; background:currentColor } .recfloat.held{ opacity:.8 } .recfloat.held::before{ opacity:.45 }
+
+  /* one slim row, only while it is wanted; it stands above the page, never on it */
+  .player{
+    flex:none; display:flex; align-items:center; gap:2px; height:47px; padding:0 6px; position:relative; z-index:40; min-width:0;
+    background:var(--panel); border-bottom:1px solid var(--m5-line, var(--rule)); font-family:inherit;
+  }
+  .player[hidden]{ display:none }
+  body.m5 .player > button, .player > button{ flex:none; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; position:relative; border:0; border-radius:var(--m5-r, 10px); background:transparent; color:var(--ink) }
+  .player > button[hidden]{ display:none !important }
+  .player > button:hover{ background:var(--m5-soft) }
+  .player > #playPause{ background:var(--m5-on); color:var(--live) }
+  #playBack10::before, #playFwd10::before{ width:26px !important; height:26px !important }
+  #playBack10::after, #playFwd10::after{ content:"10"; position:absolute; left:0; right:0; top:50%; margin-top:-4.5px; font-family:inherit; font-size:9px; font-weight:700; line-height:10px; letter-spacing:0; text-align:center }
+  body.m5 .player > #playSpeed{ width:46px; font-size:13.5px; font-weight:600; font-variant-numeric:tabular-nums }
+  body.m5 .player > #playFollow{ width:auto; height:34px; min-height:34px; padding:0 13px; margin:0 4px; border-radius:17px; background:var(--live); color:#fff; font-size:13px; font-weight:600; white-space:nowrap }
+  #playTime{ flex:none; padding:0 4px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--ink-2); white-space:nowrap }
+  .playtrack{ position:relative; flex:1 1 120px; min-width:80px; height:46px }
+  #playMarks{ position:absolute; left:9px; top:5px; width:calc(100% - 18px); height:36px; color:var(--ink-2); pointer-events:none }
+  #playPos{ position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; -webkit-appearance:none; appearance:none; background:transparent; cursor:pointer; touch-action:none }
+  #playPos::-webkit-slider-runnable-track{ height:46px; background:transparent }
+  #playPos::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none; width:18px; height:46px; border:0; border-radius:0; box-shadow:none;
+    background:radial-gradient(circle at 50% 50%, var(--live) 0 5.5px, var(--panel) 6px 8px, transparent 8.6px), linear-gradient(var(--live), var(--live)) center / 2px 38px no-repeat;
+  }
+  #playPos:focus-visible{ outline:2px solid var(--live); outline-offset:-3px; border-radius:10px }
+  @media (max-width:560px){ .player > #playBack10, .player > #playFwd10{ display:none } }
+
+  /* beside a word: what was said when it was written */
+  .hearhere{
+    position:fixed; z-index:60; display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 15px 0 12px; border:0; border-radius:20px; background:var(--live); color:#fff;
+    font-family:inherit; font-size:14px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; box-shadow:0 3px 14px var(--shadow);
+  }
+  .hearhere[hidden]{ display:none }
+  .hearhere::before{ content:""; width:15px; height:15px; background:currentColor; -webkit-mask:var(--i-play) center / contain no-repeat; mask:var(--i-play) center / contain no-repeat }
+  .soundrow{ display:flex; align-items:center; gap:2px } .soundrow > .ffrow{ flex:1 1 0; min-width:0 } .soundrow > .m5btn{ flex:none }
+  .soundrow.open{ display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:var(--m5-r); background:var(--m5-soft) }
+  .soundname{ grid-column:1 / -1; display:flex; gap:6px; padding:4px } .soundname input{ flex:1 1 0; min-width:0; height:42px; padding:0 11px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:var(--ink); font-family:inherit; font-size:15px }
+  .soundname button{ height:42px; padding:0 15px; border:0; border-radius:var(--m5-r); background:var(--live); color:#fff; font-family:inherit; font-size:14px; font-weight:600 }
+  @media print{ .player, .hearhere, .recfloat{ display:none !important } }
+  /* The recording and its player (b226) ==== end */
   /* MG-07 from Claude: begin ====
      Tables, and the line that says a page came from Claude. By class, not by place,
      so that a table looks the same on the page, in the pages above and below, on the
@@ -2938,6 +2996,8 @@
         <button class="ghost" id="jumpBottom" title="Bottom of the note">&#8595;</button>
         <button class="ghost" id="outlineBtn" title="Headings and backlinks">Outline</button>
         <button class="ghost" id="recBtn" title="Record, pinned to what you write">Record</button>
+        <button class="ghost" id="recPause" title="Pause the recording" hidden>Pause</button>
+        <button class="ghost" id="soundBtn" title="Recordings of this notebook" hidden>Recordings</button>
         <button class="ghost" id="immerseBtn" title="Hide the bars: the whole screen for the page">Immerse</button>
         <span class="zoomer">
           <button class="ghost" id="zoomOut" aria-label="Zoom out">&minus;</button>
@@ -3071,20 +3131,15 @@
           <button class="ghost" id="lassoHl" title="Highlight">Highlight</button>
         </div>
       </div>
-      <div class="findbar" id="audioBar" hidden>
-        <span class="pracmark">RECORDINGS</span>
-        <span id="audioList" class="audiolist"></span>
-        <span class="grow"></span>
-        <button class="ghost" id="audioStop" hidden>Stop</button>
-      </div>
-      <div class="findbar" id="player" hidden>
-        <button class="ghost" id="playBack10" title="Back 10s">&#8630;10</button>
-        <button class="ghost" id="playPause">&#9654;</button>
-        <button class="ghost" id="playFwd10" title="Forward 10s">10&#8631;</button>
-        <button class="ghost" id="playSpeed" title="Playback speed">1&#215;</button>
-        <input type="range" id="playPos" min="0" max="1" value="0" step="1">
+      <div class="player" id="player" role="group" aria-label="Recording" hidden>
+        <button class="ghost" id="playPause" title="Play">Play</button>
+        <button class="ghost" id="playBack10" title="Back 10 seconds">Back 10</button>
+        <button class="ghost" id="playFwd10" title="Forward 10 seconds">Forward 10</button>
+        <span class="playtrack"><canvas id="playMarks" aria-hidden="true"></canvas><input type="range" id="playPos" min="0" max="1" value="0" step="0.1" aria-label="Place in the recording"></span>
         <span id="playTime">0:00 / 0:00</span>
-        <button class="ghost danger" id="playDelete">Delete</button>
+        <button class="ghost" id="playFollow" hidden>Back to the sound</button>
+        <button class="ghost" id="playSpeed" title="Speed">1&#215;</button>
+        <button class="ghost" id="audioStop" title="Close the player">Close</button>
       </div>
       <div class="lassobar" id="imgBar" hidden>
         <span id="imgGrip" title="Drag the bar" aria-label="Move the bar">::</span>
@@ -3399,6 +3454,12 @@
           </select>
           <p class="hint">For recordings made from now on. A voice stays clear at the
           small sizes; recordings already made are not touched.</p>
+          <label for="setRecFar" style="display:block;margin-top:10px">What you record</label>
+          <select id="setRecFar">
+            <option value="far">A lecture: the voice is some metres away</option>
+            <option value="near">My own voice, close to the tablet</option>
+          </select>
+          <label class="check"><input type="checkbox" id="setTapHear"> A finger on a word offers its recording</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setTapType"> A single tap on blank page starts typing there</label>
         <label class="check"><input type="checkbox" id="setDblType"> Two taps with a finger open the keyboard</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setSpell"> Check spelling as I type</label>
@@ -3932,6 +3993,8 @@
   <button type="button" class="holditem" id="snap_strip">Make the sheet a thin strip</button>
   <button type="button" class="holditem" id="pracFold">Fold this bar away</button>
 </div>
+<button class="hearhere" id="hearHere" hidden>0:00</button>
+<button class="recfloat" id="recFloat" aria-label="Recording: pause or stop" hidden>0:00</button>
 <button class="immerseout" id="immerseOut" title="Show the bars again" aria-label="Show the bars again" hidden>Show the tools</button>
 
 <script id="core">
@@ -7977,10 +8040,10 @@ var MarginCore = (function(){
   /* A recording plus the wall-clock instant it started. Every stroke already
      carries the moment it was drawn, so the offset into the audio is just a
      subtraction — no separate sync track needed. */
-  function createAudio(noteId, blob, startedAt, dur, pages){
+  function createAudio(noteId, blob, startedAt, dur, pages, more){
     var now = Date.now();
     return open().then(function(){
-      return putOne("assets", {
+      var row = {
         id: newId("aud"), noteId: noteId, kind: "audio",
         blob: blob, startedAt: startedAt, dur: dur || 0,
         /* which page was open when, so playback can follow across pages.
@@ -7988,7 +8051,9 @@ var MarginCore = (function(){
            exactly as they always did. */
         pages: Array.isArray(pages) ? pages : [],
         createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device
-      });
+      };
+      if (more && more.pauses && more.pauses.length) row.pauses = more.pauses;      /* only where there were any (b226) */
+      return putOne("assets", row);
     });
   }
   function audioFor(noteId){
@@ -8033,6 +8098,13 @@ var MarginCore = (function(){
       }).sort(function(a,b){ return a.startedAt - b.startedAt; });
     });
   }
+  /* ...and every recording that touched any of these pages (b226: the list of a notebook) */
+  function audioOver(ids){
+    return audioIndex().then(function(l){
+      return l.filter(function(a){ return ids[a.noteId] || (a.pages || []).some(function(p){ return p && ids[p.noteId]; }); })
+              .sort(function(a,b){ return a.startedAt - b.startedAt; });
+    });
+  }
   /* which page the recording was on at this moment */
   function pageAtMoment(audio, whenMs){
     var pages = (audio && audio.pages) || [];
@@ -8046,13 +8118,24 @@ var MarginCore = (function(){
     });
   }
 
-  /* where in the recording was this written? null if it was not during it */
+  /* where in the recording was this written? null if it was not during it
+     A recording can be paused (b226). Its file holds no pause while the clock goes on, so the pauses
+     (`pauses`: when by the clock, and how many milliseconds) come off here and are put back in
+     momentInAudio. A recording without the field was never paused. */
   function offsetInAudio(audio, whenMs){
     if (!audio || !whenMs) return null;
-    var off = (whenMs - audio.startedAt) / 1000;
+    var off = whenMs - audio.startedAt;
+    (audio.pauses || []).forEach(function(p){ if (p && whenMs > p.at) off -= Math.min(p.ms, whenMs - p.at); });
+    off /= 1000;
     if (off < -1) return null;
     if (audio.dur && off > audio.dur + 2) return null;
     return Math.max(0, off);
+  }
+  /* the moment on the clock at this second of the sound */
+  function momentInAudio(audio, sec){
+    var t = audio.startedAt + (sec || 0) * 1000;
+    (audio.pauses || []).forEach(function(p){ if (p && p.at <= t) t += p.ms; });
+    return t;
   }
   /* and the reverse: which recording covers this instant */
   function audioAt(list, whenMs){
@@ -9562,7 +9645,7 @@ var MarginCore = (function(){
     createImage:createImage, imagesFor:imagesFor, blobToData:blobToData, dataToBlob:dataToBlob,
     createFile:createFile, filesFor:filesFor, createAudio:createAudio, audioFor:audioFor,
     offsetInAudio:offsetInAudio, audioAt:audioAt,
-    audioTouching:audioTouching, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
+    audioTouching:audioTouching, audioOver:audioOver, momentInAudio:momentInAudio, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
     practiceAll:practiceAll, weakNotes:weakNotes,
     snippet:snippet, search:search, practicePages:practicePages,
     TEMPLATES:TEMPLATES,
@@ -9730,7 +9813,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     /* the <img> is a runtime object URL; only the record id belongs on disk */
     Array.prototype.forEach.call(clone.querySelectorAll(".lit"), function(el){
-      el.classList.remove("lit");
+      el.classList.remove("lit"); if (!el.className) el.removeAttribute("class");
     });
     Array.prototype.forEach.call(clone.querySelectorAll("figure.imgblock"), function(el){
       el.textContent = "";
@@ -10706,21 +10789,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          is stamped once the scrolling stops (runAfterTurn). */
       if (!lightOn) pushRecent(state.note.id);
       if (!lightOn && typeof adSoon === "function") adSoon(900);        /* does Claude have something for its foot? */
-      /* mid-recording page turns become part of the recording's page track,
-         and a page opened during one gets its paragraphs stamped so tapping
-         them can seek the audio later */
+      /* a page opened during a recording becomes part of its page track; one opened by you
+         while something is playing means "leave me here" (playTurned) */
       try {
         if (typeof noteRecordingPage === "function") noteRecordingPage(state.note.id);
-        if (typeof rec === "object" && rec && rec.mr && typeof stampBlocks === "function"){
-          setTimeout(stampBlocks, 60);
-        }
-        /* a page turn you made yourself, while something is playing, means
-           "leave me here" — not "drag me back to the recording" */
-        if (typeof play === "object" && play && play.audio &&
-            typeof follow === "object" && follow && !follow.turning &&
-            typeof pauseAudioFollow === "function"){
-          pauseAudioFollow();
-        }
+        if (typeof playTurned === "function") playTurned(state.note.id);
       } catch (e) { /* audio is a nicety; opening the page is not */ }
       if (!lightOn) C.markRevised(state.note.id);
       if (!$("outlinePane").hidden) paintOutline();
@@ -10927,7 +11000,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             if (v.kind === "page" && v.strokes && v.strokes.length) inkN[v.noteId] = 1;
             else if (v.kind === "ink") inkN[v.noteId] = 1;
             else if (v.kind === "image" || v.kind === "file") attN[v.noteId] = 1;
-            else if (v.kind === "audio") audN[v.noteId] = 1;
+            else if (v.kind === "audio"){       /* every page it went on over, not only the one it was begun on */
+              audN[v.noteId] = 1;
+              (v.pages || []).forEach(function(p, i, l){ if (p && (!l[i + 1] || l[i + 1].at - p.at > 2000)) audN[p.noteId] = 1; });
+            }
           }
           c.continue();
         };
@@ -12012,7 +12088,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   $("paper").addEventListener("pointerup", function(e){
     if (e.pointerType === "pen") return;
-    if (play.audio && seekFromPoint(e.clientX, e.clientY)) return;
+    if (hearTap(e)) return;                            /* a word with a recording behind it */
     if (!canTapType(e)) return;
     lastTapType = Date.now();
     typeAt(e.clientX, e.clientY);
@@ -13462,7 +13538,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       S.wipe(ctx);
       S.canvas._blank = false;
       var now = S.drawing && S.drawing.stroke;     /* that one is on its own layer */
-      visibleStrokes(S).forEach(function(s){ if (s !== now) drawStroke(ctx, s); });
+      var late = name === "note" ? playLate() : null;       /* a recording is open: what it has not come to yet is faint */
+      visibleStrokes(S).forEach(function(s){
+        if (s === now) return;
+        if (!(late && s.t > late.now && s.t <= late.end)) return drawStroke(ctx, s);
+        ctx.save(); ctx.globalAlpha = 0.2; drawStroke(ctx, s); ctx.restore();
+      });
       if (now || (S.over && S.over._on)) S.live();
       if (lasso.surface === S){
         if (lasso.poly) drawLasso(ctx, lasso.poly, lassoHas());
@@ -13476,6 +13557,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         /* a coasting page draws itself, in step with its own scroll; drawing
            it again here would only do the same work twice in one frame */
         if (typeof glide === "object" && glide && glide.raf && glide.S === S) return;
+        if (name === "note" && typeof follow === "object" && follow && follow.raf) return;      /* so does one that follows a recording */
         S.redraw();
       });
     };
@@ -17689,6 +17771,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     wakeLock: false,
     /* kbit/s asked of the recorder; 0 leaves it to the browser (b211) */
     recKbps: 32,
+    recFar: true,        /* a voice some metres away; off: a mouth close to the tablet (b226) */
+    tapHear: true,       /* a finger on a word offers what was said when it was written (b226) */
     pinchZoom: true,
     /* A single tap used to put the caret down and raise the keyboard, which
        meant the keyboard appeared every time a hand brushed the page. Two
@@ -18002,6 +18086,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("setTapGrow")) $("setTapGrow").checked = cfg.tapGrow !== false;
     $("setWake").checked = cfg.wakeLock;
     if ($("setRecKbps")) $("setRecKbps").value = String(cfg.recKbps == null ? 32 : cfg.recKbps);
+    $("setRecFar").value = cfg.recFar === false ? "near" : "far"; $("setTapHear").checked = cfg.tapHear !== false;
     $("setPinch").checked = cfg.pinchZoom;
     if (typeof paintInkPin === "function") paintInkPin();
     $("setPageFlow").checked = cfg.pageFlow !== false;
@@ -18185,7 +18270,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "sumBtn", name: "Short notes", brief: "The short notes of this notebook, on the same sheet.",
         more: "One is started on a page and stands for the pages up to where the next one was started. Scroll the short notes and the main notes turn to the pages they are about; the name at the top of the sheet says which." },
       { id: "recBtn", name: "Record", brief: "Record audio pinned to what you write.",
-        more: "Play back later and the ink you made at that moment is easy to find." },
+        more: "Afterwards, tap a word you wrote with a finger: a small button plays what was said then. While it plays, the page goes along with your writing, and what comes later is faint. Beside Stop is a pause." },
+      { id: "soundBtn", name: "Recordings", brief: "All recordings of this notebook; the dot means one of this page.",
+        more: "Tap one to play it. The slider shows where you wrote and where you turned the page. The three dots rename it, save it as a file or delete it." },
       { id: "outlineBtn", name: "Outline", brief: "Headings and pages that link here.",
         more: "Tap a heading to jump to it." },
       { id: "pinBtn", name: "Pin", brief: "Keeps this page at the top of the notebook.",
@@ -18436,6 +18523,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("setRecKbps")) $("setRecKbps").addEventListener("change", function(){
       cfg.recKbps = Number(this.value) || 0; saveCfg();
     });
+    $("setRecFar").addEventListener("change", function(){ cfg.recFar = this.value !== "near"; saveCfg(); });
+    bindCheck("setTapHear", "tapHear");
     $("setPenAway").addEventListener("input", function(){
       cfg.penAway = Number(this.value);
       $("penAwayOut").textContent = (cfg.penAway / 1000).toFixed(1) + "s";
@@ -23780,7 +23869,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      recording. It is what lets playback follow you across page turns, and
      what lets every page the recording covers show it. */
   var rec = { mr: null, chunks: [], startedAt: 0, asset: null, noteId: null, pages: [],
-              sid: null, seq: 0, kept: true, hidAt: 0 };
+              sid: null, seq: 0, kept: true, hidAt: 0, pauses: [], pausedAt: 0, asked: false, asking: false, ear: null };
 
   /* ---- a recording in progress is kept on disk as it goes (b211) ----
      Until now a recording existed only in memory until Stop was pressed. The
@@ -23850,7 +23939,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!rec.sid) return Promise.resolve();
     return recStore.put("sessions", { sid: rec.sid, noteId: rec.noteId, startedAt: rec.startedAt,
                                       mime: (rec.mr && rec.mr.mimeType) || "audio/webm",
-                                      pages: rec.pages.slice() }).catch(function(){});
+                                      pages: rec.pages.slice(), pauses: rec.pauses.slice() }).catch(function(){});
   }
 
   /* MediaRecorder writes a recording as it goes, so the file never says how
@@ -23940,7 +24029,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             /* Pieces still arriving: this is a recording being made right now in
                another window of the app, not one that was cut off. Look again later. */
             if (Date.now() - lastAt < 15000){ again = true; return; }
-            var dur = Math.max(1, (lastAt - s.startedAt) / 1000);
+            var pauses = (s.pauses || []).filter(function(p){ return p.at < lastAt; }), dur = lastAt - s.startedAt;
+            pauses.forEach(function(p){ dur -= Math.min(p.ms, lastAt - p.at); });
+            dur = Math.max(1, dur / 1000);
             var ids = [s.noteId].concat((s.pages || []).map(function(pg){ return pg && pg.noteId; }));
             /* the page it belongs to — or, if that is gone, the first page it covered that is still here */
             return ids.reduce(function(pick, id){
@@ -23955,7 +24046,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                 if ((have || []).some(function(a){ return a.startedAt === s.startedAt; })) return recStore.drop(s.sid);
                 var blob = new Blob(parts.map(function(pt){ return pt.blob; }), { type: s.mime || "audio/webm" });
                 return webmWithDuration(blob, dur * 1000).then(function(b2){
-                  return C.createAudio(noteId, b2, s.startedAt, dur, s.pages || []);
+                  return C.createAudio(noteId, b2, s.startedAt, dur, s.pages || [], { pauses: pauses });
                 }).then(function(){ made++; return recStore.drop(s.sid); });
               });
             });
@@ -23982,18 +24073,47 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     rec.pages.push({ at: Date.now(), noteId: noteId });
     recSession();                 /* the page list is part of what a recovery needs */
   }
-  var play = { audio: null, asset: null, raf: 0 };
 
+  /* ================= a recording, and hearing it again (b226, by MG-03's plan) =================
+     1 making one · 2 which there are · 3 playing · 4 the page follows · 5 tap a word to hear it.
+
+     The time of everything written is the clock's: a stroke has it in `t`, a typed line in `data-at`.
+     A recording has its start on the same clock, the pages that were open (`pages`), and since b226 its
+     pauses (`pauses`: when, and how long). C.momentInAudio and C.offsetInAudio turn the one time into the
+     other; nothing here reckons with startedAt by itself. Listening changes nothing that is stored. */
+  var recTick = null;
+  var play = { audio: null, asset: null, url: "", nbId: null, now: 0, end: 0, track: [], wrote: null, bins: null, speed: 1, loop: 0, tick: 0, raf: 0 };
+  try { play.speed = Number(localStorage.getItem("margin-speed")) || 1; } catch (e) {}
+
+  /* ---- 1. making one ---- */
+  /* seconds of sound so far: the clock, less the pauses */
+  function recLen(){
+    var t = (rec.pausedAt || Date.now()) - rec.startedAt;
+    (rec.pauses || []).forEach(function(p){ t -= p.ms; });
+    return Math.max(0, t / 1000);
+  }
+  /* A browser is made for calls: unasked, it takes echo and "noise" out for a mouth close to the
+     microphone, and to it a lecturer at the front of the room is mostly noise. For a lecture both are left
+     out; the level is still evened. Settings, Recording has the other way. */
+  function recSound(){
+    var far = cfg.recFar !== false;
+    return { channelCount: { ideal: 1 }, echoCancellation: !far, noiseSuppression: !far, autoGainControl: true };
+  }
   $("recBtn").addEventListener("click", function(){
     if (rec.mr) return stopRecording();
     if (!navigator.mediaDevices || !window.MediaRecorder){
       return say("This browser cannot record audio.");
     }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 } } }).catch(function(){
-      return navigator.mediaDevices.getUserMedia({ audio: true });
+    if (rec.asking) return;                       /* the question about the microphone is still open */
+    rec.asking = true;
+    navigator.mediaDevices.getUserMedia({ audio: recSound() }).catch(function(e){
+      if (/Overconstrained|TypeError/.test(e && e.name)) return navigator.mediaDevices.getUserMedia({ audio: true });
+      throw e;                                    /* refused once is refused: it is not asked a second time */
     }).then(function(stream){
+      rec.asking = false;
+      if (play.audio) play.audio.pause();         /* or the microphone would hear the old one */
       rec.chunks = [];
-      rec.startedAt = Date.now();
+      rec.startedAt = Date.now(); rec.pauses = []; rec.pausedAt = 0; rec.asked = false;
       /* Whose recording this is, decided at the start. It used to be read at
          STOP time, so a recording spanning pages 1 to 4 was filed against
          page 4 alone and pages 1-3 showed no recording at all. */
@@ -24008,32 +24128,34 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (!e.data || !e.data.size) return;
         rec.chunks.push(e.data);
         var sid = rec.sid, seq = rec.seq++;
-        recStore.put("parts", { sid: sid, seq: seq, blob: e.data, at: Date.now() }).catch(function(){
+        recStore.put("parts", { sid: sid, seq: seq, blob: e.data, at: rec.pausedAt || Date.now() }).catch(function(){
           if (!rec.kept) return;
           rec.kept = false;
           say("This recording cannot be kept safe on disk as it goes — storage may be full. It will still be saved when you press Stop; do not close Margin before then.");
         });
       };
       rec.mr.onstop = function(){
+        var asked = rec.asked, dur = recLen(), pauses = rec.pauses.slice();
         stream.getTracks().forEach(function(t){ t.stop(); });
         var blob = new Blob(rec.chunks, { type: rec.mr.mimeType || "audio/webm" });
         var startedAt = rec.startedAt, sid = rec.sid;
-        var dur = (Date.now() - startedAt) / 1000;
         var noteId = rec.noteId || (state.note && state.note.id);
         var pages = rec.pages.slice();
-        rec.mr = null; rec.sid = null; rec.chunks = [];
-        document.body.classList.remove("recording");
+        rec.mr = null; rec.sid = null; rec.chunks = []; rec.pausedAt = 0;
+        recDeaf(); recFace();
         clearInterval(recTick);
-        if (!cfg.wakeLock) releaseWake();
-        $("recBtn").classList.remove("on");
-        $("recBtn").textContent = "Record";
+        if (!cfg.wakeLock && !playing()) releaseWake();
+        if (!asked) say("The microphone went away after " + fmtTime(dur) + ". What was recorded up to there is saved. Press the microphone again to go on.");
         if (!noteId){ say("The recording is kept, but no page was open to file it under. Open a page and it will be offered again the next time Margin starts."); return; }
         webmWithDuration(blob, dur * 1000).then(function(b2){
-          return C.createAudio(noteId, b2, startedAt, dur, pages);
+          return C.createAudio(noteId, b2, startedAt, dur, pages, { pauses: pauses });
         }).then(function(){
           /* saved the ordinary way: the pieces have done their job */
           recStore.drop(sid).catch(function(){});
-          loadAudio();
+          indexAssets();
+          return loadAudio();
+        }).then(function(){
+          if (asked) hint("Saved: " + fmtTime(dur) + ". Tap a word you wrote to hear it, or the sound waves at the top to play it all.");
         }).catch(function(){
           /* b211: this had no catch at all — a full disk here lost the recording without a word */
           say("The recording could not be saved here — storage may be full. Its pieces are kept, and it will be saved the next time Margin opens with room to spare. Free some space first (Data shows what is used).");
@@ -24041,157 +24163,501 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       };
       rec.mr.start(REC_SLICE_MS);
       requestWake();
-      startRecTimer();
-      document.body.classList.add("recording");
-      $("recBtn").classList.add("on");
-      $("recBtn").textContent = "Stop";
-      stampBlocks();
-      say("Recording. What you write and type from now on is pinned to the audio.");
-    }).catch(function(){ say("Microphone permission was refused."); });
-  });
-  function stopRecording(){ if (rec.mr && rec.mr.state !== "inactive") rec.mr.stop(); }
-
-  /* every block gets the moment it was last touched, so playback can find it */
-  function stampBlocks(){
-    Array.prototype.forEach.call($("body").children, function(el){
-      if (!el.getAttribute("data-at")) el.setAttribute("data-at", Date.now());
+      recListen(stream);
+      clearInterval(recTick); recTick = setInterval(recFace, 500);
+      recFace();
+      hint("Recording. What you write and type from now on is pinned to it.");
+    }).catch(function(e){
+      rec.asking = false;
+      var n = e && e.name;
+      say(n === "NotFoundError" ? "This device has no microphone that Margin can use."
+        : n === "NotReadableError" || n === "AbortError" ? "Another app is using the microphone. Close it there and press the microphone again."
+        : "Margin may not use the microphone. On the tablet: hold Margin\u2019s icon, tap the small i, then Permissions, Microphone, Allow. On the laptop: the sign to the left of the address.");
     });
+  });
+  function stopRecording(){ if (rec.mr && rec.mr.state !== "inactive"){ rec.asked = true; rec.mr.stop(); } }
+  /* The file holds no pause; the clock goes on. So every pause is noted, or all that is written after it
+     would be found too late in the sound. */
+  function pauseRecording(){
+    if (!rec.mr || rec.mr.state === "inactive") return;
+    if (rec.pausedAt){
+      rec.pauses.push({ at: rec.pausedAt, ms: Date.now() - rec.pausedAt }); rec.pausedAt = 0;
+      rec.mr.resume();
+    } else {
+      rec.mr.pause(); rec.pausedAt = Date.now();
+      try { rec.mr.requestData(); } catch (e) {}          /* what there is goes to disk at once */
+    }
+    recSession(); recFace();
   }
+  $("recPause").addEventListener("click", pauseRecording);
+  /* only the page on the screen: no row to press Stop in, so a small one floats */
+  $("recFloat").addEventListener("click", function(){
+    m5Open($("recFloat"), function(m){
+      [[rec.pausedAt ? "Go on recording" : "Pause", rec.pausedAt ? "mic" : "pause", pauseRecording], ["Stop and save", "square", stopRecording]].forEach(function(r){
+        var b = m5El("button", "m5item", r[0]); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + r[1] + ")");
+        b.addEventListener("click", function(){ m5Close(); r[2](); }); m.appendChild(b);
+      });
+    });
+  });
+  function recFace(){
+    var on = !!rec.mr, held = !!rec.pausedAt, b = $("recBtn"), p = $("recPause"), f = $("recFloat"), t = on ? fmtTime(recLen()) : "", w = on ? "Stop " + t : "Record";
+    document.body.classList.toggle("recording", on);
+    b.classList.toggle("on", on); b.classList.toggle("held", held); if (b.textContent !== w) b.textContent = w;
+    p.hidden = f.hidden = !on; f.classList.toggle("held", held); if (f.textContent !== t) f.textContent = t;
+    p.title = held ? "Go on recording" : "Pause the recording"; p.setAttribute("aria-label", p.title); p.classList.toggle("on", held); m5Ico(p, held ? "mic" : "pause");
+    if (!on) b.style.removeProperty("--lvl");
+  }
+  /* Is anything coming in? Android hands the microphone to whichever app is in front; the other goes on
+     recording and is given silence, and no event says so. So the level is read a few times a second: the
+     red dot breathes with it, and after twelve seconds of nothing at all Margin says so. */
+  function recListen(stream){
+    recDeaf();
+    try {
+      var ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(), buf, ear;
+      an.fftSize = 2048; buf = new Float32Array(an.fftSize); ac.createMediaStreamSource(stream).connect(an);
+      ear = rec.ear = { ac: ac, quiet: 0, said: false, last: 0 };
+      ear.timer = setInterval(function(){
+        if (ac.state !== "running"){ if (ac.resume) ac.resume().catch(function(){}); ear.quiet = 0; return; }
+        if (rec.pausedAt){ ear.quiet = 0; return; }
+        var m = 0, t = Date.now(); an.getFloatTimeDomainData(buf);
+        for (var i = 0; i < buf.length; i++) if (buf[i] > m) m = buf[i]; else if (-buf[i] > m) m = -buf[i];
+        $("recBtn").style.setProperty("--lvl", Math.min(1, Math.sqrt(m) * 1.5).toFixed(2));
+        if (m > 0){ ear.quiet = 0; if (ear.said){ ear.said = false; hint("Sound is coming in again."); } return; }
+        if (!ear.quiet) ear.quiet = t;
+        else if (!ear.said && t - ear.quiet > 12000){ ear.said = true; say("Margin has heard nothing at all for twelve seconds. Another app may have taken the microphone, or it is switched off in the tablet\u2019s quick settings. The recording goes on."); }
+      }, 200);
+    } catch (e) {}
+  }
+  function recDeaf(){
+    var ear = rec.ear; rec.ear = null; if (!ear) return;
+    clearInterval(ear.timer); try { ear.ac.close(); } catch (e) {}
+  }
+
+  /* What is typed is pinned to the moment it was begun: the line, or the one point of a list. (Until b226
+     every line already on the page was given the moment Record was pressed, so in playback the last old line
+     stayed lit; and a line changed later lost the moment it was written.) */
   function stampCaretBlock(){
     if (!rec.mr) return;
-    var sel = window.getSelection();
-    if (!sel || !sel.anchorNode) return;
-    var n = sel.anchorNode;
-    while (n && n.parentNode !== $("body")) n = n.parentNode;
-    if (n && n.setAttribute) n.setAttribute("data-at", Date.now());
+    var sel = window.getSelection(), host = $("body"), n = sel && sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+    if (!el || el === host || !host.contains(el)) return;
+    var b = el.closest("li"); if (!b || !host.contains(b)) for (b = el; b.parentNode !== host; ) b = b.parentNode;
+    var at = Number(b.getAttribute("data-at") || 0), up = b.previousElementSibling;
+    /* a new line is born as a copy of the one above it, its moment included */
+    if (at >= rec.startedAt && !(up && Number(up.getAttribute("data-at") || 0) === at)) return;
+    b.setAttribute("data-at", Date.now());
   }
   /* note only: it walks up to $("body") to find the block to stamp, and a
      recording is pinned to the note's own lines, not to a working sheet's */
   $("body").addEventListener("input", stampCaretBlock);
 
+  /* ---- 2. which recordings there are ---- */
   function loadAudio(){
     if (!state.note) return Promise.resolve();
-    /* every recording that covers this page, not only the ones filed here */
-    return C.audioTouching(state.note.id).then(function(list){
-      state.audio = list;
-      var bar = $("audioBar");
-      bar.hidden = !list.length;
-      $("audioList").textContent = "";
-      list.forEach(function(a, i){
-        var b = document.createElement("button");
-        b.type = "button"; b.className = "ghost";
-        b.textContent = (a.blob ? "\u25B6 " : "") + (i + 1) + " \u00B7 " + Math.round(a.dur) + "s" +
-          (a.blob ? "" : farAway(a) || " (not on this device)");
-        b.addEventListener("click", function(){ playAudio(a, 0); });
-        $("audioList").appendChild(b);
-      });
+    var id = state.note.id, ids = {}; ids[id] = 1;
+    (state.notes || []).forEach(function(n){ ids[n.id] = 1; });
+    return C.audioOver(ids).then(function(all){
+      if (!state.note || state.note.id !== id) return;
+      state.audioAll = all;
+      state.audio = all.filter(function(a){ return a.noteId === id || (a.pages || []).some(function(p){ return p && p.noteId === id; }); });
+      var b = $("soundBtn"); b.hidden = !all.length; b.classList.toggle("here", !!state.audio.length);
+      if (m5.menuOf === b && !m5.menu.hidden) soundFill(m5.menu);
     });
   }
+  $("soundBtn").addEventListener("click", function(){ m5Open($("soundBtn"), soundFill); });
+  function soundName(a){
+    var d = new Date(a.startedAt), h = d.getHours(), m = d.getMinutes();
+    return a.name || d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()) + ", " + (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function soundPages(a){
+    var l = playTrack(a, null).map(function(p){ var n = pageById(p.noteId) || (state.notes || []).filter(function(x){ return x.id === p.noteId; })[0]; return n ? C.displayTitle(n) : ""; }).filter(Boolean), u = l.filter(function(x, i){ return l.indexOf(x) === i; });
+    return u.length > 2 ? u[0] + " to " + u[u.length - 1] : u.join(", ");
+  }
+  function soundFill(m){
+    m.textContent = "";
+    var here = {}, all = (state.audioAll || []).slice().sort(function(a, b){ return b.startedAt - a.startedAt; });
+    (state.audio || []).forEach(function(a){ here[a.id] = 1; });
+    [["On this page", all.filter(function(a){ return here[a.id]; })], [Object.keys(here).length ? "Elsewhere in this notebook" : "In this notebook", all.filter(function(a){ return !here[a.id]; })]].forEach(function(g){
+      if (!g[1].length) return;
+      m.appendChild(m5El("h4", "", g[0]));
+      g[1].forEach(function(a){
+        var r = m5El("div", "soundrow"), b = m5El("button", "m5item ffrow"), s = m5El("span"), on = play.asset && play.asset.id === a.id;
+        b.type = "button"; b.setAttribute("data-rec", a.id); b.classList.toggle("on", !!on);
+        b.style.setProperty("--ico", "var(--i-" + (a.blob ? "play" : "download") + ")");
+        s.appendChild(m5El("b", "", soundName(a)));
+        s.appendChild(m5El("small", "", [fmtTime(a.dur), soundPages(a)].filter(Boolean).join(" \u00b7 ") + (a.blob ? "" : farAway(a) || " \u00b7 not on this device")));
+        b.appendChild(s); b.addEventListener("click", function(){ m5Close(); playAudio(a, 0); });
+        r.appendChild(b);
+        r.appendChild(m5Btn("ellipsis", "Rename, save as a file, delete", function(){ soundMore(r, a, m); }));
+        m.appendChild(r);
+      });
+    });
+    if (!all.length) m.appendChild(m5El("p", "m5foot", "No recording in this notebook yet."));
+  }
+  function soundMore(r, a, m){
+    var again = function(){ return loadAudio(); };
+    r.textContent = ""; r.classList.add("open");
+    function item(words, icon, fn, cls){ var b = m5El("button", "m5item" + (cls || ""), words); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", fn); r.appendChild(b); return b; }
+    item("Rename", "pencil", function(){
+      r.textContent = "";
+      var f = m5El("form", "soundname"), i = m5El("input"); i.value = a.name || ""; i.placeholder = soundName(a); i.maxLength = 80; i.setAttribute("aria-label", "Name of the recording");
+      var ok = m5El("button", "", "Save"); f.appendChild(i); f.appendChild(ok); r.appendChild(f); i.focus();
+      f.addEventListener("submit", function(e){ e.preventDefault(); C.saveAsset(a.id, { name: i.value.trim() }).then(again); });
+    });
+    if (a.blob) item("Save as a file", "download", function(){ m5Close(); download(a.blob, soundName(a).replace(/:/g, ".").replace(/[^\w\- .,\u0900-\u097f]+/g, "") + (/webm/.test(a.blob.type) ? ".webm" : /wav/.test(a.blob.type) ? ".wav" : /mp4|m4a/.test(a.blob.type) ? ".m4a" : ".ogg")); });
+    item("Delete", "trash-2", function(){
+      if (!confirm("Delete this recording? It cannot be brought back.")) return;
+      if (play.asset && play.asset.id === a.id) stopAudio();
+      C.tombstoneAssets([a.id]).then(function(){ indexAssets(); return again(); });
+    }, " warn");
+    item("Back", "arrow-left", function(){ soundFill(m); });
+  }
+
+  /* ---- 3. playing ---- */
+  function playing(){ return !!(play.audio && !play.audio.paused); }
+  /* The pages of a recording in their order, without those that were only passed on the way to another:
+     less than two seconds, and nothing written there. */
+  function playTrack(a, wrote){
+    var l = (a.pages || []).filter(function(p){ return p && p.noteId; }), out = [];
+    l.forEach(function(p, i){
+      var till = i + 1 < l.length ? l[i + 1].at : Infinity;
+      if (till - p.at < 2000 && !(wrote && wrote[p.noteId] || []).some(function(t){ return t >= p.at && t <= till; })) return;
+      if (!out.length || out[out.length - 1].noteId !== p.noteId) out.push({ at: p.at, noteId: p.noteId });
+    });
+    return out.length ? out : [{ at: a.startedAt, noteId: a.noteId }];
+  }
+  function playPage(now){
+    var id = play.track.length ? play.track[0].noteId : null;
+    play.track.forEach(function(p){ if (p.at <= now) id = p.noteId; });
+    return id;
+  }
+  /* what the sound has not come to yet is drawn faint, as long as the player is open (S.redraw asks) */
+  function playLate(){ return typeof play === "object" && play && play.audio && play.asset ? play : null; }
 
   function playAudio(asset, at){
     if (asset && !asset.blob && bringBytes(asset, function(a){ playAudio(a, at); loadAudio(); })) return;     /* MG-04 */
     if (!asset || !asset.blob){
-      say("This recording is not on this device. The notes backup does not include class audio.");
+      say("The sound of this recording is on the device that made it. A backup file from there (Settings, Sync and backup) brings it here.");
       return;
     }
-    if (play.audio){ play.audio.pause(); play.audio = null; }
-    var url = URL.createObjectURL(asset.blob);
-    var au = new Audio(url);
-    play.audio = au; play.asset = asset;
+    hearOffer(null);
+    if (play.audio && play.asset.id === asset.id){                 /* the same one: only another place in it */
+      play.audio.currentTime = at || 0; play.audio.play().catch(function(){});
+      followAudio("go"); paintPlayer();
+      return;
+    }
+    playOff();
+    play.url = URL.createObjectURL(asset.blob);
+    var au = new Audio(play.url);
+    play.audio = au; play.asset = asset; play.nbId = state.nbId; play.lost = false;
+    play.end = C.momentInAudio(asset, asset.dur || 1e7) + 1500; play.track = playTrack(asset, null); play.wrote = play.bins = null;
+    follow.away = false; follow.key = "";
     au.currentTime = at || 0;
+    au.defaultPlaybackRate = au.playbackRate = play.speed;
     au.play().catch(function(){});
     document.body.classList.add("playing");
-    $("audioStop").hidden = false;
-    au.addEventListener("timeupdate", function(){ followAudio(); paintPlayer(); });
-    au.addEventListener("ended", stopAudio);
-    au.addEventListener("play", paintPlayer);
-    au.addEventListener("pause", paintPlayer);
-    paintPlayer();
+    if (rec.mr && !rec.pausedAt) hint("A recording is running: it hears this too.");
+    ["timeupdate", "seeked", "play", "pause", "ended"].forEach(function(n){ au.addEventListener(n, function(){
+      if (play.audio !== au) return;
+      if (n === "play"){ requestWake(); playLoop(); }
+      if ((n === "pause" || n === "ended") && !rec.mr && !cfg.wakeLock) releaseWake();
+      if (n === "timeupdate") followAudio();
+      paintPlayer();
+    }); });
+    playRead(asset);
+    followAudio("go"); paintPlayer();
+    try {                                                             /* the keys on a headset, and the lock screen */
+      var ms = navigator.mediaSession;
+      ms.metadata = new MediaMetadata({ title: soundName(asset), artist: "Margin", album: soundPages(asset) });
+      [["play", function(){ if (play.audio) play.audio.play(); }], ["pause", function(){ if (play.audio) play.audio.pause(); }], ["seekbackward", function(){ skipAudio(-10); }], ["seekforward", function(){ skipAudio(10); }]].forEach(function(h){ ms.setActionHandler(h[0], h[1]); });
+    } catch (e) {}
+  }
+  function playOff(){
+    var au = play.audio, url = play.url;
+    play.audio = null; play.asset = null; play.wrote = play.bins = null; play.url = "";
+    if (au){ au.pause(); setTimeout(function(){ URL.revokeObjectURL(url); }, 2000); }
+    moveStop();
   }
   function stopAudio(){
-    if (play.audio){ play.audio.pause(); play.audio = null; }
-    play.asset = null;
+    playOff();
     document.body.classList.remove("playing");
-    $("audioStop").hidden = true;
     $("player").hidden = true;
-    Array.prototype.forEach.call($("body").querySelectorAll(".lit"), function(el){ el.classList.remove("lit"); });
-    noteSurface.redraw();
+    playLit(null); playBands(0); noteSurface.redraw();
+    if (!rec.mr && !cfg.wakeLock) releaseWake();
   }
   $("audioStop").addEventListener("click", stopAudio);
+  $("playPause").addEventListener("click", function(){
+    var au = play.audio; if (!au) return;
+    if (au.paused){ follow.away = false; au.play().catch(function(){}); } else au.pause();
+  });
+  function skipAudio(sec){
+    if (!play.audio) return;
+    play.audio.currentTime = Math.max(0, Math.min((play.asset.dur || 1e9), play.audio.currentTime + sec));
+    followAudio("go"); paintPlayer();
+  }
+  $("playBack10").addEventListener("click", function(){ skipAudio(-10); });
+  $("playFwd10").addEventListener("click", function(){ skipAudio(10); });
+  $("playFollow").addEventListener("click", function(){ followAudio("go"); });
+  $("playPos").addEventListener("input", function(){
+    if (!play.audio) return;
+    play.audio.currentTime = Number(this.value);
+    if (!play.raf) play.raf = requestAnimationFrame(function(){ play.raf = 0; followAudio("go"); paintPlayer(); });
+  });
+  $("playSpeed").addEventListener("click", function(){
+    m5Open($("playSpeed"), function(m){
+      m.appendChild(m5El("h4", "", "Speed"));
+      m.appendChild(m5Seg([.5, .75, 1, 1.25, 1.5, 2].map(function(v){ return [v, v + "\u00d7"]; }), play.speed, function(v){
+        play.speed = v; try { localStorage.setItem("margin-speed", v); } catch (e) {}
+        if (play.audio) play.audio.defaultPlaybackRate = play.audio.playbackRate = v;
+        m5Close(); paintPlayer();
+      }));
+    });
+  });
+  function fmtTime(s){
+    s = Math.max(0, Math.round(s || 0));
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = s % 60;
+    return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function paintPlayer(){
+    var au = play.audio, bar = $("player");
+    bar.hidden = !au;
+    if (!au) return;
+    var b = $("playPause"), on = !au.paused && !au.ended, dur = play.asset.dur || 1, t = fmtTime(au.currentTime) + " / " + fmtTime(dur);
+    if (b.title !== (on ? "Pause" : "Play")){ b.title = on ? "Pause" : "Play"; b.setAttribute("aria-label", b.title); m5Ico(b, on ? "pause" : "play"); }
+    $("playPos").max = dur; $("playPos").value = au.currentTime;
+    if ($("playTime").textContent !== t) $("playTime").textContent = t;
+    $("playSpeed").textContent = play.speed + "\u00d7";
+    playMarks();
+  }
+  /* When he wrote, page by page: from the strokes' own times and the typed lines' stamps. The slider shows it,
+     and a page that was open for a moment only counts if something was written there. */
+  function playRead(a){
+    var ids = [], wrote = {}, to = play.end;
+    (a.pages || []).concat([{ noteId: a.noteId }]).forEach(function(p){ if (p && p.noteId && ids.indexOf(p.noteId) < 0) ids.push(p.noteId); });
+    ids.reduce(function(go, id){ return go.then(function(){
+      if (play.asset !== a) return;
+      return Promise.all([id === noteSurface.owner && !noteSurface.loading ? noteSurface : warmInkNow(id) || C.getPageInk(id), C.getNote(id)]).then(function(r){
+        var l = [], m, re = /data-at="(\d{12,14})"/g, html = r[1] && r[1].html || "";
+        ((r[0] && r[0].strokes) || []).forEach(function(s){ if (s.t >= a.startedAt && s.t <= to) l.push(s.t); });
+        while ((m = re.exec(html))) if (+m[1] >= a.startedAt && +m[1] <= to) l.push(+m[1]);
+        wrote[id] = l;
+      });
+    }); }, Promise.resolve()).then(function(){
+      if (play.asset !== a) return;
+      play.wrote = wrote; play.track = playTrack(a, wrote); play.bins = null; paintPlayer();
+    }).catch(function(){});
+  }
+  /* the slider is a picture of the lecture: a bar where he wrote, taller where he wrote more, a line where he turned the page */
+  function playMarks(){
+    var cv = $("playMarks"), a = play.asset, w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1, dur = a.dur || 1;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); play.bins = null; }
+    var n = Math.max(1, Math.floor(w / 4)), x = cv.getContext("2d");
+    if (!play.bins){
+      play.bins = []; for (var i = 0; i < n; i++) play.bins.push(0);
+      Object.keys(play.wrote || {}).forEach(function(id){ play.wrote[id].forEach(function(t){ var o = C.offsetInAudio(a, t); if (o != null) play.bins[Math.min(n - 1, Math.floor(o / dur * n))]++; }); });
+    }
+    var css = getComputedStyle(cv), done = play.audio.currentTime / dur * n;
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    x.fillStyle = css.color; x.globalAlpha = .3;
+    play.track.slice(1).forEach(function(p){ var o = C.offsetInAudio(a, p.at); if (o != null) x.fillRect(Math.round(o / dur * w) - .5, 1, 1, h - 2); });
+    play.bins.forEach(function(k, i){
+      var b = k ? Math.min(h - 8, 7 + k * 2.5) : 3;
+      x.fillStyle = i < done ? css.getPropertyValue("--live") : css.color; x.globalAlpha = i < done ? 1 : .4;
+      x.beginPath(); if (x.roundRect) x.roundRect(i * 4 + .5, (h - b) / 2, 2.5, b, 1.2); else x.rect(i * 4 + .5, (h - b) / 2, 2.5, b); x.fill();
+    });
+  }
 
-  /* highlight the paragraph, and un-fade the strokes, from that moment */
-  /* Following the audio across a page turn.
-     `turning` stops the jump firing again on every timeupdate while the new
-     page is still loading, and `heldOff` lets you take control back: if you
-     deliberately turn the page yourself while something is playing, the
-     follow stands down for a few seconds instead of yanking you back. */
-  var follow = { turning: false, heldOff: 0 };
-  function pauseAudioFollow(){ follow.heldOff = Date.now() + 6000; }
-
-  function followAudio(){
-    if (!play.audio || !play.asset) return;
-    var nowMs = play.asset.startedAt + play.audio.currentTime * 1000;
-
-    /* the page that was open at this moment of the recording */
-    var want = C.pageAtMoment(play.asset, nowMs);
-    if (want && want !== state.noteId && !follow.turning && Date.now() > follow.heldOff){
-      follow.turning = true;
-      var nb = state.nbId;
-      flush().then(function(){
-        go({ nbId: nb, noteId: want });
-        /* let the page mount and its ink load before lighting anything up */
-        setTimeout(function(){ follow.turning = false; followAudio(); }, 420);
-      }).catch(function(){ follow.turning = false; });
+  /* ---- 4. the page follows ----
+     It goes to the words that were being written at this moment, on whichever page; moves only when they
+     leave the middle of the screen; and stands down when a hand is at work: six seconds after you scrolled,
+     and, if you turned to another page yourself, until the sound comes to that page or you press
+     "Back to the sound". */
+  var follow = { heldOff: 0, away: false, turning: null, mine: null, lit: null, key: "", raf: 0 };
+  function pauseAudioFollow(){ follow.heldOff = Date.now() + 6000; moveStop(); }
+  ["pointerdown", "pointerup", "pointercancel", "wheel"].forEach(function(n){ $("paper").addEventListener(n, function(){ if (play.audio) pauseAudioFollow(); }, { passive: true, capture: true }); });
+  $("body").addEventListener("beforeinput", function(){ if (play.audio) pauseAudioFollow(); });
+  /* paintDoc says that another page is open */
+  function playTurned(id){
+    if (!play.audio) return;
+    if (follow.mine === id || follow.turning === id){ follow.mine = null; return; }
+    follow.away = playPage(play.now) !== id; follow.heldOff = Date.now() + 6000;
+  }
+  function handsBusy(){
+    return !!(follow.raf || noteSurface.drawing || noteSurface.loading || (pan && pan.on) || (glide && glide.raf) || chipDrag ||
+              (pinchLive && pinchLive.on) || swapping() || openingNow() || undoReveal || document.body.classList.contains("drawing"));
+  }
+  /* ten times a second is enough for a word to light up as it is said; the sound's own four are not */
+  function playLoop(){
+    if (play.loop) return;
+    (function tick(){ play.loop = requestAnimationFrame(function(){
+      play.loop = 0; if (!playing()) return;
+      var t = nowMs(); if (t - play.tick > 90){ play.tick = t; followAudio(); }
+      tick();
+    }); })();
+  }
+  /* "go": he asked for this place (the slider, ten seconds on, a tap on a word), so come along, also when paused */
+  function followAudio(asked){
+    var au = play.audio, a = play.asset;
+    if (!au || !a) return;
+    var now = play.now = C.momentInAudio(a, au.currentTime), want = playPage(now), there = state.view === "note" && state.noteId === want && $("body").dataset.noteId === want;
+    if (asked){ follow.heldOff = 0; follow.away = false; moveStop(); }
+    if (there) follow.away = false;
+    $("playFollow").hidden = there || !follow.away;
+    playLight(now);
+    if (!asked && (au.paused || follow.away || Date.now() < follow.heldOff || handsBusy())) return;
+    if (there) playReveal(now, asked); else playTurn(want, asked);
+  }
+  function playTurn(id, asked){
+    if (!id || follow.turning === id) return;
+    if (state.view !== "note" || state.nbId !== play.nbId){          /* he is somewhere else in the app: only if he asks */
+      if (asked){ follow.mine = id; flush().then(function(){ go({ nbId: play.nbId, noteId: id }); }); } else follow.away = true;
       return;
     }
-
-    var chosen = null;
-    Array.prototype.forEach.call($("body").children, function(el){
-      var at = Number(el.getAttribute("data-at") || 0);
-      if (at && at <= nowMs) chosen = el;
-      el.classList.remove("lit");
+    var n = pageById(id);
+    if (!n){ if (!play.lost){ play.lost = true; hint("The page that was open at this point is no longer in this notebook."); } return; }
+    follow.turning = id;
+    Promise.resolve(warmInkNow(id) || warmInkLoad(id)).then(function(w){
+      if (follow.turning !== id) return;
+      if (!play.audio || playPage(play.now) !== id){ follow.turning = null; return followAudio(asked); }
+      /* straight to the height of the words, in the frame the page appears in */
+      var b = playWords((w && w.strokes) || [], play.now, true), H = usablePageViewport().height, span = pageHeightOf(id) * pageZoom() - H;
+      chipLand = { id: id, frac: b && span > 0 ? Math.max(0, Math.min(1, (b.y0 * pageZoom() - H * .38) / span)) : 0 };
+      follow.mine = id; follow.key = "";
+      openPage(n, true);
+      follow.turning = null;
+      if ($("body").dataset.noteId === id){ playLight(play.now); playReveal(play.now, "land"); }
+    }, function(){ follow.turning = null; });
+  }
+  /* The words being written at this moment: the newest stroke, and what was written just before it close by.
+     ahead: nothing here yet? Then where the first word will stand. */
+  function playWords(strokes, now, ahead){
+    var a = play.asset, best = null;
+    strokes.forEach(function(s){ if (s.t >= a.startedAt - 1000 && s.t <= now && (!best || s.t >= best.t)) best = s; });
+    if (!best && ahead) strokes.forEach(function(s){ if (s.t > now && s.t <= play.end && (!best || s.t < best.t)) best = s; });
+    var b = best && boundsOf(best); if (!b) return null;
+    var o = { t: best.t, x0: b.minX, y0: b.minY, x1: b.maxX, y1: b.maxY };
+    strokes.forEach(function(s){
+      if (!(s.t <= best.t && s.t > best.t - 4000)) return;
+      var c = boundsOf(s); if (!c || c.minY > o.y1 + 60 || c.maxY < o.y0 - 60) return;
+      o.x0 = Math.min(o.x0, c.minX); o.y0 = Math.min(o.y0, c.minY); o.x1 = Math.max(o.x1, c.maxX); o.y1 = Math.max(o.y1, c.maxY);
     });
-    if (chosen){
-      chosen.classList.add("lit");
-      /* bring it into view, but only when it actually changes — doing it on
-         every timeupdate would fight any attempt to scroll by hand */
-      if (chosen !== follow.lastLit){
-        follow.lastLit = chosen;
-        revealInPageViewport(chosen);
-      }
+    return o;
+  }
+  /* The typed line of this moment: the newest, not the last on the page. Lines that share one moment were
+     there before the recording (builds up to b225 stamped them all when Record was pressed). */
+  function playLine(now){
+    var from = play.asset.startedAt, l = [];
+    Array.prototype.forEach.call($("body").querySelectorAll("[data-at]"), function(el){ var t = Number(el.getAttribute("data-at")); if (t >= from - 1000 && t <= now) l.push({ t: t, el: el }); });
+    l.sort(function(p, q){ return q.t - p.t; });
+    for (var i = 0; i < l.length; i++) if (!(l[i + 1] && l[i].t - l[i + 1].t < 40) && !(l[i - 1] && l[i - 1].t - l[i].t < 40)) return l[i];
+    return null;
+  }
+  function playLit(el){
+    if (follow.lit === el && (!el || el.classList.contains("lit"))) return;
+    Array.prototype.forEach.call($("body").querySelectorAll(".lit"), function(o){ o.classList.remove("lit"); if (!o.className) o.removeAttribute("class"); });
+    if (el) el.classList.add("lit");
+    follow.lit = el;
+  }
+  /* light the line, and draw the page again when another word has been reached */
+  function playLight(now){
+    if (state.view !== "note" || !state.note) return;
+    var l = playLine(now), n = 0; playLit(l && l.el);
+    noteSurface.strokes.forEach(function(s){ if (s.t > now && s.t <= play.end) n++; });
+    var key = noteSurface.owner + " " + n + " " + ($("nextPeekInk") ? $("nextPeekInk").getAttribute("data-for") : "");
+    if (key === follow.key) return;
+    follow.key = key; noteSurface.queueRedraw(); playBands(now);
+  }
+  /* the pages above and below are pictures; one that is still to come is faint as a whole */
+  function playBands(now){
+    ["prevPeekInk", "nextPeekInk"].forEach(function(id){
+      var cv = $(id), w = now && cv && warmInkNow(cv.getAttribute("data-for")), late = 0, all = 0; if (!cv) return;
+      if (w) w.strokes.forEach(function(s){ all++; if (s.t > now && s.t <= play.end) late++; });
+      cv.style.opacity = late > all / 2 ? ".25" : "";
+    });
+  }
+  function playReveal(now, how){
+    var v = usablePageViewport(), p = v.paper, H = v.height; if (!p || !(H > 60)) return;
+    var o = noteSurface.where(), w = playWords(noteSurface.strokes, now, !!how), l = playLine(now), b = null, dy = 0, dx = 0;
+    if (w && (!l || w.t >= l.t || w.t > now)) b = { l: o.x + w.x0 * o.z, r: o.x + w.x1 * o.z, t: o.y + w.y0 * o.z, b: o.y + w.y1 * o.z };
+    if (l && (!b || (w && w.t > now))){ var r = l.el.getBoundingClientRect(); b = { t: r.top, b: r.bottom }; }
+    if (!b) return;
+    if (b.t < v.top + H * .22 || b.b > v.top + H * .72){
+      dy = b.t - (v.top + H * .38);
+      /* never so far that the page above or below takes over (pageHandover: 60 and 40 in a hundred) */
+      dy = dy < 0 ? Math.max(dy, Math.min(0, o.y - v.top - H * .45)) : Math.min(dy, Math.max(0, o.y + pageHeightOf(state.noteId) * o.z - v.top - H * .55));
     }
-    var ctx = noteSurface.ctx();
-    if (ctx){
-      noteSurface.wipe(ctx);
-      noteSurface.strokes.forEach(function(s){
-        ctx.save();
-        if (s.t && s.t > nowMs) ctx.globalAlpha = 0.22;
-        drawStroke(ctx, s);
-        ctx.restore();
-      });
+    if (b.l != null){                                                   /* zoomed in: the line may run off at the side */
+      var q = p.getBoundingClientRect(), L = q.left + 14, R = q.right - 14, f = $("favBar"), g = f && !f.hidden ? f.getBoundingClientRect() : null;
+      if (g && g.width && g.width < 120){ if (g.left > q.left + q.width / 2) R = Math.min(R, g.left - 8); else L = Math.max(L, g.right + 8); }      /* not behind the shortcuts bar either */
+      if (b.r > R) dx = Math.min(b.r - R + (R - L) * .12, b.l - L); else if (b.l < L) dx = b.l - L - (R - L) * .1;
     }
+    if (Math.abs(dy) < 3 && Math.abs(dx) < 3) return;
+    if (how === "land"){ p.scrollTop += dy; p.scrollLeft += dx; noteSurface.redraw(); } else moveTo(p.scrollTop + dy, p.scrollLeft + dx);
+  }
+  function moveStop(){ if (follow.raf) cancelAnimationFrame(follow.raf); follow.raf = 0; }
+  function moveTo(top, left){
+    var p = $("paper"), y0 = p.scrollTop, x0 = p.scrollLeft, t0 = nowMs(), ms = Math.min(560, 280 + (Math.abs(top - y0) + Math.abs(left - x0)) * .3);
+    moveStop(); stopGlide();
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 1;
+    (function step(){ follow.raf = requestAnimationFrame(function(){
+      var k = Math.min(1, (nowMs() - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2;
+      p.scrollTop = y0 + (top - y0) * e; p.scrollLeft = x0 + (left - x0) * e;
+      noteSurface.redraw();
+      if (k < 1) step(); else follow.raf = 0;
+    }); })();
   }
 
-  /* tap a paragraph, or a stroke, and the audio jumps to that moment */
-  function seekFromPoint(x, y){
-    if (!state.audio || !state.audio.length) return false;
-    var el = document.elementFromPoint(x, y);
-    while (el && el.parentNode !== $("body")) el = el.parentNode;
-    var when = el && Number(el.getAttribute("data-at") || 0);
-    if (!when){
-      var p = noteSurface.toPage({ clientX: x, clientY: y });
-      var best = null;
-      noteSurface.strokes.forEach(function(s){
-        if (C.strokeHit(s, p.x, p.y, 18) && s.t) best = s;
-      });
-      when = best && best.t;
-    }
-    if (!when) return false;
-    var found = C.audioAt(state.audio, when);
-    if (!found) return false;
-    playAudio(found.audio, found.at);
-    return true;
+  /* ---- 5. tap a word to hear it ----
+     A finger that rests a moment on a word: if a recording ran while it was written, a small button offers
+     that moment. Sound starts from the button only, never from the tap. While something is playing, the tap
+     itself goes there. */
+  var hear = { down: null, word: null, timer: 0, n: 0 };
+  $("paper").addEventListener("pointerdown", function(e){
+    hearOffer(null);
+    if (e.pointerType === "pen") return;
+    hear.down = e.isPrimary === false ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
+  }, true);
+  $("paper").addEventListener("scroll", function(){ if (hear.word) hearOffer(null); }, { passive: true });
+  function hearTap(e){
+    var d = hear.down; hear.down = null;
+    if (!d || d.id !== e.pointerId || Date.now() - d.t > 350 || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 12) return false;
+    if (cfg.tapHear === false && !play.audio) return false;
+    if (noteSurface.drawing || Date.now() - lastStrokeEnd < 500 || (pinchLive && pinchLive.on) || lassoHas() || document.activeElement === $("body")) return false;
+    var w = wordAt(e.clientX, e.clientY);
+    if (w && play.audio) playAudio(w.audio, w.at); else hearOffer(w);
+    return !!w;
   }
+  function wordAt(x, y){
+    var list = (state.audio || []).filter(function(a){ return a.blob; }); if (!list.length) return null;
+    var p = noteSurface.toPage({ clientX: x, clientY: y }), best = null, r, i, o = noteSurface.where(), box, t;
+    for (r = 8; r <= 24 && !best; r += 8) noteSurface.strokes.forEach(function(s){ if (s.t && C.strokeHit(s, p.x, p.y, r / o.z)) best = s; });
+    if (best){
+      /* the word, not the stroke: what was written just before it, close by */
+      var b = boundsOf(best); t = best.t; box = { x0: b.minX, y0: b.minY, x1: b.maxX, y1: b.maxY };
+      noteSurface.strokes.filter(function(s){ return s.t <= t && s.t > t - 15000; }).sort(function(a, c){ return c.t - a.t; }).forEach(function(s){
+        var c = boundsOf(s); if (!c || t - s.t > 1600 || c.minX > box.x1 + 24 || c.maxX < box.x0 - 24 || c.minY > box.y1 + 12 || c.maxY < box.y0 - 12) return;
+        t = s.t; box.x0 = Math.min(box.x0, c.minX); box.y0 = Math.min(box.y0, c.minY); box.x1 = Math.max(box.x1, c.maxX); box.y1 = Math.max(box.y1, c.maxY);
+      });
+      box = { l: o.x + box.x0 * o.z, r: o.x + box.x1 * o.z, t: o.y + box.y0 * o.z, b: o.y + box.y1 * o.z };
+    } else {
+      var el = document.elementFromPoint(x, y); el = el && el.closest && el.closest("#body [data-at]"); if (!el) return null;
+      t = Number(el.getAttribute("data-at")); r = el.getBoundingClientRect(); box = { l: Math.max(r.left, x - 40), r: r.right, t: r.top, b: r.bottom };
+    }
+    var f = C.audioAt(list, t); if (!f) return null;
+    return { audio: f.audio, at: Math.max(0, f.at - 2), said: f.at, box: box };          /* two seconds before: one writes what has just been said */
+  }
+  function hearOffer(w){
+    var b = $("hearHere"); clearTimeout(hear.timer); hear.word = w; b.hidden = !w; if (!w) return;
+    b.textContent = fmtTime(w.said); b.setAttribute("aria-label", "Hear what was said here, " + fmtTime(w.said));
+    var v = usablePageViewport(), q = v.paper.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight, y = w.box.t - H - 8;
+    if (y < v.top + 4) y = w.box.b + 8;
+    b.style.left = Math.round(Math.max(q.left + 6, Math.min(w.box.l - 4, q.right - W - 6))) + "px";
+    b.style.top = Math.round(Math.max(v.top + 4, Math.min(y, v.bottom - H - 4))) + "px";
+    hear.timer = setTimeout(function(){ hearOffer(null); }, 6000);
+  }
+  $("hearHere").addEventListener("click", function(){ var w = hear.word; hearOffer(null); if (w) playAudio(w.audio, w.at); });
+  try { window.MarginRec.play = function(id, at){ return C.getAsset(id).then(function(a){ playAudio(a, at || 0); return !!play.audio; }); }; } catch (e) {}
+  /* ================= the recording, end ================= */
 
   /* ---- immerse: put everything away ---- */
   function setImmerse(on){
@@ -24750,50 +25216,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     chip.remove();
     markDirty(); flush();
   });
-
-  /* ---- 17. a real audio player ---- */
-  function paintPlayer(){
-    var on = !!play.audio;
-    $("player").hidden = !on;
-    if (!on) return;
-    $("playPause").textContent = play.audio.paused ? "\u25B6" : "\u2016";
-    $("playPos").max = Math.max(1, Math.round(play.asset.dur || 1));
-    $("playPos").value = Math.round(play.audio.currentTime);
-    $("playTime").textContent = fmtTime(play.audio.currentTime) + " / " + fmtTime(play.asset.dur || 0);
-  }
-  function fmtTime(s){
-    s = Math.max(0, Math.round(s || 0));
-    var m = Math.floor(s / 60);
-    var r = s % 60;
-    return m + ":" + (r < 10 ? "0" : "") + r;
-  }
-  $("playPause").addEventListener("click", function(){
-    if (!play.audio) return;
-    if (play.audio.paused) play.audio.play().catch(function(){}); else play.audio.pause();
-    paintPlayer();
-  });
-  $("playPos").addEventListener("input", function(){
-    if (!play.audio) return;
-    play.audio.currentTime = Number(this.value);
-    followAudio();
-  });
-  $("playDelete").addEventListener("click", function(){
-    if (!play.asset) return;
-    if (!confirm("Delete this recording? It cannot be brought back.")) return;
-    var id = play.asset.id;
-    stopAudio();
-    C.tombstoneAssets([id]).then(loadAudio);
-  });
-
-  /* a live timer while recording, so you know it is running */
-  var recTick = null;
-  function startRecTimer(){
-    clearInterval(recTick);
-    recTick = setInterval(function(){
-      if (!rec.mr){ clearInterval(recTick); $("recBtn").textContent = "Record"; return; }
-      $("recBtn").textContent = "Stop " + fmtTime((Date.now() - rec.startedAt) / 1000);
-    }, 1000);
-  }
 
   /* ---- 18. escape should close whatever is on top ---- */
   document.addEventListener("keydown", function(e){
@@ -28907,25 +29329,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.key === " " || e.key === "Enter") autolinkTail();
   });
 
-  /* ---------- 9. audio playback speed and skipping ---------- */
-  var SPEEDS = [1, 1.25, 1.5, 2];
-  function cycleSpeed(){
-    if (!play.audio) return;
-    var i = SPEEDS.indexOf(play.speed || 1);
-    play.speed = SPEEDS[(i + 1) % SPEEDS.length];
-    play.audio.playbackRate = play.speed;
-    $("playSpeed").textContent = play.speed + "\u00D7";
-  }
-  function skipAudio(sec){
-    if (!play.audio) return;
-    play.audio.currentTime = Math.max(0, Math.min((play.asset.dur || 1e9), play.audio.currentTime + sec));
-    if (typeof followAudio === "function") followAudio();
-    if (typeof paintPlayer === "function") paintPlayer();
-  }
-  $("playSpeed").addEventListener("click", cycleSpeed);
-  $("playBack10").addEventListener("click", function(){ skipAudio(-10); });
-  $("playFwd10").addEventListener("click", function(){ skipAudio(10); });
-
   /* ---------- 10. recent searches ---------- */
   function pushSearch(q){
     q = (q || "").trim();
@@ -30721,7 +31124,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* id, icon, the few words that say what it is, and (if it can do more) what the pen is told when it rests on it */
   var M5_NAMES = {
     chromeHome: ["house", "Home"], chromeNew: ["plus", "Open another notebook"], backBtn: ["arrow-left", "Back"], navBack: ["arrow-left", "Back to where I was"], navFwd: ["arrow-right", "Forward again"],
-    gUndo: ["undo-2", "Undo", "Undo. Hold: keep going"], gRedo: ["redo-2", "Redo", "Redo. Hold: keep going"], recBtn: ["mic", "Record"], pracBtn: ["notebook-pen", "Working sheet"],
+    gUndo: ["undo-2", "Undo", "Undo. Hold: keep going"], gRedo: ["redo-2", "Redo", "Redo. Hold: keep going"], recBtn: ["mic", "Record"], recPause: ["pause", "Pause the recording"], soundBtn: ["audio-lines", "Recordings"], pracBtn: ["notebook-pen", "Working sheet"],
     sumBtn: ["sticky-note", "Short notes"], switchBtn: ["search", "Go to any page"], syncChip: ["refresh-cw", "Sync now"],
     starBtn: ["star", "Star"], markBtn: ["bookmark", "Bookmark"], pinBtn: ["pin", "Pin to top"], outlineBtn: ["list-tree", "Outline"],
     jumpTop: ["arrow-up-to-line", "Top of the page"], jumpBottom: ["arrow-down-to-line", "End of the page"], replayBtn: ["history", "Watch it redraw"],
@@ -30736,10 +31139,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], ffBtn: ["file-input", "File from Claude, as pages"], mathBtn: ["sigma", "Formula"],
     calloutBtn: ["message-square-quote", "Callout"], codeBtn: ["code", "Code"], linkBtn: ["link", "Link"], quoteBtn: ["quote", "Quote"], ruleBtn: ["minus", "Line across"],
     foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"], tcBtn: ["file-output", "Give pages to Claude"],
+    playPause: ["play", "Play"], playBack10: ["rotate-ccw", "Back 10 seconds"], playFwd10: ["rotate-cw", "Forward 10 seconds"], audioStop: ["x", "Close the player"],
     edgeList: ["file-text", "Pages", "Pages. Hold: stay open"], edgeSec: ["layers", "Sections", "Sections. Hold: stay open"], edgeRail: ["notebook", "Notebooks", "Notebooks. Hold: stay open"]
   };
   /* what stands in the two rows; the rest is one tap further, behind the dots or a second tap */
-  var M5_ROW = ["noteTitle", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn", "switchBtn", "syncChip", "saveState",
+  var M5_ROW = ["noteTitle", "gUndo", "gRedo", "recBtn", "recPause", "soundBtn", "pracBtn", "sumBtn", "switchBtn", "syncChip", "saveState",
                 "tool_pen", "tool_marker", "tool_eraser", "tool_lasso", "inkColours", "inkWidths",
                 "fmtBold", "fmtItalic", "fmtUnder", "fmtUl", "fmtOl", "fmtTodo", "findBtn"];
 
@@ -31228,6 +31632,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5.more = m5Btn("ellipsis", "More\u2026", function(b){ m5Open(b, m5More); });
     [m5.lists, first, bar, m5.ins, head, m5.pen, m5.more].forEach(function(x){ top.appendChild(x); });
     shell.parentNode.insertBefore(tools, shell);
+    shell.parentNode.insertBefore($("player"), shell);        /* the player: a row of its own over the whole width, only while it is wanted (b226) */
     tools.appendChild(fb); tools.appendChild(ib);
 
     Object.keys(M5_NAMES).forEach(function(id){
@@ -31372,7 +31777,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["do", "exportBtn", "Save notes", "Writing, handwriting and pictures, without the recordings. Do this every day.", "Save", 1],
       ["put", "dataStat"],
       ["do", "exportNbBtn", "Save only this notebook", "", "Save"],
-      ["do", "exportFullBtn", "Save everything with recordings", "Only for a small library. With many hours of sound it can fail.", "Save"],
+      ["do", "exportFullBtn", "Save everything with recordings", "The file is as big as your sound: about 14 MB for every hour.", "Save"],
       ["sl", "setBackupGap", "backupGapOut", "Remind me to save", "Asked when the app opens."],
       "Open a saved file",
       ["ch", "importMode", "If a page is here and in the file", "Keeping both never loses writing: the two stand next to each other.", [["both", "Keep both, side by side (safest)"], ["newest", "Keep the one edited last"], ["mine", "Keep the one on this device"], ["theirs", "Take the one from the file"]], "list"],
@@ -31512,7 +31917,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ] },
     rec: { name: "Recording", icon: "mic", now: function(){ return ({ 24: "Smallest \u00b7 11 MB an hour", 32: "Small and clear \u00b7 14 MB an hour", 64: "Fuller sound \u00b7 29 MB an hour", 0: "As the browser chooses" })[cfg.recKbps == null ? 32 : cfg.recKbps] || ""; }, rows: [
       "",
-      ["ch", "setRecKbps", "Size of a recording", "For recordings from now on. Old ones stay as they are.", [["32", "Small and clear, about 14 MB an hour"], ["24", "Smallest, about 11 MB an hour"], ["64", "Fuller sound, about 29 MB an hour"], ["0", "As the browser chooses (largest)"]], "list"]
+      ["ch", "setRecKbps", "Size of a recording", "For recordings from now on. Old ones stay as they are.", [["32", "Small and clear, about 14 MB an hour"], ["24", "Smallest, about 11 MB an hour"], ["64", "Fuller sound, about 29 MB an hour"], ["0", "As the browser chooses (largest)"]], "list"],
+      ["ch", "setRecFar", "What you record", "For a lecture nothing is filtered out, so a distant voice stays whole. For your own voice, echo and noise are taken out.", [["far", "A lecture: the voice is some metres away"], ["near", "My own voice, close to the tablet"]], "list"],
+      "Hearing it again",
+      ["sw", "setTapHear", "Tap a word with a finger to hear it", "A small button with the time appears beside the word. Nothing plays before you press it."],
+      ["note", "With the screen off, or another app in front, the tablet may give Margin no sound. For a lecture, leave Margin open."]
     ] },
     guide: { name: "What can I do here?", icon: "circle-question-mark", press: "featGuideBtn", now: function(){ return "Every tool and gesture, one line each"; } },
     about: { name: "About Margin", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [

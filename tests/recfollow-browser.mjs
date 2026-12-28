@@ -23,10 +23,10 @@ async function tools(){ await call(cdp, function(WORDS, LINES){
     const X = x => c.left + (f.e + x * f.a) / d, Y = y => c.top + (f.f + y * f.d) / d; return { l: X(w.x), t: Y(w.y), r: X(w.x + 90), b: Y(w.y + 30) }; };
   R.page = () => R.ids.indexOf(document.getElementById("body").dataset.noteId) + 1;
   R.see = w => {
-    const p = document.getElementById("paper").getBoundingClientRect(), b = R.box(w), on = R.page() === w.page; if (!b) return { on, ok: false };
+    const p = document.getElementById("paper").getBoundingClientRect(), side = b => w.i != null || (b.l > p.left - 2 && b.r < p.right + 2), b = R.box(w), on = R.page() === w.page; if (!b) return { on, ok: false };
     const top = Math.max(p.top, 0), h = Math.min(p.bottom, innerHeight) - top, a = (b.t - top) / h, z = (b.b - top) / h, e = document.elementFromPoint((b.l + b.r) / 2, (b.t + b.b) / 2);
     const free = !!(e && (e.closest("#paper") || e.id === "inkLayer" || e.classList.contains("inklayer")));
-    return { on, from: Math.round(a * 100), to: Math.round(z * 100), free, lit: b.lit, ok: on && a > 0.06 && z < 0.94 && free }; };
+    return { on, from: Math.round(a * 100), to: Math.round(z * 100), free, lit: b.lit, side: side(b), ok: on && a > 0.06 && z < 0.94 && free && side(b) }; };
   /* how strongly a word is painted: the darkest dot on its line */
   R.alpha = w => { const cv = document.getElementById("inkLayer"), c = cv.getBoundingClientRect(), b = R.box(w), kx = cv.width / c.width, ky = cv.height / c.height;
     const x = Math.round((b.l - c.left) * kx), y = Math.round((b.t - c.top) * ky), W = Math.max(1, Math.round((b.r - b.l) * kx)), H = Math.max(1, Math.round((b.b - b.t) * ky));
@@ -36,7 +36,11 @@ const seek = t => call(cdp, function(t){ const p = document.getElementById("play
 const pause = () => call(cdp, function(){ if (window.__R.aud && !window.__R.aud.paused) document.getElementById("playPause").click(); return window.__R.aud ? window.__R.aud.paused : null; });
 const resume = () => call(cdp, function(){ if (window.__R.aud && window.__R.aud.paused) document.getElementById("playPause").click(); return true; });
 async function start(fx){ await call(cdp, async function(id){ const r = window.MarginRec; if (r && typeof r.play === "function"){ await r.play(id, 0); return; } document.querySelector("#audioList button").click(); }, fx.audio); await waitFor(cdp, `!!(window.__R.aud && window.__R.aud.readyState > 0)`, "sound loaded"); }
-async function open(fx, i){ await openNote(cdp, fx, i, { immerse: false, settle: 1100 }); await tools(); await ev(cdp, `window.__R.ids = ${JSON.stringify(fx.pages.map(p => p.id))}; true`); }
+async function open(fx, i){ await openNote(cdp, fx, i, { immerse: false, settle: 1100 }); await tools(); await ev(cdp, `window.__R.ids = ${JSON.stringify(fx.pages.map(p => p.id))}; true`);
+  /* held upright a page nearly fits: there it is looked at one and a half times as large, as one writes */
+  if (await ev(cdp, `document.getElementById("paper").getBoundingClientRect().left > 100`)) { await ev(cdp, `document.querySelector(".m5side") && document.querySelector(".m5side").click()`); await sleep(500); }     /* the lists folded away, as while writing */
+  if (await ev(cdp, `innerHeight > innerWidth`)) for (let k = 0; k < 12 && await ev(cdp, `window.MarginDiag.zoom().ratio < 1.45`); k++){ await ev(cdp, `document.getElementById("zoomIn").click()`); await sleep(120); }
+  await sleep(300); }
 const tap = async (x, y, ms = 60) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] }); await sleep(ms); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
 
 try {
@@ -73,7 +77,7 @@ try {
   T.eq("and none of them a jump (largest step in one picture " + Math.round(jump) + ")", jump < 130, jump);
   await pause();
   const hist1 = await ev(cdp, `history.length`);
-  T.eq("the Back gesture does not have to walk back through the lecture", hist1 - hist0 <= 1, hist1 - hist0);
+  T.eq("the Back gesture does not have to walk back through the lecture", hist1 === hist0, hist1 - hist0);
 
   T.head("pages that were only passed on the way:");
   await seek(278); await sleep(1200);
@@ -101,7 +105,7 @@ try {
   await touchDrag(cdp, { x: box.x, y0: box.y + 300, y1: box.y + 220, steps: 25, stepMs: 16, hold: 100 }); await sleep(700);
   const strong = await call(cdp, function(){ window.__R.go = false; return [window.__R.a.filter(a => a > 150).length, window.__R.a.length]; });
   T.eq("and stays faint while the page is moved (" + strong[0] + " of " + strong[1] + " pictures at full strength)", strong[1] > 15 && strong[0] === 0, strong);
-  await call(cdp, function(){ const p = document.getElementById("paper"); p.scrollTop -= 5000; }); await seek(6); await sleep(1500);
+  await call(cdp, function(){ const p = document.getElementById("paper"); p.scrollTop -= 5000; }); await seek(1.5); await sleep(1500);
   const oa = await call(cdp, w => window.__R.alpha(w), old); T.eq("writing from before the recording is not faded", oa > 200, oa);
   const mk = await call(cdp, function(){ return [window.__R.alpha({ page: 1, x: 330, y: 60 }), window.__R.alpha({ page: 1, x: 560, y: 60 })]; });
   T.eq("marker and pencil written later are faint too", mk[0] != null && mk[0] < 45 && mk[1] < 60, mk);
