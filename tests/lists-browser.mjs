@@ -78,7 +78,7 @@ try {
 
     T.head("nothing is lost from the head of the list:");
     const m2 = await menu(cdp, "This notebook");
-    T.eq("select, insert, open a file, chunk, number, name and colour, fold: behind the dots", !!m2 && "Select|Insert|Open a file|chunk|Number|Name and colour|Fold".split("|").every(w => m2.some(x => x.includes(w))), m2);
+    T.eq("select, insert, open a file, chunk, number, name and colour, fold: behind the dots", !!m2 && "Select|Insert|Open a file|Give pages to Claude|chunk|Number|Name and colour|Fold".split("|").every(w => m2.some(x => x.includes(w))), m2);
     await menu(cdp, "This notebook", "Select pages"); await sleep(400);
     await call(cdp, function(){ document.querySelectorAll("#noteList button.row")[1].click(); }); await sleep(300);
     T.eq("pages can be ticked", await call(cdp, function(){ return !document.getElementById("pickBar").hidden && /^1 /.test(document.getElementById("pickCount").textContent) && document.querySelectorAll("#noteList .tick.on").length === 1; }));

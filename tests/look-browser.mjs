@@ -80,7 +80,7 @@ try {
 
     T.head("nothing is lost: each of these is on the screen or one tap behind it:");
     const want = ["starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", "immerseBtn", "fullScrBtn", "themeBtn", "topTabsBtn", "lockBtn", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn", "navBack", "navFwd",
-      "imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn",
+      "imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "tcBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn", "gUndo", "gRedo", "recBtn", "pracBtn", "sumBtn",
       "fmtH1", "fmtH2", "fmtH3", "fmtBody", "fmtBold", "fmtItalic", "fmtUnder", "fmtStrike", "fmtSup", "fmtSub", "fmtUl", "fmtOl", "fmtTodo", "fmtClear", "mdBtn", "pngBtn", "printBtn"];
     const got = new Set((await look(cdp)).ids);
     for (const face of ["auto", "type"]){

@@ -69,6 +69,10 @@ K.head("a drawing of Claude is a picture:");
   const f = await call(cdp, function(){ const g = document.querySelector("#body figure.imgblock"), i = g && g.querySelector("img"); return g ? { id: g.getAttribute("data-img"), w: i && i.naturalWidth, cap: g.getAttribute("data-cap"), miss: g.classList.contains("missing"), shown: Math.round(i.getBoundingClientRect().width) } : null; });
   K.eq("it is shown, with its caption", f && f.w >= 300 && !f.miss && f.shown > 100 && f.cap === "The loop", f || (await page()).slice(0, 300));
   const a = f && await call(cdp, async id => { const a = await MarginCore.getAsset(id); return { k: a.kind, t: a.blob && a.blob.type, n: a.noteId, s: await a.blob.text() }; }, f.id); K.eq("kept as a record of its own, on this page, and nothing in it can run", !!a && a.k === "image" && /svg/.test(a.t) && a.n === fx.pages[1].id && !/script/.test(a.s), a);
+  /* copied with the button on a block of code: the bare drawing, no fence around it */
+  await blank(); await paste("#body", "", "\\begin{circuitikz}\n\\draw (0,0) to[R=$R_1$] (3,0) to[C=$C_1$] (3,-2) node[ground]{};\n\\end{circuitikz}", 900);
+  const g = await call(cdp, async function(){ const g = document.querySelector("#body figure.imgblock"), i = g && g.querySelector("img"); return g ? { w: i.naturalWidth, h: i.naturalHeight, miss: g.classList.contains("missing"), src: (await (await MarginCore.getAsset(g.getAttribute("data-img"))).blob.text()).includes("<desc>tikz") } : document.getElementById("body").innerHTML.slice(0, 300); });
+  K.eq("a circuit in TikZ, pasted as bare code, is a drawing and remembers what it was made from", !!g && g.w > 200 && g.h > 100 && !g.miss && g.src, g);
 }
 
 K.head("the table looks the same wherever the page is shown:");

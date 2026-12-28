@@ -120,10 +120,11 @@
     }
     var ITEM = /^( *)([-*+\u2022]|\d{1,9}[.)])( +|$)(.*)$/;
     var LINE = /^ {0,3}([-*_])( *\1){2,} *$/;
+    var DRAW = /^\s*\\begin\{(tikzpicture|circuitikz)\}/, BARE = /^\s*\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset|definecolor|begin\{(document|tikzpicture|circuitikz)\})/;
     function starts(L, i){
       /* does something other than plain words begin on this line? */
       var s = L[i];
-      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>])/i.test(s) || LINE.test(s) ||
+      return /^ {0,3}(#{1,6}\s|>|`{3,}|~{3,}|\$\$|\\\[|<svg[\s>]|\\begin\{(tikzpicture|circuitikz)\})/i.test(s) || LINE.test(s) ||
              /^ {0,3}([-*+\u2022]|1[.)]) +\S/.test(s) || isTable(L, i);
     }
 
@@ -183,6 +184,11 @@
             out.push({ h: '<div class="callout" data-kind="' + (warn ? "Mistake" : kind) + '"><b class="cotitle">' + kind + '</b><div class="cobody">' + (glue(pieces(buf, st), true) || "<br>") + "</div></div>" });
           } else out.push({ h: "<blockquote>" + (glue(pieces(buf, st), true) || "<br>") + "</blockquote>" });
           continue;
+        }
+        if (BARE.test(ln)){                                                       /* a drawing in TikZ without a fence around it, perhaps with the head of its file */
+          for (buf = [], j = i; j < n && !DRAW.test(L[j]) && (!L[j].trim() || BARE.test(L[j]) || /^\s*%/.test(L[j])); j++) buf.push(L[j]);
+          m = j < n && DRAW.exec(L[j]); if (m) for (; j < n; j++){ buf.push(L[j]); if (L[j].indexOf("\\end{" + m[1] + "}") >= 0) break; }
+          if (m && j < n){ out.push({ h: figure("%tikz\n" + buf.join("\n"), "", st) }); i = j + 1; if (i < n && /^\s*\\end\{document\}\s*$/.test(L[i])) i++; continue; }
         }
         if (/^ {0,3}<svg[\s>]/i.test(ln)){
           for (buf = [], j = i; j < n; j++){ buf.push(L[j]); if (/<\/svg>\s*$/i.test(L[j])) break; }
@@ -250,6 +256,7 @@
     function fence(code, info, st){
       var lang = (/^\S*/.exec(info) || [""])[0].toLowerCase(), more = info.slice(lang.length).trim();
       if (lang === "math" || lang === "katex") return "<p>" + maths(code, true) + "</p>";
+      if (/^(tikz|circuitikz|pgfplots|tikzpicture)$/.test(lang) || (/^(latex|tex|)$/.test(lang) && /^\s*(\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset)[^\n]*\s*|%[^\n]*\n)*\\begin\s*\{(tikzpicture|circuitikz|document)\}/.test(code) && /\\begin\s*\{(tikzpicture|circuitikz)\}/.test(code))) return figure("%tikz\n" + code, more, st);
       if (lang === "svg" && /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(code)) return figure(code, more, st);
       return "<pre>" + esc(code) + "</pre>";
     }
@@ -259,7 +266,7 @@
     function figure(src, cap, st){
       var h = st.opt.figure ? st.opt.figure(src, cap || "") : null;
       if (h) return h;
-      return /^data:/i.test(src) ? "<p>" + esc2(cap || "picture") + "</p>" : "<pre>" + esc(src) + "</pre>";
+      return /^data:/i.test(src) ? "<p>" + esc2(cap || "picture") + "</p>" : "<pre>" + esc(src.replace(/^%tikz\n/, "")) + "</pre>";
     }
 
     function toHtml(text, opt){
@@ -279,7 +286,7 @@
     var CODE = /[;{}]\s*$|^\s*(import|from|def|class|for|while|if|elif|else|return|print|var|let|const|function|sudo|echo|pip|npm|cd|end|SELECT)\b.*[(){}=:;]|^\s*[\w.]+ *(=|\+=|<-) *\S/;
     function looks(text){
       var s = String(text || ""), L = s.split(/\r?\n/), i, n = 0, code = 0, full = 0;
-      if (/^ {0,3}(```|~~~)/m.test(s)) return true;
+      if (/^ {0,3}(```|~~~|\\begin\{(tikzpicture|circuitikz)\})/m.test(s) || (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(s) && /<\/svg>\s*$/i.test(s))) return true;
       for (i = 0; i < L.length; i++){
         if (!L[i].trim()) continue;
         full++;
@@ -463,6 +470,7 @@
     }
     function svg(src){
       src = String(src || "");
+      if (typeof Tikz === "object" && Tikz.is(src)) return Tikz.svg(src);           /* a drawing in TikZ: the block after this one */
       if (/^data:image\/svg/i.test(src)) try {                                 /* the same thing packed as data */
         var c = src.indexOf(","), d = src.slice(c + 1);
         src = /;base64/i.test(src.slice(0, c)) ? decodeURIComponent(atob(d.replace(/\s+/g, "")).replace(/[^]/g, function(x){ return "%" + ("0" + x.charCodeAt(0).toString(16)).slice(-2); })) : decodeURIComponent(d);

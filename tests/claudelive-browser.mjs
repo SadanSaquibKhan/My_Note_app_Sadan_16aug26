@@ -39,7 +39,7 @@ K.head("he writes, Claude reads:");
   await syncNow(); const r = await tool("read_page", { page: "last" }), w = said(r);
   K.eq("\"my last page\" is that page: its words", !r.isError && /S1P2/.test(w) && /## Bench setup/.test(w) && /\*\*photodiode\*\*/.test(w) && /P2 L3 the quick brown fox/.test(w), w.slice(0, 500));
   const ps = pics(r), i1 = ps.length ? inked(ps[0].data) : null; K.eq("its handwriting, as a picture with ink in it, and its photo", ps.length >= 2 && i1.c > 1500 && /The bench/.test(w), { n: ps.length, i1 });
-  const l = said(await tool("list_notebooks")); K.eq("the notebook is in the list", l.includes("__test") && /3 pages/.test(l), l);
+  const l = said(await tool("list")); K.eq("the notebook is in the list", /__test \d+: 3, /.test(l), l);
   const f = said(await tool("find", { words: "slit" })); K.eq("a typed word is found", /S1P2/.test(f), f);
 }
 
@@ -48,21 +48,25 @@ K.head("Claude adds, he sees it:");
 {
   const was = table();
   const content = "The noise of the first stage is $i_n = \\sqrt{2qI}$.\n\n| Stage | Gain |\n|---|---:|\n| TIA | 1 MΩ |\n| PGA | 10 |\n\n```svg Signal path\n<svg viewBox=\"0 0 400 120\"><rect x=\"10\" y=\"30\" width=\"90\" height=\"50\" fill=\"none\" stroke=\"#1a1d1b\"/><text x=\"30\" y=\"60\">TIA &rarr;</text></svg>\n```\n\n- [ ] check the pole";
-  const r = await tool("add_page", { notebook: fx.nbId, title: "Noise <b>budget</b> & \"limits\"", content }), w = said(r), url = (/https:\S+/.exec(w) || [""])[0]; page = (/Page id (\S+?)\./.exec(w) || [])[1];
-  K.eq("Claude is told that it is there, and where", !r.isError && !!page && url.includes("#/nb/" + fx.nbId + "/note/" + page), w);
+  const more = "\n\n```tikz The filter\n\\begin{circuitikz}\\draw (0,0) to[R=$R$] (3,0) to[C=$C$] (3,-2) node[ground]{};\\end{circuitikz}\n```\n";
+  const r = await tool("add_page", { notebook: fx.nbId, title: "Noise <b>budget</b> & \"limits\"", content: content + more }), w = said(r); page = (/\[(nt_\w+)\]/.exec(w) || [])[1]; const url = "#/nb/" + fx.nbId + "/note/" + page;
+  K.eq("Claude is told that it is there, and where", !r.isError && !!page && /with 2 figures/.test(w) && /From Claude/.test(w), w);
   const now = table(); K.eq("not one letter of his notes has changed on the server", [...was].every(([k, v]) => now.get(k) === v) && now.size > was.size, [now.size, was.size]);
   await syncNow();
   await openNote(cdp, fx, 1, { immerse: false }); await sleep(500);
   const names = q => call(cdp, function(q){ return Array.from(document.querySelectorAll(q)).filter(e => e.offsetParent).map(e => e.innerText.replace(/\s+/g, " ").trim()).filter(Boolean); }, q);
   if (process.env.SHOT){ const { writeFileSync } = await import("node:fs"); const c = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 80 }); writeFileSync(process.env.SHOT + "_1.jpg", Buffer.from(c.data, "base64")); }
   const secs = await names("#sectionList > *"); K.eq("the section \"From Claude\" is in the lists", secs.some(x => /From Claude/.test(x)), secs);
-  await ev(cdp, `(location.hash = ${JSON.stringify(url.slice(url.indexOf("#")))}, true)`); await waitFor(cdp, `document.getElementById("body").dataset.noteId === ${JSON.stringify(page)}`, "the page from Claude"); await sleep(1200);
+  await ev(cdp, `(location.hash = ${JSON.stringify(url)}, true)`); await waitFor(cdp, `document.getElementById("body").dataset.noteId === ${JSON.stringify(page)}`, "the page from Claude"); await sleep(1200);
   const s = await call(cdp, function(){ const b = document.getElementById("body"), f = b.querySelector("figure.imgblock"), i = f && f.querySelector("img"); return { top: b.innerText.trim().split("\n")[0], h1: (b.querySelector("h1") || {}).textContent, cells: Array.from(b.querySelectorAll("table td")).map(c => c.textContent).join("|"), math: b.querySelectorAll("span.math .katex-html").length, img: i ? i.naturalWidth : 0, shown: i ? Math.round(i.getBoundingClientRect().width) : 0, miss: f ? f.classList.contains("missing") : null, cap: f && f.textContent.trim(), todo: b.querySelectorAll("li.todo").length }; });
   K.eq("its address opens it: \"From Claude\", the day, the heading as it was written", /^from claude · \d+ \w{3} \d{4}$/i.test(s.top) && s.h1 === "Noise <b>budget</b> & \"limits\"", s);
   K.eq("its table, its formula, its tick box", s.cells === "TIA|1 MΩ|PGA|10" && s.math === 1 && s.todo === 1, s);
   K.eq("its figure is there to be seen", s.img >= 400 && s.shown > 100 && s.miss === false && /Signal path/.test(s.cap), s);
+  const tk = await call(cdp, async function(){ const f = document.querySelectorAll("#body figure.imgblock")[1], i = f && f.querySelector("img"); return f ? { w: i.naturalWidth, miss: f.classList.contains("missing"), src: (await (await MarginCore.getAsset(f.getAttribute("data-img"))).blob.text()).includes("<desc>tikz") } : null; });
+  K.eq("a circuit he gets in TikZ is a drawing on the page", !!tk && tk.w > 200 && !tk.miss && tk.src, tk);
   await openNote(cdp, { nbId: fx.nbId, pages: [{ id: page, n: 1 }] }, 0, { immerse: false }); await sleep(500);
   if (process.env.SHOT){ const { writeFileSync } = await import("node:fs"); const c = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 80 }); writeFileSync(process.env.SHOT + "_2.jpg", Buffer.from(c.data, "base64")); }
+  const back = said(await tool("read", { pages: page })); K.eq("asked for the page again, Claude gets the few lines it was drawn from, not a picture", /```tikz\n\\begin\{circuitikz\}/.test(back), back.slice(-500));
   const l2 = await names("#noteList > *"); K.eq("... and in it the page, under its own name", l2.some(x => x.includes('Noise <b>budget</b> & "limits"')), l2);
   const sec = await call(cdp, async id => { const n = await MarginCore.getNote(id), s = (await MarginCore.sectionsIn(n.notebookId)).find(x => x.id === n.sectionId); return s && s.name; }, page); K.eq("it stands in the section \"From Claude\"", sec === "From Claude", sec);
 }
@@ -75,5 +79,14 @@ K.head("it is his page now:");
   const r = await tool("read_page", { page }), w = said(r); K.eq("he writes on it, by hand and by keyboard, and Claude reads both", /my own remark/.test(w) && /\| TIA \| 1 MΩ \|/.test(w) && pics(r).some(p => inked(p.data).c > 40), w.slice(0, 600));
   await call(cdp, async id => MarginCore.deleteNote(id), page).catch(() => null); await syncNow(); const d = await tool("read_page", { page }); K.eq("he throws it away: it is gone for Claude too", d.isError === true || /deleted/i.test(said(d)), said(d).slice(0, 200));
   const left = await call(cdp, async ids => { const o = []; for (const id of ids){ const n = await MarginCore.getNote(id), a = await MarginCore.getPageInk(id); o.push([!!n && !n.deletedAt, a.strokes.length]); } return o; }, fx.pages.map(p => p.id)); K.eq("his own pages are all as they were", left.every(x => x[0]) && left[0][1] === 62 && left[1][1] === 67 && left[2][1] === 62, left);
+}
+K.head("what Claude has read once need not be looked at again:");
+{
+  const id = fx.pages[0].id, kept = said(await tool("keep_text", { page: id, text: "servo loop in his own hand" })); let r = await tool("read", { pages: id });
+  K.eq("the kept words come instead of the picture", /Kept/.test(kept) && /servo loop in his own hand/.test(said(r)) && !pics(r).length, [kept, said(r).slice(0, 300), pics(r).length]);
+  const f = said(await tool("list", { find: "servo hand" })); K.eq("and they are found", /S1P1/.test(f) && /handwriting/.test(f), f);
+  await openNote(cdp, fx, 0); const spot = await call(cdp, function(){ const p = document.getElementById("paper").getBoundingClientRect(); return { x: p.left + p.width * .5, y: p.top + p.height * .5 }; });
+  await penStroke(cdp, Array.from({ length: 30 }, (_, i) => [spot.x - 45 + i * 3, spot.y + Math.sin(i / 3) * 12])); await sleep(900); await syncNow(); r = await tool("read", { pages: id });
+  K.eq("he writes on: the page is looked at again", pics(r).length > 0 && !/servo loop in his own hand/.test(said(r)), [said(r).slice(0, 300), pics(r).length]);
 }
 await close(); await sync.close(); await link.close(); rmSync(dir, { recursive: true, force: true }); K.done();

@@ -32,7 +32,7 @@ console.log("the promise in the code:");
 {
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/CREATE TABLE[^`"]*/g, "");
   eq("no UPDATE, REPLACE or DELETE of the notes' table", !/UPDATE\s+records|REPLACE\s+INTO\s+records|DELETE\s+FROM\s+records|DROP|ALTER|INTO\s+records[\s\S]{0,400}?ON\s+CONFLICT/i.test(code));
-  const ins = code.match(/INSERT[^`"]*?INTO\s+(\w+)/gi) || []; eq("what is written goes into its own two tables, or is a new row", ins.every(x => /claude_(info|map)$/.test(x) || /^INSERT INTO records$/i.test(x)), ins);
+  const ins = code.match(/INSERT[^`"]*?INTO\s+(\w+)/gi) || []; eq("what is written goes into its own three tables, or is a new row", ins.every(x => /claude_(info|map|text)$/.test(x) || /^INSERT INTO records$/i.test(x)), ins);
 }
 
 /* ---------------- a library ---------------- */
@@ -92,34 +92,47 @@ console.log("both ways of asking:");
   eq("a heading that does not fit the letter is refused", (await rpc("tools/list", { _meta: meta }, M)).status === 400);
   const u = await rpc("tools/list", { _meta: { "io.modelcontextprotocol/protocolVersion": "2030-01-01" } }, { "mcp-protocol-version": "2030-01-01" }); eq("an unknown version is told which ones there are", u.status === 400 && u.j.error.code === -32022 && u.j.error.data.supported.length === 4);
   const note = await go("/mcp", { method: "POST", headers: { authorization: "Bearer " + slip }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) }); eq("a message that wants no answer gets none", note.status === 202);
-  const l = (await rpc("tools/list", {})).j.result.tools; eq("every tool says that it only reads, or that it destroys nothing", l.length === 7 && l.every(t => t.annotations.destructiveHint === false && typeof t.annotations.readOnlyHint === "boolean" && t.title && t.description.length < 1000), l.map(t => t.name));
+  const l = (await rpc("tools/list", {})).j.result.tools, words = JSON.stringify(l).length + i.j.result.instructions.length; eq("what stands in every chat is short: tools and instructions (6,458 letters before)", words < 3900, words);
+  eq("every tool says that it only reads, or that it destroys nothing", l.length === 4 && l.every(t => t.annotations.destructiveHint === false && typeof t.annotations.readOnlyHint === "boolean" && t.title && t.description.length < 1000), l.map(t => t.name));
 }
 
 console.log("what Claude finds:");
 {
-  const a = said(await call("list_notebooks")); eq("the notebooks in the app's order, the deleted one not", a.indexOf("Circuits") > 0 && a.indexOf("Circuits") < a.indexOf("Optics & light") && !a.includes("Old one") && /in folder PhD/.test(a) && /5 pages/.test(a) && /Lasers \(1\)/.test(a), a);
-  const p = said(await call("list_pages", { notebook: "optics" })), order = [...p.matchAll(/^(\d+)\. (\S+)/gm)].map(m => m[2]).join(" ");
-  eq("the pages in reading order", order === "S1P1 S1P2 S1P3 S1P10 S2P1", order);
-  eq("short notes with the pages they stand for, working pages with their page", /Short note 1 \(for pages 2 to 4\)/.test(p) && /Short note 2 \(for page 5\)/.test(p) && /S1P2w1 \(belongs to page 2/.test(p), p);
-  const r = said(await call("recent_pages", { count: 3 })); eq("newest first, an empty page is not \"my last page\"", /^1\. S1P2 /m.test(r) && !/S1P3/.test(r) && !/nt_x|nt_d/.test(r), r);
-  const f = said(await call("find", { words: "noise" })); eq("words: found where they are, not in deleted pages", /nt_1/.test(f) && /nt_4/.test(f) && /pr_1/.test(f) && !/nt_d|nt_x/.test(f), f);
-  eq("signs that mean something to a database or a page are only signs", /nt_c1/.test(said(await call("find", { words: "R&D 100%" }))) && /No typed text/.test(said(await call("find", { words: "%%%_" }))) && /No typed text/.test(said(await call("find", { words: "imgblock" }))));
-  const pg = await call("read_page", { page: "s1p1", notebook: "Optics" }), w = said(pg);
+  const a = said(await call("list")); eq("the notebooks in the app's order, the deleted one not", a.indexOf("Circuits") > 0 && a.indexOf("Circuits") < a.indexOf("Optics & light") && !a.includes("Old one") && /in PhD/.test(a) && /Optics & light: 5, /.test(a) && /Lasers 1\b/.test(a), a);
+  const p = said(await call("list", { notebook: "optics" })), order = [...p.matchAll(/^(\d+) (empty|[^\s,]+)/gm)].map(m => m[2]).join(" ");
+  eq("the pages in reading order, an empty one only by its number", order === "S1P1 S1P2 empty S1P10 S2P1", p);
+  eq("short notes with the pages they stand for, working pages with their page", /sm_1 \(short note for pages 2 to 4\)/.test(p) && /\(short note for page 5\)/.test(p) && /pr_1 \(working page of 2\)/.test(p), p);
+  const r = said(await call("list", { recent: 3 })); eq("newest first, an empty page is not \"my last page\"", /^1\. S1P2, Optics & light, /m.test(r) && !/S1P3/.test(r) && !/nt_x|nt_d/.test(r), r);
+  const f = said(await call("list", { find: "noise" })); eq("words: found where they are, not in deleted pages", /S1P1, Optics/.test(f) && /S2P1, Optics/.test(f) && /pr_1/.test(f) && !/deleted/.test(f), f);
+  eq("signs that mean something to a database or a page are only signs", /S1P1, Circuits/.test(said(await call("list", { find: "R&D 100%" }))) && /^Nothing with/.test(said(await call("list", { find: "%%%_" }))) && /^Nothing with/.test(said(await call("list", { find: "imgblock" }))));
+  const pg = await call("read", { pages: "s1p1", notebook: "Optics" }), w = said(pg);
   eq("a page's words, with its table, its link and its picture in place", /# Photodiode/.test(w) && /\*\*random\*\* & white/.test(w) && /\| 1 \| 2 \|/.test(w) && /\[picture 1: Setup\]/.test(w) && /\[\[modes → nt_4\]\]/.test(w) && /tags: exam/.test(w) && /a recording \(32 min\)/.test(w), w);
   eq("its handwriting and its picture as pictures", pics(pg).length === 2 && pics(pg)[1].data === PX.split(",")[1], pics(pg).map(x => x.data.length));
   const png = Buffer.from(pics(pg)[0].data, "base64"), W = png.readUInt32BE(16), H = png.readUInt32BE(20), bits = png[24]; let p0 = 33, pal = null, z = [];
   while (p0 < png.length){ const len = png.readUInt32BE(p0), ty = png.toString("latin1", p0 + 4, p0 + 8), d = png.subarray(p0 + 8, p0 + 8 + len); if (ty === "PLTE") pal = d; if (ty === "IDAT") z.push(d); p0 += 12 + len; }
   const raw = inflateSync(Buffer.concat(z)), row = 1 + Math.ceil(W * bits / 8), cnt = {}; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){ const v = bits === 4 ? (raw[y * row + 1 + (x >> 1)] >> ((1 - (x & 1)) * 4)) & 15 : (raw[y * row + 1 + (x >> 2)] >> ((3 - (x & 3)) * 2)) & 3; const c = pal.subarray(v * 3, v * 3 + 3).toString("hex"); cnt[c] = (cnt[c] || 0) + 1; }
-  eq("red ink is red, the highlighter pale yellow, the paper white", bits === 4 && cnt.b32218 > 300 && cnt.ffe9a8 > 3000 && cnt.ffffff > W * H * .7, cnt);
-  const last = await call("read_page", { page: "last" }); eq("\"my last page\"", /S1P2/.test(said(last)) && pics(last).length >= 1, said(last));
-  const parts = [], seen = []; let part = 1; for (let i = 0; i < 9 && part; i++){ const r = await call("read_page", { page: "nt_2", part }); parts.push(pics(r).length); seen.push(...pics(r).map(x => x.data)); const m = /part=(\d+)/.exec(said(r)); part = m ? +m[1] : 0; eq("  an answer stays under what Claude takes", JSON.stringify(r).length < 150000, JSON.stringify(r).length); }
+  eq("red ink is red, the highlighter pale yellow, the paper white", bits === 4 && cnt.b32218 > 120 && cnt.ffe9a8 > 1000 && cnt.ffffff > W * H * .7, cnt);
+  const last = await call("read", { pages: "last" }); eq("\"my last page\"", /S1P2/.test(said(last)) && pics(last).length >= 1, said(last));
+  const parts = [], seen = []; let part = 1; for (let i = 0; i < 9 && part; i++){ const r = await call("read", { pages: "nt_2", part, closer: true }); parts.push(pics(r).length); seen.push(...pics(r).map(x => x.data)); const m = /part=(\d+)/.exec(said(r)); part = m ? +m[1] : 0; eq("  an answer stays under what Claude takes", JSON.stringify(r).length < 150000, JSON.stringify(r).length); }
   eq("a long page comes in several pictures, none twice", seen.length >= 2 && new Set(seen).size === seen.length, parts);
-  const one = await call("read_page", { page: "S1P1" }); eq("a name that two notebooks have: it asks which", one.isError === true && /Optics/.test(said(one)) && /Circuits/.test(said(one)));
-  eq("page 5 of a notebook", /S2P1/.test(said(await call("read_page", { page: "5", notebook: "nb_o" }))));
-  eq("a page in Recently deleted is not read", (await call("read_page", { page: "nt_d" })).isError === true);
-  const sec = await call("read_section", { notebook: "Optics", section: "2" }); eq("a section by its number", /Laser modes/.test(said(sec)) && !/Photodiode/.test(said(sec)), said(sec));
-  const run = []; let a2 = { notebook: "nb_o" }; for (let i = 0; i < 12 && a2; i++){ const r = await call("read_section", a2), t = said(r); run.push(t); const m = /Not finished\. Go on with read_section (.*)\.$/m.exec(t); a2 = m ? Object.fromEntries([...m[1].matchAll(/(\w+)="?([^"\s]+)"?/g)].map(q => [q[1], /^\d+$/.test(q[2]) ? +q[2] : q[2]])) : null; }
-  const all = run.join("\n"); eq("a whole notebook, answer after answer, to its end", /Page 1: S1P1/.test(all) && /Page 2: S1P2/.test(all) && /Page 4: S1P10/.test(all) && /Page 5: S2P1/.test(all) && !a2, run.map(t => t.slice(0, 60)));
+  const one = await call("read", { pages: "S1P1" }); eq("a name that two notebooks have: it asks which", one.isError === true && /Optics/.test(said(one)) && /Circuits/.test(said(one)));
+  eq("page 5 of a notebook", /S2P1/.test(said(await call("read", { pages: "5", notebook: "nb_o" }))));
+  eq("a page in Recently deleted is not read", (await call("read", { pages: "nt_d" })).isError === true);
+  const sec = await call("read", { notebook: "Optics", pages: "section 2" }); eq("a section by its number", /Laser modes/.test(said(sec)) && !/Photodiode/.test(said(sec)), said(sec));
+  const run = []; let a2 = { notebook: "nb_o", pages: "1-99", closer: true }; for (let i = 0; i < 12 && a2; i++){ const r = await call("read", a2), t = said(r); run.push(t); const m = /Not finished\. Go on with read (.*)$/m.exec(t); a2 = m ? Object.fromEntries([...m[1].matchAll(/(\w+)=(?:"([^"]*)"|(\S+))/g)].map(q => [q[1], q[2] != null ? q[2] : q[3] === "true" ? true : +q[3]])) : null; }
+  const all = run.join("\n"); eq("a run of pages, answer after answer, to its end", run.length > 1 && /# 1 S1P1, /.test(all) && /# 2 S1P2, /.test(all) && /# 4 S1P10, /.test(all) && /# 5 S2P1, /.test(all) && !/# 3 /.test(all) && !a2, run.map(t => t.slice(0, 60)));
+  const few = said(await call("read", { notebook: "Optics", pages: "S2P1, S1P10" })); eq("some pages by name, in the order asked for", few.indexOf("Laser modes") > 0 && few.indexOf("Laser modes") < few.indexOf("ten"), few);
+  /* what a picture costs: one token for 28 x 28 dots */
+  const cost = r => pics(r).filter(x => x.mimeType === "image/png").reduce((a, x) => { const b = Buffer.from(x.data, "base64"); return a + Math.ceil(b.readUInt32BE(16) / 28) * Math.ceil(b.readUInt32BE(20) / 28); }, 0), full = { pages: "nt_2" };
+  let cheap = 0, dear = 0; for (let q = 1; q; ){ const r = await call("read", { ...full, part: q }); cheap += cost(r); q = +(/part=(\d+)/.exec(said(r)) || [])[1] || 0; } for (let q = 1; q; ){ const r = await call("read", { ...full, part: q, closer: true }); dear += cost(r); q = +(/part=(\d+)/.exec(said(r)) || [])[1] || 0; }
+  eq("sixty lines of handwriting for less than 2,000 tokens; closer when asked", cheap > 300 && cheap < 2000 && dear > cheap * 2, [cheap, dear]);
+  eq("the names of version 1.0 still answer", /Optics & light/.test(said(await call("list_notebooks"))) && /S1P10/.test(said(await call("list_pages", { notebook: "optics" }))) && /^1\. S1P2/m.test(said(await call("recent_pages", { count: 2 }))) && /S2P1/.test(said(await call("find", { words: "laser" }))) && /# Photodiode/.test(said(await call("read_page", { page: "S1P1", notebook: "Optics" }))) && /Laser modes/.test(said(await call("read_section", { notebook: "Optics", section: "2" }))));
+
+  console.log("handwriting that was read and kept:");
+  eq("it is kept", said(await call("keep_text", { page: "S1P1", notebook: "Optics", text: "noise [?]\nshot noise of the diode" })) === "Kept."); const k1 = await call("read", { pages: "S1P1", notebook: "Optics" });
+  eq("the next time it comes as words, without the picture", /Handwriting, as read on/.test(said(k1)) && /shot noise of the diode/.test(said(k1)) && pics(k1).length === 1, said(k1)); eq("closer shows the picture", pics(await call("read", { pages: "S1P1", notebook: "Optics", closer: true })).length === 2);
+  eq("it can be searched for", /S1P1, Optics & light, [^:]*\(handwriting\): .*the diode/.test(said(await call("list", { find: "the diode" }))), said(await call("list", { find: "the diode" })));
+  eq("not for a page without handwriting", (await call("keep_text", { page: "S2P1", notebook: "Optics", text: "x" })).isError === true);
 }
 
 console.log("the same order as in the app:");
@@ -155,7 +168,7 @@ console.log("a new page from Claude:");
   const SVG = '<svg viewBox="0 0 300 120"><title>Loop &mdash; gain</title><rect x="10" y="10" width="80" height="40" fill="none" stroke="black"/><text x="20" y="35">TIA &amp; R&nbsp;f</text><script>alert(1)</script></svg>';
   const md = "The **noise** is $i_n = \\sqrt{2qI}$, see [the sheet](https://example.com) and [bad](javascript:alert(1)).\n\n| Part | Value |\n|---|---:|\n| R1 | 4.7k |\n\n- [ ] solder\n- [x] measure\n\n```svg The loop\n" + SVG + "\n```\n\n<img src=x onerror=alert(1)>\n\n![A dot](" + PX + ")\n\n```python\nfor i in x:\n    go(i)\n```";
   const t0 = Date.now(), r = await call("add_page", { notebook: "optics", title: "Noise of the first stage", content: md }), w = said(r), f = fresh(), one = k => f.filter(x => x.store === k);
-  eq("it says where the page is, and gives its address", !r.isError && /Optics & light › From Claude/.test(w) && /#\/nb\/nb_o\/note\/nt_/.test(w) && /2 figures/.test(w), w);
+  eq("it says in few words where the page is", !r.isError && /Optics & light › From Claude/.test(w) && /\[nt_/.test(w) && /2 figures/.test(w) && w.length < 200, w);
   eq("a page, a section \"From Claude\" for it, two pictures and their pieces: nothing else", one("notes").length === 1 && one("sections").length === 1 && one("assets").length === 2 && one("imgdata").length === 2 && f.length === 6, f.map(x => x.store + " " + x.id));
   eq("not one letter of what was there has changed", kept());
   const pg = one("notes")[0], h = pg.body.html, sc = one("sections")[0].body;
@@ -172,7 +185,7 @@ console.log("a new page from Claude:");
   eq("the pieces of a picture are the ones the app would make", same);
   eq("stamped now, by \"claude\", so that every device fetches it", f.every(x => x.device === "claude" && x.updated_at >= t0 && x.updated_at <= Date.now() && !x.deleted));
   const pulled = (await (await fetch(sync.url + "/pull?device=tab&since=" + (t0 - 1), { headers: { "x-margin-key": KEY } })).json()).records; eq("... and a device that asks for what is new gets all of it", f.every(x => pulled.some(y => y.id === x.id && y.store === x.store)), pulled.map(x => x.id));
-  const back = await call("read_page", { page: pg.id }); eq("read back: the same words", /\| R1 \| 4\.7k \|/.test(said(back)) && /\$i_n = \\sqrt\{2qI\}\$/.test(said(back)) && /- \[x\] measure/.test(said(back)) && /The loop/.test(said(back)), said(back).slice(0, 700));
+  const back = await call("read", { pages: pg.id }); eq("read back: the same words", /\| R1 \| 4\.7k \|/.test(said(back)) && /\$i_n = \\sqrt\{2qI\}\$/.test(said(back)) && /- \[x\] measure/.test(said(back)) && /The loop/.test(said(back)), said(back).slice(0, 700));
   settle();
   const again = await call("add_page", { notebook: "optics", title: "Noise of the first stage", content: md }); eq("sent twice, it is there once", !again.isError && /already there/.test(said(again)) && fresh().length === 0, said(again));
   const two = await call("add_page", { notebook: "nb_o", title: "Second", content: "# Second\n\nwords" }), f2 = fresh(); eq("the next one goes into the same section, and has one heading, not two", !two.isError && f2.length === 1 && f2[0].body.sectionId === sc.id && (f2[0].body.html.match(/<h1>/g) || []).length === 1, f2.map(x => x.body)); settle();
@@ -184,17 +197,17 @@ console.log("a new page from Claude:");
   await no("a picture that is not one: the same", { notebook: "Optics", title: "t", content: "![Broken](data:image/png;base64,AAAA)" }, /picture "Broken" cannot be read/);
   const pk = await call("add_page", { notebook: "Optics", title: "Packed", content: "![Packed](data:image/svg+xml;base64," + Buffer.from('<svg viewBox="0 0 9 9"><g/><script>x()</script></svg>').toString("base64") + ")" }), pf = fresh(); eq("a drawing packed as data is cleaned like any other", !pk.isError && pf.some(x => x.store === "imgdata" && !Buffer.from(x.body.data.split(",")[1], "base64").toString().includes("script")), said(pk)); settle();
   await no("nothing to add", { notebook: "Optics", title: "t", content: "  " }, /content is empty/); await no("no title", { notebook: "Optics", title: " ", content: "x" }, /needs a title/);
-  const nb = await call("add_page", { notebook: "Chemistry", make_new: true, title: "First", content: "x" }), f3 = fresh(); eq("a new notebook, when he asked for one", !nb.isError && f3.map(x => x.store).sort().join() === "notebooks,notes,sections" && f3.find(x => x.store === "sections").body.isDefault === true && /Chemistry/.test(said(await call("list_notebooks"))), said(nb)); settle();
+  const nb = await call("add_page", { notebook: "Chemistry", make_new: true, title: "First", content: "x" }), f3 = fresh(); eq("a new notebook, when he asked for one", !nb.isError && f3.map(x => x.store).sort().join() === "notebooks,notes,sections" && f3.find(x => x.store === "sections").body.isDefault === true && /Chemistry/.test(said(await call("list"))), said(nb)); settle();
   const nb2 = await call("add_page", { notebook: "chemistry", make_new: true, section: "Acids", title: "Next", content: "x" }), f4 = fresh(); eq("asked for again, it is the same one; a new section in it", !nb2.isError && f4.map(x => x.store).sort().join() === "notes,sections" && f4[0].body.notebookId === f3.find(x => x.store === "notebooks").id, said(nb2)); settle();
   /* a device whose clock runs an hour ahead has written last: a page stamped "now" would be missed */
   await push([["notes", "nt_ahead", { notebookId: "nb_o", title: "Ahead", html: "<p>x</p>" }, Date.now() + 3600000]]); settle();
   await call("add_page", { notebook: "Optics", title: "Late", content: "x" }); const late = fresh(); eq("one clock runs ahead: the page is still newer than what that device looks back to", late.length === 1 && late[0].updated_at > Date.now() + 3600000 - 120000, late.map(x => x.updated_at - Date.now())); settle();
   const big = "![Big](data:image/png;base64," + Buffer.concat([Buffer.from(PX.split(",")[1], "base64").subarray(0, 33), Buffer.alloc(900000, 7)]).toString("base64") + ")", bg = await call("add_page", { notebook: "Optics", title: "Big", content: big }), pcs = fresh().filter(x => x.store === "imgdata"); eq("a big picture goes in pieces the server takes", !bg.isError && pcs.length === 31 && pcs.every(x => x.body.data.length <= 40000 && x.body.n === 31), pcs.length + said(bg)); settle();
-  eq("a long name can be searched for", !(await call("read_page", { page: "a name that is much longer than fifty letters because titles sometimes are" })).content[0].text.includes("LIKE") && /No typed text/.test(said(await call("find", { words: "averyveryveryveryveryveryveryveryveryveryveryverylongword" }))));
+  eq("a long name can be searched for", !(await call("read", { pages: "a name that is much longer than fifty letters because titles sometimes are" })).content[0].text.includes("LIKE") && /^Nothing with/.test(said(await call("list", { find: "averyveryveryveryveryveryveryveryveryveryveryverylongword" }))));
   eq("after all this, what was there before is as it was", (() => { const n = new Map(all().map(r => [r.store + "/" + r.id, JSON.stringify(r)])); return [...was].every(([k, v]) => n.get(k) === v) && JSON.parse(before).every(r => n.get(r.store + "/" + r.id) === JSON.stringify(r)); })());
   /* a sign-in without "it may also add new pages" */
   const all2 = slip, f0 = await form(); f0.delete("add"); const lo = new URL((await go("/authorize", { method: "POST", body: f0 })).headers.get("location")); slip = (await (await token({ grant_type: "authorization_code", code: lo.searchParams.get("code"), redirect_uri: REDIR, client_id: "c1", code_verifier: verifier })).json()).access_token;
-  eq("signed in for reading only: no such tool, and calling it does nothing", !(await tools()).includes("add_page") && (await tools()).length >= 6 && /error/.test(JSON.stringify((await rpc("tools/call", { name: "add_page", arguments: { notebook: "Optics", title: "x", content: "y" } })).j)) && fresh().length === 0); slip = all2;
+  eq("signed in for reading only: no such tool, and calling it does nothing", (await tools()).join() === "list,read" && /error/.test(JSON.stringify((await rpc("tools/call", { name: "add_page", arguments: { notebook: "Optics", title: "x", content: "y" } })).j)) && fresh().length === 0); slip = all2;
 }
 
 console.log("switching off:");
