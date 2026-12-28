@@ -119,5 +119,17 @@ K.head("Claude draws on a page he has (1.2):");
   await call(cdp, function(){ document.getElementById("syncNow").click(); }); let early = 0; for (let k = 0; k < 14; k++){ await penStroke(cdp, Array.from({ length: 16 }, (_, i) => [spot.x - 150 + k * 20 + i, spot.y + Math.sin(i / 2 + k) * 9])); await sleep(150); early = Math.max(early, (await look()).on); }
   const during = await call(cdp, async id => (await MarginCore.assetsFor(id)).filter(a => a.kind === "addition").length, id); await sleep(4500); s = await look();
   K.eq("while the pen is writing nothing moves under it; then it is laid down, below what was just written", during === 3 && early === 1 && s.on === 2 && s.done === 3 && s.strokes === a0.strokes + 14, { during, early, s });
+  /* it asks here, and meanwhile the other device lays it down */
+  await call(cdp, async function(id){ const n = await MarginCore.getNote(id); n.editedOn = "dev-other"; n.lastEdited = Date.now(); await MarginCore.putRaw("notes", n); }, id); await openNote(cdp, fx, 1); await openNote(cdp, fx, 2);
+  await tool("add_page", { to_page: id, content: "Laid down by the other one." }); await syncNow(); await waitFor(cdp, `!!document.getElementById("adPill")`, "the line that asks", 9000).catch(() => null); const asks = (await look()).pill;
+  const row = q => { const r = sync.db.prepare("SELECT * FROM records WHERE " + q).get(); return { store: r.store, id: r.id, body: JSON.parse(r.body) }; }, last = row("store = 'assets' AND body LIKE '%Laid down by the other one%'"), pg = row(`store = 'notes' AND id = '${id}'`), t9 = Date.now() + 2000;
+  last.body.done = last.body.lastEdited = t9; last.body.editedOn = "dev-other"; pg.body.html += last.body.html; pg.body.lastEdited = t9; pg.body.editedOn = "dev-other";
+  await fetch(sync.url + "/push", { method: "POST", headers: { "x-margin-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ records: [last, pg].map(x => ({ ...x, updated_at: t9, deleted: 0, device: "dev-other" })) }) });
+  await syncNow(); await sleep(2500); s = await look(); K.eq("the line stops asking, and offers to show it", /has something for this page/.test(asks) && /at the foot of this page/.test(s.pill) && s.on === 3 && s.done === 4, [asks, s]);
+  /* the other device typed something new on it; a tap here must not save the older page over that */
+  await tool("add_page", { to_page: id, content: "The fifth." }); const pg2 = row(`store = 'notes' AND id = '${id}'`), t10 = Date.now() + 4000; pg2.body.html = pg2.body.html.replace("P3 L2 the quick brown fox 3.2", "P3 L2 the quick brown fox 3.2 NEWER WORDS"); pg2.body.lastEdited = t10; pg2.body.editedOn = "dev-other";
+  await fetch(sync.url + "/push", { method: "POST", headers: { "x-margin-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ records: [{ ...pg2, updated_at: t10, deleted: 0, device: "dev-other" }] }) });
+  await syncNow(); await waitFor(cdp, `/has something/.test((document.getElementById("adPill") || {}).innerText || "")`, "it asks", 9000).catch(() => null); await call(cdp, function(){ document.querySelector("#adPill .adshow").click(); }); await sleep(2500); s = await look(); const html = await call(cdp, async id => (await MarginCore.getNote(id)).html, id);
+  K.eq("a tap on it never saves an older page over newer words of the other device", s.on === 4 && s.stored === 4 && /NEWER WORDS/.test(html) && /The fifth/.test(html), [s, html.slice(0, 260)]);
 }
 await close(); await sync.close(); await link.close(); rmSync(dir, { recursive: true, force: true }); K.done();

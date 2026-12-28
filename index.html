@@ -4152,7 +4152,7 @@ var MarginCore = (function(){
 
   /* stamp an edit: this pair is what a future merge compares */
   function touch(rec){
-    rec.lastEdited = Date.now();
+    rec.lastEdited = Math.max(Date.now(), (Number(rec.lastEdited) || 0) + 1);      /* newer than what it was made on, also when the other device's clock runs ahead */
     rec.editedOn = _device;
     return rec;
   }
@@ -7815,8 +7815,11 @@ var MarginCore = (function(){
   /* What Claude has for the foot of a page (b224): a record beside the page, kind "addition".
      done: laid down on the page. The record stays, so nothing Claude sent is ever lost. */
   function additionsFor(noteId){
-    return assetsFor(noteId).then(function(l){
-      return l.filter(function(a){ return a.kind === "addition" && a.html && !a.done; }).sort(function(a, b){ return (a.createdAt || 0) - (b.createdAt || 0); });
+    /* only the names are read first: the handwriting of a full page is not fetched for this */
+    return open().then(function(d){ return wrap(d.transaction(["assets"], "readonly").objectStore("assets").index("by_note").getAllKeys(noteId)); }).then(function(ids){
+      return Promise.all(ids.filter(function(id){ return /^add_/.test(id); }).map(getAsset));
+    }).then(function(l){
+      return l.filter(function(a){ return a && live(a) && a.kind === "addition" && a.html && !a.done; }).sort(function(a, b){ return (a.createdAt || 0) - (b.createdAt || 0); });
     });
   }
   function additionDone(id){
@@ -32669,34 +32672,57 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Typed text knows one version only: the newest one. So a device that lays something down by itself must be the one the page
      was last written on; any other (its copy could be behind) asks with one line, and a tap on it is his own doing. The same
      line asks while the page is open for reading only. */
-  var ad = { t: 0, busy: false, gone: 0 };
+  var ad = { t: 0, busy: false, gone: 0, no: "", el: null };
+  function adPill(){ return ad.el && ad.el.isConnected ? ad.el : null; }
   function adSoon(ms){ clearTimeout(ad.t); ad.t = setTimeout(adLook, ms || 500); }
-  function adSay(text, id, fn){
-    var p = $("adPill"); clearTimeout(ad.gone); if (!text){ if (p) p.remove(); return; }
-    if (!p){ p = m5El("div", "adpill"); p.id = "adPill"; p.setAttribute("role", "status"); document.body.appendChild(p); }
-    p.textContent = ""; p.dataset.page = id; p.appendChild(m5El("span", "", text));
+  function adSay(text, id, fn, ask){
+    var p = adPill(); clearTimeout(ad.gone); if (!text){ if (p) p.remove(); return; }
+    if (!p){ p = ad.el = m5El("div", "adpill"); p.id = "adPill"; p.setAttribute("role", "status"); document.body.appendChild(p); }
+    p.textContent = ""; p.dataset.page = id; p.dataset.ask = ask || ""; p.appendChild(m5El("span", "", text));
     var b = m5El("button", "adshow", "Show"), x = m5El("button", "adx"); b.type = x.type = "button"; x.setAttribute("aria-label", "Not now"); x.appendChild(m5Ico(m5El("i"), "x"));
-    b.addEventListener("click", fn); x.addEventListener("click", function(){ adSay(""); }); p.appendChild(b); p.appendChild(x);
+    b.addEventListener("click", fn); x.addEventListener("click", function(){ if (ask) ad.no = id; adSay(""); }); p.appendChild(b); p.appendChild(x);
   }
   function adMine(id){ return !!state.note && state.view === "note" && state.note.id === id && $("body").dataset.noteId === id; }
   function adBusy(){ return handsBusy() || state.dirty || state.saving || noteSurface.loading || noteSurface.drawing || (typeof lassoHas === "function" && lassoHas()); }
+  function adFind(id){ return $("body").querySelector('[data-add="' + id + '"]'); }
+  function adShow(id, a){ var e = adMine(id) && adFind(a); if (e) e.scrollIntoView({ block: "center" }); return !!e; }
+  function adTold(id, a){ adSay("From Claude, at the foot of this page.", id, function(){ adSay(""); adShow(id, a); }); ad.gone = setTimeout(function(){ adSay(""); }, 20000); }
   function adLook(){
-    clearTimeout(ad.t); var id = state.note && state.note.id, p = $("adPill"); if (p && p.dataset.page !== id) adSay("");
+    clearTimeout(ad.t); var id = state.note && state.note.id, p = adPill(); if (p && p.dataset.page !== id) adSay(""); if (ad.no !== id) ad.no = "";
     if (!id || !adMine(id) || ad.busy || document.visibilityState !== "visible") return Promise.resolve(0);
-    return C.additionsFor(id).then(function(l){
-      if (!l.length || !adMine(id)) return 0;
-      if (state.note.editedOn !== C.deviceId() || ink.reading){ adSay("Claude has something for this page.", id, function(){ adSay(""); adLay(id, l, true); }); return 0; }
+    if (handsBusy()){ adSoon(900); return Promise.resolve(0); }
+    var asked = p && p.dataset.page === id && p.dataset.ask || "";
+    return Promise.all([C.additionsFor(id), C.getNote(id)]).then(function(r){
+      var l = r[0], n = r[1]; if (!adMine(id) || !n) return 0;
+      if (!l.length){                                                   /* asked here, and the other device has laid it down meanwhile */
+        if (!asked || !adPill() || !adPill().dataset.ask) return 0;
+        if (String(n.html || "").indexOf(asked) < 0){ adSay(""); return 0; }
+        if (adFind(asked)){ adTold(id, asked); return 0; }
+        if (adBusy()){ adSoon(900); return 0; }
+        return adFresh(id).then(function(){ if (adFind(asked)) adTold(id, asked); else adSay(""); return 0; });
+      }
+      if (n.editedOn !== C.deviceId() || ink.reading){
+        if (ad.no === id) return 0;                                     /* "not now": asked again when the page is opened again */
+        adSay("Claude has something for this page.", id, function(){ adSay(""); adFresh(id).then(function(){ return C.additionsFor(id); }).then(function(l2){ return l2.length ? adLay(id, l2, true) : adShow(id, l[0].id); }).catch(function(e){ console.error("addition", e); }); }, l[0].id); return 0;
+      }
       if (adBusy()){ adSoon(900); return 0; }
       return adLay(id, l);
     }).catch(function(e){ console.error("addition", e); return 0; });
   }
+  /* Another device wrote last on this page: what is on the screen can be older than what is in storage. The page is taken from there
+     first, or laying something down would save the older words over the newer ones. */
+  function adFresh(id){
+    if (!adMine(id) || state.dirty || state.saving) return Promise.resolve();
+    return C.getNote(id).then(function(n){
+      if (!n || n.deletedAt || !adMine(id) || state.dirty || n.editedOn === C.deviceId()) return;
+      $("body").dataset.noteId = ""; return Promise.resolve(render()).then(function(){ return inkReady; });
+    });
+  }
   function adLay(id, l, go){
     var host = $("body"), was = ink.active, fresh; if (ad.busy) return Promise.resolve(0); ad.busy = true;
-    function find(){ return host.querySelector('[data-add="' + l[0].id + '"]'); }
-    function show(){ var e = adMine(id) && find(); if (e) e.scrollIntoView({ block: "center" }); }
     return Promise.resolve(state.dirty ? flush() : 0).then(function(){ return inkReady; }).then(function(){
       if (!adMine(id)) return 0;
-      fresh = l.filter(function(a){ return !host.querySelector('[data-add="' + a.id + '"]'); });
+      fresh = l.filter(function(a){ return !adFind(a.id); });
       if (!fresh.length) return 1;
       /* the step back belongs to this page, also while the working area is the one in use */
       ink.active = "note"; try { snapText(); ffFoot(host, noteSurface, fresh.map(function(a){ return a.html; }).join("")); snapText(); } finally { ink.active = was; }
@@ -32704,9 +32730,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).then(function(ok){
       return ok ? l.reduce(function(ch, a){ return ch.then(function(){ return C.additionDone(a.id); }); }, Promise.resolve()).then(function(){ return ok; }) : 0;
     }).then(function(ok){
-      ad.busy = false; if (!ok || !fresh.length || !adMine(id)) return ok;
-      if (go){ show(); hint("It stands below what was there. Undo takes it out again."); }
-      else { adSay("From Claude, at the foot of this page.", id, function(){ adSay(""); show(); }); ad.gone = setTimeout(function(){ adSay(""); }, 20000); }
+      ad.busy = false; if (!ok || !adMine(id)) return 0;
+      if (go) adShow(id, l[0].id);
+      if (!fresh.length) return 0;
+      if (go) hint("It stands below what was there. Undo takes it out again."); else adTold(id, fresh[0].id);
       if (typeof scheduleSync === "function") scheduleSync(1500);
       return fresh.length;
     }, function(e){ ad.busy = false; ink.active = was; throw e; });
