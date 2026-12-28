@@ -1,4 +1,4 @@
-/* The faults an independent check found in the merging sync on 27 Dec 2026 (MG-04, F2 to F9), each as a scene of its own.
+/* The faults an independent check found in the merging sync on 27 Dec 2026 (MG-04, F2 to F9), and one the random worlds met on 28 Dec (F10), each as a scene of its own.
    The app's real storage, the real engine, the real server. What the random worlds (syncsim.mjs) meet by luck is met
    here on purpose. Run: node tests/syncfaults.mjs [first position of the power cut, step]    WORKER=<file> for another server */
 import path from "node:path"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module";
@@ -33,6 +33,15 @@ console.log("erased for good on the tablet before the laptop was told:");
   await draw(T, p.id, strokes("new", 1)); await settle([T, L], 3); eq("one stroke more on the tablet is one stroke more on both", await ink(T, p.id) === 201 && await ink(L, p.id) === 201, [await ink(T, p.id), await ink(L, p.id)]); await end(); }
 { const { T, L, p, end } = await two(); await draw(T, p.id, strokes("lecture", 200)); await settle([T, L], 2); T.offline = true; await T.C.deleteNote(p.id); await T.C.emptyTrash(); await type(L, p.id, "<p>written meanwhile</p>"); await L.sync(); T.offline = false; await settle([T, L]);
   eq("the laptop had written on it meanwhile: it comes back whole", !(await L.C.getNote(p.id)).deletedAt && /meanwhile/.test((await T.C.getNote(p.id)).html) && await ink(T, p.id) === 200, [await ink(T, p.id)]); await end(); }
+
+console.log("a whole notebook erased for good on the tablet, while the laptop writes on one page of it:");
+for (const part of [0, 700]) for (const by of ["typing", "pen"]) for (const order of ["laptop first", "both at the same moment", "tablet first"]) {
+  const { T, L, nb, p, end } = await two({ part }), q = await T.C.createNote(nb.id, "S1P2", null); await draw(T, p.id, strokes("old", 6)); await type(T, q.id, "<p>nobody writes here</p>"); await settle([T, L], 2);
+  await T.C.deleteNotebook(nb.id); await T.C.emptyTrash(); if (by === "pen") await draw(L, p.id, strokes("new", 2)); else await type(L, p.id, "<p>written meanwhile</p>");
+  if (order === "laptop first") { await L.sync(); await T.sync(); } else if (order === "tablet first") { await T.sync(); await L.sync(); } else await Promise.all([L.sync(), T.sync()]); await settle([T, L], 5);
+  const is = []; for (const d of [T, L]) { const n = await d.C.getNote(p.id), b = await d.C.getSynced("notebooks", nb.id), m = await d.C.getNote(q.id); is.push(!!n && !n.deletedAt && !!b && !b.deletedAt && await ink(d, p.id) === (by === "pen" ? 8 : 6) && (!m || !!m.deletedAt), [!!n && !n.deletedAt, !!b && !b.deletedAt, await ink(d, p.id), !!m && !m.deletedAt]); }
+  eq(`${by}, ${order}${part ? ", handwriting in parts" : ""}: that page and its notebook live on both, whole; the other page stays deleted`, is[0] && is[2], [is[1], is[3]]); await end();
+}
 
 console.log("a page too long for one row:");
 { const { srv, T, L, p, end } = await two({ part: 9000 }); await draw(T, p.id, strokes("big", 90, 60)); await settle([T, L], 2);

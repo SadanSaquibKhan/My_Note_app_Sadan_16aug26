@@ -907,7 +907,7 @@
       recs.forEach(function (r) {
         var id = store === "meta" ? r && r.k : r && r.id;
         if (!id || (store === "meta" && C.localMetaKey(id)) || (store !== "meta" && C.SYNC_STORES.indexOf(store) < 0)) return;
-        var m = { k: store + "/" + id, n: now() + "." + Math.random().toString(36).slice(2, 8), p: pageOf(store, r) };
+        var m = { k: store + "/" + id, n: now() + "." + Math.random().toString(36).slice(2, 8), p: pageOf(store, r) }; if (r.deletedAt) m.x = 1;
         marks[m.k] = m; out.push(m);
       });
       if (!out.length) return Promise.resolve();
@@ -956,8 +956,8 @@
             var k = store + "/" + id, c = clock(r) || (store === "meta" ? 1 : 0); seen[k] = 1;
             if (clk[k] === undefined) {
               if (c && c <= pushed) { var e = seedEntry(store, r); e.k = k; seed.push(e); }
-              else dirt.push({ id: id, k: id, noteId: r.noteId });
-            } else if (clk[k] !== c) dirt.push({ id: id, k: id, noteId: r.noteId });
+              else dirt.push({ id: id, k: id, noteId: r.noteId, deletedAt: r.deletedAt });
+            } else if (clk[k] !== c) dirt.push({ id: id, k: id, noteId: r.noteId, deletedAt: r.deletedAt });
           }).then(function () { return sput("entries", seed); }).then(function () {
             dirt = dirt.filter(function (r) { return !marks[store + "/" + r.id]; }); found += dirt.length;
             return dirt.length ? mark(store, dirt) : null;
@@ -1024,22 +1024,38 @@
       var keys = Object.keys(info.need || {}), again = info.back || []; info.need = {}; info.back = [];
       if (!keys.length && !again.length) return;
       info.asked = num(info.asked) + 1; if (info.asked > 4) return;
-      return belongings(again).then(function (own) {
-        keys = keys.concat(own.filter(function (k) { return keys.indexOf(k) < 0; }));
+      return belongings(again, info).then(function (own) {
+        own.concat(Object.keys(info.need)).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); info.need = {};
         return keys.length ? bringKeys(keys, info, own) : null;
       });
     }
-    function belongings(ids) {
+    function alive(r) { r = Object.assign({}, r, { deletedAt: null, lastEdited: Math.max(now(), clock(r) + 1), editedOn: me }); if (r.deletedVia) r.deletedVia = null; return r; }
+    /* A page, or what a page lives in, that was erased for good here and must live: out of the grave, if its deletion was not sent yet (with
+       the last words that were typed here), or from the server, whose row of something deleted still holds all of it.
+       how "mine": only if it was this device that deleted it; otherwise the one that did sees to it. */
+    function reborn(k, info, how) {
+      var i = k.indexOf("/"), store = k.slice(0, i), id = k.slice(i + 1);
+      return (buried[k] ? sget("graves", k) : Promise.resolve(null)).then(function (g) {
+        if (!g || !g.r) { info.home = info.home || {}; info.home[k] = how || 1; info.need = info.need || {}; info.need[k] = 1; return; }
+        var r = alive(g.r), t = g.r.deletedAt;
+        return C.modify(store, id, function (cur) { return cur ? null : r; }).then(function () { return dug(k); }).then(function () {
+          info.applied++; if (store !== "notes") { info.sections = true; return; }
+          info.notes.push(id); (info.back = info.back || []).push(id); info.check.push(r); return keep(id, t);
+        });
+      });
+    }
+    function belongings(ids, info) {
       if (!ids.length) return Promise.resolve([]);
       var of = {}, keys = []; ids.forEach(function (id) { of[id] = 1; });
       return tx(["entries"], "readonly", function (t) { var c = t.objectStore("entries").openCursor(o.range("assets/", "assets/\uffff")); c.onsuccess = function () { var u = c.result; if (u) { if (u.value.p && of[u.value.p]) keys.push(u.value.k); u["continue"](); } }; }).then(function () {
         return each(keys, function (k) { return sdel("files", [k.slice(7)]); });       /* which bytes were here once says nothing now */
       }).then(function () {
-        return each(ids, function (id) { return C.getNote(id).then(function (n) { return n ? each([["notebooks", n.notebookId], ["sections", n.sectionId], ["chunks", n.chunkId]], function (x) { return x[1] ? C.getSynced(x[0], x[1]).then(function (r) { if (!r && keys.indexOf(x[0] + "/" + x[1]) < 0) keys.push(x[0] + "/" + x[1]); }) : null; }) : null; }); });
+        return each(ids, function (id) { return C.getNote(id).then(function (n) { return n ? each([["notebooks", n.notebookId], ["sections", n.sectionId], ["chunks", n.chunkId]], function (x) { return x[1] ? C.getSynced(x[0], x[1]).then(function (r) { return r ? null : reborn(x[0] + "/" + x[1], info); }) : null; }) : null; }); });
       }).then(function () { return keys; });
     }
     function bringKeys(keys, info, own) {
-      var known = {}; own.forEach(function (k) { known[k] = 1; }); info.force = known;              /* these are taken in although the server's rows are as old as ever */
+      /* these are taken in although the server's rows are as old as ever; also those of the round before, whose later parts are only coming now */
+      var known = Object.assign({}, info.force || {}); own.concat(Object.keys(info.home || {})).forEach(function (k) { known[k] = 1; }); info.force = known;
       function take(rows) { return each((rows || []).filter(function (r) { return r && known[r.store + "/" + r.id]; }), function (r) { var k = r.store + "/" + r.id; return sget("entries", k).then(function (E) { return E && !E.tail ? sput("entries", [goneOf(E, me)]) : null; }); }).then(function () { return apply(rows, info); }); }
       var pics = own.filter(function (k) { return k.indexOf("assets/") === 0; }).map(function (k) { return k.slice(7); });
       if (st.v >= 2) {
@@ -1058,8 +1074,12 @@
       }
       /* the old server knows only "changed since": everything since the oldest of them, and of that only these */
       var want = {}; keys.forEach(function (k) { want[k] = 1; }); pics.forEach(function (id) { want["i/" + id] = 1; });
-      return each(own, function (k) { return sget("entries", k).then(function (E) { if (E && num(E.at)) want.t = Math.min(want.t || Infinity, num(E.at), pics.length && E.b && num(E.b.createdAt) ? num(E.b.createdAt) - 86400000 : Infinity); }); }).then(function () {      /* the bytes of a picture went up when it was made */
-        return ask("/pull?since=" + Math.max(0, num(want.t) - 1) + "&device=none").then(function (a) {
+      var from = Infinity;                                    /* a later part of a big page has a time before its first part: it went up first */
+      return each(keys.concat(Object.keys(known).filter(function (k) { return keys.indexOf(k) < 0; })), function (k) { return sget("entries", k).then(function (E) {
+        if (E && num(E.at)) from = Math.min(from, num(E.at), pics.length && E.b && num(E.b.createdAt) ? num(E.b.createdAt) - 86400000 : Infinity);      /* the bytes of a picture went up when it was made */
+        else if (!E && want[k]) from = 0;
+      }); }).then(function () {
+        return ask("/pull?since=" + (from === Infinity ? 0 : Math.max(0, from - 1)) + "&device=none").then(function (a) {
           return take((a.records || []).filter(function (r) { return want[r.store + "/" + r.id] || (r.store === "imgdata" && want["i/" + readBody(r).ownerId]); }));
         });
       });
@@ -1104,7 +1124,8 @@
     function revive(id, info) {
       var t = 0, told = !marks["notes/" + id]; if (!id || (told && info.whole)) return Promise.resolve();
       return C.modify("notes", id, function (n) { if (!n || !n.deletedAt || (told && n.editedOn !== me)) return null; t = n.deletedAt; n.deletedAt = null; if (n.deletedVia) n.deletedVia = null; n.lastEdited = Math.max(now(), clock(n) + 1); n.editedOn = me; return n; }).then(function (n) {
-        if (!t) return; info.notes.push(id); info.applied++;
+        if (!t) return n ? null : sget("entries", "notes/" + id).then(function (E) { return E ? reborn("notes/" + id, info, "mine") : null; });
+        info.notes.push(id); info.applied++;
         return keep(id, t).then(function () { info.check.push(n); });
       });
     }
@@ -1120,7 +1141,9 @@
         function look(cur) {
           var r = reconcile({ store: store, entry: E, mine: cur && store === "meta" ? { id: cur.k, k: cur.k, v: cur.v, lastEdited: cur.lastEdited || 1, editedOn: cur.editedOn } : cur, row: row, now: now(), me: me, files: g[1], again: !cur && !!(info.force && info.force[k]) });
           if (r.act !== "put") return r;
-          if (!cur && E && r.rec.deletedAt) r.act = "gone";          /* emptied from the trash here already */
+          var h = !cur && r.rec.deletedAt && (asset ? info.force && info.force[k] && K.kept && Math.abs(r.rec.deletedAt - num(K.kept[r.rec.noteId])) < 5000 : info.home && info.home[k]);
+          if (h && (h !== "mine" || row.device === me || r.rec.editedOn === me)) { if (store === "notes") r.kept = r.rec.deletedAt; r.rec = alive(r.rec); r.entry.clk = -1; r.dirty = true; }      /* erased here, and it must live */
+          else if (!cur && E && r.rec.deletedAt) r.act = "gone";          /* emptied from the trash here already */
           else if (g[2] && cur && !cur.deletedAt && r.rec.deletedAt) {
             /* deleted over there while you drew on it here: writing by hand wins like typing does */
             r.kept = r.rec.deletedAt; r.rec = Object.assign({}, r.rec, { deletedAt: null, lastEdited: Math.max(now(), clock(cur) + 1, clock(r.rec) + 1), editedOn: me });
@@ -1194,10 +1217,25 @@
           var ix = b.store === "notebooks" ? C.notesIn(b.id) : C.allNotes().then(function (l) { return l.filter(function (n) { return n.sectionId === b.id; }); });
           return ix.then(function (l) {
             var mine = l.filter(function (n) { return Object.keys(marks).some(function (k) { return marks[k].p === n.id; }); })[0];
-            return mine ? C.keepAlive(mine).then(function () { info.sections = true; }) : null;
+            if (mine) return C.keepAlive(mine).then(function () { info.sections = true; });
+            if (!l.length) return;
+            /* the deletion of these pages may still be on its way (an older build sends the notebook first): looked at again a little later */
+            var w = Object.assign({}, K.books || {}); w[b.store + "/" + b.id] = now(); (info.late = info.late || {})[b.store + "/" + b.id] = 1; return setkv("books", w);
           });
         });
       });
+    }
+    /* Pages that live in a notebook or a section that has been deleted for a while were meant to live, and so is what they live in. */
+    function homes(info) {
+      var w = K.books || {}, left = {}, keys = Object.keys(w); if (!keys.length) return Promise.resolve();
+      return each(keys, function (k) {
+        if ((info.late && info.late[k]) || now() - w[k] < (o.patience === 0 ? 0 : 60000)) { left[k] = w[k]; return; }
+        var i = k.indexOf("/"), store = k.slice(0, i), id = k.slice(i + 1);
+        return C.getSynced(store, id).then(function (b) {
+          if (!b || !b.deletedAt) return;
+          return (store === "notebooks" ? C.notesIn(id) : C.allNotes().then(function (l) { return l.filter(function (n) { return n.sectionId === id; }); })).then(function (l) { return each(l, function (n) { return C.keepAlive(n).then(function () { info.sections = true; }); }); });
+        });
+      }).then(function () { return setkv("books", left); });
     }
 
     /* ---- pictures the old way: small rows of text ----
@@ -1374,7 +1412,10 @@
       var list = Object.keys(marks).map(function (k) { return marks[k]; }).filter(function (m) { var w = st.stuck[m.k]; return (!w || w.n !== m.n || now() > w.t) && !held(m); });
       if (!list.length || round > 6 || (!list.some(loud) && st.near && now() - num(st.quietAt) < 60000)) return Promise.resolve();
       st.quietAt = now();
-      list.sort(function (x, y) { return (ORDER[x.k.split("/")[0]] || 0) - (ORDER[y.k.split("/")[0]] || 0); });
+      /* what a page lives in goes before the page; of what was deleted, the page goes before what it lived in: so whoever is told that a
+         notebook is deleted has been told of its pages already, and a page in it that lives was meant to live */
+      function place(m) { var n = ORDER[m.k.split("/")[0]] || 0; return m.x ? 100 - n : n; }
+      list.sort(function (x, y) { return place(x) - place(y); });
       var refused = 0;
       return each(chunk(list, 40), function (some) {
         var jobs = [];
@@ -1475,6 +1516,7 @@
         .then(function () { if (st.first) info.check = Object.keys(K.kept || {}).map(function (id) { return { id: id }; }); })          /* the app may have been gone before what belongs to them was brought back */
         .then(function () { if (st.v >= 2 && K.seq != null && now() - num(K.day) > 86400000 && !dayAt) { dayAt = 1; return compare(info); } })
         .then(function () { asked = serverNow(); return pull(info); })
+        .then(function () { return homes(info); })
         .then(function () { return tell(info); })
         .then(function () { var more = {}; return push(more).then(function () { return tell(more); }).then(function () { info.applied = num(info.applied) + num(more.applied); }); })
         .then(function () { return seen(info, asked); })
