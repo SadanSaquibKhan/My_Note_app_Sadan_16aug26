@@ -34300,8 +34300,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (el.nodeType === 3) return document.createTextNode(el.nodeValue);
       if (el.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|OPTION)$/i.test(el.tagName) || el.id === "cgDlg") return null;
       var cs = getComputedStyle(el); if (cs.display === "none") return null;
-      var c = el.cloneNode(false), r = el.getBoundingClientRect(), tag = el.tagName, flat = cs.display === "contents" || (!r.width && !r.height);
+      var c = /^[A-Za-z_][\w.-]*$/.test(el.tagName) ? el.cloneNode(false) : document.createElement("span"), r = el.getBoundingClientRect(), tag = el.tagName, flat = cs.display === "contents" || (!r.width && !r.height);
       c.removeAttribute("contenteditable"); c.removeAttribute("autofocus");
+      for (var ai = c.attributes.length - 1; ai >= 0; ai--) if (!/^[A-Za-z_][\w.-]*$/.test(c.attributes[ai].name)) c.removeAttribute(c.attributes[ai].name);
       if (tag === "CANVAS" || tag === "IMG"){ part(el, c, r, cs); return c; }
       if (tag === "INPUT"){ if (el.type === "checkbox" || el.type === "radio"){ if (el.checked) c.setAttribute("checked", ""); else c.removeAttribute("checked"); } else if (el.type === "password") c.setAttribute("value", ""); else c.setAttribute("value", el.value); return c; }
       if (tag === "TEXTAREA"){ c.textContent = el.value; return c; }
@@ -34310,6 +34311,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* out of sight: only the room it takes */
       if (!flat && cs.display !== "inline" && (r.bottom < -4 || r.top > H + 4 || r.right < -4 || r.left > W + 4)){
         if (cs.position === "fixed" || cs.position === "absolute") return null;
+        if (!c.style) return null;
         c.style.boxSizing = cs.boxSizing; c.style.width = cs.width; c.style.height = cs.height; c.style.minHeight = "0"; c.style.maxHeight = "none"; c.style.flex = "none"; c.style.visibility = "hidden";
         return c;
       }
@@ -34362,7 +34364,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     })).then(function(){
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + o.W + '" height="' + o.H + '" viewBox="0 0 ' + o.W + " " + o.H + '" style="font-size:' + getComputedStyle(document.documentElement).fontSize + '"><foreignObject x="0" y="0" width="' + o.W + '" height="' + o.H + '">' +
         '<div xmlns="http://www.w3.org/1999/xhtml"><style>' + cgCss(o.katex).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</style>" + new XMLSerializer().serializeToString(o.root) + "</div></foreignObject></svg>";
-      svg = svg.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
+      svg = svg.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ""); if (svg.toWellFormed) svg = svg.toWellFormed();
       return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error("the screen could not be drawn")); }; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
     }).then(function(im){ return im.decode ? im.decode().then(function(){ return im; }, function(){ return im; }) : im; }).then(function(im){
       var cv = document.createElement("canvas"); cv.width = Math.round(o.W * o.dots); cv.height = Math.round(o.H * o.dots);
@@ -34397,10 +34399,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function cgTime(){ var d = new Date(), z = function(n){ return ("0" + n).slice(-2); }; return d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " " + d.getFullYear() + ", " + z(d.getHours()) + ":" + z(d.getMinutes()); }
 
   /* ---- the window ---- */
-  function cgSnap(){ if (!cg.on || (cg.dlg && cg.dlg.open)) return; try { cg.copy = cgCopy(); cg.copyAt = Date.now(); } catch (e) { console.error("the screen", e); cg.copy = null; } }
+  function cgSnap(){ if (!cg.on || (cg.dlg && cg.dlg.open)) return; cg.why = ""; try { cg.copy = cgCopy(); cg.copyAt = Date.now(); } catch (e) { cgWhy(e); cg.copy = null; } }
+  /* His first try (28 Dec, b227) came without the picture, and nothing said why: it goes into the line under his words now. */
+  function cgWhy(e){ console.error("the screen", e); cg.why = String(e && e.message || e).slice(0, 160); }
   function cgOpen(o){
     if (!cg.on || cg.busy) return;
-    o = o && o.files ? o : null;
+    o = o && o.files ? o : null; if (o) cg.why = "";
     if (cg.dlg.open){ if (o) cgAdd(o.files); return; }
     if (!o && (!cg.copy || Date.now() - cg.copyAt > 3000)) cgSnap();
     var c = o ? null : cg.copy; cg.copy = null; cg.go = null; cg.went = false;
@@ -34410,13 +34414,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     cgFill(); cg.dlg.showModal();
     if (c){
       var p = { own: true, marks: [], wait: true }; cg.pics.unshift(p); cgPics();
-      cgDraw(c).then(function(r){ p.blob = r.blob; p.w = r.w; p.h = r.h; p.wait = false; cgPics(); }).catch(function(e){ console.error("the screen", e); cg.pics = cg.pics.filter(function(q){ return q !== p; }); cgPics(); });
-    }
+      cgDraw(c).then(function(r){ p.blob = r.blob; p.w = r.w; p.h = r.h; p.wait = false; cgPics(); }).catch(function(e){ cgWhy(e); cg.pics = cg.pics.filter(function(q){ return q !== p; }); cgPics(); cgNoPic(); });
+    } else if (!o) cgNoPic();
     if (o) cgAdd(o.files);
     cgLook();
     /* a finger or pen is not to be met by the keyboard; with a mouse the caret stands ready */
     if (window.matchMedia("(hover:hover) and (pointer:fine)").matches && !/Android/i.test(navigator.userAgent)) cg.text.focus(); else { cg.body.tabIndex = -1; cg.body.focus({ preventScroll: true }); }
   }
+  function cgNoPic(){ cgSay("The picture of the screen did not work this time. Take a screenshot with the two buttons of the tablet and add it here, or only say it."); }
   function cgFill(){
     var b = cg.body; b.textContent = ""; cg.dlg.classList.remove("cgwide");
     b.appendChild(cg.head = m5El("h3", "", "What should be different?"));
@@ -34440,7 +34445,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (p.blob){ if (p.url) URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(p.blob); var im = document.createElement("img"); im.alt = p.own ? "This screen" : "Your picture"; im.src = p.url; b.appendChild(im); }
       b.appendChild(m5El("span", "", p.wait ? "\u2026" : p.marks.length ? "Marked" : p.own ? "This screen" : "Picture"));
       b.title = "Tap to draw on it"; b.addEventListener("click", function(){ if (p.blob) cgMark(p); });
-      x.setAttribute("aria-label", "Take this picture out"); x.appendChild(m5Ico(m5El("i"), "x")); x.addEventListener("click", function(){ cg.pics.splice(cg.pics.indexOf(p), 1); if (p.url) URL.revokeObjectURL(p.url); p.gone = true; cgPics(); });
+      x.setAttribute("aria-label", "Take this picture out"); x.appendChild(m5Ico(m5El("i"), "x")); x.addEventListener("click", function(){ if (p.own) cg.why = "taken out by hand"; cg.pics.splice(cg.pics.indexOf(p), 1); if (p.url) URL.revokeObjectURL(p.url); p.gone = true; cgPics(); });
       f.appendChild(b); f.appendChild(x); s.appendChild(f);
     });
     var a = m5El("button", "cgadd"); a.type = "button"; a.appendChild(m5Ico(m5El("i"), "image-plus")); a.appendChild(m5El("span", "", "Add a screenshot")); a.addEventListener("click", function(){ cg.pick.click(); }); s.appendChild(a);
@@ -34544,7 +34549,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return C.createNote(r[0].nb.id, title, r[0].open);
     }).then(function(n){
       note = n; var html = words.split(/\n+/).map(function(x){ return x.trim() ? "<p>" + C.Md.esc(x.trim()) + "</p>" : ""; }).join("");
-      html += '<p class="cgwhere">' + C.Md.esc(cg.where + " \u00b7 " + cgTime()) + "</p>";
+      html += '<p class="cgwhere">' + C.Md.esc(cg.where + " \u00b7 " + cgTime() + (cg.why && !pics.some(function(p){ return p.own; }) ? " \u00b7 no picture of the screen: " + cg.why : "")) + "</p>";
       return pics.reduce(function(ch, p){ return ch.then(function(){ return C.createImage(n.id, p.blob, p.w, p.h); }).then(function(a){ html += C.Md.picture(a.id, p.w, p.h, p.own ? "The screen" + (p.marks.length ? ", marked" : "") : p.marks.length ? "Marked" : ""); }); }, Promise.resolve()).then(function(){ return C.saveNote(n.id, { html: html }); });
     }).then(function(){
       cg.pics.forEach(function(p){ if (p.url) URL.revokeObjectURL(p.url); }); cg.pics = []; cgKeep(CG.words, null); cg.text.value = "";
