@@ -39,7 +39,7 @@ export async function makeDevice(name, srv, o = {}) {
     d.C = loadCore(html, { idb: d.idb, SyncCore: S, skew: () => d.skew });
     await d.C.open();
     d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0 });
-    d.C.onWrote(d.E.mark);
+    d.C.onWrote(d.E.mark); d.C.onPurge(d.E.bury);
     await d.E.start();
   };
   d.sync = async q => { const r = await d.E.sync(q || {}); await d.E.files(); return r; };

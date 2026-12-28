@@ -115,12 +115,12 @@ eq("full-with-recordings button exists",
    /id="exportFullBtn">Save everything including recordings</.test(html));
 eq("daily backup nudge still clicks the notes backup",
    /backupNow"\)\.addEventListener\("click"[\s\S]{0,180}exportBtn"\)\.click\(\)/.test(html));
-eq("notes backup calls skipAudio true",
-   /exportBtn"\)\.addEventListener\("click"[\s\S]{0,220}exportBundle\(\{ skipAudio: true \}\)/.test(html));
+eq("notes backup takes the pictures along and leaves the recordings out",
+   /exportBtn"\)\.addEventListener\("click"[\s\S]{0,220}exportFile\(\{ bytes: "pictures" \}/.test(html));
 eq("full backup encodes recordings",
-   /exportFullBtn"\)\.addEventListener\("click"[\s\S]{0,220}exportBundle\(\{ skipAudio: false \}\)/.test(html));
+   /exportFullBtn"\)\.addEventListener\("click"[\s\S]{0,220}exportFile\(\{ bytes: "all" \}/.test(html));
 eq("notes backup is downloaded as a Blob, not JSON.stringify of the whole thing",
-   /exportBtn"\)\.addEventListener[\s\S]{0,400}bundleToFileBlob\(b\)/.test(html));
+   /exportBtn"\)\.addEventListener[\s\S]{0,400}exportFile[\s\S]{0,120}download\(b, /.test(html) && !/JSON\.stringify/.test(/exportBtn"\)\.addEventListener[\s\S]{0,500}/.exec(html)[0]));
 eq("import keeps local bytes on assets",
    /if \(i === 3\) x = keepLocalBytes\(mine, x\);/.test(html));
 eq("missing audio does not crash play",

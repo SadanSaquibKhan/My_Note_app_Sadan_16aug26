@@ -4178,6 +4178,22 @@ var MarginCore = (function(){
      time to find out. */
   var _onWrote = null;
   function onWrote(fn){ _onWrote = fn; }
+  /* ... and before something is erased for good: if the other device does not know yet that it was
+     deleted, sync keeps its last state until it has told it */
+  var _onPurge = null;
+  function onPurge(fn){ _onPurge = fn; }
+  function beforePurge(ids, notes){
+    if (!_onPurge) return Promise.resolve();
+    var is = {}; ids.forEach(function(id){ if (id) is[id] = 1; });
+    return Promise.all([getAll("notebooks"), getAll("sections"), getAll("chunks")]).then(function(r){
+      var l = [], add = function(store, list, fn){ list.forEach(function(x){ if (x && fn(x)) l.push({ store: store, rec: x }); }); };
+      add("notes", notes, function(n){ return is[n.id]; });
+      add("notebooks", r[0], function(b){ return is[b.id]; });
+      add("sections", r[1], function(x){ return is[x.id] || is[x.notebookId]; });
+      add("chunks", r[2], function(x){ return is[x.id] || is[x.notebookId]; });
+      return _onPurge(l);
+    }).catch(function(e){ if (window.console) console.warn("a deletion could not be noted for the other device", e); });
+  }
   function wrote(store, recs){
     if (_onWrote && recs && recs.length) try { _onWrote(store, recs); } catch (e) {}
   }
@@ -7710,7 +7726,7 @@ var MarginCore = (function(){
         if (!n || going[n.id] || going[n.notebookId] || !n.html) return;
         String(n.html).replace(/data-(?:img|file)="([^"]+)"/g, function(m, a){ if (!heir[a] || (!n.deletedAt && heir[a].deletedAt)) heir[a] = n; return m; });
       });
-      return heir;
+      return beforePurge(ids, all).then(function(){ return heir; });
     }).then(function(heir){ return open().then(function(db){
       var t = db.transaction(["notebooks","notes","practices","assets","sections","chunks"], "readwrite");
       var nb = t.objectStore("notebooks"), nt = t.objectStore("notes");
@@ -8829,7 +8845,7 @@ var MarginCore = (function(){
     exportFile:exportFile, importFile:importFile, readBackupFile:readBackupFile, backupMeta:backupMeta,
     localMetaKey:localMetaKey, dumpLightMap:dumpLightMap,
     getSynced:getSynced, putSynced:putSynced, inkHasLocalExtras:inkHasLocalExtras,
-    modify:modify, eachRecord:eachRecord, onWrote:onWrote, saveInk:saveInk, joinInkRows:joinInkRows, joinDrawn:joinDrawn, inkSigs:inkSigs, keepVersion:keepVersion, keepAlive:keepAlive, allVersions:allVersions,
+    modify:modify, eachRecord:eachRecord, onWrote:onWrote, onPurge:onPurge, saveInk:saveInk, joinInkRows:joinInkRows, joinDrawn:joinDrawn, inkSigs:inkSigs, keepVersion:keepVersion, keepAlive:keepAlive, allVersions:allVersions,
     stripBlobs:stripBlobs, SYNC_STORES:SYNC_STORES,
     imageDataChunks:imageDataChunks, joinImageData:joinImageData,
     bumpImagesForSync:bumpImagesForSync, IMGDATA_CHUNK:IMGDATA_CHUNK
@@ -29012,6 +29028,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       soundFrom: function(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : (sync.filesAt || Date.now()); }
     });
     C.onWrote(function(store, recs){ if (syncReady()) sync.eng.mark(store, recs); });
+    C.onPurge(function(list){ return syncReady() ? sync.eng.bury(list) : null; });
   }
 
   /* ---- how it is doing, in plain words ---- */
