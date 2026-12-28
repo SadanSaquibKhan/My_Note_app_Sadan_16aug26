@@ -20,8 +20,8 @@ const srv = await startSyncServer({ workerPath: path.join(dir, "worker.js"), sch
 const F0 = 320, STEP = 1.07, MANY = 20, asked = []; let mood = null;          /* twenty pitches, seven hundredths apart; then they begin again */
 const hear = b64 => {
   const b = Buffer.from(b64, "base64"); if (b.toString("latin1", 0, 4) !== "RIFF" || b.readUInt32LE(24) !== 16000 || b.readUInt16LE(34) !== 16 || b.readUInt32LE(40) !== b.length - 44) throw new Error("not a sound it knows");
-  const n = (b.length - 44) / 2, x = i => b.readInt16LE(44 + i * 2) / 32768, out = []; let on = null, low = 0;
-  for (let i = 0; i + 80 <= n; i += 80){ let e = 0; for (let k = 0; k < 80; k++) e += x(i + k) ** 2; const loud = Math.sqrt(e / 80) > .035;
+  const n = (b.length - 44) / 2, x = i => b.readInt16LE(44 + i * 2) / 32768, out = []; let on = null, low = 0, top = 0; for (let i = 0; i < n; i += 7) top = Math.max(top, Math.abs(x(i))); const bar = Math.min(.035, Math.max(.0012, top * .25));
+  for (let i = 0; i + 80 <= n; i += 80){ let e = 0; for (let k = 0; k < 80; k++) e += x(i + k) ** 2; const loud = Math.sqrt(e / 80) > bar;
     if (loud){ if (!on) on = { a: i }; on.b = i + 80; low = 0; } else if (on && ++low > 4){ out.push(on); on = null; } }
   if (on) out.push(on);
   return { sec: n / 16000, words: out.map(w => { let z = 0; const a = w.a + 160, e = w.b - 160; for (let i = a + 1; i < e; i++) if ((x(i) >= 0) !== (x(i - 1) >= 0)) z++; const f = z / 2 / ((e - a) / 16000); return { k: Math.round(Math.log(f / F0) / Math.log(STEP)), ms: (w.b - w.a) / 16 }; }) };
@@ -36,9 +36,9 @@ await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `(function(){
     const A = new AudioContext(), d = A.createMediaStreamDestination(); await A.resume(); __ear.ac = A; __ear.d = d;
     const nb = A.createBuffer(1, A.sampleRate, A.sampleRate), q = nb.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = (Math.random() - .5) * .0012; const ns = A.createBufferSource(); ns.buffer = nb; ns.loop = true; ns.connect(d); ns.start();
     const t = d.stream.getAudioTracks()[0], stop = t.stop.bind(t); t.stop = () => { __ear.stopped++; stop(); }; return d.stream; };
-  window.__speak = function(plan){ const A = __ear.ac, t0 = A ? A.currentTime + .03 : 0, p0 = performance.now() + 30;
+  window.__speak = function(plan, vol = .22){ const A = __ear.ac, t0 = A ? A.currentTime + .03 : 0, p0 = performance.now() + 30;
     for (const [k, at, len] of plan){ __ear.words.push({ k, a: p0 + at * 1000, b: p0 + (at + len) * 1000 }); if (!A || A.state === "closed") continue;
-      const o = A.createOscillator(), g = A.createGain(); o.frequency.value = ${F0} * Math.pow(${STEP}, k); g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(.22, t0 + at + .012); g.gain.setValueAtTime(.22, t0 + at + len - .015); g.gain.linearRampToValueAtTime(0, t0 + at + len); o.connect(g).connect(__ear.d); o.start(t0 + at); o.stop(t0 + at + len + .01); } };
+      const o = A.createOscillator(), g = A.createGain(); o.frequency.value = ${F0} * Math.pow(${STEP}, k); g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol, t0 + at + .012); g.gain.setValueAtTime(vol, t0 + at + len - .015); g.gain.linearRampToValueAtTime(0, t0 + at + len); o.connect(g).connect(__ear.d); o.start(t0 + at); o.stop(t0 + at + len + .01); } };
   window.__rec = { starts: 0, dead: false };
   window.SpeechRecognition = window.webkitSpeechRecognition = function(){ const me = this; let from = 0, got = [], last = 0, timer = 0;
     const end = () => { clearInterval(timer); timer = 0; me.onend && me.onend({}); }, give = () => { if (got.length && me.onresult) me.onresult({ resultIndex: 0, results: got.map((_, i) => [{ transcript: got.slice(0, i + 1).map(k => "w" + k).join(" ") }]) }); };
@@ -92,6 +92,10 @@ try {
   await empty(); asked.length = 0; await press("^Speak"); await listening(); const L = plan(0, 40, { every: 0 }), L2 = plan(0, 44, { every: 0 });
   await call(cdp, function(a, b, t){ __speak(a); __speak(b.map(x => [x[0], x[1] + t, x[2]])); }, L.l, L2.l, L.sec); await sleep((L.sec + L2.sec) * 1000 + 250); await press("Listening"); await quiet(); const w3 = await win();
   T.eq("84 words: all there, none cut in two", got(w3.words) === want(0, 40) + " " + want(0, 44), [got(w3.words), asked.map(a => a.sec)]);
+
+  T.head("a soft voice, thirty times as quiet, from the first moment on:");
+  await empty(); asked.length = 0; await press("^Speak"); await listening(); const S = plan(0, 14); await call(cdp, function(l){ __speak(l, .0075); }, S.l); await sleep(S.sec * 1000 + 60); await press("Listening"); await quiet(); const w3b = await win();
+  T.eq("every word of it", got(w3b.words) === want(0, 14), [got(w3b.words), asked.map(a => a.sec)]);
 
   T.head("the net goes away, the server stumbles:");
   await empty(); asked.length = 0; let trips = 0; mood = async s => { if (++trips <= 2) throw new Error("3040: Capacity temporarily exceeded"); return { text: s.words.map(w => "w" + w.k).join(" ") + "." }; };

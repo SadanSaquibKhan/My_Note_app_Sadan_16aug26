@@ -34684,10 +34684,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!cfg.wakeLock && !rec.mr && !playing()) releaseWake();
       o.end(why || "", sent);
     }
+    /* How quiet is it here when nobody speaks? The quietest of the last five seconds: between two words there is always such a moment.
+       In the first second he may be speaking already, so that one is not believed. */
+    function low(){ var l = floor.slice().sort(function(a, b){ return a - b; })[Math.min(2, floor.length - 1)] || 0; return floor.length < 10 ? Math.min(l, .002) : l; }
+    function isLoud(e){ return e > Math.max(.003, Math.min(.012, low() * 2.5)); }
+    function only(top){ return top < Math.max(.0015, low() * 2); }          /* only silence, or steady noise. A soft voice is neither */
     /* the first n tenths become a part; what is only steady noise does not */
     function cut(n){
-      var f = buf.splice(0, n), e = es.splice(0, n), top = Math.max.apply(null, e), low = floor.length ? floor.slice().sort(function(a, b){ return a - b; })[Math.min(2, floor.length - 1)] : 0, loud = said;
-      said = 0; quiet = 0; if (!f.length || (!loud && top < Math.max(.004, low * 2))) return;
+      var f = buf.splice(0, n), e = es.splice(0, n), loud = e.filter(isLoud).length;
+      said = es.filter(isLoud).length; quiet = 0; if (!f.length || (!loud && only(Math.max.apply(null, e)))) return;
       sent++; f = spJoin(f, ctx ? ctx.sampleRate : 16000); o.part({ pcm: f, sec: f.length / 16000, sure: loud >= 3 });
     }
     /* the quietest twenty thousandths of a second in and around this tenth: there it is parted, so that no word is cut in two */
@@ -34699,12 +34704,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function hear(f){
       var e = 0, i; for (i = 0; i < f.length; i++) e += f[i] * f[i]; e = f.length ? Math.sqrt(e / f.length) : 0; all++;
       floor.push(e); if (floor.length > 50) floor.shift();
-      var low = floor.slice().sort(function(a, b){ return a - b; })[Math.min(2, floor.length - 1)], loud = e > Math.max(.004, Math.min(.012, low * 2.5));
-      buf.push(f); es.push(e); if (loud){ said++; quiet = 0; still = 0; } else { quiet++; still++; }
+      buf.push(f); es.push(e); if (isLoud(e)){ said++; quiet = 0; still = 0; } else { quiet++; still++; }
       o.level(Math.min(1, Math.sqrt(e) * 2.2), all);
-      if (!said && Math.max.apply(null, es) < .004){ while (buf.length > 4){ buf.shift(); es.shift(); } }          /* silence: only its last moment is kept, for a soft beginning */
+      if (!said && only(Math.max.apply(null, es))){ while (buf.length > 4){ buf.shift(); es.shift(); } }          /* silence: only its last moment is kept, for a soft beginning */
       else if ((buf.length >= 80 && quiet >= 6) || (buf.length >= 25 && quiet >= 14)) cut(buf.length - 3);          /* a short breath does not end a sentence, so not too often */
-      else if (buf.length >= 250){ var at = buf.length - 80; for (i = at; i < buf.length - 1; i++) if (es[i] < es[at]) at = i; cut(split(at)); }          /* no pause in 25 seconds: at the quietest moment of the last eight */
+      else if (buf.length >= 200){ var at = buf.length - 80; for (i = at; i < buf.length - 1; i++) if (es[i] < es[at]) at = i; cut(split(at)); }          /* no pause in 20 seconds: at the quietest moment of the last eight */
       if (still > 900) shut("Nothing was said for a minute and a half, so I have stopped listening.");
     }
     function begin(){
@@ -34714,7 +34718,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       k.onended = function(){ shut("The microphone was taken away. What you said until then is written down."); };
       mute = setInterval(function(){ deaf = k.muted ? deaf + 1 : 0; if (deaf > 2) shut("Another app has the microphone. What you said until then is written down."); }, 1000);
       src = ctx.createMediaStreamSource(stream);
-      var on = false, take = function(f){ if (!on){ on = true; o.on(); } hear(f); }, out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+      t = setTimeout(function(){ if (!on) shut("The microphone gives no sound. Try again, or use the microphone of the keyboard."); }, 5000);
+      var on = false, take = function(f){ if (!on){ on = true; clearTimeout(t); o.on(); } hear(f); }, out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
       function old(){                                              /* a browser without the newer way */
         node = ctx.createScriptProcessor(4096, 1, 1); var rest = [], n = Math.round(ctx.sampleRate / 10);
         node.onaudioprocess = function(ev){ if (over) return; var c = ev.inputBuffer.getChannelData(0); for (var i = 0; i < c.length; i++){ rest.push(c[i]); if (rest.length === n){ take(new Float32Array(rest)); rest = []; } } };
@@ -34735,7 +34740,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     try { var w = ctx.resume(); if (w && w.catch) w.catch(function(){}); } catch (e) {}
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then(function(s){ stream = s; if (over) return s.getTracks().forEach(function(k){ k.stop(); }); return begin(); }).catch(function(e){
       shut(/NotAllowed|Security/.test(e && e.name) ? "Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard." : /NotFound/.test(e && e.name) ? "No microphone was found." : "The microphone could not be started" + (e && e.name ? " (" + e.name + ")" : "") + "."); });
-    return { stop: function(){ if (over || asked) return; asked = true; if (node && node.finish){ t = setTimeout(function(){ shut(""); }, 400); node.finish(); } else shut(""); } };
+    return { stop: function(){ if (over || asked) return; asked = true; if (node && node.finish){ clearTimeout(t); t = setTimeout(function(){ shut(""); }, 400); node.finish(); } else shut(""); } };
   }
   /* tenths of a second put together, as whole numbers, 16,000 a second whatever the machine gave */
   function spFlat(f){ var n = 0, a; f.forEach(function(x){ n += x.length; }); a = new Float32Array(n); n = 0; f.forEach(function(x){ a.set(x, n); n += x.length; }); return a; }
@@ -34776,7 +34781,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     t = String(t || "").replace(/\[[^\]]{0,40}\]|\((?:music|silence|applause|inaudible|noise)\)|\u266a/gi, " ").replace(/\s+/g, " ").trim();
     if (!t || !/[^\s.,!?\u2026-]/.test(t)) return "";
     if ((!p.sure || p.sec < 2.5) && /^(?:(?:thank you|thanks)(?: (?:so|very) much)?(?: for watching)?|you|bye|bye-bye|subtitles by .*|please subscribe.*)[.! ]*$/i.test(t)) return "";
-    if (t.length > 24 && SP.about.toLowerCase().indexOf(t.toLowerCase().replace(/[.\s]+$/, "")) >= 0) return "";
+    var low = function(x){ return String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, " ").trim(); }, l = low(t), v = low(cg.text ? cg.text.value : "");
+    if (t.length > 24 && low(SP.about).indexOf(l) >= 0) return "";
+    if (!p.sure && l && v.slice(-l.length) === l) return "";
     return t;
   }
   /* the words go to the end; the caret and what he is typing meanwhile stay as they are */
