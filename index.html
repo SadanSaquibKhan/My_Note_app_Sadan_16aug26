@@ -32415,11 +32415,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5.menu.textContent = ""; m5.menuOf = from; fill(m5.menu); m5.menu.hidden = false; m5.menu.scrollTop = 0; m5Place(m5.menu, from);
   }
   function m5Place(m, from){
+    m.style.maxHeight = "";
     var r = from.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = m.offsetWidth, h = m.offsetHeight;
     var side = (document.body.classList.contains("m5up") && from.closest("#inkTools")) || from.closest("#favBar, #jumpBar");      /* beside a bar that stands upright, under one that lies */
     var x = side ? (r.left > vw / 2 ? r.left - w - 8 : r.right + 8) : r.left + r.width / 2 - w / 2;
     var y = side ? r.top : r.bottom + 7;
-    if (!side && y + h > vh - 8 && r.top - 7 - h > 8) y = r.top - 7 - h;
+    if (!side && y + h > vh - 8){                  /* no room below: above, or as tall as the larger room and one scrolls in it. It never lies over the bar it came from: the next tool could not be tapped (b236) */
+      var under = vh - 8 - y, over = r.top - 15;
+      if (over >= h) y = r.top - 7 - h;
+      else { h = Math.max(under, over); m.style.maxHeight = h + "px"; m.style.overflowY = "auto"; if (over > under) y = 8; }
+    }
     m.style.left = Math.max(8, Math.min(x, vw - w - 8)) + "px";
     m.style.top = Math.max(8, Math.min(y, vh - h - 8)) + "px";
   }
@@ -32760,7 +32765,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function slide(name, lo, hi, step, get, set, say, tag){
       var h = m5El("h4", "m5num", name), n = m5El("b"), r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), sl = document.createElement("input");
       h.appendChild(n); m.appendChild(h); r.dataset.of = tag;
-      less.type = more.type = "button"; less.setAttribute("aria-label", "Less"); more.setAttribute("aria-label", "More");
+      less.type = more.type = "button"; less.setAttribute("aria-label", tag === "width" ? "Thinner" : "Less"); more.setAttribute("aria-label", tag === "width" ? "Thicker" : "More");
       sl.type = "range"; sl.min = lo; sl.max = hi; sl.step = step; sl.setAttribute("aria-label", name);
       function put(v){ set(Math.max(lo, Math.min(hi, v))); show(); kept(); }
       function show(){ n.textContent = say(get()); sl.value = get(); }

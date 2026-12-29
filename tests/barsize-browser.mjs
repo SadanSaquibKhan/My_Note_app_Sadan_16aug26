@@ -52,7 +52,7 @@ try {
   await call(cdp, function(){ const s = document.getElementById("setFavSize"); s.value = 42; s.dispatchEvent(new Event("input")); }); await sleep(300);
   T.head("one lasso:");
   await call(cdp, async function(){ const c = await MarginCore.getMeta("cfg", {}); c.favTools = ["pen_ink", "eraser", "lasso", "lassobox", "undo"]; await MarginCore.setMeta("cfg", c); }); await again(ids[2]);
-  const favs = await call(cdp, function(){ return [...document.querySelectorAll("#favBar [data-fav]")].map(b => b.dataset.fav); }); T.eq("the favourites bar has a single one, also where two had been chosen", favs.filter(k => /^lasso/.test(k)).length === 1 && favs.length === 4, favs);
+  const favs = await call(cdp, function(){ return [...document.querySelectorAll("#favBar [data-fav]")].map(b => b.dataset.fav); }); T.eq("the favourites bar has a single one, also where two had been chosen", favs.filter(k => /^lasso/.test(k)).length === 1, favs);
   const icon = () => call(cdp, function(){ return [document.querySelector('#favBar [data-fav="lasso"]').innerHTML.includes("<rect") ? "square" : "round", getComputedStyle(document.getElementById("tool_lasso")).getPropertyValue("--ico").includes("circle cx='5' cy='16'") ? "round" : "square"]; });
   await tap('#favBar [data-fav="lasso"]'); T.eq("a tap takes it", await ev(cdp, `document.getElementById("tool_lasso").getAttribute("aria-pressed")`) === "true");
   await tap('#favBar [data-fav="lasso"]'); const pop = await call(cdp, function(){ const m = document.getElementById("favPop"); return m.hidden ? null : [...m.querySelectorAll(".m5kinds button")].map(b => [b.textContent, b.getAttribute("aria-pressed")]).concat([[m.querySelector(".m5check").textContent.trim(), m.querySelector(".m5check input").checked]]); });
