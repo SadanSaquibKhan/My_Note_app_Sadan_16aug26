@@ -1917,6 +1917,7 @@
   .setgroup > .field{padding:0 14px}
   .setgroup > .field:first-of-type{padding-top:14px}
   .setgroup > .field:last-child{padding-bottom:14px}
+  .lasercv{position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:70}
   .favpick{display:block; margin-top:2px}
   .favhead{margin:10px 6px 6px; font-size:12.5px; font-weight:600; color:var(--ink-2)}
   .favtiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(74px, 1fr)); gap:4px; min-height:70px; border-radius:12px} .favtiles[data-group="on"]{background:var(--m5-soft, var(--slab)); padding:4px}
@@ -2161,6 +2162,7 @@
     --i-code:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 18 6-6-6-6'/%3E%3Cpath d='m8 6-6 6 6 6'/%3E%3C/svg%3E");
     --i-ellipsis:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E");
     --i-eraser:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/%3E%3Cpath d='m5.082 11.09 8.828 8.828'/%3E%3C/svg%3E");
+    --i-eye:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
     --i-eye-off:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49'/%3E%3Cpath d='M14.084 14.158a3 3 0 0 1-4.242-4.242'/%3E%3Cpath d='M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E");
     --i-file-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M9 15h6'/%3E%3Cpath d='M12 18v-6'/%3E%3C/svg%3E");
     --i-file-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M10 9H8'/%3E%3Cpath d='M16 13H8'/%3E%3Cpath d='M16 17H8'/%3E%3C/svg%3E");
@@ -2432,7 +2434,7 @@
   .m5slide{ display:flex; align-items:center; gap:6px } .m5slide button{ flex:none; width:42px; height:40px; border:0; border-radius:var(--m5-r); background:var(--m5-soft); color:var(--ink); font-size:19px; font-family:inherit } .m5slide input{ flex:1; min-width:0; height:40px; margin:0; accent-color:var(--live); touch-action:none }
   /* the kinds of pen: standing side by side, the one in hand a little higher */
   .m5pens{ display:grid; gap:0; margin:0 0 2px; padding:2px 2px 0; border-radius:12px; background:var(--m5-soft); overflow:hidden } .m5pens button{ height:54px; padding:6px 0 0; border:0; background:transparent; overflow:hidden; display:flex; justify-content:center }
-  .m5pens svg{ width:42px; height:48px; flex:none; transform:translateY(7px); transition:transform .12s } .m5pens button[aria-pressed="true"]{ background:var(--panel); border-radius:10px 10px 0 0 } .m5pens button[aria-pressed="true"] svg{ transform:none }
+  .m5pens svg{ width:40px; height:46px; flex:none; transform:translateY(7px); transition:transform .12s } .m5pens button[aria-pressed="true"]{ background:var(--panel); border-radius:10px 10px 0 0 } .m5pens button[aria-pressed="true"] svg{ transform:none }
   .m5lines svg{ width:44px; height:18px; display:block; margin:0 auto }
   .m5pal{ display:flex; width:294px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain } .m5pal::-webkit-scrollbar{ display:none } .m5pal > .m5cols{ flex:0 0 294px; align-content:start; scroll-snap-align:start; min-height:82px }
   .m5pgs{ display:flex; justify-content:center; height:26px } .m5pgs button{ width:30px; height:26px; padding:0; border:0; background:transparent; display:flex; align-items:center; justify-content:center } .m5pgs button::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--ink-2); opacity:.35 } .m5pgs button[aria-pressed="true"]::before{ background:var(--live); opacity:1; width:9px; height:9px }
@@ -14103,7 +14105,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (cfg.eraseBack && (d.removed.length || d.cuts) && ink.tool === "eraser" && !btnHold.on && !springErase.on) eraserOff(true);
         return;
       }
-      var st = d.stroke;
+      var st = d.stroke, strip = st.pts.length < 30 && Date.now() - st.t < 450 && isDot(st.pts, 1) ? tapeAt({ strokes: S.strokes.filter(function(x){ return x !== st; }) }, st.pts[0], st.pts[1]) : null;
+      if (strip){ S.strokes = S.strokes.filter(function(x){ return x !== st; }); tapeFlip(S, strip); return; }        /* the pen tapped a strip of tape */
       if (st.pts.length < 3){
         S.strokes = S.strokes.filter(function(x){ return x.id !== st.id; });
         return;
@@ -14202,7 +14205,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* "part of a stroke": what is under the ring goes, the rest stays */
       if (ink.eraseMode === "area"){ cutAt(S, x, y, r); return; }
       S.strokes.forEach(function(s, i){
-        if (feltOnly() && s.tool !== "marker") return;
+        if (!eraseTakes(s)) return;
         if (C.strokeHit(s, x, y, r)) hit.push({ i:i, s:s });
       });
       if (!hit.length) return;
@@ -14359,6 +14362,36 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     else lay(m);
     return path;
   }
+  /* ---- tape: a strip that hides what it lies on, until it is tapped (b236) ----
+     From "Customise toolbar" of Samsung Notes. For learning: cover the answer, try to remember, tap. It is a stroke like any other (tool
+     "marker", nib "tape"); a build before b236 shows it as a highlight. Which ones are lifted is kept for the time the app is open and nowhere
+     else: opened again, every strip lies where it was put. */
+  var tapeOpen = {};
+  function tapeLook(ctx, s, once){
+    var out = once && s.id;                                                   /* on its way into a PDF, a picture, a page for Claude: what is under it has to be readable */
+    ctx.globalAlpha *= out ? 0.22 : tapeOpen[s.id] ? 0.16 : 1;
+  }
+  function tapeAt(S, x, y){
+    for (var i = S.strokes.length - 1; i >= 0; i--){
+      var s = S.strokes[i], p = s.pts, r = s.width * 2 + 1, k; if (s.nib !== "tape") continue;
+      for (k = 0; k + 3 < p.length; k += 3) if (C.distToSeg(x, y, p[k], p[k+1], p[k+3], p[k+4]) <= r) return s;
+    }
+    return null;
+  }
+  function tapeFlip(S, s){ if (tapeOpen[s.id]) delete tapeOpen[s.id]; else tapeOpen[s.id] = 1; S.redraw(); }
+  function tapeAll(open){ var S = activeSurface(), n = 0; S.strokes.forEach(function(s){ if (s.nib === "tape"){ n++; if (open) tapeOpen[s.id] = 1; else delete tapeOpen[s.id]; } }); S.redraw(); return n; }
+  /* a tap: a finger or the mouse at any time, the pen when it only reads (otherwise the pen's tap is read at its lift, S.end) */
+  function tapeTaps(S){
+    var d = null, till = 0;
+    S.scroller.addEventListener("pointerdown", function(e){ d = e.isPrimary !== false && (!isPenType(e) || ink.reading) ? { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId } : null; }, true);
+    S.scroller.addEventListener("pointerup", function(e){
+      var was = d; d = null;
+      if (!was || was.id !== e.pointerId || Date.now() - was.t > 500 || Math.abs(e.clientX - was.x) + Math.abs(e.clientY - was.y) > 12) return;
+      var p = S.toPage(e), s = tapeAt(S, p.x, p.y); if (!s) return;
+      tapeFlip(S, s); till = Date.now() + 450; if (typeof backToType === "object") backToType.last = 0;
+    }, true);
+    ["click", "mousedown", "dblclick"].forEach(function(t){ S.scroller.addEventListener(t, function(e){ if (Date.now() < till){ e.preventDefault(); e.stopPropagation(); } }, true); });
+  }
   /* A full stop, the dot of an i: a tap has hardly any press and no length, so by
      the rule for lines it came out as a speck. The nib leaves a dot of its own
      size, whatever the press. */
@@ -14386,8 +14419,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     ctx.save();
     if (s.tool === "marker"){
+      if (s.nib === "tape") tapeLook(ctx, s, once);
       /* a felt tip has one width: one line along the same curve the pen follows */
-      ctx.globalAlpha *= s.see > 0 ? s.see : 0.32; ctx.lineCap = s.nib === "round" ? "round" : "butt"; ctx.lineJoin = "round";
+      else ctx.globalAlpha *= s.see > 0 ? s.see : 0.32;
+      ctx.lineCap = s.nib === "round" ? "round" : "butt"; ctx.lineJoin = "round";
       ctx.lineWidth = s.width * 4; ctx.strokeStyle = col;
       if (s.dash === "dash") ctx.setLineDash([s.width * 7, s.width * 5]); else if (s.dash === "dot"){ ctx.lineCap = "round"; ctx.setLineDash([0.01, s.width * 6]); }
       ctx.beginPath(); ctx.moveTo(p[0], p[1]);
@@ -14399,6 +14434,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                           p[c] - (p[d] - p[b]) * g, p[c+1] - (p[d+1] - p[b+1]) * g, p[c], p[c+1]);
       }
       ctx.stroke();
+      if (s.nib === "tape"){ ctx.strokeStyle = "#fff"; ctx.globalAlpha *= 0.3; ctx.setLineDash([1.6, 9]); ctx.stroke(); }          /* the ribs of the strip */
     } else {
       ctx.globalAlpha *= s.see > 0 ? s.see : 0.55;
       ctx.fillStyle = col; fillStroke(ctx, s, px, once);
@@ -14726,12 +14762,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      device and written on by another keeps both. One rub, from the nib landing to
      it lifting, is one step for Undo, which puts the very same strokes back. */
   function feltOnly(){ return ink.eraseMode === "marker" || cfg.eraseFelt === true; }
+  function eraseTakes(s){ return cfg.eraseFelt === "tape" ? s.nib === "tape" : feltOnly() ? s.tool === "marker" && s.nib !== "tape" : true; }
   function cutAt(S, x, y, r){
     var d = S.drawing, a = d.cutFrom || { x: x, y: y }, g = curveStrength() / 6, cut = false;
     d.cutFrom = { x: x, y: y };
     var next = [];
     S.strokes.forEach(function(s){
-      if (cfg.eraseFelt && s.tool !== "marker"){ next.push(s); return; }
+      if (cfg.eraseFelt && !eraseTakes(s)){ next.push(s); return; }
       /* the line is as wide as it is drawn: the ring takes what it touches */
       var b = boundsOf(s), k = r + (s.tool === "marker" ? s.width * 2 : C.penWidth(s.width, 1) / 2);
       if (!b || b.maxX < Math.min(a.x, x) - k || b.minX > Math.max(a.x, x) + k ||
@@ -15924,6 +15961,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (t === "lasso") lasso.back = null;      /* chosen, not lent */
       ink.tool = t;
       if (t !== "lasso" && t !== "eraser") restoreTool(t);
+      if (t === "marker" && ink.nib === "tape"){ var felt = toolMem.felt || { colour: "amber", width: C.INK_WIDTHS[C.W_BROAD] }; ink.colour = felt.colour; ink.width = felt.width; takeBits(ink, felt); }     /* the highlighter button never hands out tape */
       if (t !== "lasso") lassoClear();
       if (ink.mode === "type") setMode("auto");
       paintInkTools();
@@ -18343,7 +18381,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     favMin: false,     /* the favourites bar shrunk to its dot */
     favSize: 42,       /* how big its buttons are */
     rowColours: null,  /* the colours in the row, his choice; null: the six it began with (b235) */
-    eraseFelt: false,  /* the eraser takes highlighter only, whichever way it rubs (b235) */
+    eraseFelt: false,  /* the eraser takes only highlighter (true) or only tape ("tape"), whichever way it rubs (b235, b236) */
     jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
     glideSpeed: 100,   /* how fast the page carries on after the finger lifts */
@@ -19260,6 +19298,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     prac:    ico('<rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M12 4.5v15"/><path d="M15 9.5h3M15 13h3"/>'),
     mark:    ico('<path d="M6.5 3.5h11v17l-5.5-4.6-5.5 4.6z"/>'),
     shape:   ico('<rect x="3.5" y="11.5" width="8.5" height="8.5" rx="1"/><circle cx="16.7" cy="15.8" r="4.2"/><path d="M12 3.2l4 6.3H8z"/>'),
+    tape:    ico('<circle cx="9.5" cy="11" r="6.2"/><circle cx="9.5" cy="11" r="2"/><path d="M9.5 17.2h11v-4.4h-5"/>'),
+    laser:   ico('<circle cx="7.5" cy="16.5" r="2.6" fill="currentColor" stroke="none"/><path d="M11 13c2.5-1 3-3.5 5-4.5M18.5 7L20 5.8M7.5 10.5V8.8M2.8 12l1.3 1M1.8 17.5h1.6"/>'),
     sum:     ico('<path d="M5 4h14v10.5L13.5 20H5z"/><path d="M13.5 20v-5.5H19M8.5 8.5h7M8.5 12h4"/>'),
     full:    ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     star:    ico('<path d="M12 3.4l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.9l6.1-.9z"/>'),
@@ -19302,6 +19342,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lock:    { label: "🔒", title: "Lock the zoom",     run: function(){ $("lockBtn").click(); } },
     shape:   { label: "◇", title: "Tidy every shape as the pen lifts", on: function(){ return shapeMode() === "always"; },
                run: function(){ cfg.shapeMode = shapeMode() === "always" ? "hold" : "always"; saveCfg(); if ($("setShapeMode")) $("setShapeMode").value = cfg.shapeMode; paintFavBar(); hint(cfg.shapeMode === "always" ? "Every drawing that looks like a shape is tidied as the pen lifts." : "Shapes are tidied when you rest the pen at the end."); } },
+    laser:   { label: "•", title: "Pointer: a red trail that fades", on: function(){ return ink.tool === "laser"; }, run: function(){ laserUse(ink.tool !== "laser"); } },
+    tape:    { label: "▭", title: "Tape: hides what it covers, a tap shows it", on: function(){ return ink.tool === "marker" && ink.nib === "tape"; },
+               run: function(b){
+                 if (ink.tool === "marker" && ink.nib === "tape") return openFavPop(b, "marker");
+                 rememberCurrentTool(); lassoClear(); if (ink.mode === "type") setMode("auto");
+                 var t = toolMem.tape || { colour: "#74c0fc", width: m5Wide(7, "marker"), nib: "tape", line: true, fit: true };
+                 ink.tool = "marker"; ink.colour = t.colour; ink.width = t.width; takeBits(ink, t); m5.mine = -1; rememberCurrentTool(); paintInkTools(); } },
     sum:     { label: "▤", title: "Short notes",       run: function(){ $("sumBtn").click(); } },
     full:    { label: "⛶", title: "Full screen",       run: function(){ $("jumpFull").click(); } },
     undo:    { label: "↶", title: "Undo",              run: function(){ globalUndo(); } },
@@ -19318,7 +19365,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var FAV_ORDER = ["pens"].concat(
                   ["pen","pencil","marker","eraser","lasso","ruler",
                    "img","cam","pdf","rec","prac","mark","star",
-                   "sum","shape","addpage","insert","focus","full","lock","undo","redo"]);
+                   "tape","laser","sum","shape","addpage","insert","focus","full","lock","undo","redo"]);
 
   /* what each favourite is for, in a sentence, for the hover help */
   var FAV_HELP = {
@@ -19343,6 +19390,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     immerse: "Full screen: hides every bar so only the page is left. Tap it again to bring them back.",
     lock:    "Locks the zoom so one finger scrolls instead of pinching.",
     shape:   "On: every circle, box, triangle, arrow or line is tidied as the pen lifts. Off: only when you rest the pen at its end.",
+    tape:    "Lays a strip over what you want to remember. A tap on it lifts it, another puts it back. A second tap here: its colour and width.",
+    laser:   "The pen points with a red trail that fades and is not kept.",
     sum:     "Opens the short notes beside this page.",
     full:    "Fills the screen; tap again to come back.",
     undo:    "Undoes the last thing, writing or typing alike.",
@@ -19549,7 +19598,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (real) real.click();
           return;
         }
-        it.run();
+        it.run(b);
       });
       host.appendChild(b);
     });
@@ -19563,7 +19612,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      be ticked on. The order used to be forced back to a fixed list, so it
      could not be arranged at all. */
   var FAV_SHORT = { pens: "My pens", pen: "Pen", pencil: "Pencil", marker: "Highlighter", eraser: "Eraser", lasso: "Lasso", ruler: "Ruler", img: "Picture", cam: "Photo", pdf: "PDF", rec: "Record", prac: "Working", mark: "Bookmark", star: "Star",
-    addpage: "New page", insert: "Insert page", focus: "Fold lists", lock: "Lock zoom", undo: "Undo", redo: "Redo", shape: "Tidy shapes", sum: "Short notes", full: "Full screen" };
+    addpage: "New page", insert: "Insert page", focus: "Fold lists", lock: "Lock zoom", undo: "Undo", redo: "Redo", shape: "Tidy shapes", tape: "Tape", laser: "Pointer", sum: "Short notes", full: "Full screen" };
   /* As "Customise toolbar" of Samsung Notes (b235): what is on the bar stands above, in its order, the rest below. A tap moves a tool from one to the
      other, a drag changes the order. The bar beside it follows at once. Used in Settings and in the window next to the bar. */
   function buildFavPick(host){
@@ -26193,6 +26242,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     nb.style.borderStyle = (erasing && ink.eraseMode !== "area") ? "dashed" : "solid";
     nb.style.borderWidth = (erasing && ink.eraseMode !== "area") ? "2px" : "1.5px";
     nb.style.opacity = erasing ? ".9" : (ink.tool === "marker" ? ".35" : ".8");
+    if (ink.tool === "laser"){ nb.style.width = nb.style.height = "10px"; nb.style.margin = "-5px 0 0 -5px"; nb.style.borderColor = nb.style.background = "#ff2d2d"; }
     if (erasing) nb.style.visibility = "";
     document.body.classList.toggle("erasing", erasing);
   }
@@ -30165,12 +30215,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      words it runs over. A field that is not there is the usual; nothing is written for it. (b235) */
   var PEN_BITS = ["even", "nib", "dash", "see", "line", "fit"], LOOK_BITS = ["nib", "dash", "see"];
   function takeBits(to, from, bits){ (bits || PEN_BITS).forEach(function(k){ if (from && from[k]) to[k] = from[k]; else delete to[k]; }); return to; }
-  function dress(st, p){ return takeBits(st, st.tool === "marker" && p.nib !== "round" ? { see: p.see, dash: p.dash } : p, LOOK_BITS); }
+  function dress(st, p){ return takeBits(st, st.tool === "marker" && p.nib !== "round" && p.nib !== "tape" ? { see: p.see, dash: p.dash } : p, LOOK_BITS); }
   function sameBits(a, b){ return PEN_BITS.every(function(k){ return (a[k] || 0) === (b[k] || 0); }); }
   function straightNow(){ return ink.ruler || (ink.line && !!toolMem[ink.tool]); }
   function rememberCurrentTool(){
     if (!toolMem[ink.tool] || ink.tool === "fav") return;
     toolMem[ink.tool] = takeBits({ colour: ink.colour, width: ink.width }, ink);
+    if (ink.tool === "marker") toolMem[ink.nib === "tape" ? "tape" : "felt"] = toolMem.marker;                 /* one tool, two things: each is found again as it was (b236) */
     penLast = ink.tool;
     /* each coloured pen on the favourites bar keeps a thickness of its own */
     FAV_PENS.forEach(function(p){
@@ -30194,7 +30245,43 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (own && own.last === "pencil" && ink.tool === "pen") ink.tool = "pencil";
     restoreTool(ink.tool); paintInkTools();
   }
+  /* ---- a pointer of light (b236; "Laser pointer" of Samsung Notes) ----
+     For showing somebody something, on a shared screen or a projector: the pen leaves a red trail that is gone after a second. It writes
+     nothing and stores nothing. Any pen ends it, and so does a second tap on its button. */
+  var laser = { cv: null, runs: [], raf: 0, now: null };
+  function laserUse(on){
+    if (on === (ink.tool === "laser")) return;
+    if (on){ rememberCurrentTool(); lassoClear(); if (ink.mode === "type") setMode("auto"); ink.tool = "laser"; hint("The pen only points now. Tap a pen, or this again, to write."); }
+    else { ink.tool = penLast; restoreTool(penLast); }
+    laser.runs = []; paintInkTools();
+  }
+  function laserTick(){
+    laser.raf = 0;
+    var cv = laser.cv, now = nowMs(), k = window.devicePixelRatio || 1, g, alive = false, w = Math.round(window.innerWidth * k), h = Math.round(window.innerHeight * k);
+    if (!cv){ cv = laser.cv = document.createElement("canvas"); cv.className = "lasercv"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); }
+    if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+    g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = g.lineJoin = "round";
+    laser.runs = laser.runs.filter(function(r){ return r.down || now - r.p[r.p.length - 1][2] < 1100; });
+    laser.runs.forEach(function(r){
+      alive = true;
+      for (var pass = 0; pass < 2; pass++) for (var i = 1; i < r.p.length; i++){
+        var a = r.p[i-1], b = r.p[i], life = 1 - (now - b[2]) / 1100; if (life <= 0) continue;
+        g.strokeStyle = pass ? "rgba(255,70,70," + life.toFixed(3) + ")" : "rgba(255,30,30," + (life * .22).toFixed(3) + ")"; g.lineWidth = pass ? 1.6 + 2.6 * life : 6 + 9 * life;
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      }
+      if (r.down){ var e = r.p[r.p.length - 1]; g.fillStyle = "rgba(255,30,30,.25)"; g.beginPath(); g.arc(e[0], e[1], 11, 0, 7); g.fill(); g.fillStyle = "#ff2d2d"; g.beginPath(); g.arc(e[0], e[1], 4.5, 0, 7); g.fill(); }
+    });
+    if (alive) laser.raf = requestAnimationFrame(laserTick);
+  }
+  function laserWire(S){
+    var begin = S.begin, extend = S.extend, end = S.end;
+    function put(r, e){ r.p.push([e.clientX, e.clientY, nowMs()]); if (!laser.raf) laser.raf = requestAnimationFrame(laserTick); }
+    S.begin = function(e){ if (ink.tool !== "laser") return begin(e); ink.active = S.name; var r = { p: [], down: true }; laser.runs.push(r); S.drawing = { laser: r }; put(r, e); };
+    S.extend = function(e){ var d = S.drawing; if (!d || !d.laser) return extend(e); var l = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; (l.length ? l : [e]).forEach(function(v){ put(d.laser, v); }); };
+    S.end = function(){ var d = S.drawing; if (!d || !d.laser) return end(); d.laser.down = false; S.drawing = null; };
+  }
   function penAgain(){
+    if (ink.tool === "laser") return laserUse(false);
     if (ink.tool !== "eraser" && !(ink.tool === "lasso" && !lassoHas())) return;
     if (ink.tool === "lasso") lassoClear();
     ink.tool = penLast; restoreTool(penLast);
@@ -32416,12 +32503,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pencil: { name: "Pencil",            tool: "pencil", says: "Soft and a little see-through",              lo: .05, hi: 1.5, step: .05, mm: .35 },
     brush:  { name: "Brush",             tool: "pen",    says: "Much thicker where you press, ends in a point", lo: .3, hi: 8, step: .1,  mm: 1.4, nib: "brush" },
     marker: { name: "Highlighter",       tool: "marker", says: "Straight cut ends",                          lo: .5,  hi: 10,  step: .5,  mm: 4 },
-    round:  { name: "Round highlighter", tool: "marker", says: "Round ends",                                 lo: .5,  hi: 10,  step: .5,  mm: 4, nib: "round" }
+    round:  { name: "Round highlighter", tool: "marker", says: "Round ends",                                 lo: .5,  hi: 10,  step: .5,  mm: 4, nib: "round" },
+    tape:   { name: "Tape",              tool: "marker", says: "Covers what it runs over; a tap shows it",   lo: 2,   hi: 14,  step: .5,  mm: 7, nib: "tape" }
   };
   function m5Per(tool, even, nib){ return M5_UNIT * (tool === "marker" ? 4 : nib === "cal" ? 1 : nib === "brush" ? brushAt(.5) : even || evenWidthOn() ? 1 : 1 / 3); }
   function m5Mm(p){ var v = p.width * m5Per(p.tool, p.even, p.nib); return M5_KINDS[m5KindOf(p)].step >= .1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; }
   function m5Wide(mm, tool, even, nib){ return Math.round(mm / m5Per(tool, even, nib) * 1000) / 1000; }
-  function m5KindOf(p){ return p.tool === "marker" ? (p.nib === "round" ? "round" : "marker") : p.tool === "pencil" ? "pencil" : p.nib === "cal" || p.nib === "brush" ? p.nib : p.even ? "ball" : "ink"; }
+  function m5KindOf(p){ return p.tool === "marker" ? (p.nib === "round" || p.nib === "tape" ? p.nib : "marker") : p.tool === "pencil" ? "pencil" : p.nib === "cal" || p.nib === "brush" ? p.nib : p.even ? "ball" : "ink"; }
   function m5Made(a){                             /* [kind, colour, mm, more] */
     var k = M5_KINDS[a[0]], p = { tool: k.tool, colour: a[1], width: m5Wide(a[2], k.tool, k.even, k.nib) };
     if (k.even) p.even = true; if (k.nib) p.nib = k.nib; if (a[3]) Object.keys(a[3]).forEach(function(b){ p[b] = a[3][b]; }); return p;
@@ -32435,6 +32523,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5Mine(){
     if (!(presets[m5.mine] && m5Same(presets[m5.mine]))){ m5.mine = -1; presets.some(function(p, i){ if (m5Same(p)) m5.mine = i; return m5.mine >= 0; }); }
     return m5.mine;
+  }
+  function tapeRoll(c, x){
+    return '<g transform="translate(' + (x || 0) + ' 0)"><path d="M20 33.5h19v-7.5H27z" fill="' + c + '"/><circle cx="19" cy="24" r="9.6" fill="' + c + '"/><circle cx="19" cy="24" r="4.2" fill="var(--panel)"/><path d="M30.5 26v7.5M34.5 26v7.5" stroke="#fff" stroke-width="1.2" opacity=".5"/></g>';
   }
   function m5PenHead(k, c){
     return k === "marker" ? '<path d="M15.5 28v-7l9-4.5V28z" fill="' + c + '"/><path d="M13.5 27h13v4h-13z" fill="var(--m5-metal)"/>'
@@ -32456,13 +32547,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ' opacity="' + (p.see || (k === "marker" || k === "round" ? .5 : k === "pencil" ? .7 : 1)) + '"/>';
   }
   function m5PenSvg(p, bare){
-    var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p), felt = k === "marker" || k === "round";       /* a white pen has to be seen on a white bar */
+    var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p), felt = k === "marker" || k === "round"; if (k === "tape") return '<svg viewBox="0 0 40 46" aria-hidden="true">' + tapeRoll(c, bare ? 0 : -8) + "</svg>";       /* a white pen has to be seen on a white bar */
     return '<svg viewBox="0 0 40 46" aria-hidden="true">' + m5PenLine(p, k, c) + '<g transform="translate(' + (bare ? 0 : -8) + ' 0)">' + m5PenHead(k, c) +
       '<path d="M' + (felt ? "13 31h14v20H13z" : "14.5 31h11v20h-11z") + '" fill="' + (k === "pencil" ? c : "var(--m5-body)") + '"/></g></svg>';
   }
   /* the same pen lying down, its tip to the page: as on the favourites bar of Samsung Notes */
   function m5PenSide(p){
     var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p), felt = k === "marker" || k === "round";
+    if (k === "tape") return '<svg class="favside" viewBox="0 0 46 26" aria-hidden="true"><path d="M13 21.2h31v-7H20z" fill="' + c + '"/><circle cx="13" cy="13" r="8.2" fill="' + c + '"/><circle cx="13" cy="13" r="3.6" fill="var(--panel)"/><path d="M27 14.2v7M32 14.2v7M37 14.2v7" stroke="#fff" stroke-width="1.2" opacity=".5"/></svg>';
     return '<svg class="favside" viewBox="0 0 46 26" aria-hidden="true"><g transform="translate(47 -7) rotate(90)">' + m5PenLine(p, k, c) + m5PenHead(k, c) +
       '<path d="M' + (felt ? "13 31h14v20H13z" : "14.5 31h11v20h-11z") + '" fill="' + (k === "pencil" ? c : "var(--m5-body)") + '"/></g></svg>';
   }
@@ -32596,7 +32688,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       less.addEventListener("click", function(){ eraserPut((part ? cutSizeNow() * 2 : eraserSizeNow()) - 4); }); more.addEventListener("click", function(){ eraserPut((part ? cutSizeNow() * 2 : eraserSizeNow()) + 4); });
       es.addEventListener("input", function(){ eraserPut(Number(es.value)); }); [less, es, more].forEach(function(x){ er.appendChild(x); }); m.appendChild(er); eraserShow();
-      m.appendChild(m5Switch("Only the highlighter", feltOnly(), function(on){ cfg.eraseFelt = on; saveCfg(); if (!on && ink.eraseMode === "marker"){ ink.eraseMode = "all"; if ($("eraseMode")) $("eraseMode").value = "all"; C.setMeta("eraseMode", "all"); } paintNib(); }));
+      m.appendChild(m5El("h4", "", "It takes")); 
+      m.appendChild(m5Seg([["", "Everything"], ["felt", "Highlighter"], ["tape", "Tape"]], cfg.eraseFelt === "tape" ? "tape" : feltOnly() ? "felt" : "", function(k){
+        cfg.eraseFelt = k === "tape" ? "tape" : k === "felt"; saveCfg(); if (ink.eraseMode === "marker"){ ink.eraseMode = "all"; if ($("eraseMode")) $("eraseMode").value = "all"; C.setMeta("eraseMode", "all"); }
+        paintNib(); openFavPop(btn, "eraser"); }));
       m.appendChild(m5Switch("Back to the pen after each rub", cfg.eraseBack, function(on){ cfg.eraseBack = on; saveCfg(); }));
       var ef = m5El("div", "m5feet"), eb = m5El("button", "m5item warn", "Erase all handwriting on this page"); eb.type = "button"; eb.style.setProperty("--ico", "var(--i-eraser)");
       eb.addEventListener("click", function(){
@@ -32628,7 +32723,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var list = Object.keys(M5_KINDS).filter(function(k){ return (i >= 0 || (M5_KINDS[k].tool === "marker") === felt) && !(k === "ink" && evenWidthOn()); });
     if (evenWidthOn() && now === "ink") now = "ball";
     var head = m5El("h4", "m5num", now === "ball" && evenWidthOn() ? "Pen" : K.name), ks = m5El("div", "m5pens"); m.appendChild(head); m.appendChild(ks);
-    ks.style.gridTemplateColumns = "repeat(" + Math.max(5, list.length) + ", 1fr)";
+    ks.style.gridTemplateColumns = "repeat(" + Math.max(5, list.length) + ", minmax(0, 1fr))";
     list.forEach(function(k){
       var b = m5El("button"), L = M5_KINDS[k], look = m5Made([k, ink.colour, Math.min(L.mm, 3)]); b.type = "button"; b.dataset.kind = k; b.setAttribute("aria-pressed", k === now ? "true" : "false");
       b.title = L.name + ". " + L.says; b.setAttribute("aria-label", L.name); b.innerHTML = m5PenSvg(look, 1);
@@ -32640,6 +32735,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (i < 0 || !toolMem[L.tool]) ink.colour = toolMem[L.tool] ? toolMem[L.tool].colour : ink.colour; else ink.colour = toolMem[L.tool].colour;
           delete ink.see; delete ink.fit; if (L.tool === "marker") delete ink.dash;
         }
+        if (k === "tape"){ ink.line = ink.fit = true; delete ink.see; delete ink.dash; } else if (now === "tape"){ delete ink.line; delete ink.fit; }
         ink.tool = L.tool; takeBits(ink, { even: L.even && !evenWidthOn(), nib: L.nib }, ["even", "nib"]);
         ink.width = m5Wide(fine ? mm : wide[k] || L.mm, ink.tool, ink.even, ink.nib);        /* from one fine pen to another the line stays as thick as it was */
         kept(true);
@@ -32660,7 +32756,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       [less, sl, more].forEach(function(x){ r.appendChild(x); }); m.appendChild(r); show();
     }
     slide("Thickness", K.lo, K.hi, K.step, function(){ return m5Mm(ink); }, function(v){ ink.width = m5Wide(v, ink.tool, ink.even, ink.nib); }, function(v){ return v.toFixed(K.step < .1 ? 2 : 1) + " mm"; }, "width");
-    if (felt) slide("Opacity", 10, 100, 5, function(){ return Math.round((ink.see || .32) * 100); }, function(v){ ink.see = v / 100; }, function(v){ return v + " %"; }, "see");
+    if (felt && now !== "tape") slide("Opacity", 10, 100, 5, function(){ return Math.round((ink.see || .32) * 100); }, function(v){ ink.see = v / 100; }, function(v){ return v + " %"; }, "see");
 
     if (!felt){
       m.appendChild(m5El("h4", "", "Line"));
@@ -32677,6 +32773,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (felt) m.appendChild(m5Switch("As tall as the words", ink.fit, function(on){ if (on) ink.fit = true; else delete ink.fit; kept(); }));
 
     m5Palette(m, ink.colour, function(c, again){ ink.colour = c; kept(again); }, felt);
+    if (now === "tape"){
+      var tf = m5El("div", "m5feet"); [["Lift every strip on this page", "eye", true], ["Put them all back", "eye-off", false]].forEach(function(k){
+        var b = m5El("button", "m5item", k[0]); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + k[1] + ")"); b.addEventListener("click", function(){ closeFavPop(); if (!tapeAll(k[2])) hint("There is no tape on this page."); }); tf.appendChild(b); });
+      m.appendChild(tf);
+    }
 
     var f = m5El("div", "m5feet");
     function foot(words, icon, fn, cls, off){
@@ -34088,6 +34189,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.redraw();
       };
     });
+    [noteSurface, pracSurface].forEach(function(S){ laserWire(S); tapeTaps(S); });
     /* taking up the eraser or the lasso, typing, or only reading: the pen writes again afterwards */
     var paint = paintInkTools, mode = setMode, dress = m5PenSet;
     paintInkTools = function(){ paint(); if (pc.on && !toolMem[ink.tool] && !btnHold.on && !springErase.on) pcTouch(false); pcSay(); };
