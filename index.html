@@ -32656,7 +32656,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     Array.prototype.forEach.call(sel.options, function(q, i){ if (way[i] && q.textContent !== way[i]) q.textContent = way[i]; });
     var st = sync.eng && sync.eng.state;
     if (!syncReady() || !st || !st.lastOk) el.textContent = "";
-    else if (trayOnly()) el.textContent = "Recordings and attached files go from one device to the other in small pieces, while Margin is open on both. Only the pieces on their way lie on the server, never more than 40 MB, and they are deleted there when they have arrived. When something was said and what you were writing then is always on both." +
+    else if (trayOnly()) el.textContent = "They go from one device to the other in small pieces, while Margin is open. On the server lie only the pieces on their way, never more than 40 MB; there they are deleted when they have arrived. Attached files go the same way." +
       (st.noRoom ? " There is not enough room on this device for all of them." : st.waitWifi ? " They are waiting for Wi-Fi." : "") + (st.moving ? " Now " + (st.moving.way === "up" ? "sending " : "fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB." : "") + (st.fileErr ? " The last try did not work: " + st.fileErr + "." : "");
     else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
     else if (st.waitWifi) el.textContent = "Recordings and older pictures are waiting for Wi-Fi.";
@@ -33835,7 +33835,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["line", "syncStat"],
       ["do", "syncNow", "Copy now", "It also copies by itself while the app is open.", "Copy"],
       ["go", "syncpw"],
-      ["note", "Class recordings stay on the device that made them."],
+      ["ch", "setSoundSync", "Recordings of the other device", "Their names, and what was written while they ran, are always here.", [["new", "Bring the new ones by themselves, older ones when I tap them"], ["all", "Bring all of them by themselves"], ["off", "Bring one only when I tap it"]], "list"],
+      ["put", "soundStat"],
       "Save your notes to a file",
       ["do", "exportBtn", "Save notes", "Writing, handwriting and pictures, without the recordings. Do this every day.", "Save", 1],
       ["put", "dataStat"],
