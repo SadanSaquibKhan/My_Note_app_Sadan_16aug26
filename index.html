@@ -13907,6 +13907,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return;
       }
       if (d.moving || d.scaling){
+        if (d.moving && S.name === "note" && lassoCross(S, lasso.undoBefore)){ lasso.undoBefore = null; return; }
         if (typeof lassoCommit === "function") lassoCommit(S, lasso.undoBefore);
         lasso.undoBefore = null;
         S.queueSave(); markDirty(); return;
@@ -14006,12 +14007,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var ctx = S.ctx();
       if (ctx && !S.canvas._blank) drawStroke(ctx, shown); else S.redraw();
       S.queueSave(); paintInkTools();
+      if (S.name === "note" && underEnd.from) carryUnderEnd();
       creepAfter(S, d.y);
     };
 
     S.eraseAt = function(x, y){
       var hit = [];
       var r = eraseRadius(S.name);
+      if (S.name === "note") takeGuests(function(s, dy){ return C.strokeHit(s, x, y - dy, r); });
       /* "part of a stroke": what is under the ring goes, the rest stays */
       if (ink.eraseMode === "area"){ cutAt(S, x, y, r); return; }
       S.strokes.forEach(function(s, i){
@@ -14036,6 +14039,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (op.t === "swap"){ S.markGone(opIds(op, "to")); S.markBack(opIds(op)); }
       if (op.t === "lasso"){ S.markGone(shotIds(op.after, op.before)); S.markBack(shotIds(op.before, op.after)); }
       S.strokes = C.revertOp(S.strokes, op);
+      if (op.over) inkOver(op, true);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.before);
       lassoStillThere(S);
@@ -14052,6 +14056,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (op.t === "swap"){ S.markGone(opIds(op)); S.markBack(opIds(op, "to")); }
       if (op.t === "lasso"){ S.markGone(shotIds(op.before, op.after)); S.markBack(shotIds(op.after, op.before)); }
       S.strokes = C.applyOp(S.strokes, op);
+      if (op.over) inkOver(op, false);
       if (op.t === "lasso" && typeof lassoReplayEls === "function")
         lassoReplayEls(op.after);
       lassoStillThere(S);
@@ -14821,8 +14826,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!mayDraw(e)) return;
       e.preventDefault();
       if (sc.setPointerCapture){ try { sc.setPointerCapture(e.pointerId); } catch (err) {} }
-      /* the page under the nib becomes the page being written on, first */
-      if (S.name === "note" && typeof turnToBandUnder === "function" && turnToBandUnder(e) < 0){
+      /* the page under the nib becomes the page being written on, first. What is caught keeps its page while the nib is on it, also
+         where it lies over the join (b232): the page turned under it, and the catch was gone. */
+      var onCatch = S.name === "note" && ink.tool === "lasso" && lasso.surface === S && lassoHas() && lasso.poly ? S.toPage(e) : null;
+      if (onCatch && !lassoHitHandle(onCatch.x, onCatch.y) && !lassoInCatch(onCatch.x, onCatch.y)) onCatch = null;
+      if (S.name === "note" && !onCatch && typeof turnToBandUnder === "function" && turnToBandUnder(e) < 0){
         /* That page cannot be put in hand this instant — it is being opened
            the long way. Nothing is drawn: a stroke begun now would be stored
            on the page above or below the one it was written on, and would
@@ -14830,6 +14838,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (typeof hint === "function") hint("That page is still opening — write again.");
         return;
       }
+      if (S.name === "note" && !onCatch && offPaper(e)) return;
       /* in a sheet the page under the nib is always there to be taken up */
       if (S.name === "practice" && sheetTurnUnder(e) < 0) return;
       if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
@@ -20154,6 +20163,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var fat = { minX: box.minX - pad, minY: box.minY - pad,
                 maxX: box.maxX + pad, maxY: box.maxY + pad };
     var full = lassoFull();
+    if (S.name === "note") takeGuests(function(s, dy){ var g = C.translateStrokes([s], 0, dy)[0]; return C.strokeInPoly(g, poly, full) || (C.strokeHitsBox && C.strokeHitsBox(g, fat) && !S.strokes.some(function(q){ return C.strokeInPoly(q, poly, full); })); });
     lasso.picked = S.strokes.filter(function(s){ return C.strokeInPoly(s, poly, full); });
     if (!lasso.picked.length && C.strokeHitsBox)
       lasso.picked = S.strokes.filter(function(s){ return C.strokeHitsBox(s, fat); });
@@ -20463,6 +20473,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var S = lasso.surface; if (!S) return;
     var n = lasso.picked.length + ((lasso.pickedEls && lasso.pickedEls.length) || 0);
     if (n >= 5 && !confirm("Delete " + n + " things from this page?")) return;
+    lassoRemove(S);
+  });
+  function lassoRemove(S){
     var ids = {}; lasso.picked.forEach(function(s){ ids[s.id] = 1; });
     /* Typed blocks are about to be taken out of the page by hand. Only typing
        raises the event that records the words for Undo, so without this the
@@ -20490,7 +20503,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     lassoClear(); S.queueSave(); paintInkTools();
     if (typeof paintFoot === "function") paintFoot();
-  });
+  }
   /* ---- copy and paste handwriting ----
      The clipboard holds the strokes moved so their top-left corner sits at
      the origin, so pasting is a single translate to wherever you asked for
@@ -26752,7 +26765,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var host = cv.parentNode;                 /* .peekpage */
     var body = host.querySelector(".prevpeek-body, .nextpeek-body");
     var dpr = window.devicePixelRatio || 1;
-    function fit(){
+    function fit(strokes){
       /* The band is CSS-zoomed by --z, so its canvas has to be sized in the
          band's OWN unzoomed units and is then scaled up with everything else.
 
@@ -26774,18 +26787,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var hr0 = host.getBoundingClientRect();
       var w = hr0.width / z, h = hr0.height / z;
       if (!w || !h) return null;
+      /* and as far beyond the page as its handwriting goes (b232) */
+      var more = strokes ? inkReach(strokes, hr0, z, canvasId === "nextPeekInk") : { l: 0, r: 0, u: 0, d: 0 };
       /* MG-02: as many dots in the picture as the band covers on the screen, laid
          on whole screen pixels (the reason is told at S.ctx). It used to have as
          many as the page has at 100%, whatever the zoom, so a neighbour's writing
          was soft and sharpened the moment its page became the live one. A very
          long page close up would need more memory than it is worth: past PEEK_DOTS
          it is a little soft instead. */
-      var fw = Math.max(1, Math.round(hr0.width * dpr)), fh = Math.max(1, Math.round(hr0.height * dpr));
-      var k = Math.min(1, Math.sqrt(PEEK_DOTS / (fw * fh))), px = dpr * z;
-      var fx = Math.round(hr0.left * dpr) - hr0.left * dpr, fy = Math.round(hr0.top * dpr) - hr0.top * dpr;
+      var fw = Math.max(1, Math.round((hr0.width + (more.l + more.r) * z) * dpr)), fh = Math.max(1, Math.round((hr0.height + (more.u + more.d) * z) * dpr));
+      var k = Math.min(1, Math.sqrt(PEEK_DOTS / (fw * fh))), px = dpr * z, atX = (hr0.left - more.l * z) * dpr, atY = (hr0.top - more.u * z) * dpr;
+      var fx = Math.round(atX) - atX, fy = Math.round(atY) - atY;
       cv.width = Math.max(1, Math.round(fw * k)); cv.height = Math.max(1, Math.round(fh * k));
       cv._w = Math.round(w * dpr); cv._h = Math.round(h * dpr); cv._z = z;
-      cv.style.left = (fx / px) + "px"; cv.style.top = (fy / px) + "px";
+      cv.style.left = (fx / px - more.l) + "px"; cv.style.top = (fy / px - more.u) + "px";
       cv.style.width = (fw / px) + "px"; cv.style.height = (fh / px) + "px";
       var ctx = cv.getContext("2d");
       if (ctx){
@@ -26822,7 +26837,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var offX = paper ? inkInset(paper) : 0;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
-        ctx.setTransform(px * k, 0, 0, px * k, (-offX * px - fx) * k, -fy * k);
+        ctx.setTransform(px * k, 0, 0, px * k, ((more.l - offX) * px - fx) * k, (more.u * px - fy) * k);
         ctx._px = px * k;
       }
       return ctx;
@@ -26871,8 +26886,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         body.style.minHeight = Math.round(pageHeightOf(noteId)) + "px";
         host.style.minHeight = "0px";
       }
-      var cK = fit();
-      if (cK) wk.strokes.forEach(function(s){ drawStroke(cK, s); });
+      var cK = fit(wk.strokes);
+      if (cK){ wk.strokes.forEach(function(s){ drawStroke(cK, s); }); drawGuests(cK, noteId); }
       followPad();
       return;
     }
@@ -26890,11 +26905,45 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         body.style.minHeight = Math.round(pageHeightOf(noteId)) + "px";
         host.style.minHeight = "0px";          /* size to the body, as the live sheet does */
       }
-      var c2 = fit();                          /* re-measure against the grown band */
+      var c2 = fit(strokes);                   /* re-measure against the grown band */
       if (!c2){ followPad(); return; }
       strokes.forEach(function(s){ drawStroke(c2, s); });
+      drawGuests(c2, noteId);
       followPad();
     }).catch(function(){});
+  }
+
+  /* ---- handwriting that lies past the edge of its own page (b232) ----
+     A stroke belongs to one page and is kept by its place on it. A line drawn on over the join, or something once dragged across it,
+     lies on the page next door all the same. The page in hand draws all of its strokes wherever they lie; a neighbour's canvas ended at
+     the neighbour's edge. So such a stroke was there while its page was in hand, and gone the moment the other one took over: his fifth
+     change, and his report of August. Now a neighbour's canvas is as large as its handwriting. */
+  function inkReach(strokes, r, z, below){
+    var o = { l: 0, r: 0, u: 0, d: 0 }, p = $("paper"), v = p ? p.getBoundingClientRect() : r, w = r.width / z, h = r.height / z, x = p ? inkInset(p) : 0;
+    strokes.forEach(function(s){
+      var b = boundsOf(s); if (!b) return;
+      o.l = Math.max(o.l, x - b.minX); o.r = Math.max(o.r, b.maxX - x - w); o.u = Math.max(o.u, -b.minY); o.d = Math.max(o.d, b.maxY - h);
+    });
+    /* never so far that there would be something new to scroll to */
+    var side = p ? Math.max(0, v.left + p.clientWidth - r.right) : 0;
+    o.l = o.l > 0 ? Math.min(o.l + 4, Math.max(0, (r.left - v.left) / z)) : 0;
+    o.r = o.r > 0 ? Math.min(o.r + 4, side / z) : 0;
+    o.u = o.u > 0 && below ? Math.min(o.u + 4, 1600) : 0;
+    o.d = o.d > 0 && !below ? Math.min(o.d + 4, 1600) : 0;
+    return o;
+  }
+  /* ...and what lies on this neighbour from the page beyond it, which is not on the screen itself */
+  function drawGuests(ctx, noteId){
+    var list = pageOrder(), at = -1, here = $("body").dataset.noteId;
+    list.forEach(function(n, i){ if (n.id === noteId) at = i; });
+    if (at < 0) return;
+    [-1, 1].forEach(function(d){
+      var n = list[at + d], w = n && n.id !== here && warmInkNow(n.id); if (!w) return;
+      var line = lineSeen[newSectionAt(d < 0 ? n : list[at], d < 0 ? list[at] : n) ? 1 : 0] || 0, dy = d < 0 ? -((pageSeen[n.id] || pageHeightOf(n.id)) + line) : (pageSeen[noteId] || pageHeightOf(noteId)) + line;
+      var over = w.strokes.filter(function(s){ var b = boundsOf(s); return b && (d < 0 ? b.maxY + dy > 0 : b.minY < 0); });
+      if (!over.length) return;
+      ctx.save(); ctx.translate(0, dy); over.forEach(function(s){ drawStroke(ctx, s); }); ctx.restore();
+    });
   }
 
   /* A band without a page has no handwriting either (b232). Its canvas has a size of its own, so it did not shrink with the band:
@@ -27828,6 +27877,159 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return turnNow(dir) ? 1 : -1;
   }
   var lightForce = false;    /* true only while the pen is turning a page that must be mounted now */
+  /* ---- handwriting goes over to the page it lies on (b232) ----
+     A stroke is kept by its place on ONE page. Three ways led to one that lay on the page next door, belonged to the page above, and could
+     neither be rubbed out nor caught there (a nib that touches the glass there turns that page in first): something dragged across the
+     join, a line drawn on over it, and writing on the desk under the last page. inkReach shows such strokes; this is how they get a home:
+       dragged across      it belongs to the page its middle lies on (lassoCross), one step for Undo;
+       eraser and lasso    take hold of it where it lies, and it is this page's from then on (takeGuests);
+       under the last page a new page comes there, and the stroke goes on to it (underEnd).
+     Stored are ordinary strokes with new ids on the one page, and erased ones on the other, as after cutting and pasting. The page it goes
+     to is written first: between two writes the app can be gone, and then a word is there twice and not lost. */
+  function inkHold(id){ return id && noteSurface.owner === id && !noteSurface.loading ? noteSurface : warmInkNow(id); }
+  function inkHoldSave(id, known){
+    var h = inkHold(id);                       /* asked again: by now the page may have been turned */
+    if (!h) return Promise.resolve();
+    if (h === noteSurface){ h.dirty = true; markDirty(); return Promise.resolve(h.flush()); }
+    inkWriteBegin();
+    var done = function(){ inkWriteEnd(); };
+    var w = saveDrawn(id, { strokes: h.strokes, removed: h.removed, restored: h.restored }, known).then(function(){ return C.bumpNote(id); });
+    w.then(done, done);
+    return w;
+  }
+  function inkChange(id, out, come, back){
+    var h = inkHold(id); if (!h) return null;
+    var known = C.inkSigs(h.strokes), now = Date.now(), off = {}, on = {};
+    out.forEach(function(i){ off[i] = 1; h.removed[i] = now; });
+    come.forEach(function(s){ on[s.id] = 1; if (back){ delete h.removed[s.id]; h.restored[s.id] = now + 1; } });
+    h.strokes = h.strokes.filter(function(s){ return !off[s.id] && !on[s.id]; }).concat(come);
+    return function(){ return inkHoldSave(id, known); };
+  }
+  function carryInk(from, to, list, dy){
+    if (!inkHold(from) || !inkHold(to) || !list.length) return null;
+    var fresh = list.map(function(s){ var q = s.pts.slice(); for (var i = 1; i < q.length; i += 3) q[i] += dy; return changedStroke(s, { id: C.newId("s"), pts: C.roundPts(q, 2) }); });
+    var there = inkChange(to, [], fresh), here = inkChange(from, list.map(function(s){ return s.id; }), []);
+    var late = function(){ here().catch(function(){}); };
+    there().then(late, late);
+    redrawAll(); repaintPeekInk();
+    return fresh;
+  }
+  /* The page next door as it stands on the screen: its name, and what has to be added to a height on it to get the height on the page in hand */
+  function nextDoor(dir){
+    var h = pagesHere(), b = h && (dir > 0 ? h.down : h.up);
+    return b && b.id && b.id !== h.id ? { id: b.id, dy: (b.top - h.live.top) / h.z, h: b.h / h.z, mine: h.live.h / h.z } : null;
+  }
+  function takeGuests(test){
+    if (cfg.pageFlow === false || noteSurface.loading) return;
+    [-1, 1].forEach(function(dir){
+      var b = nextDoor(dir), w = b && warmInkNow(b.id); if (!w) return;
+      var list = w.strokes.filter(function(s){
+        var q = boundsOf(s);
+        return q && (dir < 0 ? q.maxY + b.dy > 0 : q.minY + b.dy < b.mine) && test(s, b.dy);
+      });
+      if (list.length) carryInk(b.id, noteSurface.owner, list, b.dy);
+    });
+  }
+  /* what is caught has been dragged: where does its middle lie? */
+  function lassoCross(S, before){
+    if (cfg.pageFlow === false || !lasso.poly || !before || S.loading || lasso.surface !== S) return false;
+    var c = C.polyBounds(lasso.poly), y = c && pageToClient(S, 0, (c.minY + c.maxY) / 2).clientY, dir = c ? pageUnder(y) : 0, b = dir && nextDoor(dir), from = S.owner;
+    if (!b || !warmInkNow(b.id) || !(lasso.picked.length || lasso.pickedEls.length)) return false;
+    /* words and pictures: a copy there and what was here is taken away, two steps for Undo, as with scissors */
+    if (lasso.pickedEls.length){
+      var piece = pcTake(), at = piece && pageToClient(S, piece.box.minX, piece.box.minY);
+      if (!piece || lasso.pickedEls.some(function(el){ return isLocked(el); })) return false;
+      piece.ready.then(function(){
+        if (lasso.surface !== S || S.owner !== from) return;
+        /* taken away from where it was before the drag: that is where Undo has to put it back */
+        var old = {}; before.strokes.forEach(function(s){ old[s.id] = s; });
+        S.strokes = S.strokes.map(function(s){ return old[s.id] || s; }); lassoReplayEls(before);
+        lassoRemove(S);
+        if (!turnNow(dir)) return;
+        var q = S.toPage(at); pcDrop(S, piece, q.x, q.y).catch(dbFail("Could not put that on the other page"));
+      }, dbFail("Could not put that on the other page"));
+      return true;
+    }
+    var ids = {}, was = before.strokes; lasso.picked.forEach(function(s){ ids[s.id] = 1; });
+    var fresh = carryInk(from, b.id, S.strokes.filter(function(s){ return ids[s.id]; }), -b.dy);
+    if (!fresh) return false;
+    lassoClear();
+    if (turnNow(dir) && S.owner === b.id){
+      var op = tagOp({ t: "add", ss: fresh.map(function(s, i){ return { i: S.strokes.length - fresh.length + i, s: s }; }) });
+      op.over = { id: from, was: was };
+      S.undo.push(op); S.redo = []; clearTextRedo();
+      lasso.surface = S; lasso.picked = fresh.slice(); lasso.pickedEls = []; lasso.under = []; lasso.drawn = null;
+      lassoSnapBox(); lendLasso(); $("lassoBar").hidden = false; $("lassoMore").hidden = true; hideLassoStyle(); pcBar(); placeLassoPop();
+    }
+    S.redraw(); paintInkTools(); paintGlobalUndo();
+    return true;
+  }
+  /* Undo and Redo of such a step: the other page is seen to without going there */
+  function inkOver(op, back){
+    var o = op.over, ids = o.was.map(function(s){ return s.id; });
+    warmInkLoad(o.id).then(function(){
+      var save = back ? inkChange(o.id, [], o.was, true) : inkChange(o.id, ids, []);
+      if (save) save().catch(function(){});
+      redrawAll(); repaintPeekInk();
+    }).catch(function(){ say("Could not bring the handwriting back to its page."); });
+  }
+
+  /* Under the last page there is the desk, not paper; and beside a page that is drawn small as well. A nib that comes down beside the
+     page writes nothing (it was stored somewhere left or right of the page, to be seen only while the page is small). Under the last
+     page it gets a page. */
+  var underEnd = { from: null, p: null };
+  function offPaper(e){
+    if (ink.tool === "lasso" || ink.tool === "eraser" || cfg.pageFlow === false) return false;
+    var h = pagesHere(); underEnd.from = null;
+    if (!h) return false;
+    var r = $("body").closest(".sheet").getBoundingClientRect(), wide = 16;
+    if (e.clientX < r.left - wide || e.clientX > r.right + wide){ hint("That is beside the page."); return true; }
+    if (!h.down && e.clientY > r.bottom + 14 * h.z && !neighbourPage(1) && pageById(h.id)){ underEnd.from = h.id; underEnd.since = undoSeq; pageAtEnd().catch(function(){}); }
+    return false;
+  }
+  /* One more page behind the last one, without leaving the page in hand: it comes into sight below, nothing on the screen moves. */
+  function pageAtEnd(){
+    if (underEnd.p) return underEnd.p;
+    var list = pageOrder(), last = list[list.length - 1], nb = state.nbId;
+    if (!last || !nb) return Promise.reject(new Error("no notebook is open"));
+    var p = underEnd.p = C.insertPageAfter(nb, last.id).then(function(n){
+      if (state.nbId === nb && !state.notes.some(function(x){ return x.id === n.id; })) state.notes.push(n);
+      warmInkPut(n.id, [], {}, {});
+      if (state.nbId === nb && state.view === "note") paintPageEnd();
+      refreshListsSoon();
+      return n;
+    });
+    var free = function(){ underEnd.p = null; };
+    p.then(free, free);
+    return p;
+  }
+  function carryUnderEnd(){
+    var from = underEnd.from, since = underEnd.since; underEnd.from = null;
+    pageAtEndOf(from).then(function(n){
+      if (!n) return;
+      (function go(){
+        if (noteSurface.drawing){ setTimeout(go, 60); return; }        /* he is writing on: all of it goes together when the nib lifts */
+        if (noteSurface.owner === from) turnNow(1);
+        if (noteSurface.owner !== n.id) return;
+        var b = nextDoor(-1), w = warmInkNow(from); if (!b || b.id !== from || !w) return;
+        var over = w.strokes.filter(function(s){ return s.pts[1] > b.h; }), ids = {}, fresh = over.length && carryInk(from, n.id, over, b.dy);
+        if (!fresh) return;
+        /* the step for Undo goes along */
+        over.forEach(function(s){ ids[s.id] = 1; });
+        var u = pageUndo[from], left = {}; inkHold(from).strokes.forEach(function(s){ left[s.id] = 1; });
+        if (u) u.inkUndo = u.inkUndo.filter(function(op){ var all = opIds(op).concat(op.t === "swap" ? opIds(op, "to") : []); return op.seq <= since || !all.length || all.some(function(i){ return left[i]; }) || !all.some(function(i){ return ids[i]; }); });
+        fresh.forEach(function(s){ noteSurface.undo.push(tagOp({ t: "add", s: s })); });
+        paintInkTools(); paintGlobalUndo();
+      })();
+    }).catch(function(e){ console.error("a page at the end", e); });
+  }
+  /* the page after this one, made now if it was the last */
+  function pageAtEndOf(id){
+    var list = pageOrder(), i = -1; list.forEach(function(n, k){ if (n.id === id) i = k; });
+    if (i < 0) return Promise.resolve(null);
+    return list[i + 1] ? Promise.resolve(list[i + 1]) : pageAtEnd();
+  }
+
   function turnNow(dir){
     /* the page that band is actually showing — not "the neighbour of
        state.noteId", which has already moved on while a turn is in the air */
