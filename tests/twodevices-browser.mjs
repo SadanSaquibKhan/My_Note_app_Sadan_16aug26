@@ -218,8 +218,9 @@ try {
     T.head("a page made longer on the tablet, and written on below its old foot:");
     const p = await page("Longer", 4), H = d => d.ev(`document.getElementById("body").offsetHeight`), before = [await H(A), await H(B)];
     const foot = d => d.call(function(up){ const P = document.getElementById("paper"), b = document.getElementById("body"); P.scrollTop += b.getBoundingClientRect().bottom - P.getBoundingClientRect().bottom + 30; const r = b.getBoundingClientRect(); return [r.left + r.width * .5, r.bottom - 60]; });
-    await foot(A); await sleep(900); const at = await foot(A); await sleep(500); await A.approach(); await A.pen([at]); await sleep(40); await A.pen([at]); await sleep(900);
-    const grown = await H(A); T.eq("two taps at the foot make it longer on the tablet", grown > before[0] + 500, [before, grown]);
+    await foot(A); await sleep(900); const at = await foot(A); await sleep(500); await A.approach(); await A.pen([at]); await sleep(40); await A.pen([at]); await sleep(500);
+    await A.ev(`(function(){ const b = [...document.querySelectorAll("#nibPal .nkb")].filter(x => /^Make this page half/.test(x.title))[0]; if (b) b.click(); })()`); await sleep(900);      /* (b246: near the foot the window at the nib has a button for it) */
+    const grown = await H(A); T.eq("two taps at the foot, and the button there, make it longer on the tablet", grown > before[0] + 500, [before, grown]);
     const deep = await A.call(function(){ const P = document.getElementById("paper"), b = document.getElementById("body"), z = b.getBoundingClientRect().width / b.offsetWidth; P.scrollTop += b.getBoundingClientRect().top + 1750 * z - P.getBoundingClientRect().top - P.clientHeight * .5; const r = b.getBoundingClientRect(); return [r.left + r.width * .3, r.top + 1750 * z]; }); await sleep(900);
     await A.pen(line(deep[0], deep[1], deep[0] + 160, deep[1] + 10, 20)); await sleep(900); await settle();
     const seen = await B.call(async function(id){ const S = await MarginCore.getPageInk(id); let y = 0; ((S && S.strokes) || []).forEach(s => { for (let i = 1; i < s.pts.length; i += 3) y = Math.max(y, s.pts[i]); }); return { low: Math.round(y), high: document.getElementById("body").offsetHeight }; }, p.n);
