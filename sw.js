@@ -5,7 +5,7 @@
    cached — the build number never moved on the tablet even though sync worked.
    Static assets (icons, the on-demand PDF reader) stay cache-first below.
    bump.py bumps CACHE to match index.html's BUILD on every build. */
-const CACHE = "margin-2026-08-16-v244";
+const CACHE = "margin-2026-08-16-v246";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
                "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 /* The PDF reader is 1.4MB and only matters the first time you import a PDF,
@@ -13,7 +13,7 @@ const SHELL = ["./", "./index.html", "./manifest.webmanifest",
    it IS cached once fetched, so importing works with no network afterwards.
    Kept out of SHELL deliberately: a failed fetch of these would otherwise
    fail addAll() and leave the whole app uninstalled. */
-const EXTRA = ["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js"];
+const EXTRA = ["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js", "./news.json"];
 
 /* What another app shares with Margin (a file from Claude, a picture, a text) comes in as a form.
    It is laid into a box of its own, on this device only, and the app is opened: it takes the box

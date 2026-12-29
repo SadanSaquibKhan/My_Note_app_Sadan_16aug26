@@ -43,7 +43,7 @@ try {
     T.head("every control of the old list has its place:");
     const lost = await call(cdp, async function(){
       const ids = ["setCollapseWrite","setLockList","setLockSec","setLockRail","setCollapseType","setShapeMode","setHover","setAutoScroll","setTapGrow","setInkPin","setPinch","setPageFlow","setHints","setKeepFoot","setWake","setRecKbps","setTapType","setDblType","setSpell","setSymbols","setMarkdown","setSmart","setLeft","setLassoContain",
-        "setEvenWidth","setPressure","setEraser","setCut","setHoldErase","setHoldEraseMs","setSpringErase","setTapErase","setPenBtnErase","setPenBtnMode","setPenAway","setInput","pressBtn","setSmooth","setCurve","setStabilise","setPenAhead","setGlide","setGlideStop","setZoomMin","setZoomMax","setJumpBar","setFavBar","setPenHelp","setFavSize","favPick",
+        "setEvenWidth","setPressure","setEraser","setCut","setHoldErase","setHoldEraseMs","setSpringErase","setPenTwice","setPenBtnErase","setPenBtnMode","setPenAway","setInput","pressBtn","setSmooth","setCurve","setStabilise","setPenAhead","setGlide","setGlideStop","setZoomMin","setZoomMax","setJumpBar","setFavBar","setPenHelp","setFavSize","favPick",
         "setDocBar","setFmtBar","setInkBar","setTagRow","btnHideList","setTheme","setUIScale","screenBtn","setTemplate","setJoinGap","setFontSize","setLineHeight","setBackupGap","syncUrl","syncKey","syncSave","syncNow","syncStat","setHold","setSimple","setAll","simpleBarPick","setReset","exportBtn","exportNbBtn","exportFullBtn","importBtn","importMode","dataStat","storeStat"];
       return ids.filter(id => !document.querySelector(".sxpage #" + id));
     });

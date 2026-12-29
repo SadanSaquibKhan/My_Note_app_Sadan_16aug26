@@ -99,7 +99,7 @@ eq("mid-stroke, the half-made mark is dropped and erasing starts there",
 console.log("");
 console.log("the earlier gestures still stand:");
 eq("nib-hold spring still there", has(/function springEraseOn\(\)\{/));
-eq("double-tap latch still there", has(/cfg\.tapErase && S\.name === "note"/));
+eq("double-tap latch still there", has(/nkMode\(\) === "eraser" && S\.name === "note"/));
 eq("the button setting still gates it", has(/if \(cfg\.penButtonErase === false\) return;/));
 
 process.exitCode = bad ? 1 : 0;

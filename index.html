@@ -2725,6 +2725,57 @@
   body.m5 .homecard.book .pgpic{ width:100%; height:auto; aspect-ratio:794 / 1123; border-radius:0; box-shadow:none } body.m5 .homecard.book .cardname{ margin-top:9px }
   body.m5 .homecard:hover .cardface, .lhcard:hover .pgpic{ box-shadow:0 0 0 1.5px var(--m5-line), 0 5px 18px var(--shadow) } body.m5 .homecard.folder:hover .cardface{ box-shadow:none } body.m5 .homecard.folder:hover{ background:var(--m5-soft) }
   /* the lists and home ==== small pictures of the pages: end ==== */
+  /* The shelf ==== begin (b245): favourites, several notebooks at once, what is new */
+  body.m5{
+    --i-folder:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E");
+    --i-folder-input:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1'/%3E%3Cpath d='M2 13h10'/%3E%3Cpath d='m9 16 3-3-3-3'/%3E%3C/svg%3E");
+    --i-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+  .favstar{ flex:none; width:18px; height:18px; background:#e0a100; -webkit-mask:var(--i-star-fill) center/contain no-repeat; mask:var(--i-star-fill) center/contain no-repeat }
+  .shfavhead .rowtitle{ font-weight:600 } .favline{ display:block; height:1px; margin:6px 12px; background:var(--m5-line) }
+  .tagchip.clearall{ background:transparent !important; box-shadow:none !important; border-color:transparent !important; color:var(--ink-2) }
+  #homeFavs{ margin:0 0 22px } #homeFavs[hidden]{ display:none } #homeFavs h2{ display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:16px; font-weight:600 }
+  .shfavs{ display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:8px }
+  .shfav{ position:relative; display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:12px; align-items:center; min-height:56px; padding:8px 12px; border:0; border-radius:14px; background:var(--panel); box-shadow:0 0 0 1px var(--m5-line); text-align:left; font-family:inherit; color:var(--ink); touch-action:manipulation }
+  .shfav:hover{ background:var(--m5-soft) } .shfav > i{ grid-row:1 / 3; width:23px; height:30px; border-radius:3px 6px 6px 3px; background:linear-gradient(90deg, rgba(0,0,0,.2) 5px, transparent 5px), var(--lhc, var(--rule)) }
+  .shfav b, .shfav > span:last-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .shfav b{ align-self:end; font-size:14px; font-weight:500 } .shfav > span:last-child{ align-self:start; font-size:12.5px; color:var(--ink-2) }
+  .homecard.book.shfaved .cardface::after{ content:""; position:absolute; right:7px; top:7px; width:20px; height:20px; background:#e0a100; -webkit-mask:var(--i-star-fill) center/contain no-repeat; mask:var(--i-star-fill) center/contain no-repeat } .homecard.book .cardface{ position:relative }
+  /* the notebooks as a list: long names have room */
+  body.m5 .shlist #homeBooks{ grid-template-columns:repeat(auto-fill, minmax(350px, 1fr)); gap:8px } body.m5 .shlist .homecard.book{ display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:14px; padding:7px 14px 7px 7px; border-radius:12px; background:var(--panel); box-shadow:0 0 0 1px var(--m5-line) }
+  body.m5 .shlist .homecard.book .cardface{ grid-row:1 / 3; width:46px; border-left-width:5px; box-shadow:0 0 0 1px var(--m5-line) } body.m5 .shlist .homecard.book .cardname{ align-self:end; margin:0; -webkit-line-clamp:2; overflow-wrap:anywhere } body.m5 .shlist .homecard.book .cardcount{ align-self:start } .shlist .homecard.book.shfaved .cardface::after{ width:14px; height:14px; right:3px; top:3px }
+  /* taking several */
+  .shtick{ display:flex; align-items:center; justify-content:center; flex:none; width:24px; height:24px; border-radius:50%; background:var(--panel); box-shadow:inset 0 0 0 2px var(--ink-2) } .homecard .shtick, .shfav .shtick{ position:absolute; left:14px; top:7px; z-index:2 } .homecard{ position:relative } .homecard.folder .shtick, .shfav .shtick{ left:auto; right:10px; top:calc(50% - 12px) }
+  .shon .shtick{ background:var(--live); box-shadow:none } .shon .shtick::after{ content:""; width:15px; height:15px; background:#fff; -webkit-mask:var(--i-check) center/contain no-repeat; mask:var(--i-check) center/contain no-repeat }
+  body.shpick .homecard.shon.folder, body.shpick .shfav.shon, body.shpick .row.shon, body.shpick .shlist .homecard.shon{ background:var(--m5-soft) !important } body.shpick .homecard.book.shon .cardface{ box-shadow:0 0 0 2.5px var(--live) !important } body.shpick .nborder{ display:none !important }
+  body.shpick .grouprow .twisty{ padding:12px 10px; margin:-12px -6px -12px -10px }
+  #shBar{ position:fixed; z-index:80; left:50%; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; width:max-content; max-width:calc(100vw - 16px); padding:6px; border-radius:18px; background:var(--panel); color:var(--ink); box-shadow:0 0 0 1px var(--m5-line), 0 8px 30px var(--shadow) }
+  #shBar[hidden], #shSaid[hidden]{ display:none } #shBar b{ padding:0 10px 0 12px; font-size:14px; font-weight:600; white-space:nowrap }
+  .shbtn{ display:flex; align-items:center; gap:8px; min-height:46px; padding:0 11px; border:0; border-radius:12px; background:transparent; font-family:inherit; font-size:14px; color:inherit; touch-action:manipulation } .shbtn::before{ content:""; width:19px; height:19px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } .shbtn:hover:not(:disabled){ background:var(--m5-soft) } .shbtn:disabled{ opacity:.35 } .shbtn.bare{ padding:0 13px } .shbtn.bad{ color:var(--warn) }
+  body.shpick .homecard.folder, body.shpick .shfav{ padding-right:44px } body.shpick .homeboard{ padding-bottom:120px } body.shpick #notebookList{ padding-bottom:84px }
+  /* a quick note: the one thing that floats over the notebooks, as in Samsung Notes (his change 24) */
+  #homeQuick{ display:none; position:fixed; z-index:40; right:20px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); align-items:center; justify-content:center; width:60px; height:60px; border:0; border-radius:50%; background:var(--live); color:#fff; box-shadow:0 4px 16px var(--shadow); touch-action:manipulation } #homeQuick::before{ content:""; width:25px; height:25px; background:currentColor; -webkit-mask:var(--i-square-pen) center/contain no-repeat; mask:var(--i-square-pen) center/contain no-repeat }
+  body.m5[data-view="home"]:not(.shpick) #homeQuick{ display:flex } body.m5[data-view="home"] .homeboard{ padding-bottom:104px }
+  /* what has just been done, with a way back */
+  #shSaid{ position:fixed; z-index:81; left:50%; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:min(680px, calc(100vw - 24px)); padding:6px 8px 6px 18px; border-radius:16px; background:var(--ink); color:var(--panel); font-size:14px; line-height:1.35; box-shadow:0 8px 30px var(--shadow) } #shSaid span{ padding:7px 0 }
+  #shSaid button{ flex:none; min-height:42px; padding:0 14px; border:0; border-radius:11px; background:rgba(128,128,128,.28); color:inherit; font-family:inherit; font-size:14px; font-weight:600 }
+  .shdir{ min-height:50px !important } .shdir > i{ flex:none; width:22px; height:18px; border-radius:2px 5px 5px 5px; background:var(--lhc); position:relative } .shdir > i::before{ content:""; position:absolute; left:0; top:-3px; width:10px; height:5px; border-radius:2px 3px 0 0; background:var(--lhc) } .shdir.nof > i{ visibility:hidden } .shdir::before{ display:none !important } .shdir:disabled{ opacity:.45 }
+  body.m5 #shDlg{ --hl-yellow:#e0b429; --hl-green:#57b36a; --hl-pink:#d9739a; --hl-blue:#4f86d9; --hl-orange:#e08b45 }
+  .shnew{ display:flex; gap:8px; margin:4px 10px 12px } .shnew input{ flex:1 1 0; min-width:0; height:46px; padding:0 14px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:inherit; font:inherit } .shnew button{ flex:none; min-height:46px; padding:0 16px; border:0; border-radius:var(--m5-r); background:var(--live); color:#fff; font-family:inherit; font-size:14px; font-weight:600 }
+  /* what is new, build by build */
+  .wnday{ margin:16px 10px 4px; font-size:13px; font-weight:600; color:var(--ink-2) } .wnrow{ border-radius:12px } .wnrow > summary{ display:grid; grid-template-columns:52px minmax(0, 1fr) auto; column-gap:12px; align-items:baseline; min-height:46px; padding:12px 10px; border-radius:12px; font-size:15px; line-height:1.4; cursor:pointer; list-style:none } .wnrow > summary::-webkit-details-marker{ display:none } .wnrow > summary:hover{ background:var(--m5-soft) }
+  .wnrow summary b{ font-weight:650; font-variant-numeric:tabular-nums } .wnrow.wnnew summary b{ color:var(--live) } .wnrow time{ font-size:12.5px; color:var(--ink-2); font-variant-numeric:tabular-nums } .wnrow > div{ margin:0 10px 12px 74px; font-size:14.5px; line-height:1.5 } .wnrow > div p{ margin:0 0 8px } .wnrow > div p i{ font-style:normal; font-weight:600 } .wnrow > div ul{ margin:0 0 8px; padding-left:18px } .wnrow > div li{ margin:0 0 4px }
+  @media (max-width:560px){ .wnrow > div{ margin-left:10px } }
+  /* The shelf ==== end */
+  /* Near the nib ==== begin (b246): two taps of the pen */
+  body.m5{ --i-swap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3 4 7l4 4'/%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='m16 21 4-4-4-4'/%3E%3Cpath d='M20 17H4'/%3E%3C/svg%3E"); }
+  #nibPal{ position:fixed; z-index:85; left:0; top:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px; border-radius:26px; background:var(--panel); color:var(--ink); box-shadow:0 0 0 1px var(--m5-line), 0 10px 34px var(--shadow); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
+  #nibPal[hidden]{ display:none } #nibPal, #nibPal .m5fav{ --hl-yellow:#e0b429; --hl-green:#57b36a; --hl-pink:#d9739a; --hl-blue:#4f86d9; --hl-orange:#e08b45 }
+  .nkrow{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; max-width:382px } .nkrow:empty{ display:none }
+  .nkb{ position:relative; flex:none; display:flex; align-items:center; justify-content:center; width:46px; height:46px; padding:0; border:0; border-radius:14px; background:transparent; color:inherit; font-family:inherit } #nibPal, #nibPal *{ touch-action:none }
+  .nkb:hover{ background:var(--m5-soft) } .nkb:disabled{ opacity:.3 } .nkb[aria-pressed="true"]{ background:var(--m5-soft); box-shadow:inset 0 0 0 2px var(--live) }
+  .nkb.nki::before{ content:""; width:22px; height:22px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } .nkb svg{ width:32px; height:37px } .nkb.nks svg{ width:23px; height:23px }
+  .nkb.nklast{ flex-direction:column; gap:1px; width:78px; height:64px; margin:0 4px; border-radius:20px; background:var(--m5-soft2, var(--m5-soft)); box-shadow:inset 0 0 0 2px var(--live) } .nkb.nklast small{ display:flex; align-items:center; gap:4px; font-size:11.5px; line-height:1; color:var(--ink-2) } .nkb.nklast.nki::before{ width:26px; height:26px } .nkb.nklast svg{ width:31px; height:36px }
+  /* Near the nib ==== end */
   /* A piece of the page ==== begin (b219) */
   body.m5{
     --i-clipboard-paste:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14h8'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v2.37'/%3E%3Cpath d='m17 17 3-3-3-3'/%3E%3Cpath d='M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3C/svg%3E");
@@ -3683,7 +3734,12 @@
           <p class="hint">On: holding erases only while the nib stays down, so
           there is no eraser mode to get stuck in. Off: the hold turns the
           eraser on and leaves it on until you hold again.</p>
-          <label class="check"><input type="checkbox" id="setTapErase"> Double-tap with the pen to turn the eraser on and off (stays on)</label>
+          <label for="setPenTwice">Two quick taps of the pen</label>
+          <select id="setPenTwice">
+            <option value="window">Open a window at the nib: last tool, pens, eraser</option>
+            <option value="eraser">Turn the eraser on and off</option>
+            <option value="none">Do nothing</option>
+          </select>
           <label class="check"><input type="checkbox" id="setPenBtnErase"> The pen&rsquo;s side button erases</label>
           <select id="setPenBtnMode">
             <option value="hold">While I hold it (as in Samsung Notes)</option>
@@ -4026,7 +4082,8 @@
         <tr><td>Hold Undo</td><td>keep undoing until you let go</td></tr>
         <tr><td>Blue chip / grey chip</td><td>this section / the whole notebook</td></tr>
         <tr><td>Pen side button</td><td>hold it: eraser; let go: the pen again</td></tr>
-        <tr><td>Two taps of the pen near the bottom</td><td>make the page half a sheet longer</td></tr>
+        <tr><td>Hold a notebook or a folder</td><td>take it, and then others: favourite, move, copy, name and colour, delete</td></tr>
+        <tr><td>Two taps of the pen</td><td>a window at the nib: the last tool (tap a third time), your pens, eraser, lasso, Undo</td></tr>
         <tr><td>Pull the last page up past its end</td><td>a new page</td></tr>
         <tr><td>Two taps of a finger on empty paper</td><td>type right there</td></tr>
         <tr><td>Long press</td><td>the spot menu: mark, link, paste, attach</td></tr>
@@ -4125,7 +4182,7 @@
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 <input type="file" id="imgFile" accept="image/*" multiple hidden>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
-<input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
+<input type="file" id="pdfFile" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="anyFile" multiple hidden>
 <div class="favbar" id="favBar" hidden>
   <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move. Tap: size and see-through" data-help="Drag to move the bar. Tap: how large it is, and how far the page shows through.">&#8942;&#8942;</button>
@@ -4219,7 +4276,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b244";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b246";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -10257,11 +10314,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return wrap;
     }
 
+    /* how many notebooks are in a folder, in the folders inside it too */
+    function inside(id){ return (booksIn[id] || []).length + (kids[id] || []).reduce(function(a, k){ return a + inside(k.id); }, 0); }
     function drawGroup(g, depth){
       var open = state.gFold[g.id] !== false;    /* open unless folded shut */
       var row = document.createElement("button");
       row.type = "button";
-      row.className = "row grouprow";
+      row.className = "row grouprow"; row.dataset.group = g.id;
       row.style.paddingLeft = (10 + depth * 14) + "px";
       var tw = document.createElement("span");
       tw.className = "twisty";
@@ -10272,6 +10331,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       t.textContent = g.name;
       m.appendChild(t);
       row.appendChild(tw); row.appendChild(sw); row.appendChild(m);
+      var many = document.createElement("span"); many.className = "count"; many.textContent = inside(g.id) || ""; many.title = "Notebooks in it"; row.appendChild(many);
       row.addEventListener("click", function(){
         state.gFold[g.id] = !open;
         C.setMeta("gFold", state.gFold);
@@ -10292,7 +10352,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function drawBook(nb, depth){
       var b = document.createElement("button");
       b.style.paddingLeft = (10 + depth * 14) + "px";
-      b.type = "button"; b.className = "row";
+      b.type = "button"; b.className = "row"; b.dataset.nb = nb.id;
       if (nb.id === state.nbId) b.setAttribute("aria-current", "true");
       var sw = rowIcon("book", nb.colour);
       var m = document.createElement("span"); m.className = "rowmain";
@@ -10316,9 +10376,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       host.appendChild(b);
     }
 
+    /* the favourites stand first, each of them in its folder as well (b245, his change 20) */
+    var favs = favBooks();
+    if (favs.length){
+      var fopen = state.gFold["*fav"] !== false, fh = document.createElement("button"), fc = document.createElement("span"), ft = document.createElement("span");
+      fh.type = "button"; fh.className = "row shfavhead"; fh.setAttribute("aria-expanded", fopen ? "true" : "false");
+      fh.innerHTML = '<span class="twisty">' + (fopen ? "\u25BE" : "\u25B8") + '</span><span class="favstar" aria-hidden="true"></span>';
+      ft.className = "rowmain"; ft.innerHTML = '<span class="rowtitle">Favourites</span>'; fc.className = "count"; fc.textContent = favs.length; fh.appendChild(ft); fh.appendChild(fc);
+      fh.addEventListener("click", function(){ state.gFold["*fav"] = !fopen; C.setMeta("gFold", state.gFold); paintNotebooks(); });
+      host.appendChild(fh);
+      if (fopen) favs.forEach(function(nb){ drawBook(nb, 1); });
+      var fl = document.createElement("i"); fl.className = "favline"; host.appendChild(fl);
+    }
     drawLevel("", 0);
     paintHomeBoard();
   }
+  /* A notebook is a favourite when it has `fav`, the time it became one: they stand in that order, so each keeps its place. */
+  function favBooks(){ return (state.notebooks || []).filter(function(b){ return b.fav; }).sort(function(a, b){ return a.fav - b.fav; }); }
 
   /* Full-page folders and notebooks, like the Samsung Notes home. Open
      notebooks stay in their tabs; this only changes what the big pane shows. */
@@ -10369,8 +10443,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         : '<div class="empty">No folders yet. Tap <b>New folder</b> to make one.</div>';
     }
 
+    var there = {}; (state.groups || []).forEach(function(g){ there[g.id] = 1; });
     var books = (state.notebooks || []).filter(function(nb){
-      return (nb.groupId || "") === gid;
+      return (!gid && cfg.homeAll === true) || (there[nb.groupId] ? nb.groupId : "") === gid;
     });
     books.forEach(function(nb){
       var card = document.createElement("button");
@@ -14166,7 +14241,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* Two quick taps of the nib near the foot add half a sheet, instead
          of growing the page as you write. Same dots as the eraser double
          tap, so this wins when you are in the bottom band. */
-      if (cfg.tapGrow !== false && S.name === "note" && st.pts.length === 3 &&
+      if (cfg.tapGrow !== false && nkMode() !== "window" && S.name === "note" && st.pts.length === 3 &&      /* (with the window at the nib it is a button in there) */
           typeof nearPageFoot === "function" && nearPageFoot(st.pts[1])){
         var nowG = Date.now();
         var nearG = tapGrow.last &&
@@ -14190,7 +14265,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          had; that works since b230.) A tap leaves a single-point stroke, so a double tap is
          two dots close together in time and place — both are taken back out
          again, and nothing is drawn. */
-      if (cfg.tapErase && S.name === "note" && st.pts.length === 3 &&
+      if (nkMode() === "eraser" && S.name === "note" && st.pts.length === 3 &&
           !(cfg.tapGrow !== false && typeof nearPageFoot === "function" && nearPageFoot(st.pts[1]))){
         var nowT = Date.now();
         var near = tapErase.last &&
@@ -15964,6 +16039,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        them; but nothing above this line is allowed to be skipped if the bar
        is missing or half-built. */
     if (typeof paintFavBar === "function"){ try { paintFavBar(); } catch (e) {} }
+    nkSoon();
   }
 
   /* ---- the colours in the row (b235: "favourite colours") ----
@@ -17464,14 +17540,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var near = T.t && t - T.t < 420 && Math.abs(e.clientX - T.x) < 32 && Math.abs(e.clientY - T.y) < 32;
     T.t = near ? 0 : t; T.x = e.clientX; T.y = e.clientY;
     if (!near || ink.mode === "type" || cfg.dblType === false || ink.penNear || !prac.rec) return;
-    setMode("type");
-    setTypingEnabled(true);
-    ink.active = "practice";
-    var host = $("pracText"), r = caretAtPoint(e.clientX, e.clientY, host);
-    var sel = window.getSelection();
-    if (sel){ sel.removeAllRanges(); sel.addRange(r); }
-    host.focus({ preventScroll: true });
-    hint("Typing on the sheet. The Write button puts the pen back.");
+    typeOn(e, true);
   });
 
   /* put a page of the run at the top of the sheet, or where you were on it */
@@ -18434,7 +18503,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     listView: "rows",     /* the page list: rows with small pictures, "grid" large ones, "names" none */
     homeSort: "own",      /* notebooks on home: own order, "last" edited first, by "name" */
     eraseBack: false,     /* after one rub the pen is in hand again */
-    tapErase: false,      /* double-tap the nib to toggle the eraser */
+    penTwice: "window",   /* two quick taps of the nib: "window" at the nib (b246), "eraser" on and off, "none" */
     penButtonErase: true, /* the pen's side button erases */
     penBtnMode: "hold",   /* "hold": while it is held, as in Samsung Notes. "toggle": press on, press off */
     sheetFollow: true,    /* the main notes turn to the page the sheet is about, as you scroll the sheet */
@@ -18510,7 +18579,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      everyone else has the old value written to disk and keeps it for ever.
      These are the few defaults worth pushing through to an existing config,
      each one done exactly once. */
-  var CFG_REV = 5;
+  var CFG_REV = 6;
   function migrateCfg(saved){
     var rev = Number(saved && saved.cfgRev) || 0;
     if (rev < 2){
@@ -18522,6 +18591,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* Two quick dots for the eraser never worked: the surface could not see its setting.
        Now it can, and a colon written small is two quick dots: it stays off until it is asked for. */
     if (rev < 3) cfg.tapErase = false;
+    /* since b246 those two taps open a window at the nib (his change 21); who had chosen the eraser for them keeps it */
+    if (rev < 6){ if (cfg.tapErase === true) cfg.penTwice = "eraser"; delete cfg.tapErase; }
     /* The side button held = the eraser, as he asked for it a dozen times. It could not work before b230, so whoever has "press on, press off"
        or "off" chose it only for want of the other. Once; whatever is chosen from here on stays. */
     if (rev < 4){ cfg.penBtnMode = "hold"; cfg.penButtonErase = true; }
@@ -18812,7 +18883,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setCut").value = cutSizeNow(); $("cutOut").textContent = cutSizeNow() * 2 + " px across";
     $("setEraser").value = cfg.eraserSize;
     $("eraserOut").textContent = cfg.eraserSize + " px";
-    $("setTapErase").checked = cfg.tapErase !== false;
+    $("setPenTwice").value = nkMode();
     $("setPenBtnErase").checked = cfg.penButtonErase !== false;
     if ($("setPenBtnMode")) $("setPenBtnMode").value = cfg.penBtnMode === "toggle" ? "toggle" : "hold";
     $("setHoldErase").checked = cfg.holdErase !== false;
@@ -19140,7 +19211,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     bindCheck("setPinch", "pinchZoom");
     bindCheck("setPageFlow", "pageFlow");
     bindCheck("setHints", "hints");
-    bindCheck("setTapErase", "tapErase");
+    $("setPenTwice").addEventListener("change", function(){ cfg.penTwice = this.value; saveCfg(); });
     bindCheck("setPenBtnErase", "penButtonErase");
     bindCheck("setPenHelp", "penHelp");
     if ($("setJumpSize")) $("setJumpSize").addEventListener("input", function(){
@@ -21778,17 +21849,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("switchBtn").addEventListener("click", openSwitcher);
 
   /* ---- quick capture ---- */
-  $("captureBtn").addEventListener("click", function(){
-    C.allNotebooks().then(function(nbs){
+  $("captureBtn").addEventListener("click", function(){ quickNote(true); });
+  function quickNote(typing){
+    return C.allNotebooks().then(function(nbs){
       var inbox = nbs.filter(function(n){ return n.name.toLowerCase() === "inbox"; })[0];
       return inbox ? inbox : C.createNotebook("Inbox", "yellow");
     }).then(function(nb){
       return C.createNote(nb.id, "").then(function(n){
         go({ nbId:nb.id, noteId:n.id });
-        setTimeout(function(){ $("body").focus(); }, 80);
+        if (typing) setTimeout(function(){ $("body").focus(); }, 80);
       });
-    });
-  });
+    }).catch(dbFail("Could not make the page"));
+  }
 
   /* ---- markdown export ---- */
   $("mdBtn").addEventListener("click", function(){
@@ -24432,19 +24504,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (cfg.dblType === false) return;
       if (ink.penNear) return;        /* the pen is still in play; leave it be */
       if (turnToBandUnder(e) < 0) return;      /* the page he tapped is the one he types on, also when it is only half in sight */
-      setMode("type");
-      setTypingEnabled(true);
-      var p = caretAtPoint(e.clientX, e.clientY);
-      if (p){
-        var sel = window.getSelection();
-        if (sel){ sel.removeAllRanges(); sel.addRange(p); }
-      }
-      $("body").focus({ preventScroll: true });
-      hint("Typing. The Write button puts the pen back.");
+      typeOn(e, false);
       return;
     }
     backToType.last = t; backToType.x = e.clientX; backToType.y = e.clientY;
   });
+
+  /* the keyboard at the place that was tapped, on the page or on the sheet that lies over it */
+  function typeOn(e, sheet){
+    setMode("type"); setTypingEnabled(true); if (sheet) ink.active = "practice";
+    var host = sheet ? $("pracText") : $("body"), r = sheet ? caretAtPoint(e.clientX, e.clientY, host) : caretAtPoint(e.clientX, e.clientY), sel = window.getSelection();
+    if (r && sel){ sel.removeAllRanges(); sel.addRange(r); }
+    host.focus({ preventScroll: true });
+    hint(sheet ? "Typing on the sheet. The Write button puts the pen back." : "Typing. The Write button puts the pen back.");
+  }
 
   /* ---- the browser's own menu must not gatecrash the long press ----
      Holding a finger or the pen on the page raised Chrome's context menu
@@ -31196,6 +31269,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
       host.appendChild(b);
     });
+    if (list.length < 2) return;
+    var all = document.createElement("button"); all.type = "button"; all.className = "tagchip clearall"; all.textContent = "Clear"; all.title = "Forget these searches";
+    all.addEventListener("click", function(){ state.recentSearch = []; C.setMeta("recentSearch", []); paintRecentSearch(); }); host.appendChild(all);
   }
 
   /* ---------- 11. jump to the top or bottom of a note ---------- */
@@ -33151,7 +33227,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var b = m5El("button", "m5item", c.title); b.type = "button"; b.style.setProperty("--ico", "var(--i-panel-top)");
         b.addEventListener("click", function(){ m5Close(); c.click(); }); return b;
       })));
-    m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
+    m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", wnItem(), "helpBtn"]);
     var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
   function spaceItem(){
@@ -33907,7 +33983,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["go", "lists"],
       ["sw", "setHover", "Show where the nib will land", "A small dot under the pen."],
       ["sw", "setAutoScroll", "Scroll on near the bottom", ""],
-      ["sw", "setTapGrow", "Two taps of the pen near the bottom: more paper", "Half a page more each time."],
+      ["sw", "setTapGrow", "Two taps of the pen near the bottom: more paper", "Half a page more each time. It is a button in the window that comes at the nib."],
       ["sw", "setInkPin", "Keep handwriting fixed to the paper", "Switch it on once, on the tablet. Then writing never slides sideways when the lists fold or the tablet turns."],
       ["put", "inkPinRow", "If older handwriting stands to one side, move all of it:"],
       "more",
@@ -33931,7 +34007,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setHoldErase", "Rest the nib on the page", "Hold it still and it becomes the eraser."],
       ["sl", "setHoldEraseMs", "holdEraseOut", "How long to rest it", ""],
       ["sw", "setSpringErase", "Lift the pen and it writes again", "Off: the eraser stays until you rest the nib again."],
-      ["sw", "setTapErase", "Double-tap with the pen", "Eraser on, eraser off."],
+      "Two quick taps of the pen",
+      ["ch", "setPenTwice", "What they do", "The window: the tool you had before lies right under the nib, so a third tap brings it back. Around it are your pens, Undo, Redo, eraser, lasso, and what else is on your favourites bar. Write on, and it is gone.", [["window", "A window at the nib"], ["eraser", "Eraser on, eraser off"], ["none", "Nothing"]]],
       "Size of the eraser",
       ["sl", "setEraser", "eraserOut", "For whole strokes", "Bigger, if it seems to miss your writing."],
       ["sl", "setCut", "cutOut", "For part of a stroke", "It takes exactly what its ring covers."],
@@ -34045,7 +34122,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* other words he may look for */
   var SX_WORDS = { setStabilise: "shaky tremble stabiliser straight neat handwriting", setSmooth: "neat handwriting beautiful", setCurve: "curve corner", setTheme: "night black white mode appearance colour", setTemplate: "background template ruled lines squares page style",
     setJoinGap: "page gap separator thickness", setInput: "finger draw touch palm", setPenAway: "palm rejection hand", setPenBtnErase: "s pen side button barrel air actions", setGlide: "momentum speed scroll", setWake: "sleep awake lock", setUIScale: "bigger smaller interface zoom",
-    exportBtn: "backup data export json", importBtn: "restore import data", syncNow: "cloud server laptop", setRecFar: "audio mic microphone lecture noise echo", setTapHear: "audio recording play word", setRecKbps: "audio mic sound class lecture", setHints: "pop-up toast notification", setReset: "reset default", setLeft: "left hand mirror", setLassoContain: "select partly selection",
+    setPenTwice: "double tap nib window popup menu last tool previous", exportBtn: "backup data export json", importBtn: "restore import data", syncNow: "cloud server laptop", setRecFar: "audio mic microphone lecture noise echo", setTapHear: "audio recording play word", setRecKbps: "audio mic sound class lecture", setHints: "pop-up toast notification", setReset: "reset default", setLeft: "left hand mirror", setLassoContain: "select partly selection",
     setPenHelp: "hover help tooltip hint", setKeepFoot: "footer details", setTagRow: "labels", setInkPin: "shift slide pin", setHoldErase: "long press eraser", setShapeMode: "straight line circle square auto fix", setMarkdown: "bold italic code", setDblType: "keyboard text type", btnHideList: "remove hide button" };
 
   function sxSyncNow(){
@@ -34473,12 +34550,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (tc.on) lhRow(m, "Save the notebook as a PDF", "file-down", function(){ tcOpen({ pdf: true, book: true }); });
     lhRow(m, "Start a new chunk at this page", "layers", function(){ $("addChunkBtn").click(); });
     lhRow(m, "Number the pages S1P1, S1P2 \u2026", "list-ordered", function(){ $("fixNamesBtn").click(); });
+    shFavItem(m);
     lhRow(m, "Name and colour of the notebook", "notebook", function(){ $("editNotebook").click(); });
     lhRow(m, "Fold the lists away", "panel-left", function(){ $("foldPanels").click(); });
   }
 
   function lhRailMenu(m){
     var on = document.body.classList.contains("lhmove");
+    lhRow(m, "Select notebooks and folders", "square-check-big", function(){ shPick(true); });
     lhRow(m, "New folder", "folder-plus", function(){ $("addGroup").click(); });
     lhRow(m, on ? "Put the little arrows away" : "Move notebooks up or down", "arrow-up-down", function(){ document.body.classList.toggle("lhmove"); }, on);
     if (state.nbId) lhRow(m, "Fold this list away", "panel-left", function(){ $("railTog").click(); });
@@ -34535,6 +34614,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lhGo();
   }
   function lhHomeMenu(m){
+    lhRow(m, "Select notebooks and folders", "square-check-big", function(){ shPick(true); });
+    m.appendChild(m5El("h4", "", "How they are shown"));
+    [["cards", "Pictures", "layout-grid"], ["list", "A list, with the whole name", "layout-list"]].forEach(function(v){ lhRow(m, v[1], v[2], function(){ cfg.homeView = v[0]; saveCfg(); paintHomeBoard(); }, (cfg.homeView || "cards") === v[0]); });
     m.appendChild(m5El("h4", "", "Notebooks on this page"));
     [["own", "In my own order", "notebook"], ["last", "Last edited first", "history"], ["name", "By name", "type"]].forEach(function(s){
       lhRow(m, s[1], s[2], function(){ cfg.homeSort = s[0]; saveCfg(); paintHomeBoard(); }, (cfg.homeSort || "own") === s[0]);
@@ -34554,7 +34636,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.querySelector("#railPane .panehead").appendChild(lh.rail);
     /* home */
     var go = lh.go = m5El("div"); go.id = "lhGo"; go.hidden = true; go.appendChild(m5El("h2", "", "Go on where you stopped")); go.appendChild(m5El("div", "lhgo")); board.insertBefore(go, board.firstChild);
-    var bar = m5El("div", "lhbar"), t = $("homeBooksTitle"); t.parentNode.insertBefore(bar, t); bar.appendChild(t); bar.appendChild(m5Btn("arrow-down-wide-narrow", "Order of the notebooks\u2026", function(b){ m5Open(b, lhHomeMenu); })); bar.appendChild($("homeAddNb"));
+    var bar = m5El("div", "lhbar"), t = $("homeBooksTitle"); t.parentNode.insertBefore(bar, t); bar.appendChild(t); bar.appendChild(m5Btn("ellipsis", "Select, order, view\u2026", function(b){ m5Open(b, lhHomeMenu); })); bar.appendChild($("homeAddNb"));
     $("homeAddNb").textContent = "New notebook"; $("homeAddGroup").textContent = "New folder";
     var find = lh.find = m5El("label", "lhfind"), box = lh.box = document.createElement("input");
     box.id = "homeFind"; box.type = "search"; box.placeholder = "Search every note"; box.autocomplete = "off"; box.setAttribute("aria-label", "Search every note"); box.setAttribute("enterkeyhint", "search");
@@ -34570,6 +34652,322 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   try { lhStart(); } catch (e) { console.error("the lists stay as they were", e); }
   /* ================= The lists and home: small pictures of the pages, end ================= */
+
+  /* ================= The shelf, begin (b245) =================
+     His changes 20, 22 and 23, and what is good in his nine pictures of Samsung Notes (24):
+       - favourites: `fav` at the notebook, the time it became one. First on Home and first in the notebook list;
+       - several notebooks and folders at once: hold one, or "Select notebooks" behind the dots. A bar at the foot: favourite, move, copy, name, delete.
+         Whatever it did can be taken back for ten seconds. It is not a step of the page's own Undo: that one is about what is on the page;
+       - Home can show the notebooks of all folders, and as a list with long names;
+       - what is new: news.json, one line for each build, the rest behind it. */
+  var sh = { on: false, nb: {}, gp: {}, bar: null, said: null, t: 0, busy: false };
+  function shBooks(){ return (state.notebooks || []).filter(function(b){ return sh.nb[b.id]; }); }
+  function shGroups(){ return (state.groups || []).filter(function(g){ return sh.gp[g.id]; }); }
+  function shEach(list, fn){ return list.reduce(function(ch, x, i){ return ch.then(function(){ return fn(x, i); }); }, Promise.resolve()); }
+  function shWho(bs, gs){
+    var a = []; if (bs.length) a.push(bs.length === 1 ? "\u201c" + bs[0].name + "\u201d" : bs.length + " notebooks"); if (gs.length) a.push(gs.length === 1 ? "the folder \u201c" + gs[0].name + "\u201d" : gs.length + " folders"); return a.join(" and ");
+  }
+  /* which notebook or folder is under the finger, in the list or on Home */
+  function shAt(el){
+    var c = el && el.closest && el.closest("#notebookList .row[data-nb], #notebookList .row[data-group], #homeBoard .homecard[data-nb], #homeBoard .homecard[data-group], #homeFavs .shfav[data-nb]");
+    return c ? { el: c, id: c.dataset.nb || c.dataset.group, book: !!c.dataset.nb } : null;
+  }
+  function shPick(on, first){
+    sh.on = on; sh.nb = {}; sh.gp = {}; if (on && first) (first.book ? sh.nb : sh.gp)[first.id] = 1;
+    if (on) shSaid(""); document.body.classList.toggle("shpick", on); shPaint();
+  }
+  function shTap(w){ var m = w.book ? sh.nb : sh.gp; if (m[w.id]) delete m[w.id]; else m[w.id] = 1; shPaint(); }
+  function shPaint(){
+    if (!sh.bar) return;
+    Array.prototype.forEach.call(document.querySelectorAll("#notebookList .row[data-nb], #notebookList .row[data-group], #homeBoard .homecard[data-nb], #homeBoard .homecard[data-group], #homeFavs .shfav[data-nb]"), function(c){
+      var on = sh.on && !!(c.dataset.nb ? sh.nb[c.dataset.nb] : sh.gp[c.dataset.group]), t = c.querySelector(":scope > .shtick");
+      if (sh.on && !t){ t = m5El("span", "shtick"); t.setAttribute("aria-hidden", "true"); c.insertBefore(t, c.classList.contains("grouprow") ? c.children[1] : c.firstChild); } else if (!sh.on && t) t.remove();
+      c.classList.toggle("shon", on); if (sh.on) c.setAttribute("aria-pressed", on ? "true" : "false"); else c.removeAttribute("aria-pressed");
+    });
+    sh.bar.hidden = !sh.on; if (!sh.on) return;
+    var bs = shBooks(), gs = shGroups(), n = bs.length + gs.length, b = sh.bar, star = bs.length && bs.every(function(x){ return x.fav; });
+    b.querySelector("b").textContent = !n ? "Tap what you want" : n + " selected";
+    ["star", "move", "copy", "bin"].forEach(function(k){ sh[k].disabled = !n; }); sh.star.disabled = !bs.length; sh.name.disabled = n !== 1;
+    sh.star.textContent = star ? "Not a favourite" : "Favourite"; sh.star.style.setProperty("--ico", "var(--i-" + (star ? "star-fill" : "star") + ")");
+  }
+  function shAll(){
+    var bs = {}, gs = {}, n = 0, had = shBooks().length + shGroups().length, root = state.view === "home" ? "#homeBoard" : "#notebookList";
+    Array.prototype.forEach.call(document.querySelectorAll(root + " [data-nb], " + root + " [data-group]"), function(c){ if (!c.offsetParent) return; var m = c.dataset.nb ? bs : gs, id = c.dataset.nb || c.dataset.group; if (!m[id]){ m[id] = 1; n++; } });
+    if (had >= n){ bs = {}; gs = {}; } sh.nb = bs; sh.gp = gs; shPaint();
+  }
+  /* What was done, in one line, with one button: Undo, or whatever else one could want next. */
+  function shSaid(words, undo, label){
+    clearTimeout(sh.t); if (!sh.said) return; sh.said.textContent = ""; sh.said.hidden = !words; if (!words) return;
+    sh.said.appendChild(m5El("span", "", words));
+    if (undo){ var b = m5El("button", "", label || "Undo"); b.type = "button"; b.addEventListener("click", function(){ shSaid(""); undo(); }); sh.said.appendChild(b); }
+    sh.t = setTimeout(function(){ shSaid(""); }, undo ? 10000 : 5000);
+  }
+  /* one job at a time; when it is through the lists are drawn anew, and what was done is said */
+  function shDo(work, words, back){
+    if (sh.busy) return Promise.resolve(); sh.busy = true;
+    return flush().then(work).then(function(){ sh.busy = false; if (typeof scheduleSync === "function") scheduleSync(800); return refreshLists(); }).then(function(){
+      shPick(false); shSaid(words, back && function(){ shDo(back, "Taken back."); });
+    }).catch(function(e){ sh.busy = false; ffNote(""); console.error("shelf", e); refreshLists(); say("That did not work: " + (e && e.message ? e.message : e)); });
+  }
+  function shFav(bs){
+    var off = bs.every(function(b){ return b.fav; }), now = Date.now(), was = bs.map(function(b){ return { id: b.id, fav: b.fav || 0 }; });
+    return shDo(function(){ return shEach(bs, function(b, i){ return C.updateNotebook(b.id, { fav: off ? 0 : b.fav || now + i }); }); },
+      shWho(bs, []) + (off ? (bs.length === 1 ? " is" : " are") + " no longer among the favourites." : (bs.length === 1 ? " is a favourite" : " are favourites") + " now: first on Home and in the notebook list."),
+      function(){ return shEach(was, function(w){ return C.updateNotebook(w.id, { fav: w.fav }); }); });
+  }
+  function shDirName(dir){ var g = (state.groups || []).filter(function(x){ return x.id === dir; })[0]; return g ? "\u201c" + g.name + "\u201d" : "the first level, in no folder"; }
+  function shMove(bs, gs, dir, name){
+    var b = bs.filter(function(x){ return (x.groupId || "") !== dir; }).map(function(x){ return { id: x.id, from: x.groupId || null }; }), g = gs.filter(function(x){ return (x.parentId || "") !== dir; }).map(function(x){ return { id: x.id, from: x.parentId || null }; });
+    return shDo(function(){ return shEach(b, function(x){ return C.updateNotebook(x.id, { groupId: dir || null }); }).then(function(){ return shEach(g, function(x){ return C.moveGroup(x.id, dir || null); }); }); },
+      shWho(bs, gs) + (bs.length + gs.length === 1 ? " is" : " are") + " now in " + (name || shDirName(dir)) + ".",
+      function(){ return shEach(g, function(x){ return C.moveGroup(x.id, x.from); }).then(function(){ return shEach(b, function(x){ return C.updateNotebook(x.id, { groupId: x.from }); }); }); });
+  }
+  /* A copy has everything: pages, handwriting, pictures, recordings, the short notes. In another folder it keeps its name. */
+  function shCopy(bs, gs, dir, name){
+    var made = [], dirs = [], books = state.notebooks || [], groups = state.groups || [], k = 0;
+    var under = function(id){ return books.filter(function(b){ return b.groupId === id; }).length + groups.filter(function(g){ return g.parentId === id; }).reduce(function(a, g){ return a + under(g.id); }, 0); };
+    var many = bs.length + gs.reduce(function(a, g){ return a + under(g.id); }, 0);
+    function book(b, to){ ffNote("Copying " + (++k) + " of " + many + "\u2026"); return C.duplicateNotebook(b.id).then(function(nb){ made.push(nb.id); return C.updateNotebook(nb.id, { groupId: to || null, name: (b.groupId || "") === (to || "") ? nb.name : b.name }); }); }
+    function group(g, to){ return C.createGroup(g.name + ((g.parentId || "") === (to || "") ? " (copy)" : ""), g.colour, to || null).then(function(ng){ dirs.push(ng.id); return shEach(books.filter(function(b){ return b.groupId === g.id; }), function(b){ return book(b, ng.id); }).then(function(){ return shEach(groups.filter(function(x){ return x.parentId === g.id; }), function(x){ return group(x, ng.id); }); }); }); }
+    return shDo(function(){ return shEach(bs, function(b){ return book(b, dir); }).then(function(){ return shEach(gs, function(g){ return group(g, dir); }); }).then(function(){ ffNote(""); }); },
+      "A copy of " + shWho(bs, gs) + " is in " + (name || shDirName(dir)) + ".",
+      function(){ return shEach(made, function(id){ return C.deleteNotebook(id); }).then(function(){ return shEach(dirs.slice().reverse(), function(id){ return C.deleteGroup(id); }); }); });
+  }
+  function shBin(bs, gs){
+    var pages = bs.reduce(function(a, b){ return a + (state.counts[b.id] || 0); }, 0), open = bs.some(function(b){ return b.id === state.nbId; }), kids = [];
+    var words = (bs.length ? "Move " + shWho(bs, []) + (pages ? " with " + pages + (pages === 1 ? " page" : " pages") : "") + " to Recently deleted? " + (bs.length === 1 ? "It" : "They") + " can come back for " + C.TRASH_DAYS + " days." : "") + (gs.length ? (bs.length ? "\n\n" : "") + "Take " + shWho([], gs) + " away? What is inside moves up one level, nothing is lost." : "");
+    if (!confirm(words)) return Promise.resolve();
+    gs.forEach(function(g){ kids.push({ g: g.id, up: g.parentId || null, books: (state.notebooks || []).filter(function(b){ return b.groupId === g.id; }).map(function(b){ return b.id; }), dirs: (state.groups || []).filter(function(x){ return x.parentId === g.id; }).map(function(x){ return x.id; }) }); });
+    return shDo(function(){ if (open) state.dirty = false; return shEach(bs, function(b){ return C.deleteNotebook(b.id); }).then(function(){ return shEach(gs, function(g){ return C.deleteGroup(g.id); }); }).then(function(){ if (open) go({}, true); }); },
+      shWho(bs, gs) + (bs.length + gs.length === 1 ? " is" : " are") + " gone" + (bs.length ? " to Recently deleted." : "; what was inside is one level up."),
+      function(){ return shEach(kids.slice().reverse(), function(k){ return C.updateGroup(k.g, { deletedAt: null, parentId: k.up }).then(function(){ return shEach(k.books, function(id){ return C.updateNotebook(id, { groupId: k.g }); }); }).then(function(){ return shEach(k.dirs, function(id){ return C.updateGroup(id, { parentId: k.g }); }); }); }).then(function(){ return shEach(bs, function(b){ return C.restoreNotebook(b.id); }); }); });
+  }
+  /* ---- where to: all folders as they lie in one another, and a new one ---- */
+  function shWhere(copy){
+    var bs = shBooks(), gs = shGroups(), D = sh.dlg, body = sh.body, tint = function(c){ return SWATCH[c] && c !== "slate" ? SWATCH[c] : "#8d9a94"; }, kids = {}, no = {};
+    if (!bs.length && !gs.length) return;
+    (state.groups || []).forEach(function(g){ (kids[g.parentId || ""] = kids[g.parentId || ""] || []).push(g); });
+    if (!copy) gs.forEach(function(g){ (state.groups || []).forEach(function(x){ if (x.id === g.id || C.wouldCycle(state.groups, g.id, x.id)) no[x.id] = 1; }); });      /* not into itself, nor into what is in it */
+    var here = function(id){ return bs.every(function(b){ return (b.groupId || "") === id; }) && gs.every(function(g){ return (g.parentId || "") === id; }); }, go1 = function(id, name){ D.close(); (copy ? shCopy : shMove)(bs, gs, id, name); };
+    body.textContent = ""; body.appendChild(m5El("h3", "", (copy ? "Copy " : "Move ") + shWho(bs, gs))); body.appendChild(m5El("p", "ffsum", copy ? "Where shall the copy go? It has all pages, handwriting, pictures and recordings." : "Where to?"));
+    var list = m5El("div", "ffrows");
+    function row(id, name, sub, colour, depth){
+      var b = m5El("button", "m5item ffrow shdir" + (id ? "" : " nof")), t = m5El("span"), i = m5El("i"); b.type = "button"; b.dataset.dir = id; b.style.setProperty("--lhc", colour || "transparent"); b.style.paddingLeft = 12 + depth * 24 + "px";
+      t.appendChild(m5El("b", "", name)); if (sub) t.appendChild(m5El("small", "", sub)); b.appendChild(i); b.appendChild(t); b.disabled = !copy && (here(id) || !!no[id]); b.addEventListener("click", function(){ go1(id); }); list.appendChild(b);
+    }
+    row("", "In no folder", !copy && here("") ? "here now" : "the first level", "", 0);
+    (function walk(up, depth){ (kids[up] || []).forEach(function(g){ var n = (state.notebooks || []).filter(function(b){ return b.groupId === g.id; }).length, f = (kids[g.id] || []).length; row(g.id, g.name, here(g.id) ? "here now" : [f ? f + (f === 1 ? " folder" : " folders") : "", n ? n + (n === 1 ? " notebook" : " notebooks") : ""].filter(Boolean).join(", ") || "empty", tint(g.colour), depth); if (depth < 12) walk(g.id, depth + 1); }); })("", 0);
+    var f = m5El("form", "shnew"), inp = document.createElement("input"), ok = m5El("button", "", "Make it"); inp.type = "text"; inp.placeholder = "Or into a new folder: its name"; inp.autocomplete = "off"; inp.id = "shNewDir"; ok.type = "submit"; f.appendChild(inp); f.appendChild(ok);
+    f.addEventListener("submit", function(e){ e.preventDefault(); var name = inp.value.trim(); if (!name){ inp.focus(); return; } C.createGroup(name, "slate", homeFolder() || null).then(function(g){ go1(g.id, "the new folder \u201c" + g.name + "\u201d"); }).catch(dbFail("Could not make the folder")); });
+    body.appendChild(f); body.appendChild(list); if (!D.open) D.showModal(); body.scrollTop = 0;
+  }
+  /* ---- Home: the row of favourites, all notebooks or only these, cards or a list ---- */
+  function shHome(){
+    if (state.view !== "home" || !sh.favs) return;
+    var fav = favBooks(), row = sh.favs.querySelector(".shfavs"), all = state.notebooks || [], inside = all.filter(function(b){ return b.groupId && (state.groups || []).some(function(g){ return g.id === b.groupId; }); }).length, root = !state.homeGroupId;
+    row.textContent = ""; sh.favs.hidden = !fav.length || !root;
+    if (!sh.favs.hidden) fav.forEach(function(nb){
+      var b = m5El("button", "shfav"), n = state.counts[nb.id] || 0; b.type = "button"; b.dataset.nb = nb.id; b.style.setProperty("--lhc", SWATCH[nb.colour] && nb.colour !== "slate" ? SWATCH[nb.colour] : "#8d9a94");
+      b.appendChild(m5El("i")); b.appendChild(m5El("b", "", nb.name)); b.appendChild(m5El("span", "", (n === 1 ? "1 page" : n + " pages") + (nb.groupId ? shIn(nb) : ""))); b.title = nb.name; b.addEventListener("click", function(){ flush(); go({ nbId: nb.id }); }); row.appendChild(b);
+    });
+    $("homeBoard").classList.toggle("shlist", cfg.homeView === "list");
+    sh.every.hidden = !root || !inside; sh.every.textContent = cfg.homeAll === true ? "Show fewer" : "Show all " + all.length; sh.every.title = cfg.homeAll === true ? "Only the notebooks that are in no folder" : "The notebooks of all folders too";
+    if (root) $("homeBooksTitle").textContent = cfg.homeAll === true && inside ? "All notebooks" : "Notebooks";
+    Array.prototype.forEach.call(document.querySelectorAll("#homeBooks .homecard[data-nb]"), function(c){
+      var nb = all.filter(function(x){ return x.id === c.dataset.nb; })[0]; if (!nb) return; c.classList.toggle("shfaved", !!nb.fav); c.title = nb.name;
+      if (root && cfg.homeAll === true && nb.groupId){ var k = c.querySelector(".cardcount"); k.textContent += shIn(nb); }
+    });
+  }
+  function shIn(nb){ var g = (state.groups || []).filter(function(x){ return x.id === nb.groupId; })[0]; return g ? " \u00b7 " + g.name : ""; }
+  function shFavItem(m){                                                     /* the open notebook, from the dots of its page list */
+    var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0]; if (nb) lhRow(m, nb.fav ? "No longer a favourite notebook" : "Make this notebook a favourite", nb.fav ? "star-fill" : "star", function(){ shFav([nb]); }, !!nb.fav);
+  }
+
+  /* ---- what is new ----
+     news.json, newest first: n the build, t when it was made, s one line, a what he had asked for, d what was changed, x how to see it. */
+  var wn = { key: "margin.build", dlg: null };
+  function wnBuild(){ return Number((/b(\d+)\s*$/.exec(C.BUILD || $("buildTag").textContent) || [])[1]) || 0; }
+  function wnGet(){ return fetch("news.json").then(function(r){ if (!r.ok) throw new Error("the list could not be fetched"); return r.json(); }); }
+  function wnOpen(from){
+    var D = wn.dlg, body = wn.body, days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], me = wnBuild();
+    body.textContent = ""; body.appendChild(m5El("h3", "", "What is new in Margin")); body.appendChild(m5El("p", "ffsum", "You have build " + me + ". Tap a line and it says more.")); if (!D.open) D.showModal();
+    return wnGet().then(function(list){
+      var day = ""; body.querySelectorAll(".wnday, .wnrow, .ffwarn").forEach(function(x){ x.remove(); });
+      list.forEach(function(e){
+        var p = /^(\d+)-(\d+)-(\d+)(?: (\d+:\d+))?/.exec(e.t) || [], d = new Date(+p[1], p[2] - 1, +p[3]), name = p[1] ? days[d.getDay()] + ", " + d.getDate() + " " + months[d.getMonth()] : "";
+        if (name !== day){ day = name; body.appendChild(m5El("h4", "wnday", name)); }
+        var r = m5El("details", "wnrow" + (from && e.n > from ? " wnnew" : "")), s = m5El("summary"), box = m5El("div"), say1 = function(head, words){ if (!words) return; var q = m5El("p"), h = m5El("i", "", head + " "); q.appendChild(h); q.appendChild(document.createTextNode(words)); box.appendChild(q); };
+        r.dataset.n = e.n; s.appendChild(m5El("b", "", "b" + e.n)); s.appendChild(m5El("span", "", e.s)); s.appendChild(m5El("time", "", p[4] || "")); r.appendChild(s);
+        say1("You asked:", e.a); if (e.d && e.d.length){ var u = m5El("ul"); e.d.forEach(function(x){ u.appendChild(m5El("li", "", x)); }); box.appendChild(u); } say1("Try it:", e.x); r.appendChild(box); body.appendChild(r);
+      });
+    }).catch(function(){ body.appendChild(m5El("p", "ffwarn", "The list could not be opened just now. It is there again as soon as this device is online.")); });
+  }
+  function wnItem(){ var b = m5El("button", "m5item", "What is new"); b.type = "button"; b.id = "wnBtn"; b.style.setProperty("--ico", "var(--i-history)"); b.addEventListener("click", function(){ m5Close(); wnOpen(); }); return b; }
+  /* after an update: one line that says what has come, once, and never while he writes */
+  function wnTell(){
+    var me = wnBuild(), was = 0; try { was = Number(localStorage.getItem(wn.key)) || 0; localStorage.setItem(wn.key, String(me)); } catch (e) { return; }
+    if (!was && (state.notebooks || []).some(function(b){ return b.createdAt < Date.now() - 864e5; })) was = 244;      /* here since before there was such a list */
+    if (!was || was >= me) return;
+    wnGet().then(function(list){
+      var top = list.filter(function(e){ return e.n <= me && e.n > was; }); if (!top.length) return;
+      (function tell(n){ if (n > 60) return; if (handsBusy() || document.visibilityState !== "visible" || sh.on || document.querySelector("dialog[open]")) return setTimeout(function(){ tell(n + 1); }, 4000); shSaid("Margin is now b" + me + ": " + top[0].s + (/[.!]$/.test(top[0].s) ? "" : "."), function(){ wnOpen(was); }, "What is new"); })(0);
+    }).catch(function(){});
+  }
+
+  function shStart(){
+    if (!m5.on || !lh.on) return;
+    var dlg = function(id, name){ var D = document.createElement("dialog"), x = m5Btn("x", "Not now", function(){ D.close(); }), b = m5El("div", "ffbody"); D.id = id; D.className = "ffdlg"; D.setAttribute("aria-label", name); x.classList.add("ffx"); D.appendChild(x); D.appendChild(b); document.body.appendChild(D); D.addEventListener("click", function(e){ if (e.target === D) D.close(); }); return [D, b]; }, d;
+    d = dlg("shDlg", "Where to"); sh.dlg = d[0]; sh.body = d[1]; d = dlg("wnDlg", "What is new"); wn.dlg = d[0]; wn.body = d[1];
+    var bar = sh.bar = m5El("div"), btn = function(key, icon, words, fn, cls){ var b = m5El("button", "shbtn" + (cls ? " " + cls : ""), words); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", fn); if (key) sh[key] = b; bar.appendChild(b); return b; };
+    bar.id = "shBar"; bar.hidden = true; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "What to do with the selected notebooks"); bar.appendChild(m5El("b"));
+    btn("", "square-check-big", "All", shAll); btn("star", "star", "Favourite", function(){ var b = shBooks(); if (b.length) shFav(b); }); btn("move", "folder-input", "Move", function(){ shWhere(false); }); btn("copy", "copy", "Copy", function(){ shWhere(true); });
+    btn("name", "pencil", "Name, colour", function(){ var b = shBooks()[0], g = shGroups()[0]; shPick(false); if (b) openNbDialog(b); else if (g) openGroupDialog(g); }); btn("bin", "trash-2", "Delete", function(){ shBin(shBooks(), shGroups()); }, "bad");
+    var x = btn("", "x", "", function(){ shPick(false); }, "bare"); x.title = "Done"; x.setAttribute("aria-label", "Done"); document.body.appendChild(bar);
+    var quick = m5El("button"); quick.type = "button"; quick.id = "homeQuick"; quick.title = "Quick note: a new page in the notebook Inbox"; quick.setAttribute("aria-label", "Quick note"); quick.addEventListener("click", function(){ quickNote(false); }); document.body.appendChild(quick);
+    sh.said = m5El("div"); sh.said.id = "shSaid"; sh.said.hidden = true; sh.said.setAttribute("role", "status"); document.body.appendChild(sh.said);
+    /* Home */
+    var board = $("homeBoard"), fav = sh.favs = m5El("div"), h = m5El("h2", "", ""), st = m5El("span", "favstar"); fav.id = "homeFavs"; fav.hidden = true; st.setAttribute("aria-hidden", "true"); h.appendChild(st); h.appendChild(document.createTextNode("Favourites")); fav.appendChild(h); fav.appendChild(m5El("div", "shfavs")); board.insertBefore(fav, lh.go);
+    var ev1 = sh.every = m5El("button", "ghost", ""); ev1.type = "button"; ev1.id = "homeEvery"; $("homeAddNb").parentNode.insertBefore(ev1, $("homeAddNb"));
+    ev1.addEventListener("click", function(){ cfg.homeAll = cfg.homeAll !== true; saveCfg(); paintHomeBoard(); });
+    /* a tap takes, a long one (the right button of a mouse) begins; the little arrow of a folder goes on folding */
+    document.addEventListener("click", function(e){ if (!sh.on) return; var w = shAt(e.target); if (!w || e.target.closest(".twisty")) return; e.preventDefault(); e.stopPropagation(); shTap(w); }, true);
+    document.addEventListener("contextmenu", function(e){ var w = shAt(e.target); if (!w) return; e.preventDefault(); e.stopPropagation(); if (sh.on) shTap(w); else shPick(true, w); }, true);
+    document.addEventListener("pointerdown", function(e){ if (sh.on && state.view === "note" && e.target.closest("#docPane")) shPick(false); }, true);
+    document.addEventListener("keydown", function(e){ if (e.key === "Escape" && sh.on && !document.querySelector("dialog[open]")){ e.preventDefault(); e.stopImmediatePropagation(); shPick(false); } }, true);
+    var home = paintHomeBoard, list = paintNotebooks;
+    paintHomeBoard = function(){ home.apply(this, arguments); try { shHome(); shPaint(); } catch (e) { console.error("shelf", e); } };
+    paintNotebooks = function(){ list.apply(this, arguments); try { shPaint(); } catch (e) { console.error("shelf", e); } };
+    setTimeout(wnTell, 2500);
+  }
+  try { shStart(); } catch (e) { console.error("the shelf stays as it was", e); }
+  /* ================= The shelf, end ================= */
+
+  /* ================= Near the nib, begin (b246) =================
+     His change 21, 29 Dec 2026: "When I double tap the screen with my pen nib, then I should get a pop-up near the pen nib ... go back to the last tool ...
+     I don't want to move my pen to the edge of the screen."
+     Two quick taps at one place open it. The tool he had before lies right under the nib: a third tap, without moving, brings it back. Around it: his pens,
+     Undo and Redo, the eraser, the lasso; below: type here, paste, a picture, more room, and what else stands on his favourites bar.
+     Two quick dots are also a colon written small, or the dots of an "ï". So nothing is taken away because the window has come: the dots stay where they are
+     as long as nothing in it is used. He writes on: it is gone, and they were dots; also when the next letter begins on the window itself, which is where one
+     writes on after a colon: a nib that moves there is writing, and the page gets the line from its first point (nkThrough). He takes something, or taps
+     beside it: they were taps, and go. */
+  var nk = { el: null, on: false, cur: null, prev: null, wait: 0, down: null, tap: null, out: null, press: null, still: 0, at: 0, dots: [], S: null, page: null, x: 0, y: 0, idle: 0 }, NK_NEAR = 7, NK_TAP = 260, NK_TWICE = 450;
+  function nkMode(){ return cfg.penTwice || "window"; }
+
+  /* ---- the tool before this one ----
+     What the pen is, so that it can come back exactly like that: one of his pens, or a tool with its colour and thickness. The eraser that is there only
+     while the button of the pen is held, or while the nib rests, is no change of tool. */
+  function nkNow(){
+    var o = { tool: ink.tool, i: -1 };
+    if (toolMem[ink.tool]){ o.colour = ink.colour; o.width = Number(ink.width); takeBits(o, ink); o.i = m5Mine(); }
+    return o;
+  }
+  function nkKey(o){ return o.tool + (toolMem[o.tool] ? "/" + (o.i >= 0 ? o.i : o.colour + "/" + (o.nib || "")) : ""); }
+  function nkSoon(){ if (nk && !nk.wait) nk.wait = setTimeout(nkTrack, 0); }
+  function nkTrack(){
+    clearTimeout(nk.wait); nk.wait = 0; if (btnHold.on || springErase.on) return;
+    var o = nkNow(); if (nk.cur && nkKey(nk.cur) !== nkKey(o)) nk.prev = nk.cur; nk.cur = o;
+  }
+  function nkBefore(){ return nk.prev && nkKey(nk.prev) !== nkKey(nk.cur) ? nk.prev : toolMem[ink.tool] ? { tool: "eraser", i: -1 } : takeBits({ tool: penLast, i: -1, colour: toolMem[penLast].colour, width: toolMem[penLast].width }, toolMem[penLast]); }
+  function nkTake(o){
+    if (!toolMem[o.tool]){ if (o.tool === "laser") laserUse(true); else if ($("tool_" + o.tool)) $("tool_" + o.tool).click(); return; }
+    var p = presets[o.i]; if (p && p.tool === o.tool && p.colour === o.colour) return m5Take(o.i);
+    rememberCurrentTool(); spaceUse(false); lassoClear(); ink.tool = o.tool; ink.colour = o.colour; ink.width = o.width; takeBits(ink, o); m5.mine = -1;
+    if (ink.mode === "type") setMode("auto"); rememberCurrentTool(); paintInkTools();
+  }
+  function nkName(o){ return toolMem[o.tool] ? m5PenName(o) : ({ eraser: "Eraser", lasso: "Lasso", laser: "Pointer" })[o.tool] || o.tool; }
+
+  /* ---- the window ---- */
+  function nkBtn(row, icon, words, fn, o){
+    o = o || {}; var b = m5El("button", "nkb" + (o.cls ? " " + o.cls : "") + (icon ? " nki" : "")); b.type = "button"; b.title = words; b.setAttribute("aria-label", words); if (icon) b.style.setProperty("--ico", "var(--i-" + icon + ")"); if (o.svg) b.innerHTML = o.svg;
+    if (o.on != null) b.setAttribute("aria-pressed", o.on ? "true" : "false"); if (o.off) b.disabled = true;
+    b.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); if (o.stay){ nk.still = Date.now() + 1800; nkDrop(); nkIdle(); } else nkShut(true); fn(b); if (o.stay) nkUndoState(); }); row.appendChild(b); return b;
+  }
+  function nkUndoState(){ setTimeout(function(){ if (!nk.on) return; var u = nk.el.querySelector("[data-nk=undo]"), r = nk.el.querySelector("[data-nk=redo]"); if (u) u.disabled = !anyUndo(); if (r) r.disabled = !anyRedo(); }, 30); }
+  function nkFill(sheet){
+    var el = nk.el, rows = [0, 1, 2].map(function(){ return m5El("div", "nkrow"); }), was = nkBefore(), mine = m5Mine(), fav = cfg.favTools || [], x = nk.x, y = nk.y; el.textContent = "";
+    presets.forEach(function(p, i){ nkBtn(rows[0], "", m5PenName(p), function(){ m5Take(i); }, { svg: m5PenSvg(p, true), on: i === mine && !!toolMem[ink.tool] }); });
+    nkBtn(rows[1], "undo-2", "Undo", function(){ globalUndo(); }, { stay: true, off: !anyUndo() }).dataset.nk = "undo"; nkBtn(rows[1], "redo-2", "Redo", function(){ globalRedo(); }, { stay: true, off: !anyRedo() }).dataset.nk = "redo";
+    var last = nkBtn(rows[1], toolMem[was.tool] ? "" : was.tool === "eraser" ? "eraser" : was.tool === "lasso" ? "lasso" : "swap", "Back to: " + nkName(was), function(){ nkTake(was); }, { cls: "nklast", svg: toolMem[was.tool] ? m5PenSvg(was, true) : "" }); last.appendChild(m5El("small", "", "last one"));
+    nkBtn(rows[1], "eraser", "Eraser", function(){ if (ink.tool !== "eraser") $("tool_eraser").click(); }, { on: ink.tool === "eraser" }); nkBtn(rows[1], "lasso", "Lasso", function(){ if (ink.tool !== "lasso") $("tool_lasso").click(); }, { on: ink.tool === "lasso" });
+    if (cfg.tapGrow !== false && !sheet && nearPageFoot(nk.S.toPage({ clientX: x, clientY: y }).y)) nkBtn(rows[2], "file-plus", "Make this page half a sheet longer", function(){ addPageHalf(); });
+    nkBtn(rows[2], "type", "Type here", function(){ var e = { clientX: x, clientY: y }; clearTimeout(ink.penTimer); ink.penNear = false; updateTouchAction(); if (sheet){ sheetTurnUnder(e); typeOn(e, true); } else if (turnToBandUnder(e) >= 0) typeOn(e, false); });
+    if (inkClip.length || elClip.length || pc.clip) nkBtn(rows[2], "clipboard-paste", "Paste here", function(){ ink.active = sheet ? "practice" : "note"; pasteInkHere(x, y); });
+    fav.filter(function(k){ return FAV_ITEMS[k] && !FAV_ITEMS[k].pens && ["pen", "pencil", "marker", "eraser", "lasso", "lassobox", "undo", "redo"].indexOf(k) < 0; }).concat(["img", "space"].filter(function(k){ return fav.indexOf(k) < 0; })).slice(0, 12).forEach(function(k){
+      var it = FAV_ITEMS[k]; nkBtn(rows[2], k === "space" && !FAV_ICONS[k] ? "arrow-up-down" : "", it.title, function(b){ it.run(b); }, { cls: "nks", svg: FAV_ICONS[k] || "", on: it.on ? it.on() : null }).dataset.nk = k;
+    });
+    nkBtn(rows[2], "ellipsis", "Choose what is in here", function(b){ m5Open(b, function(m){ m.appendChild(m5El("h4", "", "On the favourites bar, and at the nib")); var host = m5El("div", "favpick"); m.appendChild(host); buildFavPick(host); }); });
+    rows.forEach(function(r){ el.appendChild(r); });
+  }
+  /* the last tool under the nib; near an edge the window moves in, whole */
+  function nkOpen(a, b){
+    var S = b.S, from = a.last ? S.undo.indexOf(a.last) + 1 : 0, back = false; if (!cfg || ink.reading || (a.last && !from)) return;
+    if (nk.wait) nkTrack(); nk.S = S; nk.x = b.x; nk.y = b.y; nk.page = S === pracSurface ? prac.rec && prac.rec.id : state.noteId; nk.dots = [];
+    S.undo.slice(from).forEach(function(op){ if (op.t === "add" && op.s && op.s.pts.length <= 6) nk.dots.push(op.s); else if (op.t === "del" || op.t === "swap") back = true; });
+    if (back){ nkDrop(); while (S.undo.length > from){ S.doUndo(); S.redo.pop(); } }                    /* the two taps of an eraser took something with them: it is there again */
+    nkFill(S === pracSurface); var el = nk.el, w = window.innerWidth, h = window.innerHeight; el.hidden = false; el.style.left = el.style.top = "0px"; nk.on = true; nk.at = Date.now();
+    var r = el.getBoundingClientRect(), l = el.querySelector(".nklast").getBoundingClientRect();
+    el.style.left = Math.round(Math.max(8, Math.min(b.x - l.left - l.width / 2, w - r.width - 8))) + "px"; el.style.top = Math.round(Math.max(8, Math.min(b.y - l.top - l.height / 2, h - r.height - 8))) + "px"; nkIdle();
+  }
+  function nkIdle(){ clearTimeout(nk.idle); nk.idle = setTimeout(function(){ nkShut(false); }, 9000); }
+  function nkShut(drop){ clearTimeout(nk.idle); nk.on = false; if (nk.el) nk.el.hidden = true; if (drop) nkDrop(); nk.dots = []; }
+  /* they were taps: out of the page and out of Undo, on the other device too if they have gone there already */
+  function nkDrop(){
+    var d = nk.dots, S = nk.S; nk.dots = []; if (!d.length || !S || nk.page !== (S === pracSurface ? prac.rec && prac.rec.id : state.noteId)) return;
+    var ids = d.map(function(s){ return s.id; }), mine = function(id){ return ids.indexOf(id) >= 0; }; S.strokes = S.strokes.filter(function(s){ return !mine(s.id); });
+    for (var i = S.undo.length - 1; i >= 0; i--) if (S.undo[i].t === "add" && S.undo[i].s && mine(S.undo[i].s.id)) S.undo.splice(i, 1);
+    S.markGone(ids); S.redraw(); S.queueSave(); paintGlobalUndo();
+  }
+  /* a line begun on the window belongs to the page under it: down and the way so far are said again to the page, which takes the pen over from there */
+  function nkCopy(e){ return { bubbles: true, cancelable: true, composed: true, pointerId: e.pointerId, pointerType: "pen", isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, width: e.width, height: e.height, button: e.type === "pointerdown" ? 0 : -1, buttons: 1 }; }
+  function nkThrough(w){
+    nkShut(false); var f = w.list[0], el = document.elementFromPoint(f.clientX, f.clientY), S = nkOver(el); if (!S) return;
+    el.dispatchEvent(new PointerEvent("pointerdown", f)); w.list.slice(1).forEach(function(o){ el.dispatchEvent(new PointerEvent("pointermove", o)); });
+  }
+  function nkOver(t){ return !t || !t.closest || t.closest("button, input, select, textarea, a, .imgBar, .lassopop") ? null : [noteSurface, pracSurface].filter(function(S){ return S && S.scroller && S.scroller.contains(t); })[0] || null; }
+
+  (function nkStart(){
+    if (!m5.on) return;
+    var el = nk.el = m5El("div"), opt = { capture: true, passive: true }; el.id = "nibPal"; el.hidden = true; el.setAttribute("role", "toolbar"); el.setAttribute("aria-label", "At the nib"); document.body.appendChild(el);
+    el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    document.addEventListener("pointerdown", function(e){
+      var pen = e.pointerType === "pen" && penNibOnGlass(e), S;
+      if (nk.on){
+        if (el.contains(e.target)){
+          nk.press = pen ? { x: e.clientX, y: e.clientY, list: [nkCopy(e)] } : null;
+          /* the third dot of "...", set beside the others the moment the window comes: a dot, not a choice */
+          if (pen && Date.now() - nk.at < 350 && Math.hypot(e.clientX - nk.x, e.clientY - nk.y) > 4){ var w = nk.press; nk.press = null; setTimeout(function(){ nkThrough(w); }, 0); return; }
+          return nkIdle();
+        }
+        if (e.pointerType === "touch") return;                          /* the ball of the hand lies there while he taps; a finger that scrolls closes it below */
+        nk.on = false; el.hidden = true; clearTimeout(nk.idle); nk.out = pen ? { x: e.clientX, y: e.clientY, t: Date.now(), last: nk.S.undo[nk.S.undo.length - 1] || null } : null; if (!pen) nk.dots = [];
+        return;                                                         /* and the pen writes, as always */
+      }
+      nk.down = null; S = pen && nkMode() === "window" && ink.mode !== "type" && !ink.reading && !btnHold.on ? nkOver(e.target) : null;
+      if (!S){ if (pen) nk.tap = null; return; }
+      nk.down = { x: e.clientX, y: e.clientY, t: Date.now(), S: S, last: S.undo[S.undo.length - 1] || null };
+    }, opt);
+    document.addEventListener("pointermove", function(e){
+      if (e.pointerType !== "pen") return; var far = function(p, d){ return Math.hypot(e.clientX - p.x, e.clientY - p.y) > (d || NK_NEAR); };
+      if (nk.press && e.buttons){ var w = nk.press; w.list.push(nkCopy(e)); if (far(w, 12)){ nk.press = null; nkThrough(w); } return; }
+      if (nk.down && far(nk.down)) nk.down = nk.tap = null; if (nk.out && far(nk.out)){ nk.out = null; nk.dots = []; }              /* he writes on: the dots were dots */
+      if (nk.on && el.contains(e.target)) nkIdle();
+    }, opt);
+    ["pointerup", "pointercancel"].forEach(function(t){ document.addEventListener(t, function(e){
+      if (e.pointerType !== "pen") return; var d = nk.down, a = nk.tap, o = nk.out, now = Date.now(); nk.down = nk.out = nk.press = null;
+      if (o){                                                           /* a tap beside it only puts it away */
+        if (t !== "pointerup" || now - o.t > NK_TAP){ nk.dots = []; return; }
+        setTimeout(function(){ var S = nk.S, from = o.last ? S.undo.indexOf(o.last) + 1 : 0; S.undo.slice(from).forEach(function(op){ if (op.t === "add" && op.s && op.s.pts.length <= 6) nk.dots.push(op.s); }); nkDrop(); }, 0); return;
+      }
+      if (!d) return; if (t !== "pointerup" || now - d.t > NK_TAP){ nk.tap = null; return; }
+      if (a && a.S === d.S && now - a.t < NK_TWICE && Math.hypot(d.x - a.x, d.y - a.y) <= NK_NEAR){ nk.tap = null; setTimeout(function(){ try { nkOpen(a, d); } catch (err) { nkShut(false); console.error("near the nib", err); } }, 0); }
+      else { d.t = now; nk.tap = d; }
+    }, opt); });
+    ["paper", "pracPaper"].forEach(function(id){ var at = 0; $(id).addEventListener("scroll", function(){ if (!nk.on || Date.now() < nk.still){ at = this.scrollTop; return; }      /* (Undo goes to the place of the change: that is no reason to go) */ if (Math.abs(this.scrollTop - at) > 40 && Date.now() - (ink.lastPenAt || 0) > 300) nkShut(false); }, { passive: true }); });
+    document.addEventListener("keydown", function(e){ if (nk.on && e.key === "Escape"){ e.preventDefault(); e.stopImmediatePropagation(); nkShut(true); } }, true);
+    window.addEventListener("resize", function(){ if (nk.on) nkShut(false); }); window.addEventListener("hashchange", function(){ if (nk.on) nkShut(false); });
+  })();
+  /* ================= Near the nib, end ================= */
 
   /* ================= A piece of the page, begin (b219) =================
      What can be done with something on the page once it is circled, or touched:
@@ -35592,13 +35990,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
     } else if (only && canHang) row("paperclip", "As an icon on this page", "A tap opens it, Back brings you here again", hang);
     if (pages.length && n <= 2 && here && state.nbId) row("arrow-down-to-line", "On this page, below what is there", C.displayTitle(here), function(){ D.close(); ff.busy = true; ffHere(pages).catch(function(e){ say("Could not put it on the page: " + (e && e.message ? e.message : e) + "."); }).then(function(){ ff.busy = false; }); });
+    var newName = pages.length ? pages[0].title : job.pdf.length ? ffStem(job.pdf[0].name) : "", dir = (state.groups || []).filter(function(g){ return g.id === homeFolder(); })[0] || null;
+    function newBook(name){                                                /* a notebook made for them, in the folder that is open on Home */
+      return C.createNotebook(name, "blue").then(function(b){ return dir ? C.updateNotebook(b.id, { groupId: dir.id }).then(function(){ return b; }) : b; }).then(function(b){
+        return Promise.all([C.ensureDefaultSection(b.id), C.notesIn(b.id)]).then(function(r){ return only && r[1][0] ? { nbId: b.id, first: r[1][0].id, name: r[1][0].title } : { nbId: b.id, sec: r[0][0] && r[0][0].id }; }); });
+    }
+    function eachBook(){
+      D.close(); ff.busy = true; var home = dir ? dir.id : null, k = 0;
+      pdfs.reduce(function(ch, p){ return ch.then(function(){ return newBook(ffStem(p.name)); }).then(function(to){ return pdfPut([p], to); }).then(function(){ k++; }); }, Promise.resolve())
+        .then(function(){ job.pdf.forEach(function(p){ if (p.doc) p.doc.destroy(); }); return flush(); }).then(function(){ state.homeGroupId = home; go({}); hint(k + " new notebooks are there."); })
+        .catch(function(e){ console.error("file", e); say("Could not bring them all in: " + (e && e.message ? e.message : e) + ". " + k + " of " + pdfs.length + " are there."); }).then(function(){ ff.busy = false; });
+    }
     var others = function(){
       list.textContent = "";
-      list.appendChild(m5El("p", "ffsum", pages.length ? "Which notebook? " + (it === "it" ? "It goes" : "They go") + " into its section \u201cFrom Claude\u201d." : "Which notebook? The pages go behind its last one."));
+      var home = state.view === "home", fresh = function(){ row("plus", "A new notebook", newName + (dir ? " \u00b7 in " + dir.name : ""), function(){ newBook(newName).then(put); }); };
+      if (home){                                                         /* on Home that is what one wants, so it stands first; several PDFs can each become one */
+        fresh(); if (only && pdfs.length > 1) row("layers", "A notebook for each of them", pdfs.length + " new notebooks" + (dir ? " in " + dir.name : ""), eachBook);
+      }
+      list.appendChild(m5El("p", "ffsum", home ? "Or into one that is there:" : pages.length ? "Which notebook? " + (it === "it" ? "It goes" : "They go") + " into its section \u201cFrom Claude\u201d." : "Which notebook? The pages go behind its last one."));
       var seen = {}, books = []; (state.recent || []).forEach(function(id){ var x = (state.allNotes || []).filter(function(q){ return q.id === id; })[0]; if (x && !seen[x.notebookId]){ seen[x.notebookId] = 1; books.push(x.notebookId); } });
       (state.notebooks || []).forEach(function(b){ if (!seen[b.id]) books.push(b.id); });
       books.map(function(id){ return (state.notebooks || []).filter(function(b){ return b.id === id && !b.deletedAt; })[0]; }).filter(Boolean).slice(0, 60).forEach(function(b){ row("notebook", b.name, "", function(){ put(only ? { nbId: b.id, end: true } : { nbId: b.id }); }); });
-row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].name), function(){ C.createNotebook(pages.length ? pages[0].title : ffStem(job.pdf[0].name), "blue").then(function(b){ return Promise.all([C.ensureDefaultSection(b.id), C.notesIn(b.id)]).then(function(r){ put(only && r[1][0] ? { nbId: b.id, first: r[1][0].id, name: r[1][0].title } : { nbId: b.id, sec: r[0][0] && r[0][0].id }); }); }); });
+      if (!home) fresh();
     };
     if (only && !pdfs.length){}                                        /* it cannot be read: only the icon */
     else if (nb) row("notebook", only ? "As pages in another notebook\u2026" : "In another notebook\u2026", "", others); else others();
@@ -35653,7 +36066,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     var f = ff.pick = document.createElement("input"); f.type = "file"; f.multiple = true; f.hidden = true; f.id = "ffFile"; document.body.appendChild(f);
     f.addEventListener("change", function(){ var a = Array.prototype.slice.call(f.files || []); f.value = ""; ffOpen(a); });
     $("ffBtn").addEventListener("click", function(){ f.click(); });
-    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "Open a file as pages: from Claude, Word, a web page, LaTeX, PDF"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
+    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "PDF, Word, a file from Claude \u2026: as pages of a new notebook. Several PDFs at once can each become one"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
     /* dropped outside the page the browser would open the file itself, and Margin would be gone */
     var files = function(e){ return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
     document.addEventListener("dragover", function(e){ if (files(e)) e.preventDefault(); });
