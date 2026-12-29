@@ -72,7 +72,7 @@ eq("the snapshot stores source note id, anchor id, revision and crop rectangle",
    /sourceNoteId|sourceRef/.test(bringCode) && /sourceAnchorId|anchorId/.test(bringCode) &&
    /sourceRevision|sourceHash/.test(bringCode) && /sourceRect|captureRect|sliceRect/.test(bringCode));
 eq("source metadata is separate from crop's pristine orig bytes",
-   /if\s*\(!asset\.orig\)\s*patch\.orig\s*=\s*asset\.blob/.test(crop) &&
+   /orig: asset\.orig \|\| asset\.blob/.test(crop) &&          /* b240: crop and turn go through picSet */
    !/(?:sourceRef|sourceNoteId)\s*=\s*asset\.orig/.test(html));
 eq("duplicateNote preserves arbitrary asset fields including blob/orig/source",
    /Object\.keys\(a\)|structuredClone\(a\)/.test(duplicate) ||

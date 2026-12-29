@@ -4202,7 +4202,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b239";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b240";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -30463,7 +30463,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* a soft ring for a moment, where Undo or Redo has just changed something on a page one was not looking at */
   function spotShow(x, y){
     if (y == null || !isFinite(y)) return;
-    var c = pageToClient(noteSurface, x != null && isFinite(x) ? x : 0, y), v = usablePageViewport(), r = $("body").getBoundingClientRect(), e = $("undoSpot");
+    var c = pageToClient(noteSurface, x != null && isFinite(x) ? x : 0, y), v = usablePageViewport(), r = $("body").getBoundingClientRect(), e = document.getElementById("undoSpot");
     if (!e){ e = document.createElement("div"); e.id = "undoSpot"; e.setAttribute("aria-hidden", "true"); document.body.appendChild(e); }
     if (c.clientY < v.top || c.clientY > v.bottom) return;
     e.style.left = Math.max(r.left + 30, Math.min(c.clientX, Math.min(r.right, window.innerWidth) - 30)) + "px"; e.style.top = c.clientY + "px";

@@ -160,7 +160,8 @@ eq("the overlay is never written into the note",
 eq("leaving the picture ends the crop",
    /function deselectImage\(\)\{\s*if \(typeof endCrop === "function"\) endCrop\(\);/.test(html));
 eq("the original bytes are kept once, for Uncrop",
-   /if \(!asset\.orig\) patch\.orig = asset\.blob;/.test(html));
+   /* b240: crop and turn go through one function (picSet); the first untouched bytes stay, whatever is done after */
+   (html.match(/orig: asset\.orig \|\| asset\.blob/g) || []).length === 2 && /C\.saveAsset\(id, \{ blob: v\.blob, w: v\.w, h: v\.h, orig: v\.orig \|\| null \}\)/.test(html));
 eq("the overlay swallows touches so the page cannot scroll",
    /crop\.box\.contains\(t\)/.test(html) && /\.cropwrap\{[^}]*touch-action:none/.test(html));
 

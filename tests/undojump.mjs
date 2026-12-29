@@ -10,7 +10,7 @@ eq("page undo stacks are parked when you leave", has(/function parkPageUndo\(id\
 eq("and restored when you come back", has(/restorePageUndo\(nid\)/));
 eq("undo looks across parked pages", has(/function latestAcross\(which\)/));
 eq("if the change is on another page, it goes there",
-   has(/undoJump = \{ noteId: best\.noteId, which: "undo" \}/));
+   has(/function jumpTo\(best, which\)/) && has(/undoJump = \{ noteId: best\.noteId, which: which, at: Date\.now\(\) \}/));
 eq("then undoes once that page is open",
    has(/if \(w === "redo"\) globalRedo\(\); else globalUndo\(\);/));
 eq("it waits for the page's ink, not a guess of 80ms",

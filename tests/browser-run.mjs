@@ -37,9 +37,10 @@ const B236 = ["tape-browser.mjs", "undoall-browser.mjs"];                       
 const B237 = ["corner-browser.mjs"];                                        /* the corner stays under the nib; two fingers always zoom (b237) */
 const B238 = ["paper-browser.mjs"];                                         /* a notebook's own paper; more room in between (b238) */
 const B239 = ["undohold-browser.mjs"];                                      /* one press on Undo is one step; a palm is not a tap of two fingers (b239) */
+const B240 = ["picmove-browser.mjs"];          /* pictures in the hand (his changes 14, 15, 17) */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239, B240).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };

@@ -145,7 +145,8 @@ console.log("a picture belongs to the page it was put on:")
    other's picture. */
 eq("there is one answer to which page is being written on",
    /function activeNoteId\(\)\{[\s\S]{0,240}prac\.rec\.id/.test(html));
-eq("a picture uses it", /function insertImageFile[\s\S]{0,200}var noteId = activeNoteId\(\);/.test(html));
+/* b240: the page in hand is looked up after the page he looks at has come (picPageBack), and in the text at the cursor */
+eq("a picture uses it", /function insertImageFile\(file, to\)\{[\s\S]{0,520}id = activeNoteId\(\);/.test(html) && /function insertAtCaret\(file\)\{[\s\S]{0,300}activeNoteId\(\)/.test(html));
 eq("an attachment uses it too", /var owner = activeNoteId\(\);/.test(html));
 
 console.log("re-linking moves the page, it does not just repoint it:")
