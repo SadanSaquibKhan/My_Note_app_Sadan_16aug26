@@ -32100,7 +32100,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       locks: navigator.locks || null, name: deviceName(), fetch: syncFetch,
       applied: function(info){ return syncApplied(info, false); }, state: paintSync, wake: function(){ scheduleSync(1500); },
       metered: function(){ var c = navigator.connection; return !!(c && (c.saveData || c.type === "cellular")); },
-      soundFrom: function(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : (sync.filesAt || Date.now()); }
+      soundFrom: function(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : trayOnly() ? (sync.trayAt || Date.now()) - 30 * 864e5 : (sync.filesAt || Date.now()); },
+      free: function(){ return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().then(function(e){ return e.quota ? e.quota - (e.usage || 0) : Infinity; }, function(){ return Infinity; }) : Promise.resolve(Infinity); }
     });
     C.onWrote(function(store, recs){ if (syncReady()) sync.eng.mark(store, recs); });
     C.onPurge(function(list){ return syncReady() ? sync.eng.bury(list) : null; });
@@ -32223,6 +32224,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (hand) sync.hand = false;
       paintSync();
       if (!sync.filesAt && sync.eng.state.files) sync.eng.kv("files").then(function(t){ sync.filesAt = t || Date.now(); });
+      if (!sync.trayAt && sync.eng.state.tray) sync.eng.kv("tray").then(function(t){ sync.trayAt = t || Date.now(); });
       if (info && info.elsewhere) scheduleSync(3000); else scheduleSync();
       return info;
     });
@@ -32231,11 +32233,26 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- sound and files that are on the other device ----
      Only their description copies by itself; the megabytes come when they are first
      wanted, a piece at a time, and a break costs one piece. */
-  function canFetch(){ return !!(sync.eng && syncReady() && sync.eng.state.files); }
-  function farAway(a){ return canFetch() ? " \u2193 tap to fetch" + (a.size ? " (" + Math.max(1, Math.round(a.size / 1048576)) + " MB)" : "") : ""; }
+  function canFetch(){ return !!(sync.eng && syncReady() && (sync.eng.state.files || sync.eng.state.tray)); }
+  /* Without a file store the bytes come straight from the device that has them, over the tray of the server (b244, his change 19). */
+  function trayOnly(){ return !!(sync.eng && sync.eng.wantNow && sync.eng.state.tray && !sync.eng.state.files); }
+  function farAway(a){
+    if (!canFetch()) return "";
+    var mb = a.size ? Math.max(1, Math.round(a.size / 1048576)) + " MB" : "", mv = sync.eng.state.moving;
+    if (!trayOnly()) return " \u2193 tap to fetch" + (mb ? " (" + mb + ")" : "");
+    return mv && mv.id === a.id ? " \u2193 coming: " + (mv.at + 1) + " of " + mv.of + " MB" : " \u2193 on the other device, tap to fetch" + (mb ? " (" + mb + ")" : "");
+  }
   function bringBytes(a, then){
     if (!canFetch()) return false;
     var what = a.kind === "audio" ? "the recording" : a.name || "the file";
+    if (trayOnly()){
+      sync.wished = sync.wished || {}; sync.wished[a.id] = { at: Date.now(), then: then, what: what };
+      sync.eng.wantNow(a.id).then(function(ok){
+        if (!ok) return say("The other device has not said yet which sound belongs to it. Open Margin there once and leave it open for a minute.");
+        hint("Fetching " + what + " from your other device. Leave Margin open on both.");
+      });
+      return true;
+    }
     hint("Fetching " + what + "\u2026");
     sync.eng.fetchBytes(a.id, function(i, n){ hint("Fetching " + what + ": " + Math.round(100 * (i + 1) / n) + "%"); }).then(function(ok){
       if (!ok) return say("It is not on the server yet. It goes there by itself while the device that made it is open and on Wi-Fi.");
@@ -32251,6 +32268,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!fromWindow && chan) try { chan.postMessage({ t: "synced", info: { applied: info.applied, notes: info.notes, assets: info.assets, meta: info.meta, sections: info.sections, versions: [], bytes: info.bytes } }); } catch (e) {}
     var drawn = 0, pics = {}, sound = false, files = false;
     info.assets.forEach(function(a){
+      var w = info.bytes && sync.wished && sync.wished[a.id];
+      if (w){                                                       /* he tapped it, and here it is: played at once only if he is still waiting for it */
+        delete sync.wished[a.id];
+        C.getAsset(a.id).then(function(x){ if (!x || !x.blob) return; hint(w.what.charAt(0).toUpperCase() + w.what.slice(1) + " is here now."); if (w.then && Date.now() - w.at < 45000 && document.visibilityState === "visible") w.then(x); });
+      }
       if (a.kind === "page"){ delete warm.ink[a.noteId]; drawn++; }
       else if (a.kind === "image"){ pics[a.id] = 1; var old = warm.img[a.id]; delete warm.img[a.id]; if (old && old.url) setTimeout(function(){ try { URL.revokeObjectURL(old.url); } catch (e) {} }, 8000); }
       else if (a.kind === "audio") sound = true;
@@ -32630,8 +32652,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paintSound(){
     var sel = $("setSoundSync"), el = $("soundStat"); if (!sel || !el) return;
     sel.value = cfg.soundSync || "new";
+    var way = trayOnly() ? ["Fetch the newest by themselves, those older than a month with a tap", "Fetch all of them by themselves", "Fetch one only when I tap it"] : ["Copy the ones I make from now on", "Copy all of them, old ones too", "Leave them on the device that made them"];
+    Array.prototype.forEach.call(sel.options, function(q, i){ if (way[i] && q.textContent !== way[i]) q.textContent = way[i]; });
     var st = sync.eng && sync.eng.state;
     if (!syncReady() || !st || !st.lastOk) el.textContent = "";
+    else if (trayOnly()) el.textContent = "Recordings and attached files go from one device to the other in small pieces, while Margin is open on both. Only the pieces on their way lie on the server, never more than 40 MB, and they are deleted there when they have arrived. When something was said and what you were writing then is always on both." +
+      (st.noRoom ? " There is not enough room on this device for all of them." : st.waitWifi ? " They are waiting for Wi-Fi." : "") + (st.moving ? " Now " + (st.moving.way === "up" ? "sending " : "fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB." : "") + (st.fileErr ? " The last try did not work: " + st.fileErr + "." : "");
     else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
     else if (st.waitWifi) el.textContent = "Recordings and older pictures are waiting for Wi-Fi.";
     else el.textContent = "File store: " + (st.used ? (Math.round(st.used / 107374182.4) / 10) + " of " : "up to ") + Math.round(st.limit / 1073741824) + " GB" + (st.used ? " used" : "") + ". It stops by itself before the free part is full. Recordings go out on Wi-Fi only, and are fetched when you first play them.";
