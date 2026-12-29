@@ -837,6 +837,27 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - Tests: `syncfaults.mjs`, `syncsim.mjs` (random worlds; run 300 after any change of the engine, with `WORKER=` the old server too), `merge3`, `server2`, `backupall`,
   `soundstays`; in the browser `twodevices`, `syncfiles`, `badmoments`, `update` (needs `MARGIN_OLDDIR`), `backup-browser`.
 
+### Near the nib: two taps of the pen (b246)
+
+His change 21. `cfg.penTwice`: "window" (usual), "eraser" (the old way), "none". Block "Near the nib", names `nk…`.
+- **Two quick dots are also writing** (a colon, the dots of an "ï"). So the window takes nothing away by coming: the dots stay on the page until something in it is used or he taps beside it (`nkDrop`: out of the page,
+  out of Undo, marked gone for the other device). Same place means 7 points; two taps, each shorter than 260 ms, 450 ms apart at most.
+- **He writes on where the window lies** (after a colon the next letter begins there): a pen that moves 12 points on it is writing. `nkThrough` closes the window and says the pen's down and way again to the page, which
+  takes the pointer over (`setPointerCapture`). So `touch-action:none` on every button in it, and no button acts on `pointerdown`.
+- **The tool before** (`nkTrack`, from `paintInkTools`, a moment later so that a half-changed tool is never remembered): one of his pens by its place, or a tool with colour and thickness. The eraser held by the pen's button is no change.
+- The last tool lies exactly under the nib; near an edge the window moves in, whole. A hand on the glass does not close it, a scroll does; after nine seconds it goes by itself.
+- What stands in it is what stands on his favourites bar; there is no second list to keep. Tests: `nibpal-browser.mjs`.
+
+### The shelf: favourites, several at once, what is new (b245)
+
+His changes 20, 22, 23. Block "The shelf", names `sh…` and `wn…`.
+- **A favourite** is a notebook with `fav`, the time it became one; `favBooks()` gives them in that order, everywhere the same, so each keeps its place.
+- **Holding** a notebook or folder (the `contextmenu` event, caught before the old handlers) takes it; the window for name and colour is a button in the bar now. While `sh.on`, a tap is caught at the document and only takes.
+- Whatever the bar does runs through `shDo` (one job at a time) and says itself in `shSaid` with Undo for ten seconds. **Not** a step of the page's Undo: that one is about what is on the page in front of him.
+- A folder cannot go into itself or into what is in it (`C.wouldCycle`). A copy in another folder keeps its name; a folder is copied with everything in it.
+- **`news.json`** is a file of its own, kept by the worker (`EXTRA`), fetched when he opens the list; after an update one line says what has come, once, never while he writes (`wnTell`, `margin.build` in `localStorage`).
+- Tests: `shelf-browser.mjs`, `news.mjs`.
+
 ### The tray: recordings and files without a file store (b244)
 
 His change 19. The free database at Cloudflare (500 MB) holds the notes; 35 hours of sound would fill it. So sound only passes through.
