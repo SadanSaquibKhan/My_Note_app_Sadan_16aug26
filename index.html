@@ -20700,7 +20700,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (isLocked(el)){ if (el.classList.contains("imgblock") && boxHitsLasso(box, poly, false)) lasso.under.push(el); return; }
       /* Typed words count where they stand (b237). A line of text is as wide as the page: a box round a picture on the right took the
          words on the left along, and "only what is wholly inside" never found any words at all. */
-      if (!el.matches("figure, pre, .callout")){ if (lassoWordsIn(el, poly, S, lassoFull())) sel.push(el); return; }
+      if (!el.matches("figure, pre, .callout")){ if (boxHitsLasso(box, poly, false) && lassoWordsIn(el, poly, S, lassoFull())) sel.push(el); return; }
       if (boxHitsLasso(box, poly, lassoFull())) sel.push(el);
     });
     return sel.filter(function(el){
