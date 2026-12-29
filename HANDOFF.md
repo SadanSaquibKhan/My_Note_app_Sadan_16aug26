@@ -34,12 +34,18 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b234 — live since 29 Dec 2026, 11:11** (chat MG-01; his changes 6, 8, 9, 10 and the lasso of 7; "keep doing work without needing my inputs"). **b233 went out with it.**
+- Current build: **b236 — live since 29 Dec 2026, 12:35** (chat MG-01; his changes 7 and 11: "I want all those things. All those pens, all those options, features in those pens … leave no stone unturned"). **b235 went out with it.**
+  **b235: the pens of Samsung Notes.** Fountain pen, calligraphy pen, ballpoint, pencil, brush, highlighter, round highlighter; a line whole, tapered, dashed or dotted; opacity; straight lines; a highlighter as tall as the words. The same pens on the
+  favourites bar as in the row, lying with the tip to the page; a tap takes one, a second tap changes it. Colours on pages one swipes, his own colours in the row. What the bar carries is chosen beside it by tapping and dragging.
+  **b236:** tape that hides what it covers until it is tapped; a pointer that leaves a red trail and writes nothing; "Save as a PDF" for a page, a section or the whole notebook (P067). The hunt for faults in Undo (left over from MG-06) is done: a test that works at random and undoes everything found none.
+  *Not seen on the tablet: the feel of the brush and of the calligraphy pen under the real S Pen.* *Stored data: no migration. A stroke may carry up to three small fields more (`nib`, `dash`, `see`); b234 and older show such a stroke as an ordinary line at the same place, tape as a highlight.*
+  **The way back to b234:** `git checkout feb9c6b -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b234 — live since 29 Dec 2026, 11:11** (chat MG-01; his changes 6, 8, 9, 10 and the lasso of 7; "keep doing work without needing my inputs"). **b233 went out with it.**
   **b233: two taps of a finger type at that very place;** the last page pulled up past its end brings a new page; the page chips no longer lie on "+ page"; the pen held over a button shows its name, short, also on the tablet (and a finger held on it does).
   **b234: several open notebooks are one button at the top** (name and number; behind it the list), when the tablet is held upright; **both floating bars are pulled larger or smaller by their lower end**; **one lasso**, its second tap asks round or square.
   *Not seen on the tablet: the real pen in the air over a button.* If no name comes: Settings, "What my pen reports", the line "Over buttons". *Stored data: no migration, no new kind of record. A paragraph typed in the middle of a page carries its height on the page (`data-top` and
   margins); b232 shows it at the same place. Settings: `cfgRev` 5 switches the names of buttons on once; `jumpSize`.* **The way back to b233:** `git checkout cc0dfea -- index.html sw.js`; **to b232:** `git checkout 9ee112b -- index.html sw.js`; then `python tests/bump.py . <next number>`, commit those two files, push.
-- The build before it: **b232 — live since 29 Dec 2026, 10:03** (chat MG-01; his change 5: "scrolling, zooming out, zooming in … should be flawless", and his message of 07:42: "you can intelligently decide what to do … keep doing work without needing my inputs").
+- **b232 — live since 29 Dec 2026, 10:03** (chat MG-01; his change 5: "scrolling, zooming out, zooming in … should be flawless", and his message of 07:42: "you can intelligently decide what to do … keep doing work without needing my inputs").
   **What is written is always seen, once, where it was written.** Six causes found by a test that does things at random and compares the screen with what is stored after every step: on the first page all handwriting stood twice after every return to it;
   handwriting over a dragged picture, and handwriting lying over the edge of its page, was gone when the other page took over, and could not be erased or caught there; grey edges at every zooming out; turning the tablet moved all handwriting by a quarter of a page;
   the page crept on under a finger. **Small triangles, squares, rectangles, rhombi, stars and arrows** come clean when held, from the size of a letter on.
@@ -167,8 +173,8 @@ That's it. Everything it needs to catch up is in those two files.
   `git checkout f4eacd9 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
 - **What was learnt from the two apps, thing by thing**, with what is taken, what stays and what comes next, is in his own file
   `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, in
-  this order:** paper per notebook (waits for his word: one new field at the notebook); a panel with everything about this page; pages moved by hand in the large
-  pictures; a whole notebook as one PDF; insert space and tape (his word: they change stored pages).
+  this order:** paper per notebook (one new field at the notebook); pages moved by hand in the large pictures; insert space (it changes stored pages); a panel with
+  everything about this page. Done meanwhile: a whole notebook as one PDF and tape (b236).
 - The build before it: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
   user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
@@ -508,9 +514,9 @@ only thing they share, so the repo is the memory.**
   connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
   (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
-  device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Of the leftovers of MG-06 (b228: pictures, places, links to a spot, full screen) there remain: the whole notebook as one PDF (P067, he called it "future") and a hunt for faults in Undo. The keyboard
+  device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. The leftovers of MG-06 are done: b228 (pictures, places, links to a spot, full screen) and b236 (the whole notebook as one PDF, P067; the hunt for faults in Undo). The keyboard
   that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` and `claude/mg01-b234` too. `claude/mg01-b235` and `claude/mg01-b236` hold the rest of his changes 7 and 11 and follow (MG-01, same day). Not to be merged again.
+- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `claude/mg01-b236` too. Not to be merged again. **`claude/mg01-b237`** holds his change 12 (the corner stays under the nib) and follows the same day.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -677,6 +683,10 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b236** `f2d9299` - **tape, a pointer, a whole notebook as one PDF; Undo hunted through** (chat MG-01, 29 Dec 2026; change 11, P067, the leftovers of MG-06). See "Kinds of pen, kinds of line, tape, the pointer" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration. A strip of tape is a highlighter stroke with
+  `nib: "tape"`; which ones are lifted is not stored. `tape` 18 of 18, `undoall` 10 of 10 (three random runs; by hand nine). b235 and b236 together: 50 suites at the size of the tablet, 1,585 checks, none failed in the end (four suites were restated for the new pen windows; one fault found by them and repaired: on a low screen a pen's window lay over the row of tools). Sixty-six ordinary strokes of pen, pencil and highlighter look the same to the last pixel as in b234.
+- **b235** `ead20ac` - **seven kinds of pen, four kinds of line, opacity, own colours; one set of pens on both bars** (chat MG-01, 29 Dec 2026; changes 7 and 11). *Does this touch stored data? Is there a migration?* No migration. A stroke may carry `nib`, `dash`, `see`, each only when it is not the usual; what is already written stays as it is and is drawn as before.
+  Settings: the seven fixed pens of the favourites bar became his own pens (`favTools`: "pens"), `rowColours`, `eraseFelt`. `penkinds` 36 of 36, upright and on its side. Released together with b236.
 - **b234** `feb9c6b` - **the open notebooks behind one button; both floating bars pulled to size; one lasso** (chat MG-01, 29 Dec 2026; changes 8, 9 and part of 7). See "The open notebooks, bars pulled to size, one lasso" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No. Settings only: `jumpSize`, and an
   old "box lasso" on the favourites bar becomes the one lasso. *Before and after:* three open notebooks upright were three stumps of 40 to 70 px of their names; now the whole name and a number. `barsize` 29 of 29 upright, 26 of 26 on its side. b233 and b234 together: 46 suites, 1,392 checks at the size of the tablet, 13 suites on its side, none failed in the end (three faults were found by them and repaired: a throw at the end of the last page made a new one on a slow machine; the favourites bar jumped when a notice went; a page got 7 units longer by typing at its foot on its side).
 - **b233** `cc0dfea` - **type where he taps; pull up a new page; names of the buttons under the pen** (chat MG-01, 29 Dec 2026; changes 6, 8 and 10). See "Words stand where he taps" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration. A paragraph put in the middle of a page is an ordinary paragraph with

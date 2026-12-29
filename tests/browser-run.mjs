@@ -34,9 +34,10 @@ const B233 = ["typehere-browser.mjs", "pullnew-browser.mjs"];              /* wo
 const B234 = ["barsize-browser.mjs"];                                       /* the open notebooks behind one button; both bars pulled to size; one lasso (b234) */
 const B235 = ["penkinds-browser.mjs"];                                      /* seven kinds of pen, four kinds of line, own colours, the same pens on both bars (b235) */
 const B236 = ["tape-browser.mjs", "undoall-browser.mjs"];                                          /* tape that hides until it is tapped; a pointer that writes nothing; Undo to the beginning, Redo to the end (b236) */
+const B237 = ["corner-browser.mjs"];                                        /* the corner stays under the nib; two fingers always zoom (b237) */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };
