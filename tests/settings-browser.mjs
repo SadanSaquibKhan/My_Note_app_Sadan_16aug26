@@ -134,7 +134,7 @@ try {
     await ev(cdp, `document.getElementById("setBtn").click()`); await sleep(400); await tap(cdp, row("bars")); await call(cdp, function(){ [...document.querySelectorAll('.sxpage[data-page="bars"] button.sxrow')].find(b => /^Tools on the favourites bar/.test(b.textContent)).click(); }); await sleep(300); s = await state(cdp);
     T.eq("and they have their page in Settings as well", s.page === "favtools" && await ev(cdp, `document.querySelectorAll("#favPick .favtile").length > 10`), s.page);
     const favs = (await cfg(cdp)).favTools.length;
-    await call(cdp, function(){ [...document.querySelectorAll("#favPick .favtile")].find(l => /^Redo/.test((l.textContent || "").trim()) && l.getAttribute("aria-pressed") !== "true").click(); }); await sleep(150);
+    await call(cdp, function(){ [...document.querySelectorAll("#favPick .favtile")].find(l => /^(Bookmark|Star this page|New page)/.test((l.textContent || "").trim()) && l.getAttribute("aria-pressed") !== "true").click(); }); await sleep(150);
     T.eq("a tap puts a tool on it", (await cfg(cdp)).favTools.length === favs + 1);
 
     T.head("everything back, and back again:");
