@@ -523,6 +523,32 @@ is stored: each stroke is seen, once, at its place. Same seed, same run: `SEED=7
 three or four new seeds after every change to scrolling, zoom, the ink layers or the page turn; it finds what nobody thought of.
 At double density take pictures with `clip: {…, scale: 1 / DPR}`, or places on the picture are not places on the page.
 
+### Words stand where he taps; the end of the last page; names of the buttons (b233)
+
+- **A double tap with the finger types there.** `caretAtPoint` → `placeAt(x, y, host)`: on empty paper a paragraph is made with its own height on the page
+  (`data-top`, snapped to the ruled lines, and inline margins). `keepTops(host)` holds every such paragraph at its height when words above it grow or shrink: call
+  it after anything that changes typed words by script. Lists and headings made from it inherit the place. An abandoned empty one is taken out again. Near the foot
+  its margin is worked out so that the page does not grow. Older builds show the paragraph at its place, by the margins alone.
+  In "Type" one tap does it (`blankPage`, `canTapType`). The finger's two taps at the foot no longer lengthen the page; the pen's still do (`tapGrow`).
+- **The last page pulled up past its end brings a new one** (block `pull…`, `#pullNew`; `pan.fromEnd`: only a pull that began at the end). `pullTake()` makes the
+  page and slides it in; the button at the end of the last page uses the same. A throw that ends there makes none.
+- `chipTrack()` keeps the page chips clear of the lower corner, where "+ page" stands.
+- **Names of buttons** (`hintOver`, `hintNow`, `hintShort`, `HINT_SHORT`): the name and nothing else, never more than thirty letters. Any sign of the pen above a
+  button starts the wait (380 ms, mouse 600); "gone" counts only if nothing follows within 260 ms, and when the time is up it is asked what is under the nib then:
+  a pen in the air reports less steadily than a mouse. A button held for 650 ms says its name and is not pressed (`holdMeans` lists where holding means something).
+- Tests: `typehere-browser.mjs`, `pullnew-browser.mjs`.
+
+### The open notebooks, bars pulled to size, one lasso (b234)
+
+- **Under 1100 px of width the notebook tabs are one button** (`#nbPill`: name and how many are open; `body.nbone`), and behind it stands the list (`nbRows`: name, last page,
+  a cross). Wider, the tabs stay tabs. The same list opens from the shortcuts bar. `nbMarks` gives the round buttons there one to three letters that tell them apart.
+- **Both floating bars are pulled larger and smaller by their lower end** (`barSizer`; `cfg.favSize`, `cfg.jumpSize`, 20 to 72 px, down to 10 in Settings). Everything on a
+  bar is reckoned from `--fav-size`: give nothing on it a size in pixels. Size and place belong to the device (`BAR_KEYS`).
+- **One lasso.** `ink.lassoShape` (`free` or `rect`) is chosen in its window; the button shows which of the two it is (`paintLassoShape`). `oneLasso()` turns an old
+  `lassobox` on the favourites bar into `lasso`.
+- A window opened from an upright bar stands beside it (`m5Place`).
+- Tests: `barsize-browser.mjs`.
+
 ### A page that has just been opened is put in its place first (b210)
 
 Opening a page (from the list, a link, a cold start — not by scrolling) has to
@@ -962,7 +988,7 @@ is a different picture keyed on `aria-pressed`, `.on`, `body.dark` or `data-stat
 (`paintSync` sets `data-state` on `#syncChip`). `.topright` and `.docbar` are one row with
 sideways scroll — never give them `flex-wrap:wrap` again; the order in the page bar is set
 with `order`, not by moving markup. The hint (`#penTip`) appears when the pen or mouse stays
-over the same control (`helpHost`), whatever it wanders; the words come from `title`
+over the same control (`helpHost`, since b233 `hintOver`), whatever it wanders; the words come from `title`
 (moved to `data-help` on first show so the browser's own tooltip does not double it).
 A button inside `.segmented` is painted by one rule and is FILLED when `aria-pressed="true"`
 (or `.on`): that is the only thing that shows which tool or mode is on, so a new grouped
