@@ -6,6 +6,9 @@
    machine, and in the place of Whisper stands something that says which tones it was given. So a word that is lost, doubled,
    cut in two or out of its order is seen. What Whisper makes of a real voice is not tested here.
 
+   Since b243 the words also stand in grey in the box while he is still speaking ("it comes as text with a lot of delay", his change 15). The checks from
+   before look at what goes to the model part by part, so they run with that switched off; the last ones look at the grey words themselves.
+
    For comparison the same speech goes to a recogniser that behaves as Chrome's does on Android: it ends 0.7 seconds after the
    last word and hears nothing for a quarter of a second after each new start (acted, not measured on his tablet).
    Run: node tests/browser-run.mjs speaking */
@@ -81,7 +84,7 @@ try {
   await call(cdp, async function(u){ await MarginCore.setMeta("syncUrl", u); await MarginCore.setMeta("syncKey", "test-key"); }, srv.url);
   await openNote(cdp, fx, 1, { immerse: false }); await sleep(1200); await open(); await sleep(500);
   const w1 = await win(); T.eq("it is asked by itself, and says who writes it down", /Whisper on your own server/.test(w1.who) && /no Claude tokens/.test(w1.who), w1.who);
-  await press("^Speak"); await listening();
+  await ev(cdp, `MarginDiag.speech().live.on = false; 1`); await press("^Speak"); await listening();
   await call(cdp, function(l){ __speak(l); }, P.l); await sleep(1500); const during = await win(); await sleep(P.sec * 1000 - 1500 - 640); await press("Listening"); await quiet(); const w2 = await win();
   T.eq("28 words with pauses, “Stop” on the last one: every one is there, once, in its order", got(w2.words) === want(0, 28), [got(w2.words), asked.map(a => a.sec)]);
   T.eq("the button shows the time and swells with the voice", during.on && /0:0[1-9]/.test(during.mic) && during.lvl > .3, during);
@@ -110,11 +113,33 @@ try {
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await quiet(); const w7 = await win();
   T.eq("with the net again it is written down by itself, in its order", got(w7.words) === want(0, 12) && /^Save$/.test(w7.save) && !w7.say, w7);
 
+  T.head("words while he speaks:");
+  /* when was each word first to be seen, counted from the moment it had been said? */
+  const watch = async (P, live) => {
+    await empty(); asked.length = 0; await ev(cdp, `localStorage.removeItem("margin-live"); MarginDiag.speech().live.on = ${live}; MarginDiag.speech().live.next = 0; 1`); mood = async s => { await sleep(350 + s.sec * 60); return { text: s.words.filter(w => w.ms >= 110).map(w => "w" + w.k).join(" ") + "." }; };
+    await press("^Speak"); await listening(); const seen = [], places = new Set(), t0 = Date.now(); await call(cdp, function(l){ __speak(l); }, P.l); let most = 0, twice = false, end = P.sec * 1000 + 60;
+    while (Date.now() - t0 < end){ const w = await call(cdp, function(){ const t = document.getElementById("cgText").value, g = document.querySelector(".cglive"), m = document.querySelector(".cgmic").getBoundingClientRect(); return [t, g && !g.hidden ? g.textContent : "", Math.round(m.top)]; }), all = got(w[0] + " " + w[1]).split(" ").filter(Boolean), now = Date.now() - t0; places.add(w[2]); if (all.length > P.l.length) twice = true; for (; most < all.length; most++) seen.push(now - (P.l[most] ? (P.l[most][1] + P.l[most][2]) * 1000 : now)); await sleep(90); }
+    await press("Listening"); await quiet(); const w = await win(), grey = await ev(cdp, `(function(){ const g = document.querySelector(".cglive"); return g.hidden ? "" : g.textContent; })()`), l = seen.slice().sort((a, b) => a - b); mood = null;
+    return { words: got(w.words), seen: seen.length, half: Math.round(l[l.length >> 1] || 0), last: Math.round(l[l.length - 1] || 0), grey, places: places.size, twice, sec: Math.round(asked.reduce((a, b) => a + b.sec, 0)) }; };
+  const V = plan(0, 40, { every: 9, pause: .7 }), off = await watch(V, false), on = await watch(V, true);
+  console.log("       a word was to be seen " + (off.half / 1000).toFixed(1) + " s after it was said (b242), now " + (on.half / 1000).toFixed(1) + " s; the longest wait " + (off.last / 1000).toFixed(1) + " s, now " + (on.last / 1000).toFixed(1) + " s; sound sent: " + off.sec + " s, now " + on.sec + " s of " + Math.round(V.sec) + " spoken");
+  T.eq("they are there about a second and a half after he has said them, at most four", on.half < 2400 && on.last < 4200 && on.seen >= 30 && on.half < off.half * .6, { off, on });
+  T.eq("in the end every word stands in the box once, and nothing is grey any more", on.words === want(0, 40) && on.grey === "" && !on.twice, on);
+  T.eq("the button under the box does not move away from his finger", on.places === 1, on.places);
+  T.eq("it costs no more than four times the sound", on.sec <= V.sec * 4.2, [on.sec, V.sec]);
+  T.eq("the model is told the app's own words with every part, and only what was said before that part", asked.every(a => /note-taking app/.test(a.before)) && asked.slice(1).some(a => /w\d+/.test(a.before)), asked.map(a => a.before.slice(-50)));
+  await empty(); asked.length = 0; await ev(cdp, `localStorage.setItem("margin-live", Math.floor(Date.now() / 864e5) + " 2500"); 1`); await press("^Speak"); await listening(); await speak(plan(0, 14, { every: 0 })); await press("Listening"); await quiet(); T.eq("after forty minutes of it in a day only complete parts go", asked.length <= 2 && got((await win()).words) === want(0, 14), [asked.map(a => a.sec), (await win()).words]);
+  await ev(cdp, `localStorage.removeItem("margin-live"); 1`); await empty(); let n5 = 0; mood = async s => { if (s.sec > 4) { const e = new Error("bad"); e.big = 1; throw e; } n5++; return { text: s.words.filter(w => w.ms >= 110).map(w => "w" + w.k).join(" ") }; };
+  await press("^Speak"); await listening(); await speak(plan(0, 9, { every: 0 })); await cdp.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await speak(plan(9, 5, { every: 0 })); await press("Listening"); await sleep(1500); const w40 = await win(), g40 = await ev(cdp, `document.querySelector(".cglive").textContent`); await press("^Save"); await sleep(300); await press("Save without them"); await waitFor(cdp, `!document.getElementById("cgDlg").open`, "saved", 15000); await sleep(300);
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); mood = null; const page0 = await call(cdp, async function(){ const C = MarginCore, nb = (await C.allNotebooks()).filter(b => b.name === "Margin changes")[0], l = nb ? await C.notesIn(nb.id) : []; return l.map(n => n.html).join("\n"); });
+  T.eq("the net goes away before the good text is there, and he saves without it: what stood in grey is on the page", got(g40).length > 5 && got(page0).indexOf(got(g40)) >= 0, [w40.say, g40, got(page0)]);
+  await ev(cdp, `MarginDiag.speech().live.on = false; 1`); await open(); await sleep(300);
+
   T.head("saved in the middle of a sentence:");
   await empty(); mood = async s => { await sleep(900); return { text: s.words.map(w => "w" + w.k).join(" ") + "." }; };
   await press("^Speak"); await listening(); await speak(plan(3, 6, { every: 0 })); await press("^Save"); await waitFor(cdp, `!document.getElementById("cgDlg").open`, "saved", 15000); await sleep(300); mood = null;
   const page = await call(cdp, async function(){ const C = MarginCore, nb = (await C.allNotebooks()).filter(b => b.name === "Margin changes")[0], l = nb ? await C.notesIn(nb.id) : []; return l.map(n => n.html).join("\n"); });
-  T.eq("the page has the last words too", got(page) === want(3, 6), page.slice(0, 200));
+  T.eq("the page has the last words too", got(page).indexOf(want(3, 6)) >= 0, page.slice(0, 200));
 
   T.head("closed while it listens:");
   await open(); await press("^Speak"); await listening(); await speak(plan(0, 4, { every: 0 })); await press("Not now"); await sleep(1200);

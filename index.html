@@ -2820,8 +2820,11 @@
   .cgbtn.cgnew:not([data-n])::after{ content:"\2713" }
   dialog.cgdlg{ margin:54px auto auto; max-height:calc(100dvh - 70px); width:min(560px, calc(100vw - 28px)) }
   dialog.cgdlg.cgwide{ margin:12px auto auto; width:min(980px, calc(100vw - 20px)); max-height:calc(100dvh - 24px) }
-  #cgText{ display:block; width:100%; box-sizing:border-box; min-height:104px; max-height:34vh; margin:10px 0 0; padding:12px 14px; border:1.5px solid var(--m5-line); border-radius:14px; background:var(--panel); color:var(--ink); font:inherit; font-size:17px; line-height:1.45; resize:vertical }
-  #cgText:focus{ outline:none; border-color:var(--live) }
+  .cgbox{ height:min(236px, 30vh); margin:10px 0 0; box-sizing:border-box; border:1.5px solid var(--m5-line); border-radius:14px; background:var(--panel); overflow-y:auto; overscroll-behavior:contain; cursor:text }
+  .cgbox:focus-within{ border-color:var(--live) }
+  #cgText{ display:block; width:100%; box-sizing:border-box; min-height:0; margin:0; padding:12px 14px 4px; border:0; background:transparent; color:var(--ink); font:inherit; font-size:17px; line-height:1.45; resize:none; overflow:hidden }
+  #cgText:focus{ outline:none }
+  .cglive{ margin:0; padding:0 14px 10px; font-size:17px; line-height:1.45; color:var(--ink-2); opacity:.8 }
   .cgtalk{ display:flex; gap:8px; margin:10px 0 0 }
   .cgmic{ flex:1 1 auto; min-height:52px; display:flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:14px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:16.5px; font-weight:600; cursor:pointer }
   .cgmic i{ width:22px; height:22px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
@@ -36349,7 +36352,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     cg.where = c ? c.where : cgWhere();
     /* what was begun and not saved is still here; of the screens only the one he drew on */
     cg.pics = cg.pics.filter(function(p){ return !p.own || p.marks.length; });
-    cgFill(); cg.dlg.showModal(); spAsk(); cg.skip = false; if (SP.stuck) cgStuck(); cgMicLook();
+    cgFill(); cg.dlg.showModal(); cgGrow(true); spAsk(); cg.skip = false; if (SP.stuck) cgStuck(); cgMicLook();
     if (c){
       var p = { own: true, marks: [], wait: true }; cg.pics.unshift(p); cgPics();
       cgDraw(c).then(function(r){ p.blob = r.blob; p.w = r.w; p.h = r.h; p.wait = false; cgPics(); }).catch(function(e){ cgWhy(e); cg.pics = cg.pics.filter(function(q){ return q !== p; }); cgPics(); cgNoPic(); });
@@ -36363,9 +36366,10 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
   function cgFill(){
     var b = cg.body; b.textContent = ""; cg.dlg.classList.remove("cgwide");
     b.appendChild(cg.head = m5El("h3", "", "What should be different?"));
-    var t = cg.text = document.createElement("textarea"); t.id = "cgText"; t.rows = 4; t.placeholder = "Speak, or type here."; t.value = cgKept(CG.words); t.setAttribute("aria-label", "What should be different");
-    t.addEventListener("input", function(){ cg.went = false; cgKeep(CG.words, t.value || null); });
-    b.appendChild(t);
+    var t = cg.text = document.createElement("textarea"); t.id = "cgText"; t.rows = 1; t.placeholder = "Speak, or type here."; t.value = cgKept(CG.words); t.setAttribute("aria-label", "What should be different");
+    t.addEventListener("input", function(){ cg.went = false; cgKeep(CG.words, t.value || null); cgGrow(); });
+    /* the box keeps its height, whatever stands in it: the button under it must not move away from the finger */
+    var box = cg.box = m5El("div", "cgbox"); box.appendChild(t); box.appendChild(cg.live = m5El("p", "cglive")); cg.live.hidden = true; b.appendChild(box); box.addEventListener("click", function(e){ if (e.target !== t) t.focus(); });
     var row = m5El("div", "cgtalk"), mic = cg.mic = m5El("button", "cgmic"); mic.type = "button"; mic.appendChild(m5Ico(m5El("i"), "mic")); mic.appendChild(m5El("span", "", "Speak")); mic.addEventListener("click", function(){ cgTalk(!cg.talk); }); row.appendChild(mic);
     var lang = m5El("button", "cglang", cgKept("margin-change-lang") === "hi-IN" ? "\u0939\u093f\u0928\u094d\u0926\u0940" : "English"); lang.type = "button"; lang.title = "The language you speak";
     lang.addEventListener("click", function(){ var hi = cgKept("margin-change-lang") !== "hi-IN"; cgKeep("margin-change-lang", hi ? "hi-IN" : "en-IN"); lang.textContent = hi ? "\u0939\u093f\u0928\u094d\u0926\u0940" : "English"; if (cg.talk){ cgTalk(false); cgTalk(true); } });
@@ -36373,7 +36377,11 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     b.appendChild(cg.strip = m5El("div", "cgpics"));
     var save = cg.save = m5El("button", "tcgo", "Save"); save.type = "button"; save.addEventListener("click", cgSave); b.appendChild(save);
     b.appendChild(cg.foot = m5El("div", "cgfoot"));
-    cgPics(); cgFoot(); cgMicLook();
+    cgPics(); cgFoot(); cgMicLook(); spGreyShow();
+  }
+  function cgGrow(down){
+    var t = cg.text, box = cg.box; if (!t || !box || !box.isConnected || !box.offsetHeight) return;
+    var grey = cg.live && !cg.live.hidden; t.style.height = "auto"; t.style.height = grey ? t.scrollHeight + "px" : Math.max(t.scrollHeight, box.clientHeight) + "px"; if (down) box.scrollTop = box.scrollHeight;
   }
   function cgPics(){
     if (!cg.strip || !cg.strip.isConnected) return;
@@ -36420,7 +36428,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     back.addEventListener("click", function(){ marks.pop(); back.disabled = !marks.length; paint(); });
     ok.addEventListener("click", function(){
       now = null; paint(); p.marks = marks;
-      (marks.length ? cgPack(cv) : Promise.resolve({ blob: p.raw || p.blob })).then(function(r){ if (!p.raw) p.raw = p.blob; p.blob = r.blob; }).then(function(){ URL.revokeObjectURL(im.src); if (keep && !cgKept(CG.words)) cgKeep(CG.words, keep); cgFill(); if (!cg.text.value) cg.text.value = keep; if (SP.stuck) cgStuck(); cgMicLook(); });
+      (marks.length ? cgPack(cv) : Promise.resolve({ blob: p.raw || p.blob })).then(function(r){ if (!p.raw) p.raw = p.blob; p.blob = r.blob; }).then(function(){ URL.revokeObjectURL(im.src); if (keep && !cgKept(CG.words)) cgKeep(CG.words, keep); cgFill(); if (!cg.text.value) cg.text.value = keep; cgGrow(true); if (SP.stuck) cgStuck(); cgMicLook(); });
     });
     foot.appendChild(back); foot.appendChild(ok); b.appendChild(foot);
     im.onload = paint; im.src = URL.createObjectURL(p.raw || p.blob);
@@ -36434,8 +36442,37 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
      sync server, which has a speech model beside it (POST /words: Whisper). A part keeps its place in the queue until it is written
      down, also when the net is away for a while (spPump). Without such a server Chrome writes it down as before. */
   var SP = { key: "margin-words", q: [], busy: false, stuck: "", t: 0, ask: null, off: 0,          /* off: until then the server is left in peace and Chrome listens */
-    /* words it could not know. It is told them as "what was said before", which also shows it how to write: in sentences. */
-    about: "Notes about my app Margin: notebook, section, page, short note, working page, toolbar, eraser, side button, S Pen, lasso, zoom, sync, Samsung Notes, Claude." };
+    /* words it could not know. It is told them as "what was said before", which also shows it how to write: in sentences. Since b243 with every part, not only
+       with the first: "note-taking app" had become "Nottingham app", "Claude" "cloud", "delay" "lele" (his change 15). */
+    about: "About my note-taking app Margin, built by Claude: notebook, section, page, short note, toolbar, eraser, side button, S Pen, lasso, crop, undo, PDF, zoom, sync, delay, Samsung Notes.",
+    gen: 0, done: 0, live: { on: true, busy: false, next: 0, gen: 0, sec: 0, loud: 0, said: {} } };
+  if (window.MarginDiag) MarginDiag.speech = function(){ return SP; };
+  /* What the model is told before a part: the words it could not know, and the last ones he said, also those that stand in grey yet. */
+  function spBefore(lang, gen){                                       /* gen: this part; only what stands in grey before it */
+    var b = ((cg.text ? cg.text.value : "") + " " + spGrey(gen)).replace(/\s+/g, " ").trim().slice(-200);
+    return lang === "en" ? SP.about + (b ? " " + b : "") : b;
+  }
+  /* ---- words while he speaks (b243) ----
+     "I speak something, it is listening, but it comes as text with a lot of delay" (his change 15). A part is written down when it is complete, after 8 to 20
+     seconds: the model needs the whole sentence to write it well. So what there is of it goes as well meanwhile, every second and a half, and stands in
+     grey under the box; when the part is complete the good text takes its place in the box. That uses the free amount of the day about three times as
+     fast, so after forty minutes of it in a day only complete parts go. */
+  function spGrey(upto){ return Object.keys(SP.live.said).map(Number).filter(function(g){ return !upto || g < upto; }).sort(function(a, b){ return a - b; }).map(function(g){ return SP.live.said[g]; }).filter(Boolean).join(" "); }
+  function spGreyShow(){
+    Object.keys(SP.live.said).forEach(function(g){ if (+g <= SP.done) delete SP.live.said[g]; });
+    var e = cg.live, t = spGrey(); if (!e || !e.isConnected) return; if (e.textContent !== t) e.textContent = t; e.hidden = !t; cgGrow(true);
+  }
+  /* pcm(): the part as far as it goes; sec, loud: how long it is, and in how many of its tenths something was said */
+  function spLive(gen, pcm, sec, loud, lang){
+    var L = SP.live, now = Date.now(), day = Math.floor(now / 864e5), had = cgKept("margin-live").split(" "), used = +had[0] === day ? +had[1] || 0 : 0;
+    if (!L.on || L.busy || now < L.next || SP.stuck || SP.q.length > 1 || used > 2400 || navigator.onLine === false) return;
+    if (L.gen === gen && (sec - L.sec < 1 || loud <= L.loud)) return;                              /* nothing new was said */
+    L.busy = true; L.gen = gen; L.sec = sec; L.loud = loud; cgKeep("margin-live", day + " " + Math.round(used + sec));
+    syncFetch("/words", { method: "POST", text: JSON.stringify({ lang: lang, before: spBefore(lang, gen) || undefined, vad: loud >= 3 ? undefined : true }) + "\n" + spWav(pcm()) }).then(function(r){
+      L.busy = false; L.next = Math.max(Date.now() + 250, now + 1200 + sec * 130); if (gen <= SP.done) return;              /* the good text was quicker */
+      var t = spClean(r && r.text, { sure: loud >= 3, sec: sec }); if (t || !L.said[gen]) L.said[gen] = t; spGreyShow();
+    }, function(e){ L.busy = false; L.next = Date.now() + (e && e.status === 429 ? 3600000 : 6000); });
+  }
   function spKnown(){ var k = cgKept(SP.key); return !sync.url || !sync.key ? false : k === "1 " + sync.url ? true : k === "0 " + sync.url ? false : null; }
   /* Does this server write down speech? Asked when the window opens. The answer is remembered, so the next time nothing is waited for. */
   function spAsk(){
@@ -36451,7 +36488,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     'process(i){const c=i[0]&&i[0][0];if(this.over)return false;if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===this.b.length){this.port.postMessage(this.b);this.n=0;this.b=new Float32Array(this.b.length)}}return true}}registerProcessor("margin-ear",M)';
   function spHear(o){
     var AC = window.AudioContext || window.webkitAudioContext, ctx = null, stream = null, src = null, node = null, over = false, asked = false, t = 0;
-    var buf = [], es = [], floor = [], said = 0, quiet = 0, all = 0, sent = 0, still = 0, deaf = 0, mute = 0;
+    var buf = [], es = [], floor = [], said = 0, quiet = 0, all = 0, sent = 0, still = 0, deaf = 0, mute = 0, gen = ++SP.gen;
     function shut(why){
       if (over) return; over = true; clearTimeout(t); clearInterval(mute);
       if (buf.length) cut(buf.length);
@@ -36470,7 +36507,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     function cut(n){
       var f = buf.splice(0, n), e = es.splice(0, n), loud = e.filter(isLoud).length;
       said = es.filter(isLoud).length; quiet = 0; if (!f.length || (!loud && only(Math.max.apply(null, e)))) return;
-      sent++; f = spJoin(f, ctx ? ctx.sampleRate : 16000); o.part({ pcm: f, sec: f.length / 16000, sure: loud >= 3 });
+      sent++; f = spJoin(f, ctx ? ctx.sampleRate : 16000); o.part({ pcm: f, sec: f.length / 16000, sure: loud >= 3, gen: gen }); gen = ++SP.gen;
     }
     /* the quietest twenty thousandths of a second in and around this tenth: there it is parted, so that no word is cut in two */
     function split(at){
@@ -36486,6 +36523,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
       if (!said && only(Math.max.apply(null, es))){ while (buf.length > 4){ buf.shift(); es.shift(); } }          /* silence: only its last moment is kept, for a soft beginning */
       else if ((buf.length >= 80 && quiet >= 6) || (buf.length >= 25 && quiet >= 14)) cut(buf.length - 3);          /* a short breath does not end a sentence, so not too often */
       else if (buf.length >= 200){ var at = buf.length - 80; for (i = at; i < buf.length - 1; i++) if (es[i] < es[at]) at = i; cut(split(at)); }          /* no pause in 20 seconds: at the quietest moment of the last eight */
+      if (o.live && said >= 3 && buf.length >= 11 && !over) o.live(gen, function(){ return spJoin(buf.slice(), ctx.sampleRate); }, buf.length / 10, said);
       if (still > 900) shut("Nothing was said for a minute and a half, so I have stopped listening.");
     }
     function begin(){
@@ -36537,13 +36575,12 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
   /* The queue: one part after the other, each told the words before it. A part that cannot be written down now stays, and everything behind it waits. */
   function spPump(){
     if (SP.busy || SP.stuck || !SP.q.length) return cgMicLook();
-    var p = SP.q[0], before = (cg.text ? cg.text.value : "").replace(/\s+/g, " ").trim().slice(-220); SP.busy = true; cgMicLook();
-    if (p.lang === "en" && before.length < 60) before = SP.about + (before ? " " + before : "");
+    var p = SP.q[0], before = spBefore(p.lang, p.gen); SP.busy = true; cgMicLook();
     syncFetch("/words", { method: "POST", text: JSON.stringify({ lang: p.lang, before: before || undefined, vad: p.sure ? undefined : true }) + "\n" + spWav(p.pcm) }).then(function(r){
-      SP.busy = false; SP.off = 0; if (SP.q[0] === p) SP.q.shift(); cgAddWords(spClean(r && r.text, p)); cgWho(); spPump();
+      SP.busy = false; SP.off = 0; if (SP.q[0] === p) SP.q.shift(); SP.done = Math.max(SP.done, p.gen || 0); cgAddWords(spClean(r && r.text, p)); if (!SP.q.length && !cg.talk && !cg.ending) SP.done = SP.gen; spGreyShow(); cgWho(); spPump();
     }, function(e){
       SP.busy = false; p.tries = (p.tries || 0) + 1; var st = e && e.status || 0; console.error("words", st, e);
-      if (st === 400 || st === 413){ if (SP.q[0] === p) SP.q.shift(); cgSay("About " + Math.round(p.sec) + " seconds could not be written down."); return spPump(); }
+      if (st === 400 || st === 413){ if (SP.q[0] === p) SP.q.shift(); SP.done = Math.max(SP.done, p.gen || 0); cgAddWords(SP.live.said[p.gen]); spGreyShow(); cgSay("About " + Math.round(p.sec) + " seconds could not be written down."); return spPump(); }
       if (st === 404 || st === 501) cgKeep(SP.key, "0 " + sync.url);
       if (navigator.onLine !== false && p.tries % 4 && !(st >= 400 && st < 500) && st !== 501){ clearTimeout(SP.t); SP.t = setTimeout(spPump, [0, 900, 2500, 6000][p.tries % 4]); return; }
       SP.stuck = st === 429 ? "used" : st === 401 ? "key" : st ? "server" : "net";
@@ -36561,14 +36598,14 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     var low = function(x){ return String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, " ").trim(); }, l = low(t), v = low(cg.text ? cg.text.value : "");
     if (t.length > 24 && low(SP.about).indexOf(l) >= 0) return "";
     if (!p.sure && l && v.slice(-l.length) === l) return "";
-    return t;
+    return t.replace(/\b(?:nottingham|noting|nodding|knotting|not taking) app\b/gi, "note-taking app").replace(/\bcloud (code|chat|opus|sonnet|tokens?)\b/gi, "Claude $1");
   }
   /* the words go to the end; the caret and what he is typing meanwhile stay as they are */
   function cgAddWords(t){
     if (!t) return;
     var e = cg.text, v = e ? e.value : cgKept(CG.words); t = (v && !/\s$/.test(v) ? " " : "") + (!v || /[.!?\u0964]\s*$/.test(v) ? t.charAt(0).toUpperCase() + t.slice(1) : t);
     if (e && e.setRangeText) e.setRangeText(t, v.length, v.length, "preserve"); else if (e) e.value = v + t;
-    if (e) e.scrollTop = e.scrollHeight; cgKeep(CG.words, v + t);
+    cgGrow(true); cgKeep(CG.words, v + t);
   }
   function cgStuck(){
     var sec = Math.round(SP.q.reduce(function(a, p){ return a + p.sec; }, 0)) || 1;
@@ -36605,7 +36642,8 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
       on: function(){ T.on = true; cgMicLook(); },
       level: function(v, tenths){ if (cg.mic) cg.mic.style.setProperty("--lvl", v.toFixed(2)); if (Math.floor(tenths / 10) !== T.sec){ T.sec = Math.floor(tenths / 10); cgMicLook(); } },
       part: function(p){ p.lang = lang; SP.q.push(p); spPump(); },
-      end: function(why, heard){ if (cg.talk === T) cg.talk = null; if (cg.ending === T) cg.ending = null; T.over = true; T.on = false; cgMicLook(); if (why) cgSay(why); else if (!heard) cgSay("I heard nothing. Tap \u201cSpeak\u201d to try again."); }
+      live: function(gen, pcm, sec, loud){ spLive(gen, pcm, sec, loud, lang); },
+      end: function(why, heard){ if (cg.talk === T) cg.talk = null; if (cg.ending === T) cg.ending = null; T.over = true; T.on = false; if (!SP.q.length){ SP.done = SP.gen; spGreyShow(); } cgMicLook(); if (why) cgSay(why); else if (!heard) cgSay("I heard nothing. Tap \u201cSpeak\u201d to try again."); }
     });
     cgMicLook();
   }
@@ -36644,7 +36682,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
         if (put != null && cg.text.value !== put){ T.base = cg.text.value.replace(/\s+$/, ""); cutAt = now; }
         now = said; if (cutAt && said.toLowerCase().indexOf(cutAt.toLowerCase()) === 0){ said = said.slice(cutAt.length).trim(); if (!said) return; }
         if (!T.base || /[.!?\u0964]$/.test(T.base)) said = said.charAt(0).toUpperCase() + said.slice(1);
-        put = cg.text.value = (T.base ? T.base + " " : "") + said; cgKeep(CG.words, cg.text.value); cg.text.scrollTop = cg.text.scrollHeight;
+        put = cg.text.value = (T.base ? T.base + " " : "") + said; cgKeep(CG.words, cg.text.value); cgGrow(true);
       };
       r.onerror = function(e){
         T.err = e.error;
@@ -36667,7 +36705,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
   function cgSave(){
     if (cg.busy) return Promise.resolve();
     if (cg.talk) cgTalk(false);
-    if (cg.skip && SP.stuck){ SP.q = []; SP.stuck = ""; cg.skip = false; }
+    if (cg.skip && SP.stuck){ cgAddWords(spGrey()); SP.done = SP.gen; spGreyShow(); SP.q = []; SP.stuck = ""; cg.skip = false; }
     if (cg.ending || SP.q.length){                                     /* the last words are still on their way */
       cg.busy = true; cg.save.disabled = true; cg.save.textContent = "Writing it down\u2026"; if (SP.stuck) spAgain(); var from = Date.now();
       return new Promise(function(res){ (function look(){ if ((!cg.ending && !SP.q.length) || SP.stuck || Date.now() - from > 45000) return res(); setTimeout(look, 80); })(); }).then(function(){
