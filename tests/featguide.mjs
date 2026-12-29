@@ -23,10 +23,10 @@ eq("applyFeatHelp runs at boot", /wireSettings\(\); applyFeatHelp\(\);/.test(htm
 
 /* b210: the wait used to restart whenever the nib wandered 14px, which a hovering
    pen always does, so the hint rarely came; it now runs while the nib stays over
-   the same control. Shorter for the pen (550ms), a little longer for a mouse. */
-eq("hover delay is a short hold (550ms for the pen)", /\}, e\.pointerType === "pen" \? 550 : 800\);/.test(html));
+   the same control. Shorter for the pen, a little longer for a mouse. b233: 380 and 600 ms, asked for again ("very concisely", on the tablet too). */
+eq("hover delay is a short hold (380ms for the pen)", /setTimeout\(hintNow, e\.pointerType === "pen" \? 380 : 600\);/.test(html));
 eq("hover uses the feature-guide index as fallback", /HELP_BY_ID\[el\.id\]/.test(html));
-eq("hover ignores a touching nib (buttons !== 0) and a finger", /if \(e\.pointerType === "touch"\) return;\s*if \(e\.buttons\)\{ hidePenHelp\(\); return; \}/.test(html));
+eq("hover ignores a touching nib (buttons !== 0, but for the side button in the air) and a finger", /if \(e\.pointerType === "touch"\) return;\s*var air = airButton\(e\);\s*if \(e\.buttons && !air\)\{ hidePenHelp\(\); return; \}/.test(html));
 
 let guide = [];
 if (cat) {

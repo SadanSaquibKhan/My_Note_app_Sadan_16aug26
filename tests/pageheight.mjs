@@ -56,8 +56,9 @@ eq("a double-tap of the nib near the foot grows the page",
    has(/function addPageHalf\(\)/) &&
    has(/var add = Math\.round\(pageFloorPx\(\) \/ 2\);/) &&
    has(/nearPageFoot\(st\.pts\[1\]\)/));
-eq("a finger double-tap near the foot does the same",
-   has(/nearPageFoot\(py\)/) && has(/addPageHalf\(\)/));
+/* b233: the finger's two taps mean "type here", at the foot as anywhere; paper comes with the pen's two taps, or by pulling the last page up */
+eq("a finger's double-tap near the foot types there and no longer grows the page",
+   !has(/nearPageFoot\(py\)/) && has(/addPageHalf\(\)/) && has(/function pullPast\(/));
 eq("already-long pages from the old auto-grow are kept",
    has(/function extraFromOldDepth\(depth\)/) &&
    has(/first run after auto-grow was removed/));

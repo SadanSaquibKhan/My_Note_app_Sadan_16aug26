@@ -3519,7 +3519,7 @@
           writing is left alone.</p>
           <label class="check"><input type="checkbox" id="setHover"> Show where the nib will land</label>
           <label class="check"><input type="checkbox" id="setAutoScroll"> Scroll on when I write near the bottom</label>
-          <label class="check"><input type="checkbox" id="setTapGrow"> Double-tap near the bottom to make the page longer</label>
+          <label class="check"><input type="checkbox" id="setTapGrow"> Two taps of the pen near the bottom make the page longer</label>
           <p class="hint">Each double-tap adds half a new page of paper. Writing
           near the bottom no longer grows the page on its own — that used to
           make the jump from one page to the next jerk.</p>
@@ -3937,7 +3937,9 @@
         <tr><td>Hold Undo</td><td>keep undoing until you let go</td></tr>
         <tr><td>Blue chip / grey chip</td><td>this section / the whole notebook</td></tr>
         <tr><td>Pen side button</td><td>hold it: eraser; let go: the pen again</td></tr>
-        <tr><td>Double-tap near the bottom</td><td>make the page half a sheet longer</td></tr>
+        <tr><td>Two taps of the pen near the bottom</td><td>make the page half a sheet longer</td></tr>
+        <tr><td>Pull the last page up past its end</td><td>a new page</td></tr>
+        <tr><td>Two taps of a finger on empty paper</td><td>type right there</td></tr>
         <tr><td>Long press</td><td>the spot menu: mark, link, paste, attach</td></tr>
         <tr><td>[[</td><td>open the link picker</td></tr>
         <tr><td>-&gt; &nbsp;&lt;= &nbsp;!= &nbsp;:alpha:</td><td>expand to symbols as you type</td></tr>
@@ -4126,7 +4128,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b232";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b233";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -18480,7 +18482,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Undo brings it straight back, at the same place on the same page." }
     ]},
     { group: "Typing", items: [
-      { id: null, name: "Double-tap to type", brief: "Two taps with a finger on the page opens the keyboard.",
+      { id: null, name: "Double-tap to type", brief: "Two taps with a finger on empty paper: the keyboard comes, and the words stand right there.",
         more: "The pen\u2019s double tap is the eraser, so this uses a finger on purpose. Touch the page with the S Pen to go back to writing. A finger can still scroll." },
       { id: "fmtBold", name: "Bold, italic, underline", brief: "The B I U buttons. You can also type **bold** or *italic*.",
         more: "The Android keyboard sometimes inserts a special space; both that and a normal space work for shortcuts like -> becoming an arrow." },
@@ -18550,7 +18552,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Use this when you want to leave the section you are in." },
       { id: null, name: "Scroll between pages", brief: "Keep scrolling and the next page slides in, no jump.",
         more: "The blue chip is this section, the grey chip is the whole notebook. Drag either to move. Tap one to jump to the start, tap again for the end. A hovering pen does not freeze the join." },
-      { id: null, name: "Make the page longer", brief: "Double-tap near the bottom to add half a page of paper.",
+      { id: null, name: "Make the page longer", brief: "Tap twice with the pen near the bottom to add half a page of paper.",
         more: "Turn this on or off in Settings. The page no longer grows by itself as you write." }
     ]},
     { group: "Settings and data", items: [
@@ -30544,6 +30546,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           (penSeen.route ? " (as " + penSeen.route + ")" : "") + " and switches to erase."
         : " — no side-button press seen yet.") +
       "\nSince the app was opened:  button seen in the air " + pb.count.air + "\u00d7, rubs with the button " + pb.count.rubs + " (" + pb.count.places + " places, " + pb.count.lost + " lost), taps " + pb.count.taps + (pb.open ? ", sheet open" : "") +
+      "\nOver buttons:  the pen came over " + (penHelp.over || 0) + ", their names were shown " + (penHelp.shown || 0) + "\u00d7" +
       "\nEverything the pen has sent:  " +
       (Object.keys(penCombos).join("   |   ") || "nothing yet") +
       "\nIn order, newest last:\n" + penTrail.join("\n");
@@ -32577,7 +32580,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["go", "lists"],
       ["sw", "setHover", "Show where the nib will land", "A small dot under the pen."],
       ["sw", "setAutoScroll", "Scroll on near the bottom", ""],
-      ["sw", "setTapGrow", "Double-tap near the bottom for more paper", "Half a page more each time."],
+      ["sw", "setTapGrow", "Two taps of the pen near the bottom: more paper", "Half a page more each time."],
       ["sw", "setInkPin", "Keep handwriting fixed to the paper", "Switch it on once, on the tablet. Then writing never slides sideways when the lists fold or the tablet turns."],
       ["put", "inkPinRow", "If older handwriting stands to one side, move all of it:"],
       "more",
