@@ -27,12 +27,13 @@ await fetch(`${CDP}/json/activate/${tab.id}`);
 
 const fixture = (seed, pages) => call(cdp, async function(seed, pages){
   const C = MarginCore, nb = await C.createNotebook("__monkey " + seed + " " + Date.now(), "slate"), sec = (await C.sectionsIn(nb.id))[0], first = (await C.notesIn(nb.id))[0], made = [];
+  const at0 = Math.max(0, (innerWidth - 794) / 2); await C.setMeta("inkPin", at0);          /* fixed to the paper, as the tablet does it by itself since b232 */
   let a = seed * 7919; const r = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
   for (let i = 0; i < pages; i++){
     const n = i ? await C.createNote(nb.id, "S1P" + (i + 1), sec.id) : first;
     await C.saveNote(n.id, { title: "S1P" + (i + 1), sectionId: sec.id, html: i % 2 ? "" : "<p>typed on page " + (i + 1) + "</p><p>and a second line</p>" });
     const k = await C.getPageInk(n.id, { create: true }), st = [];
-    for (let j = 0; j < 14; j++){ const s = C.newStroke("pen", "ink", 2 + r() * 3), x = 60 + r() * 600, y = 40 + j * 100 + r() * 50, p = []; for (let t = 0; t < 16; t++) p.push(x + t * 7, y + Math.sin(t * .8 + j) * 12, .6); s.pts = p; st.push(s); }
+    for (let j = 0; j < 14; j++){ const s = C.newStroke("pen", "ink", 2 + r() * 3), x = at0 + 24 + r() * 600, y = 40 + j * 100 + r() * 50, p = []; for (let t = 0; t < 16; t++) p.push(x + t * 7, y + Math.sin(t * .8 + j) * 12, .6); s.pts = p; st.push(s); }
     await C.saveAsset(k.id, { strokes: st }); made.push({ id: n.id, n: i + 1 });
   }
   return { nbId: nb.id, pages: made };

@@ -13482,6 +13482,33 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof paintInkPin === "function") paintInkPin();
     if (typeof scheduleSync === "function") scheduleSync(1500);
   }
+  /* ---- the tablet pins it by itself (b232) ----
+     The switch waited in Settings since b209, and until it was found, turning the tablet moved all handwriting a quarter of a page to the
+     left of its paper. What each old stroke was drawn in is not stored, but the strokes together say it plainly: written upright they
+     fill the page of 794 units that begins at the upright margin, and fall off the page of any other. So the margin that has the most of
+     them on the paper is taken, once, on the device with the pen; the laptop is told by the sync. No stroke is changed. A pin he has set or
+     taken away himself is left alone (its record is there, be it empty). */
+  function pinByItself(){
+    var done = "margin-autopin";
+    try { if (localStorage.getItem(done)) return Promise.resolve(); } catch (e) { return Promise.resolve(); }
+    if (!pb.on || ink.pin != null) return Promise.resolve();
+    return C.getMeta("inkPin", "never").then(function(v){
+      if (v !== "never"){ try { localStorage.setItem(done, "his"); } catch (e) {} return; }
+      var w = pageW(), side = [Math.min(screen.width, screen.height), Math.max(screen.width, screen.height)].map(function(n){ return Math.max(0, (n - w) / 2); }),
+          may = [side[0], 0, side[1]].map(function(m){ return { at: Math.round(m * 100) / 100, n: 0 }; }), all = 0;
+      var list = (state.allNotes || []).filter(function(n){ return !n.deletedAt; }).sort(function(a, b){ return (b.lastEdited || 0) - (a.lastEdited || 0); }).slice(0, 60);
+      return list.reduce(function(chain, n){
+        return chain.then(function(){ return all > 6000 ? null : C.getPageInk(n.id); }).then(function(a){
+          ((a && a.strokes) || []).forEach(function(s){ var b = C.inkBounds([s]); if (!b) return; all++; may.forEach(function(m){ if (b.minX >= m.at - 6 && b.maxX <= m.at + w + 6) m.n++; }); });
+        });
+      }, Promise.resolve()).then(function(){
+        if (all < 12 || ink.pin != null) return;                 /* too little to tell: asked again at the next start */
+        var best = may[0]; may.forEach(function(m){ if (m.n > best.n) best = m; });
+        try { localStorage.setItem(done, String(best.at)); } catch (e) {}
+        setInkPin(best.at);
+      });
+    }).catch(function(e){ console.error("the place of the handwriting", e); });
+  }
   /* Where page x = 0 was the last time the pen actually wrote here: the one
      moment at which what is on screen is, by definition, where the writer
      wants it. That is the number the pin is given. */
@@ -14533,8 +14560,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      wrote clear of the bottom edge. A pen that still hovers is about to write the
      next word, and the line has to be where it is aiming. */
   var creep = 0;
+  function creepStop(){ clearTimeout(creep); creep = 0; }
   function creepAfter(S, y){
-    clearTimeout(creep);
+    creepStop();
     if (!cfg.autoScroll || y == null) return;
     creep = setTimeout(function step(){
       if (S.drawing) return;
@@ -14815,8 +14843,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
     sc.addEventListener("pointerdown", function(e){
       /* catch a coasting page: without this the pen could lay a stroke while
-         the paper was still sliding underneath it */
-      stopGlide();
+         the paper was still sliding underneath it. And one that creeps up after writing at the foot: under a finger it slid on (b232) */
+      stopGlide(); creepStop();
       if (e.target && e.target.closest && e.target.closest("span.pracpin")) return;
       if (isPenType(e)){ penDetected(e); applyPenButton(e); armPenHold(S, e); }
       else { handOverToTyping(e); armHold(e, S); }
@@ -35274,7 +35302,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        measurable yet, in which case baseScale falls back to 1 and this is
        exactly what it always was */
     applyZoom((prefs[0] || 1) * (baseScale() || 1));
-    if (typeof loadInkPin === "function") loadInkPin();
+    if (typeof loadInkPin === "function") loadInkPin().then(function(){ setTimeout(pinByItself, 5000); });
     C.getMeta("inkInsetSeen", null).then(function(v){ if (typeof v === "number" && isFinite(v) && ink.insetSeen == null) ink.insetSeen = v; });
     ink.input = prefs[1] || "penmouse";
     ink.mode = prefs[2] || "auto";
