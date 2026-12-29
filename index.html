@@ -15522,6 +15522,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (d.space){ S.drawing = null; document.body.classList.remove("drawing"); return spaceEnd(S, d, true); }
     S.drawing = null; S.liveOff(); clearTimeout(d.restT); clearTimeout(d.aheadT); document.body.classList.remove("drawing");
     if (d.stroke) S.strokes = S.strokes.filter(function(x){ return x !== d.stroke; });
+    if (d.lassoing){ lasso.draft = null; if (!lassoHas()) lasso.poly = null; }
     if (d.moving || d.scaling){
       lasso.undoBefore = null; lasso.scaleOrig = null; lassoBarBusy(false);
       if (was){
@@ -18655,7 +18656,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var cls = "tpl-" + (C.TEMPLATES.indexOf(name) >= 0 ? name : "lined");
     ["paper", "pracPaper"].forEach(function(id){
       var p = $(id);
-      if (!p) return;
+      if (!p || p.classList.contains(cls)) return;             /* asked at every page turn since b238: nothing is touched when nothing changes */
       C.TEMPLATES.forEach(function(t){ p.classList.remove("tpl-" + t); });
       p.classList.add(cls);
     });
