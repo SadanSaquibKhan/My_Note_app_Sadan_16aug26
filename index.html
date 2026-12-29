@@ -54,6 +54,7 @@
     --rest-soft:rgba(14,122,95,.13);
     --blend:soft-light;
     --paper-rule:rgba(18,22,20,.055);
+    --g-cream:#fdf5e0; --g-grey:#f0f1f0; --g-green:#ebf5ea; --g-blue:#eaf2fb; --g-rose:#fceeee;      /* a notebook's own paper (b238) */
     --display:"Bahnschrift","DIN Alternate","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
     --mono:"Cascadia Mono","Consolas","SF Mono",ui-monospace,monospace;
     --lead:28px;
@@ -88,6 +89,7 @@
     --rest-soft:rgba(84,211,170,.14);
     --blend:normal;
     --paper-rule:rgba(255,255,255,.05);
+    --g-cream:#231f14; --g-grey:#202424; --g-green:#14221a; --g-blue:#131c28; --g-rose:#261819;
   }
 
   *{box-sizing:border-box}
@@ -496,6 +498,9 @@
      that one colour per kind tints the paper and keeps every line exactly where
      it was; overriding `background` here instead would tint it and wipe the
      ruling with it. */
+  /* the colour a notebook has of its own (b238); working pages and short notes keep theirs */
+  #paper[data-ground="cream"]{--field:var(--g-cream)} #paper[data-ground="grey"]{--field:var(--g-grey)} #paper[data-ground="green"]{--field:var(--g-green)}
+  #paper[data-ground="blue"]{--field:var(--g-blue)} #paper[data-ground="rose"]{--field:var(--g-rose)}
   body[data-pagekind="working"] .paper > .sheet{--field:var(--ground-work)}
   body[data-pagekind="summary"] .paper > .sheet{--field:var(--ground-short)}
   .shortstrip, .shortstrip-body{background:var(--ground-short)}
@@ -2553,6 +2558,10 @@
   .sxlist button::before{ content:""; flex:none; width:21px; height:21px; border-radius:50%; border:2px solid var(--ink-2); background:transparent; box-sizing:border-box }
   .sxlist button[aria-pressed="true"]::before{ border-color:var(--live); background:radial-gradient(circle, var(--live) 0 45%, transparent 50%) }
   .sxpics{ display:flex; flex-wrap:wrap; gap:8px 10px }
+  .paperwin{ --sx-line:color-mix(in srgb, var(--ink) 12%, transparent); width:min(322px, calc(100vw - 40px)); padding:2px 2px 8px } .paperwin .sxpics{ gap:4px 2px } .paperwin .sxpics button{ width:78px } .paperwin .sxpic{ width:54px; height:70px; border-radius:7px; background-color:var(--pg, var(--field)) }
+  .papdots{ display:flex; flex-wrap:wrap; gap:2px } .papdots button{ display:flex; flex-direction:column; align-items:center; gap:5px; width:51px; padding:6px 0; border:0; border-radius:12px; background:transparent; color:var(--ink); font:inherit; font-size:13px }
+  .papdots i{ display:block; width:34px; height:34px; border-radius:50%; background:var(--pg); box-shadow:0 0 0 1px var(--rule) } .papdots button[aria-pressed="true"]{ color:var(--live); font-weight:650 } .papdots button[aria-pressed="true"] i{ box-shadow:0 0 0 2.5px var(--live) }
+  .paperwin .hint{ margin:8px 6px 0 }
   .sxpics button{ display:flex; flex-direction:column; align-items:center; gap:7px; width:86px; padding:6px 2px 7px; border:0; border-radius:14px; background:transparent; color:var(--ink); font:inherit; font-size:13.5px }
   .sxpics button[aria-pressed="true"]{ color:var(--live); font-weight:650 }
   .sxpic{ display:block; width:66px; height:92px; border-radius:9px; background-color:var(--field); box-shadow:0 0 0 1px var(--rule) }
@@ -8524,6 +8533,7 @@ var MarginCore = (function(){
         groupId: src.groupId || null,
         order: now, createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device
       };
+      if (src.paper) nb.paper = src.paper; if (src.ground) nb.ground = src.ground;      /* its own paper (b238) */
       var secMap = {};
       var sections = (r[2] || []).map(function(s){
         var ns = {
@@ -11200,7 +11210,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.nbId ? C.ensureDefaultSection(state.nbId) : Promise.resolve([]),
       state.nbId ? C.chunksIn(state.nbId) : Promise.resolve([])
     ]).then(function(r){
-      state.notebooks = r[0]; state.notes = r[1];
+      state.notebooks = r[0]; state.notes = r[1]; paperNow();
       state.groups = r[5] || [];
       state.sections = r[6] || [];
       state.chunks = r[7] || [];
@@ -11240,7 +11250,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var changedNote = (r.noteId !== state.noteId);
     var backedOutOfNote = (prevView === "note" && prevNbId === r.nbId);
     prevView = r.view; prevNbId = r.nbId;
-    state.nbId = r.nbId;
+    state.nbId = r.nbId; paperNow();
     if (r.nbId) state.nbLast = r.nbId;
     state.noteId = r.noteId;
     state.workId = null;
@@ -11260,7 +11270,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       r.nbId ? C.chunksIn(r.nbId) : Promise.resolve([])
     ]).then(function(res){
       if (mine !== renderSeq) return;        /* a newer page was asked for */
-      state.notebooks = res[0];
+      state.notebooks = res[0]; paperNow();
       state.groups = res[7] || [];
       state.sections = res[8] || [];
       state.chunks = res[10] || [];
@@ -17524,7 +17534,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           afterLayout(function(){ sheet.classList.remove("off"); });
         }
         setSnap(prac.snap === "full" ? "full" : "half");
-        if (typeof applyTemplate === "function") applyTemplate(cfg.template);
+        paperNow();
         buildRun();
         fitSheet();
       }
@@ -18531,7 +18541,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.documentElement.style.setProperty("--join", join + "px");
     document.documentElement.style.setProperty("--join-text", Math.max(7, Math.min(13, join - 3)) + "px");
     document.body.classList.toggle("thinjoin", join < 10);      /* no room for a page number */
-    applyTemplate(cfg.template);
+    paperNow();
     document.body.classList.toggle("keepfoot", cfg.keepFoot === true);
     if (typeof applyBars === "function") applyBars();
     if (typeof applySimpleSet === "function") applySimpleSet();
@@ -18590,6 +18600,51 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- page templates ---- */
   var TEMPLATE_LABEL = { blank:"Blank", lined:"Lined", grid:"Grid", dot:"Dots",
                          graph:"Graph", cornell:"Cornell", iso:"Isometric" };
+  /* ---- a notebook's own paper (b238) ----
+     Two small fields in the notebook's record: `paper` (one of the seven patterns) and `ground` (a colour). Without them it has the paper chosen in Settings,
+     as every notebook had. Nothing on a page changes; a build before b238 passes over them. */
+  var GROUNDS = [["", "White"], ["cream", "Cream"], ["grey", "Grey"], ["green", "Green"], ["blue", "Blue"], ["rose", "Rose"]];
+  function bookById(id){ return (state.notebooks || []).filter(function(b){ return b.id === id; })[0] || null; }
+  function paperOf(nbId){
+    var b = bookById(nbId);
+    return { paper: b && C.TEMPLATES.indexOf(b.paper) >= 0 ? b.paper : cfg.template, own: !!(b && C.TEMPLATES.indexOf(b.paper) >= 0), ground: b && GROUNDS.some(function(g){ return g[0] && g[0] === b.ground; }) ? b.ground : "" };
+  }
+  function paperNow(){
+    var p = paperOf(state.nbId), el = $("paper");
+    applyTemplate(p.paper);
+    if ((el.dataset.ground || "") !== p.ground) el.dataset.ground = p.ground;
+  }
+  /* the window in which it is chosen: seen at once on the page behind it */
+  function paperWindow(m){
+    var id = state.nbId, w = m5El("div", "paperwin"); m.appendChild(w); if (!bookById(id)) return;
+    function put(patch){
+      var b = bookById(id); if (!b) return;                    /* the lists are read anew after every change: always the record that counts now */
+      Object.keys(patch).forEach(function(k){ b[k] = patch[k]; }); paperNow(); paint();
+      C.updateNotebook(id, patch).then(function(){ if (typeof scheduleSync === "function") scheduleSync(800); return refreshLists(); }).catch(dbFail("Could not save the paper"));
+    }
+    function paint(){
+      var p = paperOf(id); w.textContent = "";
+      w.appendChild(m5El("h4", "", "Paper of \u201C" + bookById(id).name + "\u201D"));
+      var pics = m5El("div", "sxpics"); pics.style.setProperty("--pg", p.ground ? "var(--g-" + p.ground + ")" : "var(--field)");
+      [["", "As usual", cfg.template]].concat(C.TEMPLATES.map(function(t){ return [t, TEMPLATE_LABEL[t], t]; })).forEach(function(t){
+        var x = m5El("button"), i = m5El("i", "sxpic"), on = t[0] ? p.own && p.paper === t[0] : !p.own; x.type = "button"; x.dataset.paper = t[0]; i.dataset.p = t[2]; x.setAttribute("aria-pressed", on ? "true" : "false");
+        x.appendChild(i); x.appendChild(m5El("span", "", t[1])); x.addEventListener("click", function(){ put({ paper: t[0] || null }); }); pics.appendChild(x);
+      });
+      w.appendChild(pics); w.appendChild(m5El("h4", "", "Colour of the paper"));
+      var dots = m5El("div", "papdots");
+      GROUNDS.forEach(function(g){
+        var x = m5El("button"), i = m5El("i"); x.type = "button"; x.dataset.ground = g[0]; i.style.setProperty("--pg", g[0] ? "var(--g-" + g[0] + ")" : "var(--field)"); x.setAttribute("aria-pressed", p.ground === g[0] ? "true" : "false");
+        x.appendChild(i); x.appendChild(m5El("span", "", g[1])); x.addEventListener("click", function(){ put({ ground: g[0] || null }); }); dots.appendChild(x);
+      });
+      w.appendChild(dots); w.appendChild(m5El("p", "hint", "Only for this notebook, on all your devices. What you wrote stays as it is. \u201CAs usual\u201D is the paper chosen in Settings."));
+    }
+    paint();
+  }
+  function paperItem(){
+    if (!bookById(state.nbId)) return null;
+    var b = m5El("button", "m5item", "Paper of this notebook"); b.type = "button"; b.id = "paperBtn"; b.style.setProperty("--ico", "var(--i-notebook)");
+    b.addEventListener("click", function(){ var from = m5.menuOf; m5Close(); if (from) m5Open(from, paperWindow); }); return b;
+  }
   function applyTemplate(name){
     var cls = "tpl-" + (C.TEMPLATES.indexOf(name) >= 0 ? name : "lined");
     ["paper", "pracPaper"].forEach(function(id){
@@ -32577,7 +32632,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (page){
       var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
       rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
-      m5Items(m, "This page", [rd, "tcBtn", tcPdfItem(), "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
+      m5Items(m, "This page", [rd, "tcBtn", tcPdfItem(), paperItem(), "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -33739,7 +33794,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return d.getDate() + " " + M[d.getMonth()] + (d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear());
   }
   function lhIndex(){ lh.by = {}; (state.allNotes || []).concat(state.notes || []).forEach(function(n){ if (n) lh.by[n.id] = n; }); }
-  function lhKey(n){ return (n.lastEdited || 0) + (document.body.classList.contains("dark") ? "d" : "l") + (cfg.template || ""); }
+  function lhKey(n){ return (n.lastEdited || 0) + (document.body.classList.contains("dark") ? "d" : "l") + (function(p){ return p.paper + p.ground; })(paperOf(n.notebookId)); }
 
   /* ---- one picture ----
      A large one lets go of its dots when it leaves the screen, so a notebook of three hundred pages
@@ -33811,9 +33866,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var k = W / 794, cv = document.createElement("canvas"), x = cv.getContext("2d"), css = getComputedStyle(document.body), y = 23, i;
     var word = css.getPropertyValue("--ink").trim() || "#1a1d1b", rule = css.getPropertyValue("--paper-rule").trim(), lead = Number(cfg.lineHeight) || 28, size = Number(cfg.fontSize) || 16;
     cv.width = W; cv.height = Math.round(W * 1123 / 794);
-    x.fillStyle = css.getPropertyValue("--field").trim() || "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+    var sheet = paperOf(n.notebookId);
+    x.fillStyle = (sheet.ground && css.getPropertyValue("--g-" + sheet.ground).trim()) || css.getPropertyValue("--field").trim() || "#fff"; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(k, 0, 0, k, 0, 0);
-    if (big && rule && cfg.template !== "blank"){ x.strokeStyle = rule; x.lineWidth = 1 / k; x.beginPath(); for (i = lead; i < 1123; i += lead){ x.moveTo(0, i); x.lineTo(794, i); } x.stroke(); }
+    if (big && rule && sheet.paper !== "blank"){ x.strokeStyle = rule; x.lineWidth = 1 / k; x.beginPath(); for (i = lead; i < 1123; i += lead){ x.moveTo(0, i); x.lineTo(794, i); } x.stroke(); }
     var t = document.createElement("template"); t.innerHTML = n.html || "";                        /* a template loads and runs nothing */
     Array.prototype.forEach.call(t.content.childNodes, function(e){
       if (y > 1130) return;
@@ -35197,13 +35253,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var TC_HEAD = 30;
   function tcSheet(st, P, cut, label){
     var w = P.x1 - P.x0, h = cut[1] - cut[0], k = Math.min(2.1, tc.wide / w), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round((h + TC_HEAD) * k);
-    var x = cv.getContext("2d", { willReadFrequently: true }), grid = { grid: 26, graph: 12, dot: 24 }[cfg.template], i;
+    var x = cv.getContext("2d", { willReadFrequently: true }), own = paperOf(P.n.notebookId).paper, grid = { grid: 26, graph: 12, dot: 24 }[own], i;
     x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = "#4a5560"; x.font = "600 13px sans-serif"; x.textBaseline = "alphabetic"; x.fillText(label, 12, 19, w - 24);
     x.fillStyle = "#c9d0d6"; x.fillRect(0, TC_HEAD - 2, w, 1);
     x.save(); x.beginPath(); x.rect(0, TC_HEAD, w, h); x.clip(); x.translate(-P.x0, TC_HEAD - cut[0]);
     if (P.n.html && /data-pdfpage/.test(P.n.html)) grid = 0;
-    if (grid || (cfg.template === "lined" && !P.pdf)){
+    if (grid || (own === "lined" && !P.pdf)){
       x.strokeStyle = grid ? "#e6ebef" : "#dfe6ec"; x.lineWidth = .8; x.beginPath(); var step = grid || Number(cfg.lineHeight) || 28;
       for (i = Math.ceil(cut[0] / step) * step; i < cut[1]; i += step){ x.moveTo(0, i); x.lineTo(794, i); } if (grid) for (i = 0; i <= 794; i += step){ x.moveTo(i, cut[0]); x.lineTo(i, cut[1]); } x.stroke();
     }
@@ -35314,7 +35370,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = "high";
       var ya = own[0].a, yb = own[own.length - 1].b, whole = yb - ya <= 2600, words = !P.words || tc.hand ? Promise.resolve([]) : (whole ? [[ya, yb]] : own.map(function(b){ return [b.a, b.b]; })).reduce(function(c2, r){ return c2.then(function(l){ return tcWords(st, x0, r[0], w, r[1] - r[0], z).then(function(im){ l.push({ a: r[0], b: r[1], im: im }); return l; }, function(){ return l; }); }); }, Promise.resolve([]));
       return words.then(function(ims){
-        var grid = P.n.html && /data-pdfpage/.test(P.n.html) ? 0 : { grid: 26, graph: 12, dot: 24 }[cfg.template], dark = document.body.classList.contains("dark"), i;
+        var grid = P.n.html && /data-pdfpage/.test(P.n.html) ? 0 : { grid: 26, graph: 12, dot: 24 }[paperOf(P.n.notebookId).paper], dark = document.body.classList.contains("dark"), i;
         own.forEach(function(b){
           var a = Math.max(b.a, b.a + t0 - b.t), e = Math.min(b.b, b.a + t1 - b.t);
           x.save(); x.setTransform(z, 0, 0, z, -x0 * z, (b.t - b.a - t0) * z); x.beginPath(); x.rect(x0, a, w, e - a); x.clip();
