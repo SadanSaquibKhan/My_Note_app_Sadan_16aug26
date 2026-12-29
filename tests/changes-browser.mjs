@@ -180,6 +180,19 @@ try {
   T.eq("the copying took longer than a browser waits after a tap: it asks for a second one, which opens at once", none === 0 && await ev(cdp, `__opened.join()`) === "https://claude.ai/chat/bbbb-2222", [none, await ev(cdp, `__opened.join()`)]);
   if ((await win()).open){ await press("Not now"); await sleep(100); }
 
+  T.head("the old chat has become long: a new one in the same project (his change 16):");
+  await ev(cdp, `delete navigator.userActivation; __opened.length = 0; __copied.length = 0; 1`); await touch("#cgBtn", 500); await press("Start a new builder chat"); await sleep(150); const how = await ev(cdp, `(document.querySelector("#cgDlg .cgnew1") || {}).textContent || ""`);
+  T.eq("the window says in three steps how", /first message is copied/.test(how) && /Paste, and send/.test(how) && /writes its address/.test(how), how.slice(0, 200));
+  await press("Copy the message and open the project"); await waitFor(cdp, `__opened.length > 0`, "the projects", 20000); o = await ev(cdp, `JSON.stringify([__opened, __copied])`);
+  T.eq("no project is known yet: the list of projects opens; the message names what to read and what is open", /"https:\/\/claude\.ai\/projects"/.test(o) && /Read HANDOFF\.md/.test(o) && /Change 1, Change 2, Change 3/.test(o) && /Builder chat/.test(o), o.slice(0, 300));
+  await call(cdp, async function(nb, sec){ const C = MarginCore; await new Promise(r => setTimeout(r, 20)); const n = await C.createNote(nb, "S2P3 Builder chat", sec); await C.saveNote(n.id, { html: "<p>The project: https://claude.ai/project/cccc-3333</p><p>Time for a new chat: https://claude.ai/chat/dddd-4444</p>" }); __opened.length = 0; }, b.id, b.secIds[1]);
+  if ((await win()).open){ await press("Not now"); await sleep(100); }
+  await touch("#cgBtn", 900); T.eq("Claude has written that it is time: the line is green and says so", /has become long/.test((await win()).foot.join(" ")) && await ev(cdp, `[...document.querySelectorAll("#cgDlg .cgready")].some(e => /Start a new/.test(e.textContent))`), (await win()).foot);
+  await press("Start a new builder chat"); await sleep(150); await press("Copy the message and open the project"); await waitFor(cdp, `__opened.length > 0`, "the project", 20000); T.eq("now the project itself opens", await ev(cdp, `__opened[0]`) === "https://claude.ai/project/cccc-3333", await ev(cdp, `__opened.join()`));
+  if ((await win()).open){ await press("Not now"); await sleep(100); }
+  await ev(cdp, `__opened.length = 0; 1`); await touch("#cgBtn", 700); await fingerOn("Open the builder chat"); await waitFor(cdp, `__opened.length > 0`, "the chat", 20000); T.eq("and the address of the project is not taken for the chat's", await ev(cdp, `__opened[0]`) === "https://claude.ai/chat/dddd-4444", await ev(cdp, `__opened.join()`));
+  if ((await win()).open){ await press("Not now"); await sleep(100); }
+
   T.head("Claude has built one of them:");
   await call(cdp, async function(id){ const db = await new Promise((res, rej) => { const r = indexedDB.open("margin"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); await new Promise((res, rej) => { const tx = db.transaction(["assets"], "readwrite"); tx.objectStore("assets").put({ id: "add_test1", noteId: id, kind: "addition", html: '<p data-add="add_test1">Done in b228: the eraser is larger. Try it on a word.</p>', createdAt: Date.now(), lastEdited: Date.now(), deletedAt: null, editedOn: "claude" }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); db.close(); }, b.pages[0].id);
   await touch("#cgBtn", 700); w = await win(); b = await book();

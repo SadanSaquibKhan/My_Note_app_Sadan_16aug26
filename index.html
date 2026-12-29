@@ -2839,7 +2839,7 @@
   .cgx i{ width:22px; height:22px; border-radius:11px; background:rgba(20,24,22,.72); position:relative } .cgx i::after{ content:""; position:absolute; inset:5px; background:#fff; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
   .cgadd{ flex:none; width:92px; height:128px; border:1.5px dashed var(--m5-line); border-radius:12px; background:transparent; color:var(--ink-2); font:inherit; font-size:12px; line-height:1.3; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; cursor:pointer }
   .cgadd i{ width:24px; height:24px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
-  .cgfoot{ margin-top:8px; display:grid; gap:2px } .cgready b{ color:#14804a } body.dark .cgready b{ color:#58c08a }
+  .cgfoot{ margin-top:8px; display:grid; gap:2px } .cgnew1{ margin:0 10px 8px; padding:12px 14px; border-radius:var(--m5-r); background:var(--m5-soft); font-size:14px; line-height:1.45 } .cgnew1 p{ margin:0 } .cgnew1 ol{ margin:8px 0 12px; padding-left:20px } .cgnew1 li{ margin:3px 0 } .cgnew1 .btn{ width:100%; min-height:46px } .cgnew1 .cgsub{ margin-top:6px; font-size:13px; color:var(--ink-2); text-align:center } .cgready b{ color:#14804a } body.dark .cgready b{ color:#58c08a }
   .cgsheet{ margin:10px 0; display:flex; justify-content:center } .cgsheet canvas{ display:block; max-width:100%; max-height:calc(100dvh - 236px); border:1px solid var(--m5-line); border-radius:10px; touch-action:none; cursor:crosshair }
   .cgmarks{ display:flex; gap:10px; align-items:center } .cgmarks .m5item{ flex:none; width:auto } .cgmarks .tcgo{ flex:1 1 auto }
   /* What he wants changed (b227) ==== end */
@@ -36082,11 +36082,15 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     return cgBook(false).then(function(b){
       if (!b) return { open: [], fresh: [], chat: "", last: 0 };
       return C.notesIn(b.nb.id).then(function(l){
-        var s = { nb: b.nb, open: [], fresh: [], chat: "", last: 0 }, seen = cgKept(CG.seen).split(","), at = 0;
+        var s = { nb: b.nb, open: [], fresh: [], chat: "", project: "", long: false, last: 0 }, seen = cgKept(CG.seen).split(","), at = 0, at2 = 0;
         l = C.ordinaryPages ? C.ordinaryPages(l, []) : l;
         l.forEach(function(n){
           var m = /^Change (\d+)/.exec(n.title || ""); if (m) s.last = Math.max(s.last, +m[1]);
-          if (/builder chat/i.test(n.title || "") && (n.createdAt || 0) >= at){ var u = /https:\/\/claude\.ai\/[^\s"'<>\\)\]]+/.exec(String(n.html || "").replace(/&amp;/g, "&")); if (u){ s.chat = u[0]; at = n.createdAt || 0; } }
+          if (/builder chat/i.test(n.title || "")){                    /* the newest that names a chat counts; the project's address may stand on an older one */
+            var h = String(n.html || "").replace(/&amp;/g, "&"), when = n.createdAt || 0, u = /https:\/\/claude\.ai\/(?!project)[^\s"'<>\\)\]]+/.exec(h), v = /https:\/\/claude\.ai\/project\/[^\s"'<>\\)\]]+/.exec(h);
+            if (u && when >= at){ s.chat = u[0]; at = when; s.long = /time for a new (builder )?chat/i.test(h.replace(/<[^>]+>/g, " ")); }
+            if (v && when >= at2){ s.project = v[0]; at2 = when; }
+          }
         });
         return l.reduce(function(ch, n){
           return ch.then(function(){
@@ -36257,7 +36261,7 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     o = o && o.files ? o : null; if (o) cg.why = "";
     if (cg.dlg.open){ if (o) cgAdd(o.files); return; }
     if (!o && (!cg.copy || Date.now() - cg.copyAt > 3000)) cgSnap();
-    var c = o ? null : cg.copy; cg.copy = null; cg.go = null; cg.went = false;
+    var c = o ? null : cg.copy; cg.copy = null; cg.go = null; cg.went = false; cg.anew = false;
     cg.where = c ? c.where : cgWhere();
     /* what was begun and not saved is still here; of the screens only the one he drew on */
     cg.pics = cg.pics.filter(function(p){ return !p.own || p.marks.length; });
@@ -36622,6 +36626,27 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
     if (s.fresh.length) row("square-check-big", s.fresh.length === 1 ? s.fresh[0].n.title + " is done" : s.fresh.length + " changes are done", "in b" + Math.max.apply(null, s.fresh.map(function(x){ return x.b; })) + ". Tap to see what to try", function(){ cgSee(s.fresh[0].n); }, "cgready");
     if (n) row("notebook", n === 1 ? "One change is waiting" : n + " changes are waiting", "Tap to look at them, or to change them", function(){ cgSee(s.open[s.open.length - 1]); });
     row("external-link", "Open the builder chat", cg.go ? "Ready. Tap once more" : n ? "Say there: build my changes" : "Claude, who builds Margin", cgChat);
+    /* the old chat has become long: a new one in the same project, which knows what stands on GitHub and in the notebook (his change 16) */
+    row("message-circle-plus", "Start a new builder chat", s.long ? "Claude says: the old one has become long" : "When the old one has become long and slow", function(){ cg.anew = !cg.anew; cgFoot(); }, s.long ? "cgready" : "").setAttribute("aria-expanded", cg.anew ? "true" : "false");
+    if (cg.anew){
+      var box = m5El("div", "cgnew1"), l = m5El("ol"); f.appendChild(box);
+      box.appendChild(m5El("p", "", "The new chat finds everything that stands on GitHub, in your notes and in the project. Only what was said in the old chat it does not know. So let the old one finish its work first."));
+      ["Tap the button. The first message is copied, and the project opens.", "There, hold a finger in the message box, tap Paste, and send it.", "The new chat writes its address into Margin by itself. From then on this icon opens the new one."].forEach(function(x){ l.appendChild(m5El("li", "", x)); });
+      box.appendChild(l); var go1 = m5El("button", "btn primary", "Copy the message and open the project"); go1.type = "button"; go1.id = "cgAnew"; go1.addEventListener("click", function(){ cgAway(go1, function(){ return { url: cg.state && cg.state.project || "https://claude.ai/projects", words: cgFirst(cg.state || s) }; }); }); box.appendChild(go1);
+      box.appendChild(m5El("p", "cgsub", ""));
+      box.scrollIntoView({ block: "nearest" });
+    }
+  }
+  /* the first message of a new builder chat: all it needs to go on by itself */
+  function cgFirst(s){
+    var open = s.open.map(function(n){ return n.title; });
+    return ["# Role", "You build my note app Margin from now on. You are the new builder chat: the only one that joins branches, writes HANDOFF.md, AGENTS.md and CLAUDE.md, and releases.", "",
+      "# Objective", "Go on where the last builder chat stopped" + (open.length ? ", and build my open changes: " + open.join(", ") + "." : "."), "",
+      "# Context", "The app is on GitHub: SadanSaquibKhan/My_Note_app_Sadan_16aug26, branch main. This device runs " + (String(C.BUILD).match(/b\d+\s*$/) || [C.BUILD])[0].trim() + ". What was decided stands there in HANDOFF.md and AGENTS.md, and in the instructions and files of this project. My changes are pages of my notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d (connector \u201cMargin\u201d).", "",
+      "# Instructions", "1. Get the newest main. Read HANDOFF.md from the top to the end of Part 2, then AGENTS.md. Say in one line what you found: the build on main, and anything that is parked.",
+      "2. Add a page with the title \u201cBuilder chat\u201d to my notebook \u201c" + CG.name + "\u201d, section \u201cDone\u201d (connector \u201cMargin\u201d), with the address of this chat on it (your list of my recent chats shows it). From then on the icon in Margin opens you.",
+      "3. Read my open changes, the words and the pictures, and build them, one to three in one build.", "4. Save every prompt of mine as section 2B of the project instructions says.", "",
+      "# Notes", "Easy words, the important things first. I test on the tablet."].join("\n");
   }
   function cgSee(n){ cgSeen(); cg.dlg.close(); if ($("setDlg") && $("setDlg").open) $("setDlg").close(); flush().then(function(){ goNote(n); }); }
   function cgSeen(){ var s = cg.state; if (!s || !s.fresh.length) return; var l = cgKept(CG.seen).split(",").filter(Boolean); s.fresh.forEach(function(x){ if (l.indexOf(x.n.id) < 0) l.push(x.n.id); }); cgKeep(CG.seen, l.slice(-400).join(",")); s.fresh = []; cgPaint(); }
@@ -36630,18 +36655,26 @@ row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].
      second tap, instead of nothing happening. */
   function cgGo(url){ cg.go = null; cg.went = true; window.open(url, "_blank", "noopener"); }
   function cgChat(){
+    cgAway(this, function(){
+      var s = cg.state || { open: [] }, words = s.open.length ? "Build my changes. They are in Margin, notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d: " + s.open.map(function(n){ return n.title; }).join(", ") + "." : "";
+      return { url: s.chat || "https://claude.ai/new?q=" + encodeURIComponent(words || "Margin: "), words: words };
+    });
+  }
+  /* to(): { url, words }, asked when what he has just said is saved; b: the button that says how far it is */
+  function cgAway(b, to){
     if (cg.go) return cgGo(cg.go);
-    var s = cg.state || { open: [] }, b = this, began = Date.now();
+    var began = Date.now();
     (cg.text.value.trim() || cg.pics.some(function(p){ return !p.own || p.marks.length; }) ? (cg.stay = true, cgSave()) : Promise.resolve()).then(function(){
-      cg.stay = false; s = cg.state || s;
-      var words = s.open.length ? "Build my changes. They are in Margin, notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d: " + s.open.map(function(n){ return n.title; }).join(", ") + "." : "", url = s.chat || "https://claude.ai/new?q=" + encodeURIComponent(words || "Margin: ");
-      if (words && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words).catch(function(){});
-      var t = b && b.querySelector ? b.querySelector("small") : null; if (t) t.textContent = "Taking your changes along\u2026";
+      cg.stay = false;
+      var s = cg.state || { open: [] }, o = to(), url = o.url;
+      if (o.words && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.words).catch(function(){});
+      if (b && b.isConnected === false && b.id) b = $(b.id);
+      var t = b && (b.querySelector && b.querySelector("small") || (b.nextElementSibling && b.nextElementSibling.classList.contains("cgsub") ? b.nextElementSibling : null)); if (t) t.textContent = "Taking your changes along\u2026";
       return cgSent(Math.max(500, 4000 - (Date.now() - began))).then(function(ok){
         if (!ok && s.open.length) hint("Your changes are safe here, but not all of them have been copied yet. Leave Margin open for a minute, then tell Claude.");
         var a = navigator.userActivation;
-        if (a && !a.isActive){ cg.go = url; return cgFoot(); }
-        if (t) t.textContent = ok ? "They are with Claude. Say there: build my changes" : "The copy is still on its way. Leave Margin open for a minute";
+        if (a && !a.isActive){ cg.go = url; cg.anew = false; return cgFoot(); }
+        if (t) t.textContent = !ok ? "The copy is still on its way. Leave Margin open for a minute" : b.id === "cgAnew" ? "The message is copied. Paste it there" : "They are with Claude. Say there: build my changes";
         cgGo(url);
       });
     }).catch(function(){ cg.stay = false; });
