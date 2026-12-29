@@ -1,17 +1,17 @@
 # Several people use Margin, each with a closed place of their own
 
-Plan and log of the **night work**. One run = one small step. Whoever works here (any Claude account, any tool) reads **this file only**, then the lines the step names.
+Plan and log of the **night work**. One run = one piece of a step, **45 to 60 minutes a day and no more** (the owner, 29 Dec 2026, 20:09). Whoever works here (any Claude account, any tool) reads **this file only**, then the lines the step names.
 State of the plan: 29 Dec 2026, by chat MG-01. **Switch: ON** (write OFF here to stop all runs at once)
 
 ## Rules of a run
 
 1. `git fetch`; check out `claude/accounts`; `git merge origin/main`. A conflict in a file this plan does not name: undo the merge, write it down under "Waits for him", stop.
 2. Stop at once, without reading more, if: the switch above says OFF; or "In work" below is younger than 3 hours and not yours; or no step is open; or `main` has moved in a way that breaks the step.
-3. Write "In work: <step>, <date time>, <which account or tool>" below, commit, push. That is the lock.
-4. Do the **first open step, only that one.** Read what it names, not `HANDOFF.md` or `AGENTS.md` as a whole (they are long: 80,000 tokens; `grep -n "^### " AGENTS.md` shows its sections).
+3. Write "In work: <step>, <date time>, <which account or tool>" below, commit, push. That is the lock, and the time you began: begin nothing new after 45 minutes, be finished after 60.
+4. Do the **first open part of the first open step, only that one.** Read what it names, not `HANDOFF.md` or `AGENTS.md` as a whole (they are long: 80,000 tokens; `grep -n "^### " AGENTS.md` shows its sections).
 5. Tests as the step says, and always `node tests/server2.mjs`, `node tests/syncsim.mjs`, and with `sync-server/` changed `tests/realserver.mjs` (its head says how). Of a test read only what failed.
 6. Commit named files, push to **`claude/accounts` only. Never to `main`, no build number, no release, nothing deleted.** The builder chat releases.
-7. Tick the step, add one line to the log (what, commit, tests, what the next one must know), clear "In work", push, end. At most about one hour, no helpers. Not finished in that time: push what there is, say in the log what is left, end.
+7. Tick the part, add one line to the log (what, commit, tests, what the next one must know), clear "In work", push, end. No helpers, no web search. Not finished in time: push what there is, say in the log exactly where to go on, end. If a whole run got nothing done, write why; after two such runs in a row set the switch to OFF.
 8. Nothing waits for an answer or a permission. What needs him goes under "Waits for him", and the step goes on without it, or the next step is taken.
 9. This repo is public: no names of people, no addresses, no keys, nothing about prices.
 
@@ -42,10 +42,27 @@ State of the plan: 29 Dec 2026, by chat MG-01. **Switch: ON** (write OFF here to
 
 ## Steps
 
-- [ ] **1. The shelf.** Door and `answer`, `Shelf`, the stand-in for D1. Tests: `server2.mjs` runs all its checks twice, over the owner's table and over a shelf (a small Durable Object made of `node:sqlite`, in `tests/_syncserver.mjs`); the owner's answers unchanged. On Cloudflare's own engine (`realserver.mjs`, miniflare has Durable Objects): a shelf made at the first visit, triggers, numbers, sizes.
-- [ ] **2. People.** `/people`, keys, `/hello`, `off`, limits. Test `tests/people.mjs`: two members and the owner, 300 random requests: never a row, a file piece or a count of somebody else; a wrong key, a key switched off, a new key; the owner's table untouched except `people`.
-- [ ] **3. The window for the owner.** Settings, "People". Test: browser suite `people-browser.mjs` (upright 876 x 1351).
-- [ ] **4. Joining by the link.** Empty device; device with notes and no sync; device that copies with somebody else. Two devices of one member against the owner's two (`tests/_twodev.mjs`).
+**1. The shelf**
+- [ ] 1a. Split `fetch` in `sync-server/worker.js` into the door and `answer(req, env)`; nothing else changes. `server2.mjs` and `syncsim.mjs` as before.
+- [ ] 1b. `Shelf` with the stand-in for D1 over `ctx.storage.sql`, and a small Durable Object made of `node:sqlite` in `tests/_syncserver.mjs`; the first ten checks of `server2.mjs` over a shelf.
+- [ ] 1c. All checks of `server2.mjs` twice: over the owner's table and over a shelf; the owner's answers unchanged.
+- [ ] 1d. On Cloudflare's own engine (`realserver.mjs`, miniflare has Durable Objects): a shelf made at the first visit, triggers, numbers, sizes.
+
+**2. People**
+- [ ] 2a. The table `people`, the key check at the door, `POST` and `GET /people`, `/hello` with `owner`, `name`, `mb`.
+- [ ] 2b. Switch off, new key, new name; the limits (507, speech 20 minutes a day).
+- [ ] 2c. `tests/people.mjs`: two members and the owner, 300 random requests: never a row, a file piece or a count of somebody else; a wrong key, a key switched off, a new key; the owner's table untouched except `people`.
+
+**3. The window for the owner**
+- [ ] 3a. Settings, "People": the list, "Add a person", the link to copy or share.
+- [ ] 3b. "New link", "Switch off"; browser suite `people-browser.mjs` (upright 876 x 1351).
+
+**4. Joining by the link**
+- [ ] 4a. The link on an empty device.
+- [ ] 4b. On a device with notes and no sync; on one that copies with somebody else (refused).
+- [ ] 4c. Two devices of one member against the owner's two (`tests/_twodev.mjs`).
+
+**5. and 6.**
 - [ ] **5. First start for somebody new.** One notebook "Start here" with one page: pen, finger, new page, undo, search. Defaults that suit a tablet without a pen and a phone. No wish of the owner's own shows up at other people's.
 - [ ] **6. All suites about sync and settings** on the branch; the text for the release and a card for the owner: how to invite somebody in one minute. Then write "READY FOR RELEASE" at the top.
 
@@ -69,4 +86,4 @@ Only one account does the night work. Here: switch the scheduled task "Margin ni
 
 **The nightly task** (once a night at 3:10 in the morning, Indian time; name "Margin night work"):
 
-> One small step for the note app Margin. Repository: SadanSaquibKhan/My_Note_app_Sadan_16aug26. If it is not attached to this session, attach it with push access and clone it. Check out the branch `claude/accounts`, read `parallel/ACCOUNTS.md` and nothing else first, and follow its rules exactly: they say when to stop at once, which one step to do, how to test, and where to push. Keep it cheap: no helpers, read only the lines you need, at most about one hour. Never push to `main`, never release, never delete anything, never ask a question or wait for a permission: write what needs the owner under "Waits for him" and go on or end. End with two sentences: what was done, what comes next.
+> One small piece of work for the note app Margin. The owner allows 45 to 60 minutes a day for this and no more, because his tokens are dear: note the time with `date` at the start, look at it now and then, begin nothing new after 45 minutes, and be finished after 60, whatever the state. Repository: SadanSaquibKhan/My_Note_app_Sadan_16aug26. If it is not attached to this session, attach it with push access (tool add_repo) and clone it. Check out the branch `claude/accounts`, read `parallel/ACCOUNTS.md` and nothing else first, and follow its rules exactly: they say when to stop at once, which one piece to do, how to test, and where to push. No helpers, no web search, no reading of long files: only the lines you need, and of a test only what failed. Push after every finished part, and keep the last minutes for the log line that tells the next run where to go on. Never push to `main`, never release, never delete anything, never ask a question or wait for a permission: write what needs the owner under "Waits for him" in that file and go on or end. End with two sentences in easy words: what was done, what comes next.
