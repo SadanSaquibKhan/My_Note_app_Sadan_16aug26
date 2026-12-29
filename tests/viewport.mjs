@@ -37,7 +37,8 @@ const chipTrack = span("function chipTrack", "var chipDock");
 const pageHandover = span("function pageHandover", "function finishHandover");
 const finishHandover = span("function finishHandover", "var padWatch");
 const rebasePan = span("function rebasePan", "/* Both directions preserve");
-const fingerPanMove = span("function fingerPanMove", "function fingerPanUp");
+/* b233: the pull past the end of the last page stands between the two; it shows a sheet on the screen and may well measure it */
+const fingerPanMove = span("function fingerPanMove", "return true;\n  }\n");
 const startGlide = span("function startGlide", "var gest");
 const pageBottom = span("function pageBottom", "function edgeOf");
 const flowTo = span("function flowTo", "function pushFlow");
