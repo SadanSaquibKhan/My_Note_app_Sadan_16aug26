@@ -1337,9 +1337,9 @@
     function hello() {
       if (helloAt && now() - helloAt < 1800000) return Promise.resolve();
       return ask("/hello").then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
-        helloAt = now();
+        helloAt = h.tray || h.files ? now() : now() - 1620000;                /* a server that has no tray yet may be getting its new program just now: asked again in three minutes */
         var turned = !!h.files && !K.files;
-        st.v = num(h.v); st.files = !!h.files; st.tray = !!h.tray && !st.files; st.used = num(h.used); st.limit = num(h.limit);
+        st.v = num(h.v); st.files = !!h.files; st.tray = !!h.tray && !st.files; st.used = num(h.used); st.limit = num(h.limit); st.size = num(h.size);
         return setkv("server", { v: st.v, files: st.files, tray: st.tray }).then(function () { return turned ? setkv("files", now()) : st.tray && !K.tray ? setkv("tray", now()) : null; });
       });
     }

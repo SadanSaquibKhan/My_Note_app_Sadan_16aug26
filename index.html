@@ -32139,6 +32139,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var more = "";
       if (st && st.moving) more = " " + (st.moving.way === "up" ? "Sending " : "Fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB.";
       if (st && st.full) more += " The free file storage is full: new recordings stay on this device.";
+      if (st && st.size > 419430400) more += " The server is nearly full: " + serverRoom(st) + ".";
       el.textContent = w.long + more;
     }
     if (chip){
@@ -32236,6 +32237,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function canFetch(){ return !!(sync.eng && syncReady() && (sync.eng.state.files || sync.eng.state.tray)); }
   /* Without a file store the bytes come straight from the device that has them, over the tray of the server (b244, his change 19). */
   function trayOnly(){ return !!(sync.eng && sync.eng.wantNow && sync.eng.state.tray && !sync.eng.state.files); }
+  /* the free database holds 500 MB (b244); what it weighs is told by the server itself */
+  function serverRoom(st){ return Math.max(1, Math.round(st.size / 1048576)) + " of 500 MB"; }
   /* recordings made after this moment come by themselves */
   function soundFrom(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : trayOnly() ? (sync.trayAt || Date.now()) - 30 * 864e5 : (sync.filesAt || Date.now()); }
   function farAway(a){
@@ -32659,7 +32662,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     Array.prototype.forEach.call(sel.options, function(q, i){ if (way[i] && q.textContent !== way[i]) q.textContent = way[i]; });
     var st = sync.eng && sync.eng.state;
     if (!syncReady() || !st || !st.lastOk) el.textContent = "";
-    else if (trayOnly()) el.textContent = "A new recording is put ready on the server at once, in small pieces, and the other device fetches it when you open Margin there, even if this one is shut by then. What has arrived is deleted from the server: never more than 100 MB lie there. Attached files go the same way." +
+    else if (trayOnly()) el.textContent = "A new recording is put ready on the server at once, in small pieces, and the other device fetches it when you open Margin there, even if this one is shut by then. What has arrived is deleted from the server: never more than 100 MB lie there. Attached files go the same way." + (st.size ? " Your notes fill " + serverRoom(st) + " there." : "") +
       (st.noRoom ? " There is not enough room on this device for all of them." : st.waitWifi ? " They are waiting for Wi-Fi." : "") + (st.moving ? " Now " + (st.moving.way === "up" ? "sending " : "fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB." : "") + (st.fileErr ? " The last try did not work: " + st.fileErr + "." : "");
     else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
     else if (st.waitWifi) el.textContent = "Recordings and older pictures are waiting for Wi-Fi.";

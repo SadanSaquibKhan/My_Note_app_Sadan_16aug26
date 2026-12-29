@@ -185,7 +185,7 @@ export default {
 
       if (path === "/hello") {
         const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
-        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env) });
+        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env), size: (u.meta && u.meta.size_after) || 0 });
       }
 
       if (path === "/changes" && req.method === "GET") {

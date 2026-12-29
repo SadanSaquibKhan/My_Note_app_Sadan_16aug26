@@ -28,6 +28,7 @@ const MAX_PARAMS = 100, MAX_VALUE = 2_000_000, MAX_SQL = 100_000;
 
 function fakeD1(db, stats) {
   const totalChanges = () => db.prepare("SELECT total_changes() AS n").get().n;
+  const weight = () => db.prepare("PRAGMA page_count").get().page_count * db.prepare("PRAGMA page_size").get().page_size;      // what the whole database weighs; stats.sizeAs pretends
   const wrap = (e) => String(e.message).startsWith("D1_") ? e : new Error("D1_ERROR: " + e.message, { cause: e });
   const outValue = (v) => v instanceof Uint8Array ? Array.from(v) : v;   // D1 gives blobs back as arrays
 
@@ -66,7 +67,7 @@ function fakeD1(db, stats) {
       stats.rowsRead += rows.length;
       stats.rowsWritten += changes;
       return { columns, results: rows, success: true,
-        meta: { changes, last_row_id: lastId, rows_read: rows.length, rows_written: changes, duration: performance.now() - t } };
+        meta: { changes, last_row_id: lastId, rows_read: rows.length, rows_written: changes, duration: performance.now() - t, size_after: stats.sizeAs || weight() } };
     } catch (e) { throw wrap(e); }
   }
   const shape = ({ results, success, meta }) => ({ results, success, meta });
