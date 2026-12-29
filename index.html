@@ -1543,7 +1543,7 @@
   body.penning #body, body.penning #pracText{user-select:none; -webkit-user-select:none}
   /* What stands on a bar or a button is a sign, not text: a drag that begins there, or a finger held there, marks nothing blue,
      neither the signs nor the words of the page below them (b238). A field one types in stays as it is: Chrome lets it. */
-  button, header.top, .chrometabs, .inktools, .favbar, .fmtbar, .lassobar, .trashbar{user-select:none; -webkit-user-select:none}
+  button, header.top, .chrometabs, .inktools, .favbar, .fmtbar, .lassobar, .trashbar, #backupBar{user-select:none; -webkit-user-select:none}
   /* A sheet of tiny letters nobody sees and no touch ever meets: only Chrome's own text selection finds it, and says
      through it where the pen is while its side button is down (pbSheet). The wide border and the clip are what hides it:
      an ordinary look at what lies under a point stops at the clip, the selection's look does not. */
@@ -23220,8 +23220,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var was = Number(pickedImage.fig.getAttribute("data-pct") || 70);
     picWide(Math.max(Math.min(was, delta < 0 && was <= 20 ? 5 : 10), Math.min(100, was <= 20 && delta < 0 ? was - 5 : was + delta)));
   }
-  /* the page stands still while a picture changes its height (see figbusy) */
-  function figStill(on){ clearTimeout(figStill.t); if (on) document.body.classList.add("figbusy"); else figStill.t = setTimeout(function(){ document.body.classList.remove("figbusy"); }, 60); }
+  /* The page stands still while a picture changes its height (see figbusy). And it keeps its length: a picture between the lines had made the
+     page longer than its sheet, and pulled smaller it drew the next page up behind it, which looked like scrolling (his change 14, seen in
+     his two pictures: the picture's foot and the next page had come up by the same 256 points). It has its own length again the next time
+     it is laid out (growForInk). */
+  function figStill(on){
+    clearTimeout(figStill.t);
+    if (!on){ figStill.t = setTimeout(function(){ document.body.classList.remove("figbusy"); }, 60); return; }
+    document.body.classList.add("figbusy");
+    var b = $("body"), h = b.getBoundingClientRect().height / (state.zoom || 1); if (h > (parseFloat(b.style.minHeight) || 0) + 1) b.style.minHeight = Math.floor(h) + "px";
+  }
   function picWide(pct){
     if (!pickedImage || lockedStop()) return;
     var f = pickedImage.fig, was = Number(f.getAttribute("data-pct") || 70);
@@ -29029,7 +29037,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (cfg.pageFlow === false || !lasso.poly || !before || S.loading || lasso.surface !== S) return false;
     var c = C.polyBounds(lasso.poly), y = c && pageToClient(S, 0, (c.minY + c.maxY) / 2).clientY, dir = c ? pageUnder(y) : 0, b = dir && nextDoor(dir), from = S.owner;
     if (!b || !warmInkNow(b.id) || !(lasso.picked.length || lasso.pickedEls.length)) return false;
-    /* words and pictures: a copy there and what was here is taken away, two steps for Undo, as with scissors */
+    /* words and pictures: a copy there and what was here is taken away, one step for Undo since b240 (asOne) */
     if (lasso.pickedEls.length){
       var piece = pcTake(), at = piece && pageToClient(S, piece.box.minX, piece.box.minY);
       if (!piece || lasso.pickedEls.some(function(el){ return isLocked(el); })) return false;
@@ -29038,9 +29046,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         /* taken away from where it was before the drag: that is where Undo has to put it back */
         var old = {}; before.strokes.forEach(function(s){ old[s.id] = s; });
         S.strokes = S.strokes.map(function(s){ return old[s.id] || s; }); lassoReplayEls(before);
-        lassoRemove(S);
-        if (!turnNow(dir)) return;
-        var q = S.toPage(at); pcDrop(S, piece, q.x, q.y).catch(dbFail("Could not put that on the other page"));
+        asOne(function(){
+          lassoRemove(S);
+          if (!turnNow(dir)) return;
+          var q = S.toPage(at); return pcDrop(S, piece, q.x, q.y).catch(dbFail("Could not put that on the other page"));
+        });
       }, dbFail("Could not put that on the other page"));
       return true;
     }

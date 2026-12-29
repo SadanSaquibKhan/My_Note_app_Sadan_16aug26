@@ -10,16 +10,16 @@ const snap = async n => { if (SHOT) writeFileSync(`${SHOT}/pm_${n}.png`, Buffer.
 const errs = () => ev(cdp, `(window.__errs || []).slice(0, 3)`);
 await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errs = []; addEventListener("error", e => __errs.push(e.message)); addEventListener("unhandledrejection", e => __errs.push("promise: " + (e.reason && e.reason.message || e.reason)));` });
 /* three pages: a photograph (900 x 600, each corner another colour) in the text of page 1, writing on page 2, page 3 empty */
-const fixture = big => call(cdp, async function(big){
+const fixture = (big, tall) => call(cdp, async function(big, tall){
   const C = MarginCore, nb = await C.createNotebook("__pm " + Date.now(), "slate"), s1 = (await C.sectionsIn(nb.id))[0], first = (await C.notesIn(nb.id))[0], ids = [first.id];
   for (let k = 2; k <= 3; k++) ids.push((await C.createNote(nb.id, "S1P" + k, s1.id)).id);
-  const c = document.createElement("canvas"); c.width = 900; c.height = 600; const g = c.getContext("2d"); g.fillStyle = "#cfe3ff"; g.fillRect(0, 0, 900, 600); [["#c00", 0, 0], ["#0a0", 780, 0], ["#00c", 0, 480], ["#fa0", 780, 480]].forEach(q => { g.fillStyle = q[0]; g.fillRect(q[1], q[2], 120, 120); });
-  const a = await C.createImage(ids[0], await new Promise(r => c.toBlob(r, "image/png")), 900, 600);
-  await C.saveNote(ids[0], { title: "S1P1", sectionId: s1.id, html: `<figure class="imgblock" data-img="${a.id}" data-pct="${big}" data-align="left" data-ar="1.5"></figure><p>words after it</p><p>more words</p>` });
+  const c = document.createElement("canvas"), hi = tall || 600; c.width = 900; c.height = hi; const g = c.getContext("2d"); g.fillStyle = "#cfe3ff"; g.fillRect(0, 0, 900, hi); [["#c00", 0, 0], ["#0a0", 780, 0], ["#00c", 0, 480], ["#fa0", 780, 480]].forEach(q => { g.fillStyle = q[0]; g.fillRect(q[1], q[2], 120, 120); });
+  const a = await C.createImage(ids[0], await new Promise(r => c.toBlob(r, "image/png")), 900, hi);
+  await C.saveNote(ids[0], { title: "S1P1", sectionId: s1.id, html: `<figure class="imgblock" data-img="${a.id}" data-pct="${big}" data-align="left" data-ar="${(900 / hi).toFixed(4)}"></figure><p>words after it</p><p>more words</p>` });
   await C.saveNote(ids[1], { title: "S1P2", sectionId: s1.id, html: "<p>words on page two</p>" }); await C.saveNote(ids[2], { title: "S1P3", sectionId: s1.id, html: "<p><br></p>" });
   const k = await C.getPageInk(ids[1], { create: true }), st = []; for (let i = 0; i < 5; i++){ const s = C.newStroke("pen", "blue", 3), p = []; for (let j = 0; j < 20; j++) p.push(200 + j * 14, 420 + i * 46 + Math.sin(j) * 9, .5); s.pts = p; st.push(s); } await C.saveAsset(k.id, { strokes: st });
-  return { nbId: nb.id, pages: ids.map((id, n) => ({ id, n: n + 1 })) }; }, big);
-const open = async (fx, k) => { await openNote(cdp, fx, k, { immerse: false }); await ev(cdp, `if (document.body.dataset.focus !== "1") document.getElementById("focusBtn").click(); 1`); await call(cdp, function(){ const n = document.getElementById("backupNag") || document.querySelector(".nag"); if (n) n.hidden = true; }); await sleep(500); };
+  return { nbId: nb.id, pages: ids.map((id, n) => ({ id, n: n + 1 })) }; }, big, tall || 0);
+const open = async (fx, k) => { await openNote(cdp, fx, k, { immerse: false }); await ev(cdp, `if (document.body.dataset.focus !== "1") document.getElementById("focusBtn").click(); 1`); await call(cdp, function(){ document.getElementById("jumpBar").style.display = "none";            /* it stands where the corner of a wide picture is */ }); await sleep(500); };
 const here = () => ev(cdp, `document.getElementById("body").dataset.noteId`), top = () => ev(cdp, `document.getElementById("paper").scrollTop`);
 const figs = () => call(cdp, () => [...document.querySelectorAll("#body figure.imgblock")].map(f => { const r = (f.querySelector("img") || f).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, on: f.classList.contains("on"), free: f.dataset.free === "1", pct: +f.dataset.pct, id: f.dataset.img, ar: +f.dataset.ar, cap: f.dataset.cap || "", side: f.dataset.align || "" }; }));
 const stored = (fx, k) => call(cdp, async function(id){ const n = await MarginCore.getNote(id), d = document.createElement("div"); d.innerHTML = n.html || ""; return [...d.querySelectorAll("figure.imgblock")].map(f => [f.dataset.img, f.dataset.free === "1" ? "free" : "line", Math.round(+f.dataset.pct * 10) / 10, f.dataset.x ? Math.round(+f.dataset.x) : "", f.dataset.y ? Math.round(+f.dataset.y) : ""].join(" ")); }, fx.pages[k].id);
@@ -40,13 +40,17 @@ try {
 
   T.head("pulled smaller, the page stands still:");
   for (const big of [100, 80]){
-    fx = await fixture(big); await open(fx, 0); await ev(cdp, `document.getElementById("paper").scrollTop = 170; 1`); await sleep(500); f = await pick(0); const s0 = await top(), x = f.r, y = f.b, way = Array.from({ length: 24 }, (_, i) => [x - 12 * (i + 1), y - 8 * (i + 1)]);
+    fx = await fixture(big); await open(fx, 0); f = (await figs())[0]; await ev(cdp, `document.getElementById("paper").scrollTop += ${Math.round(f.b - H * .72)}; 1`); await sleep(500); f = await pick(0); const s0 = await top(), x = f.r, y = f.b, way = Array.from({ length: 24 }, (_, i) => [x - 12 * (i + 1), y - 8 * (i + 1)]);
     let far = 0, moved = 0; await touch("touchStart", [{ x, y, id: 1 }]); await sleep(30); for (const p of way){ await touch("touchMove", [{ x: p[0], y: p[1], id: 1 }]); await sleep(30); const q = (await figs())[0]; far = Math.max(far, Math.hypot(q.r - p[0], q.b - p[1])); moved = Math.max(moved, Math.abs(await top() - s0)); } await touch("touchEnd", []); await sleep(400);
     f = (await figs())[0]; T.eq(`${big} % wide: the page does not move, and the corner stays under the finger`, moved < 1 && far < 6 && f.pct < big - 20, { moved, far: Math.round(far), pct: f.pct });
     const b2 = await call(cdp, function(){ const b = document.getElementById("imgBar").getBoundingClientRect(), g = document.querySelector("#body figure.imgblock").getBoundingClientRect(); return [Math.round(b.top - g.bottom), Math.round(g.top - b.bottom)]; });
     T.eq("its bar comes back beside it", (b2[0] >= 0 && b2[0] < 60) || (b2[1] >= 0 && b2[1] < 60), b2);
   }
   await undo(); T.eq("Undo: as large as before", (await figs())[0].pct === 80, (await figs())[0].pct);
+  /* one that has made its page longer than a sheet: the next page used to come up while it was pulled smaller */
+  fx = await fixture(100, 1700); await open(fx, 0); f = (await figs())[0]; await ev(cdp, `document.getElementById("paper").scrollTop += ${Math.round(f.b - H * .6)}; 1`); await sleep(600); f = await pick(0);
+  { const next = () => ev(cdp, `document.getElementById("nextPeekPage").getBoundingClientRect().top`), n0 = await next(), x = f.r, y = f.b; let off = 0; await touch("touchStart", [{ x, y, id: 1 }]); await sleep(30); for (let i = 1; i <= 20; i++){ await touch("touchMove", [{ x: x - 9 * i, y: y - 16 * i, id: 1 }]); await sleep(24); off = Math.max(off, Math.abs(await next() - n0)); } await touch("touchEnd", []); await sleep(500);
+    T.eq("a picture that is longer than its page: the next page stays where it is", off < 2 && Math.abs(await next() - n0) < 2 && (await figs())[0].pct < 95, { off, after: await next() - n0, pct: (await figs())[0].pct }); }
 
   T.head("a new one goes where one is looking:");
   const dir = mkdtempSync(join(tmpdir(), "pm-")), png = join(dir, "photo.png"); writeFileSync(png, Buffer.from(await call(cdp, async function(){ const c = document.createElement("canvas"); c.width = 640; c.height = 480; const g = c.getContext("2d"); g.fillStyle = "#284"; g.fillRect(0, 0, 640, 480); return c.toDataURL("image/png").split(",")[1]; }), "base64"));
@@ -81,6 +85,19 @@ try {
   await undo(); await sleep(900); T.eq("one Undo: back on the first page, where it was, and it is gone from the second", await here() === fx.pages[0].id && JSON.stringify(await stored(fx, 0)) === JSON.stringify(at0) && (await stored(fx, 1)).length === 0, [await stored(fx, 0), at0, await stored(fx, 1)]);
   const u1 = await call(cdp, function(){ const f = document.querySelector("#body figure.imgblock"), r = f && f.getBoundingClientRect(), v = document.getElementById("paper").getBoundingClientRect(); return !!r && r.bottom > v.top + 40 && r.top < v.bottom - 40; }); T.eq("and one sees it", u1);
   await redo(); await sleep(900); T.eq("one Redo: on the second page again", await here() === fx.pages[1].id && (await stored(fx, 0)).length === 0 && (await stored(fx, 1)).length === 1, [await stored(fx, 0), await stored(fx, 1)]);
+
+  T.head("the lasso carries a picture and handwriting over the join:");
+  fx = await fixture(40); const low = await call(cdp, async function(id){ const C = MarginCore, n = await C.getNote(id), H = 1524; await C.saveNote(id, { html: n.html.replace('data-pct="40" data-align="left"', 'data-pct="22" data-align="left" data-free="1" data-x="28" data-y="' + (H - 330) + '"') }); const k = await C.getPageInk(id, { create: true }), s = C.newStroke("pen", "ink", 3), p = []; for (let j = 0; j < 16; j++) p.push(430 + j * 7, H - 260 + Math.sin(j) * 8, .5); s.pts = p; await C.saveAsset(k.id, { strokes: [s] }); return H; }, fx.pages[0].id);
+  await open(fx, 0); await call(cdp, function(){ const p = document.getElementById("paper"), n = document.getElementById("nextPeekPage").getBoundingClientRect(), v = p.getBoundingClientRect(); p.scrollTop += n.top - v.top - v.height * .55; }); await sleep(700);
+  const inks = k => call(cdp, async function(id){ const a = await MarginCore.getPageInk(id); return a ? (a.strokes || []).length : 0; }, fx.pages[k].id), l0 = await stored(fx, 0), i0 = [await inks(0), await inks(1)];
+  await ev(cdp, `document.getElementById("tool_lasso").click(); 1`); await sleep(400); f = (await figs())[0]; const rr = [f.l - 26, f.t - 26, f.r + 120, f.b + 80];
+  /* the lasso draws a box from corner to corner, or goes round it: whichever is set */
+  await penStroke(cdp, (await ev(cdp, `/Box/.test(document.getElementById("lassoShapeBtn").textContent)`)) ? line(...rr, 16) : [...line(rr[0], rr[1], rr[2], rr[1], 14), ...line(rr[2], rr[1], rr[2], rr[3], 10), ...line(rr[2], rr[3], rr[0], rr[3], 14), ...line(rr[0], rr[3], rr[0], rr[1] + 2, 10)], { stepMs: 5 }); await sleep(600); await snap("las1");
+  const cm = [(f.l + f.r) / 2, (f.t + f.b) / 2], jn = await ev(cdp, `document.getElementById("nextPeekPage").getBoundingClientRect().top`);
+  await penStroke(cdp, line(cm[0], cm[1], cm[0] + 30, jn + (f.b - f.t) + 60, 20), { stepMs: 8 }); await sleep(1900); await snap("las2");
+  const l1 = [await stored(fx, 0), await stored(fx, 1), await inks(0), await inks(1)]; T.eq("both are on the second page now", l1[0].length === 0 && l1[1].length === 1 && l1[2] === i0[0] - 1 && l1[3] === i0[1] + 1, { before: [l0, i0], after: l1 });
+  await undo(); await sleep(1600); const l2 = [await stored(fx, 0), await stored(fx, 1), await inks(0), await inks(1)]; T.eq("one Undo brings both back to the first", await here() === fx.pages[0].id && JSON.stringify(l2) === JSON.stringify([l0, [], i0[0], i0[1]]), l2);
+  await redo(); await sleep(1600); const l3 = [await stored(fx, 0), await stored(fx, 1), await inks(0), await inks(1)]; T.eq("one Redo takes both over again", l3[0].length === 0 && l3[1].length === 1 && l3[2] === i0[0] - 1 && l3[3] === i0[1] + 1, l3); await ev(cdp, `document.getElementById("lassoDone").click(); document.getElementById("tool_pen").click(); 1`); await sleep(200);
 
   T.head("crop, turn, and Undo from another page:");
   fx = await fixture(60); await open(fx, 0); f = await pick(0); const a0 = await asset(f.id); await press("imgCrop"); const e = await call(cdp, function(){ const r = document.querySelector('[data-crop="e"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
