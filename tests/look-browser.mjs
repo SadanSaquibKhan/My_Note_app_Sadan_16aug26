@@ -51,6 +51,14 @@ try {
     const top = s.top;
     T.eq("the notebook you are in is in sight among the tabs", await call(cdp, function(){ const s = document.getElementById("chromeStrip").getBoundingClientRect(), t = document.querySelector('#chromeStrip [aria-current="true"]').getBoundingClientRect(); return t.left >= s.left - 1 && t.left + Math.min(t.width, 60) <= s.right + 1; }));
 
+    T.head("what stands on the bars is a sign, not text (b238):");
+    const marked = async (x0, y0, x1, y1, o) => { await ev(cdp, `getSelection().removeAllRanges(); 1`); await mouse(cdp, "mouseMoved", x0, y0, o); await mouse(cdp, "mousePressed", x0, y0, { ...o, buttons: 1 });
+      for (let i = 1; i <= 10; i++) await mouse(cdp, "mouseMoved", x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10, { ...o, buttons: 1 });
+      const t = await ev(cdp, `getSelection().isCollapsed ? "" : getSelection().toString().replace(/\\s+/g, " ").trim().slice(0, 80)`); await mouse(cdp, "mouseReleased", x1, y1, o); await ev(cdp, `getSelection().removeAllRanges(); 1`); await sleep(60); return t; };
+    const row = await call(cdp, function(){ const r = document.getElementById("inkTools").getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const m1 = await marked(row[2] - 30, row[3] - 3, row[0] + 10, row[3] - 3, { pointerType: "pen" }), m2 = await marked((row[0] + row[2]) / 2, row[3] - 3, w * .3, h * .4, {});
+    T.eq("a drag that begins in the row of tools marks nothing blue, neither the signs nor the words of the page", m1 === "" && m2 === "", [m1, m2]);
+
     T.head("typing and the pen take turns in one row:");
     await call(cdp, function(){ document.getElementById("mode_type").click(); }); await sleep(300); s = await look(cdp);
     T.eq("the typing tools are there", s.ids.includes("fmtBold") && s.ids.includes("fmtUl"), s.ids.length);
@@ -137,6 +145,14 @@ try {
     T.eq("the pen comes near, the lists fold: it still is", s.page === "S1P4", s.page);
     await penStroke(cdp, line(w * .4, h * .6, w * .6, h * .62, 12)); await sleep(1800);
     T.eq("and what is written is stored on it", (await inkN(cdp, P[3].id)) === n3 + 1, [n3, await inkN(cdp, P[3].id)]);
+    if (await ev(cdp, `document.getElementById("mode_type").getAttribute("aria-pressed")`) !== "true") await call(cdp, function(){ document.getElementById("mode_type").click(); });
+    await sleep(500);
+    /* the way a hand does it: two clicks on a word, then B */
+    const word = await call(cdp, function(){ const p = [...document.querySelectorAll("#body p")].find(e => /quick/.test(e.textContent) && e.getBoundingClientRect().top > 160), n = p.firstChild, k = n.data.indexOf("quick"), r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + 5); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    await mouse(cdp, "mouseMoved", word[0], word[1]); for (const c of [1, 2]){ await mouse(cdp, "mousePressed", word[0], word[1], { buttons: 1, clickCount: c }); await sleep(20); await mouse(cdp, "mouseReleased", word[0], word[1], { clickCount: c }); await sleep(40); } await sleep(300);
+    const m3 = await ev(cdp, `getSelection().toString().trim()`); await tap(cdp, "#fmtBold"); await sleep(200);
+    const m4 = await call(cdp, function(){ const b = [...document.querySelectorAll("#body b, #body strong")].map(e => e.textContent.trim()); return [getSelection().toString().trim(), b.join("|")]; });
+    T.eq("a word marked on the page stays marked while B is pressed, and is bold", m3 === "quick" && m4[0] === "quick" && m4[1] === "quick", [m3, m4]);
     T.eq("no error was thrown", (await ev(cdp, `__errs.length`)) === 0, await ev(cdp, `__errs.slice(0,3)`));
     await tab.close();
   }

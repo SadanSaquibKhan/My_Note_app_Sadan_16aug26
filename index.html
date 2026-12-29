@@ -1533,6 +1533,9 @@
   body.penning .sheet{user-select:none; -webkit-user-select:none}
   /* #body says "text" for itself, so the line above never reached his words, and the pen's button marked them (b230) */
   body.penning #body, body.penning #pracText{user-select:none; -webkit-user-select:none}
+  /* What stands on a bar or a button is a sign, not text: a drag that begins there, or a finger held there, marks nothing blue,
+     neither the signs nor the words of the page below them (b238). A field one types in stays as it is: Chrome lets it. */
+  button, header.top, .chrometabs, .inktools, .favbar, .fmtbar, .lassobar, .trashbar{user-select:none; -webkit-user-select:none}
   /* A sheet of tiny letters nobody sees and no touch ever meets: only Chrome's own text selection finds it, and says
      through it where the pen is while its side button is down (pbSheet). The wide border and the clip are what hides it:
      an ordinary look at what lies under a point stops at the clip, the selection's look does not. */
