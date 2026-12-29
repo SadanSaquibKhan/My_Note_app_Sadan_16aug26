@@ -34809,7 +34809,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.addEventListener("click", function(e){ if (!sh.on) return; var w = shAt(e.target); if (!w || e.target.closest(".twisty")) return; e.preventDefault(); e.stopPropagation(); shTap(w); }, true);
     document.addEventListener("contextmenu", function(e){ var w = shAt(e.target); if (!w) return; e.preventDefault(); e.stopPropagation(); if (sh.on) shTap(w); else shPick(true, w); }, true);
     document.addEventListener("pointerdown", function(e){ if (sh.on && state.view === "note" && e.target.closest("#docPane")) shPick(false); }, true);
-    document.addEventListener("keydown", function(e){ if (e.key === "Escape" && sh.on && !document.querySelector("dialog[open]")){ e.preventDefault(); shPick(false); } });
+    document.addEventListener("keydown", function(e){ if (e.key === "Escape" && sh.on && !document.querySelector("dialog[open]")){ e.preventDefault(); e.stopImmediatePropagation(); shPick(false); } }, true);
     var home = paintHomeBoard, list = paintNotebooks;
     paintHomeBoard = function(){ home.apply(this, arguments); try { shHome(); shPaint(); } catch (e) { console.error("shelf", e); } };
     paintNotebooks = function(){ list.apply(this, arguments); try { shPaint(); } catch (e) { console.error("shelf", e); } };
