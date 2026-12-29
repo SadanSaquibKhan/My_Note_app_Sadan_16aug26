@@ -1926,6 +1926,10 @@
   .setgroup > .field{padding:0 14px}
   .setgroup > .field:first-of-type{padding-top:14px}
   .setgroup > .field:last-child{padding-bottom:14px}
+  /* more room in between (b238): the strip that opens under the pen */
+  .spaceband{position:fixed; z-index:69; pointer-events:none; border-top:2px solid var(--live); background:color-mix(in srgb, var(--live) 9%, transparent)} .spaceband.less{border-top:0; border-bottom:2px solid var(--live)}
+  .spaceband b{position:absolute; right:14px; top:50%; transform:translateY(-50%); padding:5px 12px; border-radius:14px; background:var(--live); color:var(--panel); font-size:13.5px; font-weight:600; white-space:nowrap}
+  body.spacing #paper, body.spacing #pracPaper{cursor:row-resize}
   .lasercv{position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:70}
   .favpick{display:block; margin-top:2px}
   .favhead{margin:10px 6px 6px; font-size:12.5px; font-weight:600; color:var(--ink-2)}
@@ -15007,6 +15011,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function mayDraw(e){
     if (ink.reading) return false;
+    if (sp.on) return true;                      /* pen, finger or mouse: this one drag is for the room in between (b238) */
     /* A sheet page whose handwriting could not be read at all: a stroke drawn
        now could only be saved over what is there, so the pen is refused. While
        it is merely still arriving, what you write is kept and joined on. */
@@ -15514,6 +15519,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function fingerYields(S){
     var d = S.drawing, was = lasso.undoBefore;
     if (!d || d.by !== "touch" || d.erasing) return;
+    if (d.space){ S.drawing = null; document.body.classList.remove("drawing"); return spaceEnd(S, d, true); }
     S.drawing = null; S.liveOff(); clearTimeout(d.restT); clearTimeout(d.aheadT); document.body.classList.remove("drawing");
     if (d.stroke) S.strokes = S.strokes.filter(function(x){ return x !== d.stroke; });
     if (d.moving || d.scaling){
@@ -19390,6 +19396,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     shape:   ico('<rect x="3.5" y="11.5" width="8.5" height="8.5" rx="1"/><circle cx="16.7" cy="15.8" r="4.2"/><path d="M12 3.2l4 6.3H8z"/>'),
     tape:    ico('<circle cx="9.5" cy="11" r="6.2"/><circle cx="9.5" cy="11" r="2"/><path d="M9.5 17.2h11v-4.4h-5"/>'),
     laser:   ico('<circle cx="7.5" cy="16.5" r="2.6" fill="currentColor" stroke="none"/><path d="M11 13c2.5-1 3-3.5 5-4.5M18.5 7L20 5.8M7.5 10.5V8.8M2.8 12l1.3 1M1.8 17.5h1.6"/>'),
+    space:   ico('<path d="M4 3.5h16M4 20.5h16M12 6.5v11M9.2 9.2L12 6.5l2.8 2.7M9.2 14.8l2.8 2.7 2.8-2.7"/>'),
     sum:     ico('<path d="M5 4h14v10.5L13.5 20H5z"/><path d="M13.5 20v-5.5H19M8.5 8.5h7M8.5 12h4"/>'),
     full:    ico('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     star:    ico('<path d="M12 3.4l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.9l6.1-.9z"/>'),
@@ -19439,6 +19446,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                  rememberCurrentTool(); lassoClear(); if (ink.mode === "type") setMode("auto");
                  var t = toolMem.tape || { colour: "#74c0fc", width: m5Wide(7, "marker"), nib: "tape", line: true, fit: true };
                  ink.tool = "marker"; ink.colour = t.colour; ink.width = t.width; takeBits(ink, t); m5.mine = -1; rememberCurrentTool(); paintInkTools(); } },
+    space:   { label: "\u2195", title: "More room in between: drag down", on: function(){ return sp.on; }, run: function(){ spaceUse(!sp.on); } },
     sum:     { label: "▤", title: "Short notes",       run: function(){ $("sumBtn").click(); } },
     full:    { label: "⛶", title: "Full screen",       run: function(){ $("jumpFull").click(); } },
     undo:    { label: "↶", title: "Undo",              run: function(){ globalUndo(); } },
@@ -19455,7 +19463,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var FAV_ORDER = ["pens"].concat(
                   ["pen","pencil","marker","eraser","lasso","ruler",
                    "img","cam","pdf","rec","prac","mark","star",
-                   "tape","laser","sum","shape","addpage","insert","focus","full","lock","undo","redo"]);
+                   "tape","laser","space","sum","shape","addpage","insert","focus","full","lock","undo","redo"]);
 
   /* what each favourite is for, in a sentence, for the hover help */
   var FAV_HELP = {
@@ -19482,6 +19490,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     shape:   "On: every circle, box, triangle, arrow or line is tidied as the pen lifts. Off: only when you rest the pen at its end.",
     tape:    "Lays a strip over what you want to remember. A tap on it lifts it, another puts it back. A second tap here: its colour and width.",
     laser:   "The pen points with a red trail that fades and is not kept.",
+    space:   "Drag down from where room is missing: what lies below moves on by whole lines. Up closes empty room again.",
     sum:     "Opens the short notes beside this page.",
     full:    "Fills the screen; tap again to come back.",
     undo:    "Undoes the last thing, writing or typing alike.",
@@ -19702,7 +19711,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      be ticked on. The order used to be forced back to a fixed list, so it
      could not be arranged at all. */
   var FAV_SHORT = { pens: "My pens", pen: "Pen", pencil: "Pencil", marker: "Highlighter", eraser: "Eraser", lasso: "Lasso", ruler: "Ruler", img: "Picture", cam: "Photo", pdf: "PDF", rec: "Record", prac: "Working", mark: "Bookmark", star: "Star",
-    addpage: "New page", insert: "Insert page", focus: "Fold lists", lock: "Lock zoom", undo: "Undo", redo: "Redo", shape: "Tidy shapes", tape: "Tape", laser: "Pointer", sum: "Short notes", full: "Full screen" };
+    addpage: "New page", insert: "Insert page", focus: "Fold lists", lock: "Lock zoom", undo: "Undo", redo: "Redo", shape: "Tidy shapes", tape: "Tape", laser: "Pointer", space: "More room", sum: "Short notes", full: "Full screen" };
   /* As "Customise toolbar" of Samsung Notes (b235): what is on the bar stands above, in its order, the rest below. A tap moves a tool from one to the
      other, a drag changes the order. The bar beside it follows at once. Used in Settings and in the window next to the bar. */
   function buildFavPick(host){
@@ -20848,6 +20857,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         top: el.style.top || "",
         fontSize: el.style.fontSize || "",
         lineHeight: el.style.lineHeight || "",
+        marginTop: el.style.marginTop || "",
         color: el.style.color || "",
         fontWeight: el.style.fontWeight || "",
         fontStyle: el.style.fontStyle || "",
@@ -20892,6 +20902,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.style.top = rec.top || "";
       el.style.fontSize = rec.fontSize || "";
       el.style.lineHeight = rec.lineHeight || "";
+      if (!el.classList.contains("imgblock")) el.style.marginTop = rec.marginTop || "";
       el.style.color = rec.color || "";
       el.style.fontWeight = rec.fontWeight || "";
       el.style.fontStyle = rec.fontStyle || "";
@@ -30466,7 +30477,75 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     S.extend = function(e){ var d = S.drawing; if (!d || !d.laser) return extend(e); var l = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; (l.length ? l : [e]).forEach(function(v){ put(d.laser, v); }); };
     S.end = function(){ var d = S.drawing; if (!d || !d.laser) return end(); d.laser.down = false; S.drawing = null; };
   }
+  /* ---- more room in between (b238; "Insert space" of StarNote) ----
+     Everything below the place where the pen comes down moves on by whole lines of the paper: handwriting, pictures that were laid freely, and the typed
+     words (the first block below gets the room above it, `margin-top`). Upwards it takes empty room away, never over something. One drag, one step of
+     Undo, and the tool is gone again: a pen that does not write when one expects it to is worse than one tap more. What is locked (the pages of a PDF) stays. */
+  var sp = { on: false, band: null };
+  function spaceUse(on){
+    if (on === sp.on) return;
+    if (on){ if (ink.reading) return; if (ink.tool === "laser") laserUse(false); lassoClear(); hint("Drag down from the place where you need room. Drag up to take empty room away."); }
+    sp.on = on; document.body.classList.toggle("spacing", on); paintFavBar();
+  }
+  function spaceHost(S){ return S.name === "practice" ? $("pracText") : $("body"); }
+  function spaceDown(S, e){
+    var lead = leadOf(), host = spaceHost(S), y = S.toPage(e).y, top = 0, below = Infinity, first = null, words = false;
+    var strokes = S.strokes.filter(function(s){ var b = boundsOf(s); if (!b) return false; if ((b.minY + b.maxY) / 2 < y){ top = Math.max(top, b.maxY); return false; } below = Math.min(below, b.minY); return true; });
+    var figs = [], blocks = [];
+    Array.prototype.forEach.call(host.children, function(el){
+      var b = elPageBox(el, S); if (b.maxY - b.minY < 1) return;
+      if (isPic(el) && el.getAttribute("data-free") === "1"){
+        if ((b.minY + b.maxY) / 2 < y) top = Math.max(top, b.maxY); else if (!isLocked(el)){ figs.push(el); below = Math.min(below, b.minY); }
+      } else if (b.minY >= y - lead * .6) blocks.push(el);
+      else if ((el.textContent || "").trim() || isPic(el)) top = Math.max(top, b.maxY);
+    });
+    /* only if words or a picture really follow: empty lines at the end need no room */
+    if (blocks.some(function(el){ return (el.textContent || "").trim() || isPic(el) || el.querySelector("figure, img, hr"); }) && !blocks.some(isLocked)) first = blocks[0];
+    lasso.surface = S; lasso.picked = strokes; lasso.pickedEls = figs.concat(first ? [first] : []); lasso.poly = lasso.drawn = null; lasso.under = [];
+    var free = Math.max(0, Math.floor(((below === Infinity ? y : below) - top) / lead)), prev = first && first.previousElementSibling, foot = 0, head = 0;
+    while (prev && isPic(prev) && prev.getAttribute("data-free") === "1") prev = prev.previousElementSibling;
+    /* the room between two blocks is the larger of the two margins, not both */
+    if (first){ head = parseFloat(getComputedStyle(first).marginTop) || 0; foot = prev ? parseFloat(getComputedStyle(prev).marginBottom) || 0 : 0; }
+    S.drawing = { space: true, y: y, k: 0, lead: lead, least: first ? -Math.min(free, Math.max(0, Math.floor((head - foot) / lead + .01))) : -free, before: lassoCapture(), first: first, room: Math.max(head, foot), foot: foot, had: first ? first.style.marginTop : "",
+      strokes: strokes, figs: figs.map(function(el){ return { el: el, y: Number(el.getAttribute("data-y")) || 0 }; }) };
+    spaceShow(S, S.drawing);
+  }
+  function spaceTo(S, d, k){
+    var dy = k * d.lead, ids = {}; d.k = k;
+    var moved = C.translateStrokes(d.strokes, 0, dy); d.strokes.forEach(function(s, i){ ids[s.id] = k ? moved[i] : s; });
+    S.strokes = S.strokes.map(function(s){ return ids[s.id] || s; }); lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; }); dropBounds(S.strokes);
+    d.figs.forEach(function(f){ f.el.setAttribute("data-y", (f.y + dy).toFixed(1)); applyImagePlace(f.el); });
+    if (d.first) d.first.style.marginTop = !k ? d.had : d.room + dy <= d.foot + .5 ? "" : d.room + dy + "px";
+    S.redraw(); spaceShow(S, d);
+  }
+  function spaceShow(S, d){
+    var b = sp.band; if (!b){ b = sp.band = m5El("div", "spaceband"); b.setAttribute("aria-hidden", "true"); b.appendChild(m5El("b")); document.body.appendChild(b); }
+    var r = spaceHost(S).closest(".sheet").getBoundingClientRect(), box = S.scroller.getBoundingClientRect(), z = zoomOf(S) || 1, y0 = pageToClient(S, 0, d.y).clientY, y1 = y0 + d.k * d.lead * z, l = Math.max(r.left, box.left);
+    b.hidden = false; b.classList.toggle("less", d.k < 0); b.style.left = l + "px"; b.style.width = Math.max(40, Math.min(r.right, box.right) - l) + "px"; b.style.top = Math.min(y0, y1) + "px"; b.style.height = Math.abs(y1 - y0) + "px";
+    b.firstChild.hidden = !d.k; b.firstChild.textContent = (d.k > 0 ? "+" : "\u2212") + Math.abs(d.k) + (Math.abs(d.k) === 1 ? " line" : " lines");
+  }
+  function spaceEnd(S, d, back){
+    if (sp.band) sp.band.hidden = true;
+    if (back && d.k) spaceTo(S, d, 0); if (sp.band) sp.band.hidden = true;
+    if (d.k){
+      /* the last stroke stays on the paper: the page gets as much longer as it takes */
+      var low = 0, id = S.owner; S.strokes.forEach(function(s){ var b = boundsOf(s); if (b) low = Math.max(low, b.maxY); }); d.figs.forEach(function(f){ low = Math.max(low, elPageBox(f.el, S).maxY); });
+      var more = Math.ceil((low + d.lead * 2 - pageHeightOf(id)) / d.lead) * d.lead;
+      if (id && more > 0){ pageExtra[id] = (pageExtra[id] || 0) + more; savePageExtra(id); if (S.name === "practice"){ spaceHost(S).style.minHeight = Math.round(pageHeightOf(id)) + "px"; sheetSized(); } else growForInk(); }
+      lassoCommit(S, d.before);
+    }
+    lassoClear();
+    if (!back){ spaceUse(false); if (d.k){ S.queueSave(); markDirty(); hint((d.k > 0 ? "Room for " + d.k + (d.k === 1 ? " line" : " lines") : "Closed up by " + -d.k + (d.k === -1 ? " line" : " lines")) + ". Undo takes it back."); } else hint("Nothing moved."); }
+    S.redraw();
+  }
+  function spaceWire(S){
+    var begin = S.begin, extend = S.extend, end = S.end;
+    S.begin = function(e){ if (!sp.on) return begin(e); ink.active = S.name; spaceDown(S, e); };
+    S.extend = function(e){ var d = S.drawing; if (!d || !d.space) return extend(e); var k = Math.max(d.least, Math.min(400, Math.round((S.toPage(e).y - d.y) / d.lead))); if (k !== d.k) spaceTo(S, d, k); };
+    S.end = function(){ var d = S.drawing; if (!d || !d.space) return end(); S.drawing = null; spaceEnd(S, d); };
+  }
   function penAgain(){
+    spaceUse(false);
     if (ink.tool === "laser") return laserUse(false);
     if (ink.tool !== "eraser" && !(ink.tool === "lasso" && !lassoHas())) return;
     if (ink.tool === "lasso") lassoClear();
@@ -32655,7 +32734,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", "helpBtn"]);
     var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
-  function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
+  function spaceItem(){
+    var b = m5El("button", "m5item" + (sp.on ? " on" : ""), "More room"); b.type = "button"; b.id = "spaceBtn"; b.style.setProperty("--ico", "var(--i-arrow-up-down)"); b.addEventListener("click", function(){ m5Close(); spaceUse(!sp.on); }); return b;
+  }
+  function m5Insert(m){ m5Items(m, "Put on the page", [spaceItem(), "imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
   function m5Style(m){ m5Items(m, "Size of the words", ["fmtH1", "fmtH2", "fmtH3", "fmtBody"]); }
   function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["tcBtn", tcPdfItem(), "mdBtn", "pngBtn", m5Item("printBtn", "Print this page")]); }
   function tcPdfItem(){
@@ -34389,7 +34471,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.redraw();
       };
     });
-    [noteSurface, pracSurface].forEach(function(S){ laserWire(S); tapeTaps(S); });
+    [noteSurface, pracSurface].forEach(function(S){ laserWire(S); tapeTaps(S); spaceWire(S); });
     /* taking up the eraser or the lasso, typing, or only reading: the pen writes again afterwards */
     var paint = paintInkTools, mode = setMode, dress = m5PenSet;
     paintInkTools = function(){ paint(); if (pc.on && !toolMem[ink.tool] && !btnHold.on && !springErase.on) pcTouch(false); pcSay(); };
