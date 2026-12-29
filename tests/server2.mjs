@@ -60,6 +60,23 @@ eq("a piece that is not there is a plain 404", (await ask(srv, `/files/${"b".rep
 eq("the room used is counted", (await ask(srv, "/hello")).j.used === bytes.length); srv.env.FILES_LIMIT_GB = 0.001; eq("before the free part is full it says stop", (await ask(srv, `/files/${"c".repeat(64)}?n=900000`)).s === 507);
 delete srv.env.FILES; eq("without a file store it says so, and notes go on", (await ask(srv, "/hello")).j.files === false && (await ask(srv, `/files/${name}/0`)).s === 501);
 
+console.log("\nthe tray (b244): recordings passed on in pieces, none of them kept:");
+const H = "d".repeat(64), G = "e".repeat(64), tray = (device, want = []) => ask(srv, "/tray", { body: { device, want } }), put = (h, i, t) => ask(srv, `/tray/${h}/${i}`, { method: "PUT", text: t }), lie = () => srv.db.prepare("SELECT h, i FROM tray ORDER BY h, i").all().map(r => r.h[0] + r.i).join(" ");
+eq("hello says that there is one", (await ask(srv, "/hello")).j.tray === true);
+eq("nobody asks: nothing is taken", (await put(H, 0, "AAAA")).s === 410 && lie() === "");
+await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); let y = await tray("tab"); eq("the other device hears what is missed, and how much room there is", y.j.asks.length === 1 && y.j.asks[0].h === H && y.j.asks[0].need === "0-3" && y.j.asks[0].has === "" && y.j.room === 40 * 1048576, y.j);
+eq("the ordinary question says it too, but not to the one who asks", (await ask(srv, "/changes?after=99999999&device=tab")).j.asks === 1 && (await ask(srv, "/changes?after=99999999&device=lap")).j.asks === 0);
+eq("a piece that is asked for is taken, another one is not", (await put(H, 0, "QUFB")).s === 200 && (await put(H, 2, "QkJC")).s === 200 && (await put(H, 9, "QkJC")).s === 410 && lie() === "d0 d2");
+y = await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); eq("the first one is told what lies ready", JSON.stringify(y.j.here) === JSON.stringify([[H, 0], [H, 2]]) && y.j.asks.length === 0, y.j);
+const back = await fetch(srv.url + `/tray/${H}/2`, { headers: { "x-margin-key": "test-key" } }); eq("a piece comes back as it went", await back.text() === "QkJC");
+await tray("third", [{ h: H, n: 1800000, need: "2-3" }]); await tray("lap", [{ h: H, n: 1800000, need: "1,3" }]); eq("what has arrived goes, unless somebody else still needs it", lie() === "d2", lie());
+await tray("third", []); eq("and then that goes too", lie() === "", lie());
+srv.env.TRAY_MB = 1; await tray("lap", [{ h: G, n: 9e6, need: "0-17" }]); const one = "A".repeat(600000); eq("no more than the tray holds", (await put(G, 0, one)).s === 200 && (await put(G, 1, one)).s === 507 && lie() === "e0"); delete srv.env.TRAY_MB;
+eq("a piece larger than half a megabyte is refused, a strange name too", (await put(G, 2, "A".repeat(800000))).s === 413 && (await ask(srv, "/tray/xyz/1")).s === 400);
+srv.db.prepare("UPDATE asks SET at = ?").run(Date.now() - 15 * 864e5); await tray("tab"); eq("who has not asked for two weeks is forgotten, and the pieces go", lie() === "" && srv.db.prepare("SELECT COUNT(*) AS n FROM asks").get().n === 0);
+eq("without the password nobody gets near it", (await ask(srv, "/tray", { body: { device: "x", want: [] }, key: "wrong" })).s === 401);
+eq("all this time no note was touched", srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n > 6);
+
 console.log("\nspeech, written down (b231):");
 const say = (head, sound, o = {}) => ask(srv, "/words", { ...o, text: (typeof head === "string" ? head : JSON.stringify(head)) + "\n" + sound });
 eq("without a speech model it says so, and hello says so too", (await say({ lang: "en" }, "AAAA")).s === 501 && (await ask(srv, "/hello")).j.words === false);

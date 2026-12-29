@@ -8,8 +8,10 @@ the way `margin-claude` is. The password stays where it is, in the dashboard (`k
 - **D1** (database `margin`, binding `DB`): notes, sections, notebooks, handwriting,
   settings, and small pictures as text.
 - **R2** (bucket `margin-files`, binding `FILES`, optional): sound, pictures, files,
-  in pieces of one megabyte named after their contents. Without it everything else
-  works, and recordings stay on the device that made them.
+  in pieces of one megabyte named after their contents. Without it (that is how it is
+  today) recordings and files pass over **the tray** (b244): a device names what it misses,
+  the other one puts pieces of half a megabyte down, and what has arrived is taken away.
+  Never more than `TRAY_MB` (a plain variable, optional, default 40) lie there.
 - **Workers AI** (binding `AI`, in `wrangler.toml`): the speech model. Without it `/words` answers 501 and the app
   lets Chrome write down what is said. Neither sound nor words are stored.
 - **`SYNC_KEY`** (a secret): the password every request carries. Never in this repo.
@@ -22,8 +24,9 @@ A new app build works with an older Worker too (it asks `/hello`, gets a 404, an
 uses the old way), so the app and the Worker can be updated in either order.
 
 The table brings itself up to date on the first request: one column (`seq`, a number
-the server gives every write), one index, two small tables (`files`, `info`), and two
-triggers. No SQL has to be typed. Nothing is deleted or rewritten.
+the server gives every write), one index, four small tables (`files`, `info`, and since b244
+`tray` and `asks`), and two triggers. No SQL has to be typed. No note is ever deleted or
+rewritten; only the pieces on the tray go, when they have arrived.
 
 | Address | What it does |
 |---|---|
@@ -33,6 +36,7 @@ triggers. No SQL has to be typed. Nothing is deleted or rewritten.
 | `POST /get {keys}` | the contents of those rows |
 | `POST /rows` | writes a row only if it is still the one the device last saw; otherwise gives the present one back |
 | `/files/<sha>` , `/files/<sha>/<i>` | the file store: see the comment above `files()` |
+| `/tray`, `/tray/<sha>/<i>` | recordings and files passed on in pieces, without a file store (b244): see the comment above `tray()` |
 | `POST /words` | what is said into the app, written down by Whisper (b231): see the comment above `words()` |
 
 `/changes`, `/get` and `/rows` use an envelope (a small list, then the contents one
