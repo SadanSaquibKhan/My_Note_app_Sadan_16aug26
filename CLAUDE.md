@@ -642,6 +642,7 @@ before "boot"; the icon (`.cgbtn`) stands in the top row, in the head of Setting
   steady noise may be left out here. Whether a server can do it stands in `localStorage["margin-words"]` (`spAsk`, asked when the window opens). Without one Chrome writes it down (`cgTalkChrome`).
   Never while a recording has the microphone (`rec.mr`; until b230 the question was put to a name that did not exist, `rec.on`). What is typed or said is kept in
   `localStorage["margin-change"]` until it is saved.
+- **Words while he speaks (b243).** `spHear` hands over the part it is still collecting (`o.live`), `spLive` sends it (at most every 1.2 s, less often the longer it is) and `SP.live.said[gen]` holds what came back; it stands in grey in the box (`.cglive`) and never in the text field. A part has a number (`gen`); when its good text arrives (`SP.done`) everything grey up to it goes. An answer that comes too late is thrown away. The box keeps its height (`.cgbox`, `cgGrow`): the button under it must not move away from the finger.
 - **"Build my changes"** (what he says in the builder chat): with the Margin connector read notebook "Margin changes", section "Open" (one call for all of them: `pages="section Open"`; the pictures
   come large there). Build; copy his words into the prompts doc like a message; and **when a build with it is live, add one line to that page**: `add_page` with `to_page` = the
   page's id, content "Done in b230: what to try, in one sentence". By that line (`CG_DONE`) the app moves the page to "Done" and turns the icon green. What is not built stays open; say so.
@@ -1029,6 +1030,22 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - `imgBar`: seven buttons, everything else under More; the old buttons are still there, hidden, because the shortcuts and the tests press them. Lifting the finger that opened a hold menu is not a tap on it (`menuUnderFinger`).
 - **One name, one thing.** Nearly everything lives in one function; a second `var x` or `function x` silently takes the first one's place. `tests/names.mjs` finds it. That is how the lists came to be read after every word from b226 to b239 (`handsBusy`, now `followBusy` for the player).
 - Tests: `picmove-browser.mjs`, `quiet-browser.mjs`, `names.mjs`.
+
+### A PDF, two ways; pages that come and go (b241)
+
+- **One window** (`ffAsk`) for every PDF, whichever way it comes: `#anyFile`, `#pdfFile`, dropped, shared, in a zip. `pdfOpen` reads it first (a locked or broken one gets only the icon, with the reason). `pdfPut` makes the pages through `pagesPut`, the same road Word and Markdown take (`ffPut`): behind a page, at the end of a section or notebook, or into the empty first page of a new notebook.
+- A PDF's page is a picture (`figure.pdfpage`, locked, `data-ratio`), WebP, `PDF_WIDTH` 2000, one after the other: several at once do not fit into a tablet's memory. What it says is kept in the note as `words` and looked through by `matchNote`. Never show `words` as text of the page: it lies under the picture already.
+- **`pagesStep`** makes one step for Undo of pages that come or go: they go to Recently deleted and come back, page numbers move with them, except those renamed since. Every new way to add or remove a page calls it.
+- An attached file stands where he looks (`picLook`, `placeAt`), not behind the last typed word. It is still a `span.filechip` in the text.
+- **A new builder chat** (`cgFoot`, `cgFirst`, `cgAway`): the pages called "Builder chat" in "Margin changes" name the chat (the newest that has a chat's address counts) and the project (`https://claude.ai/project/…`, may stand on an older one). The words "time for a new chat" on such a page colour the line. No address of his is in the code.
+- Tests: `pdfpages-browser.mjs`, `changes-browser.mjs`.
+
+### The look of what floats, and nothing at the foot (b242)
+
+- `BAR_LOOKS`: the two bars and the three side tabs, each with a size and a see-through (0 to 85 %), `barLookRows` draws the sliders anywhere. `--op` on the element is what he chose; under a finger, a mouse or a hovering pen it is 1; while the pen writes `min(.22, var(--op))`. A new floating thing gets a line there. All of it in `BAR_KEYS` (belongs to the device).
+- A tap on a grip (moved less than 7 points) opens that window; it does not nail the bar to its place.
+- `paintDockRail`: the tabs of put-away sheets show only if neither the icons at the top nor the shortcuts bar are on the screen (`sheetsInReach`), or if he has switched them on (`cfg.dockTabs`).
+- Test: `barlook-browser.mjs`.
 
 ### Settings: a short first page (b215)
 
