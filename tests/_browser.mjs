@@ -24,7 +24,9 @@ export class Cdp {
     const c = new Cdp(ws);
     ws.addEventListener("message", e => { const m = JSON.parse(String(e.data));
       if (m.id && c.pending.has(m.id)){ const p = c.pending.get(m.id); c.pending.delete(m.id);
-        m.error ? p.reject(new Error(p.method + ": " + m.error.message)) : p.resolve(m.result || {}); } });
+        m.error ? p.reject(new Error(p.method + ": " + m.error.message)) : p.resolve(m.result || {}); }
+      /* "Leave this page? Something is not saved yet": asked when a suite goes on to its next page faster than the app has written. Nobody answers here, and the tab stood still for good. */
+      else if (m.method === "Page.javascriptDialogOpening" && m.params && m.params.type === "beforeunload") c.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); });
     return c;
   }
   send(method, params = {}){ const id = ++this.seq;
