@@ -28298,6 +28298,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                                   ids: (noteSurface.strokes || []).map(function(s){ return s.id; }),
                                   inHand: Object.keys(warm.ink).filter(function(k){ return !!(warm.ink[k] && warm.ink[k].strokes); }) }; };
   diag.strokes = function(){ return (noteSurface.strokes || []).map(function(s){ return { id: s.id, tool: s.tool, pts: s.pts.slice() }; }); };
+  diag.strokesFull = function(){ return (noteSurface.strokes || []).map(function(s){ return JSON.parse(JSON.stringify(s)); }); };
+  /* the middle of what the lasso holds, on the screen */
+  diag.lasso = function(){
+    if (!lassoHas() || !lasso.poly) return null;
+    var p = lasso.poly, x = 0, y = 0, n = p.length / 2, w = noteSurface.where(); for (var i = 0; i < p.length; i += 2){ x += p[i]; y += p[i+1]; }
+    return [w.x + x / n * w.z, w.y + y / n * w.z];
+  };
   /* the pen's side button, and the sheet that tells where the pen is while it is down (b230) */
   diag.side = function(){ var o = { on: pb.on, up: pb.up, open: pb.open, off: !!pb.off, air: pb.air, rub: !!pb.rub, count: Object.assign({}, pb.count), sheets: {} };
     for (var k in pb.g) o.sheets[k] = { cols: pb.g[k].cols, rows: pb.g[k].rows, cw: pb.g[k].cw, lh: pb.g[k].lh, W: pb.g[k].W, H: pb.g[k].H };
