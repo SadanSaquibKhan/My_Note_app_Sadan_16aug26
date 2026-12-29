@@ -130,10 +130,12 @@ try {
     await tap(cdp, ".sxback"); s = await state(cdp); T.eq("its arrow leads to Sync and backup", s.page === "sync", s.page);
     await ev(cdp, `document.getElementById("setClose").click()`); await sleep(200);
     await ev(cdp, `document.getElementById("favEdit").click()`); await sleep(400); s = await state(cdp);
-    T.eq("the favourites bar's own button opens its tools", s.page === "favtools", s.page);
+    T.eq("the favourites bar's own button shows its tools beside the bar, Settings stay closed (b235)", !s.open && await ev(cdp, `document.querySelectorAll("#m5Menu .favtile").length > 10`), s.open);
+    await ev(cdp, `document.getElementById("setBtn").click()`); await sleep(400); await tap(cdp, row("bars")); await call(cdp, function(){ [...document.querySelectorAll('.sxpage[data-page="bars"] button.sxrow')].find(b => /^Tools on the favourites bar/.test(b.textContent)).click(); }); await sleep(300); s = await state(cdp);
+    T.eq("and they have their page in Settings as well", s.page === "favtools" && await ev(cdp, `document.querySelectorAll("#favPick .favtile").length > 10`), s.page);
     const favs = (await cfg(cdp)).favTools.length;
-    await call(cdp, function(){ [...document.querySelectorAll("#favPick label")].find(l => /Green pen/.test(l.textContent)).querySelector("input").click(); }); await sleep(150);
-    T.eq("a tick puts a tool on it", (await cfg(cdp)).favTools.length === favs + 1);
+    await call(cdp, function(){ [...document.querySelectorAll("#favPick .favtile")].find(l => /^Redo/.test((l.textContent || "").trim()) && l.getAttribute("aria-pressed") !== "true").click(); }); await sleep(150);
+    T.eq("a tap puts a tool on it", (await cfg(cdp)).favTools.length === favs + 1);
 
     T.head("everything back, and back again:");
     await call(cdp, function(){ [...document.querySelectorAll(".sxback")][0].click(); [...document.querySelectorAll('.sxpage[data-page="bars"] button.sxrow')].find(b => /^Which buttons/.test(b.textContent)).click(); }); await sleep(250);

@@ -23,7 +23,7 @@ const row = cdp => call(cdp, async function(){
   const f = document.querySelector(".m5favs"), t = document.getElementById("inkTools"), b = [...document.querySelectorAll(".m5fav")], pop = document.getElementById("favPop"), r = pop.getBoundingClientRect(), tr = t.getBoundingClientRect(), num = pop.querySelector(".m5num b");
   return { n: b.length, on: b.map((e, i) => e.getAttribute("aria-pressed") === "true" ? i : -1).filter(i => i >= 0), names: b.map(e => e.title.split(". ")[0]), over: t.scrollWidth - t.clientWidth, slides: f ? f.scrollWidth - f.clientWidth : 0, inside: tr.left >= 0 && tr.right <= innerWidth + 1,
     colours: !!document.getElementById("inkColours").offsetWidth, pop: !pop.hidden && r.width > 0, popIn: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, mm: num ? num.textContent : "", kinds: [...pop.querySelectorAll("[data-kind]")].map(e => e.dataset.kind + (e.getAttribute("aria-pressed") === "true" ? "*" : "")),
-    own: [...pop.querySelectorAll('.swatchbtn[data-colour^="#"]')].map(e => e.dataset.colour), kept: await MarginCore.getMeta("presets", null), tool: (document.querySelector('[id^="tool_"][aria-pressed="true"]') || {}).id };
+    own: [...(pop.querySelector(".m5pal .m5cols") || pop).querySelectorAll('.swatchbtn[data-colour^="#"]')].map(e => e.dataset.colour), kept: await MarginCore.getMeta("presets", null), tool: (document.querySelector('[id^="tool_"][aria-pressed="true"]') || {}).id };
 });
 const strokes = (cdp, id) => call(cdp, async function(id){ const a = await MarginCore.getPageInk(id); return (a && a.strokes || []).map(s => ({ id: s.id, tool: s.tool, colour: s.colour, width: s.width, flat: !!s.flat, p: s.pts.filter((v, i) => i % 3 === 2) })); }, id);
 const last = async (cdp, id, before) => { const s = await strokes(cdp, id); return s.find(x => !before.some(b => b.id === x.id)) || null; };
@@ -50,12 +50,12 @@ try {
     T.eq("one tap takes the second one up and marks only that one", s.on.join() === "1" && !s.pop, s.on);
     await tap(cdp, ".m5fav:nth-child(2)"); s = await row(cdp);
     T.eq("a second tap opens its settings, whole on the screen", s.pop && s.popIn && /mm$/.test(s.mm), [s.pop, s.popIn, s.mm]);
-    T.eq("three kinds, this one a pen", s.kinds.join() === "ink*,ball,pencil", s.kinds);
+    T.eq("every kind of pen is offered, this one is a fountain pen (b235; it was three kinds)", s.kinds.join() === "ink*,cal,ball,pencil,brush,marker,round,tape", s.kinds);
     for (let i = 0; i < 5; i++) await tap(cdp, '.m5slide button[aria-label="Thicker"]');
     s = await row(cdp);
     T.eq("five steps thicker: 0.30 mm", s.mm === "0.30 mm" && /0\.3 mm$/.test(s.names[1]), [s.mm, s.names[1]]);
     await tap(cdp, '[data-kind="ball"]'); s = await row(cdp);
-    T.eq("made a ballpoint, the line stays as thick as it was", s.mm === "0.30 mm" && s.kinds.join() === "ink,ball*,pencil" && s.on.join() === "1", [s.mm, s.kinds, s.on]);
+    T.eq("made a ballpoint, the line stays as thick as it was", s.mm === "0.30 mm" && s.kinds.join() === "ink,cal,ball*,pencil,brush,marker,round,tape" && s.on.join() === "1", [s.mm, s.kinds, s.on]);
     await sleep(500); s = await row(cdp);
     T.eq("the pen has kept it all, and the other three are as they were", !!s.kept && s.kept.length === 4 && s.kept[1].even === true && Math.abs(s.kept[1].width - 1.134) < .003 && s.kept[0].width === 2.2 && s.kept[3].tool === "marker", s.kept);
 
@@ -90,7 +90,7 @@ try {
     T.eq("taken out, the other four are left", s.n === 4 && s.kept.length === 4 && s.kept[3].tool === "marker", s.names);
 
     const mine = JSON.stringify(s.kept);
-    await tap(cdp, ".m5add"); await call(cdp, function(){ const b = document.querySelectorAll("#m5Menu .m5set")[1]; if (b) b.click(); }); await sleep(500); s = await row(cdp);
+    await tap(cdp, ".m5add"); await call(cdp, function(){ const b = [...document.querySelectorAll("#m5Menu .m5set")].find(b => b.querySelectorAll(".m5mini i").length === 11); if (b) b.click(); }); await sleep(500); s = await row(cdp);
     T.eq("a ready set of eleven: each can be reached, and the row stays inside the screen", s.n === 11 && s.over <= 0 && s.inside, [s.n, s.over, s.slides]);
     if (w < 1000) T.eq("upright the colours give their place to the pens, and all eleven are in sight with the plus", !s.colours && s.slides <= 0, [s.colours, s.slides]);
     await call(cdp, function(){ const b = document.querySelectorAll(".m5fav")[10]; if (b) b.click(); }); await sleep(300);
@@ -103,13 +103,13 @@ try {
     await tap(cdp, "#tool_pen"); if (!(await row(cdp)).pop) await tap(cdp, "#tool_pen");
     await tap(cdp, '#favPop [data-kind="pencil"]'); s = await row(cdp);
     const icon = () => call(cdp, function(){ return document.getElementById("tool_pen").getAttribute("data-i"); });
-    T.eq("the pencil is a kind of pen, and the button shows it", s.kinds.join() === "ink,ball,pencil*" && (await icon()) === "pencil", [s.kinds, await icon()]);
+    T.eq("the pencil is a kind of pen, and the button shows it", s.kinds.join() === "ink,cal,ball,pencil*,brush" && (await icon()) === "pencil", [s.kinds, await icon()]);
     await tap(cdp, "#tool_eraser"); await tap(cdp, "#tool_pen"); before = await strokes(cdp, P[1].id); await pen(cdp, w * .3, w * .6, y + 80); st = await last(cdp, P[1].id, before);
     T.eq("after the eraser the button gives the pencil back", !!st && st.tool === "pencil", st && st.tool);
     await call(cdp, function(){ document.getElementById("tool_pen").click(); }); before = await strokes(cdp, P[1].id); await pen(cdp, w * .3, w * .6, y + 120); st = await last(cdp, P[1].id, before);
     T.eq("and the app's own shortcuts still get the pen when they ask for the pen", !!st && st.tool === "pen", st && st.tool);
     await tap(cdp, "#tool_marker"); await tap(cdp, "#tool_marker"); s = await row(cdp);
-    T.eq("the highlighter has a thickness and colours, and no kinds", s.pop && /mm$/.test(s.mm) && s.kinds.length === 0, [s.mm, s.kinds]);
+    T.eq("the highlighter has a thickness, colours and its own three kinds (b235, b236)", s.pop && /mm$/.test(s.mm) && s.kinds.join() === "marker*,round,tape", [s.mm, s.kinds]);
 
     T.head("the eraser that gives the pen back:");
     await tap(cdp, "#tool_pen"); await tap(cdp, "#tool_eraser"); await pen(cdp, w * .45, w * .5, y); s = await row(cdp);
@@ -126,7 +126,7 @@ try {
     T.eq("and so are the own colours", (await row(cdp)).own[0] === "#123abc", (await row(cdp)).own);
 
     T.head("carried about:");
-    await call(cdp, function(){ if (typeof document.querySelector(".m5add").click === "function") document.querySelector(".m5add").click(); const b = document.querySelectorAll("#m5Menu .m5set")[1]; if (b) b.click(); }); await sleep(300);
+    await call(cdp, function(){ if (typeof document.querySelector(".m5add").click === "function") document.querySelector(".m5add").click(); const b = [...document.querySelectorAll("#m5Menu .m5set")].find(b => b.querySelectorAll(".m5mini i").length === 11); if (b) b.click(); }); await sleep(300);
     const g = await at(cdp, ".m5grip"); await mouse(cdp, "mouseMoved", g[0], g[1]); await mouse(cdp, "mousePressed", g[0], g[1], { buttons: 1 });
     for (let i = 1; i <= 12; i++){ await mouse(cdp, "mouseMoved", g[0] + (w * .5 - g[0]) * i / 12, g[1] + (h * .6 - g[1]) * i / 12, { buttons: 1 }); await sleep(14); } await mouse(cdp, "mouseReleased", w * .5, h * .6); await sleep(400);
     s = await row(cdp); const box = await call(cdp, function(){ const r = document.getElementById("inkTools").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.height)]; });
