@@ -54,6 +54,17 @@ r=await call(mf,"POST","/get",{keys:["notes/nt_2","assets/ink_nt_7"]},true); h=u
 const many=[]; for(let i=0;i<100;i++) many.push({store:"assets",id:"ink_nt_"+i,was:-1,deleted:0,body:JSON.stringify({id:"ink_nt_"+i,strokes:"z".repeat(9000)})});
 r=await call(mf,"POST","/rows",env({device:"neu"},many),true); c("a hundred pieces in one go",r.st===200&&un(r.s).took.length===100,r.t+" ms");
 r=await call(mf,"GET","/files/"+"a".repeat(64)+"?n=5"); c("no file store connected: says so",r.st===501);
+/* the tray (b244): recordings passed on in pieces of half a megabyte */
+{ const name="7".repeat(64), text="A".repeat(699052), post=(device,o={})=>call(mf,"POST","/tray",{device,want:[],...o}), put=async(i,t)=>{ const t0=Date.now(), q=await mf.dispatchFetch("http://s/tray/"+name+"/"+i,{method:"PUT",headers:{"x-margin-key":"k"},body:t}); await q.text(); return {st:q.status,t:Date.now()-t0}; };
+  r=await call(mf,"GET","/hello"); c("the tray: hello says that there is one, and how much the database weighs",r.j.tray===true&&r.j.size>1000000,r.j.size);
+  r=await post("tab",{ahead:[{h:name,n:5*524288,to:["lap"]}]}); c("the tray: put ready for the laptop",r.st===200&&r.j.asks.length===1&&r.j.asks[0].need==="0-4"&&r.j.early>70e6,r.s.slice(0,200));
+  const w=[]; for(let i=0;i<5;i++) w.push(await put(i,text)); c("the tray: five pieces of 700,000 letters are taken",w.every(x=>x.st===200),w.map(x=>x.t+" ms").join(", "));
+  r=await call(mf,"GET","/changes?after=99999999&device=lap",null,true); const g=un(r.s); c("the tray: the laptop's ordinary question tells it",g.here===5&&g.asks===0,JSON.stringify({here:g.here,asks:g.asks}));
+  r=await post("lap",{want:[{h:name,n:5*524288,need:"0-4"}]}); c("the tray: it takes the question over and hears what is there",r.j.here.length===5&&r.j.ready.length===0);
+  const t0=Date.now(), b=await mf.dispatchFetch("http://s/tray/"+name+"/3",{headers:{"x-margin-key":"k"}}), bt=await b.text(); c("the tray: a piece comes back whole",bt===text,(Date.now()-t0)+" ms");
+  const before=(await call(mf,"GET","/hello")).j.size; await post("lap",{want:[{h:name,n:5*524288,need:"4"}]}); let l=(await db.prepare("SELECT i FROM tray ORDER BY i").all()).results.map(x=>x.i); c("the tray: what has arrived goes",l.join()==="4",l.join());
+  await post("lap"); l=(await db.prepare("SELECT (SELECT COUNT(*) FROM tray)+(SELECT COUNT(*) FROM asks) AS n").all()).results[0].n; c("the tray: empty at the end",l===0); for(let k=0;k<3;k++){ await post("lap",{want:[{h:name,n:5*524288,need:"0-4"}]}); for(let i=0;i<5;i++) await put(i,text); await post("lap"); }
+  const later=(await call(mf,"GET","/hello")).j.size; c("the tray: its room is used again and again, the database does not grow",later<=before+800000,before+" -> "+later); }
 r=await mf.dispatchFetch("http://s/changes",{method:"OPTIONS"}); c("the browser may ask first",r.status===200&&/PUT/.test(r.headers.get("access-control-allow-methods"))); await r.text();
 await mf.dispose();
 
