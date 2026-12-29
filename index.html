@@ -955,6 +955,11 @@
     padding:0; font-size:calc(var(--fav-size) * 0.38); line-height:1;
     background:transparent; border:1px solid var(--rule); border-radius:5px;
   }
+  /* everything on a bar grows and shrinks with that one number */
+  .favbar button svg{width:calc(var(--fav-size) * .43); height:calc(var(--fav-size) * .43)}
+  .favbar .favsize{min-height:calc(var(--fav-size) * .6); height:calc(var(--fav-size) * .6); touch-action:none; cursor:nwse-resize; color:var(--ink-2)}
+  .favbar .favsize svg{width:calc(var(--fav-size) * .33); height:calc(var(--fav-size) * .33)}
+  .favbar.sizing{box-shadow:0 0 0 2px var(--live), 0 8px 28px var(--shadow) !important}
   .favrow{display:flex; align-items:center; gap:6px}
   .favrow .check{flex:1; margin:0}
   .favmove{
@@ -990,6 +995,7 @@
     box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--ink);
   }
   .jumpnb[hidden]{display:none !important}
+  .favbar .jumpnb.two{font-size:calc(var(--fav-size) * 0.33); letter-spacing:-.02em}
   .jumpbar button svg{display:block; margin:0 auto}
   .jumppop{min-width:220px; max-width:min(340px, 86vw); max-height:min(70vh, 520px); overflow:auto}
   .jumppop .jumph{font-family:var(--mono); font-size:10px; letter-spacing:.14em;
@@ -2160,6 +2166,7 @@
     --i-italic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='19' x2='10' y1='4' y2='4'/%3E%3Cline x1='14' x2='5' y1='20' y2='20'/%3E%3Cline x1='15' x2='9' y1='4' y2='20'/%3E%3C/svg%3E");
     --i-keyboard:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 8h.01'/%3E%3Cpath d='M12 12h.01'/%3E%3Cpath d='M14 8h.01'/%3E%3Cpath d='M16 12h.01'/%3E%3Cpath d='M18 8h.01'/%3E%3Cpath d='M6 8h.01'/%3E%3Cpath d='M7 16h10'/%3E%3Cpath d='M8 12h.01'/%3E%3Crect width='20' height='16' x='2' y='4' rx='2'/%3E%3C/svg%3E");
     --i-lasso:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.704 14.467a10 8 0 1 1 3.115 2.375'/%3E%3Cpath d='M7 22a5 5 0 0 1-2-3.994'/%3E%3Ccircle cx='5' cy='16' r='2'/%3E%3C/svg%3E");
+    --i-lasso-box:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5h3M14 3.5h3M4 7V5a1.5 1.5 0 0 1 1.3-1.5M19.8 3.8c.4.3.7.7.7 1.2v2M20.5 10v3M20.5 15.5c0 .8-.7 1.5-1.5 1.5h-1.5M14.5 17h-3M4 10v3'/%3E%3Cpath d='M7 22a5 5 0 0 1-2-3.994'/%3E%3Ccircle cx='5' cy='16.5' r='2'/%3E%3C/svg%3E");
     --i-layers:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z'/%3E%3Cpath d='M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12'/%3E%3Cpath d='M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17'/%3E%3C/svg%3E");
     --i-link:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13'/%3E%3Cpath d='m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11'/%3E%3Cpath d='m9 15 6-6'/%3E%3C/svg%3E");
     --i-list:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h.01'/%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M3 19h.01'/%3E%3Cpath d='M8 5h13'/%3E%3Cpath d='M8 12h13'/%3E%3Cpath d='M8 19h13'/%3E%3C/svg%3E");
@@ -2277,6 +2284,19 @@
   body.m5 .m5top #markBtn[aria-pressed="true"]{ color:var(--live); background:transparent; --ico:var(--i-bookmark-fill) !important }
   body.m5 .m5top .zoomer .ghost{ border-left:0 } body.m5 .m5top #zoomLabel{ width:54px; font-size:13px; font-variant-numeric:tabular-nums }
   .m5grow{ flex:1 1 0; min-width:0 }
+
+  /* Upright there is no room for tabs: three of them were three stumps of names. One button says which notebook this is and how many are
+     open; behind it is the list (b234). */
+  .nbpill{ display:none }
+  body.m5.nbnarrow #jumpTabs{ display:none }                /* upright there are no tabs to call */
+  body.m5.nbone .m5top .chromestrip{ display:none }
+  body.m5.nbone .m5top .nbpill{ display:inline-flex; align-items:center; gap:8px; height:40px; min-width:0; max-width:min(250px, 32vw); padding:0 8px 0 12px; border:0; border-radius:var(--m5-r); background:var(--m5-soft); color:var(--ink); font-size:14px; font-weight:600; font-family:inherit }
+  .nbpill span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 } .nbpill .nbdot, .nbrows .nbdot{ width:10px; height:10px; border-radius:50%; flex:none; box-shadow:0 0 0 1px rgba(0,0,0,.15) }
+  .nbpill b{ flex:none; min-width:24px; height:24px; padding:0 6px; border-radius:12px; background:var(--live); color:var(--panel); font-size:13px; font-weight:600; line-height:24px; text-align:center }
+  .nbrows{ display:flex; flex-direction:column; gap:2px } .nbrows > div{ display:flex; align-items:center; border-radius:12px } .nbrows > div.on{ background:var(--m5-on) }
+  .nbrows .nbgo{ flex:1; min-width:0; min-height:52px; display:flex; align-items:center; gap:11px; padding:6px 6px 6px 12px; border:0; background:transparent; color:var(--ink); font-family:inherit; font-size:15px; text-align:left } .nbrows .on .nbgo{ color:var(--live); font-weight:600 }
+  .nbrows .nbgo span{ min-width:0; display:block } .nbrows .nbgo b{ display:block; font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .nbrows .nbgo small{ display:block; font-size:12.5px; font-weight:400; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .nbrows .nbout{ flex:none; width:44px; height:48px; border:0; border-radius:12px; background:transparent; color:var(--ink-2); font-size:19px; font-family:inherit }
 
   /* the notebook tabs live in the same row */
   body.m5 .m5top .chrometabs{ flex:0 1 auto; min-width:96px; height:44px; padding:0; gap:2px; align-items:center; background:none; border:0; z-index:auto }
@@ -2398,6 +2418,7 @@
   body.m5 .favpop.m5penset{ width:min(320px, calc(100vw - 16px)); max-height:calc(100dvh - 20px); overflow-y:auto; overscroll-behavior:contain }
   .m5line{ display:block; width:294px; height:44px; margin:0 0 8px; border-radius:12px; background:var(--field) }
   body.m5 .favpop .m5kinds button{ display:flex; flex-direction:column; align-items:center; gap:1px; min-height:60px; padding:3px 4px 5px; font-size:13px } .m5kinds svg{ width:38px; height:36px } .m5kinds svg g{ transform:none }
+  .m5big{ display:block; width:30px; height:30px; margin:4px 0 3px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } body.m5 .favpop .m5two2{ min-width:250px; margin-bottom:6px }
   body.m5 .favpop h4.m5num{ display:flex; justify-content:space-between; margin-right:4px } .m5num b{ font-weight:600; font-size:13px; color:var(--ink); font-variant-numeric:tabular-nums }
   .m5slide{ display:flex; align-items:center; gap:6px } .m5slide button{ flex:none; width:42px; height:40px; border:0; border-radius:var(--m5-r); background:var(--m5-soft); color:var(--ink); font-size:19px; font-family:inherit } .m5slide input{ flex:1; min-width:0; height:40px; margin:0; accent-color:var(--live); touch-action:none }
   .m5cols{ display:grid; grid-template-columns:repeat(7, 40px); gap:2px } body.m5 .favpop .m5cols .swatchbtn[data-colour="#ffffff"]{ outline:1px solid var(--m5-line); outline-offset:-7px }
@@ -2858,6 +2879,7 @@
 
 <div class="chrometabs" id="chromeTabs" hidden>
   <button type="button" class="chromenew" id="chromeHome" title="Home — folders and notebooks" aria-label="Home" data-help="Shows the folder and notebook home. Open notebooks stay in their tabs.">⌂</button>
+  <button type="button" class="nbpill" id="nbPill" title="Open notebooks" aria-haspopup="true" hidden><i class="nbdot"></i><span id="nbPillName"></span><b id="nbPillN"></b></button>
   <div class="chromestrip" id="chromeStrip"></div>
   <button type="button" class="chromenew" id="chromeNew" title="Open another notebook" aria-label="Open another notebook" data-help="Goes to the home of folders and notebooks so you can open another, without closing the ones already open.">+</button>
 </div>
@@ -3695,6 +3717,8 @@
         <summary>The shortcuts bar</summary>
         <div class="field">
           <label class="check"><input type="checkbox" id="setJumpBar"> Show the floating shortcuts bar</label>
+          <label for="setJumpSize">Button size <b id="jumpSizeOut"></b></label>
+          <input type="range" id="setJumpSize" min="28" max="76" step="2">
           <p class="hint">A small bar you can drag and shrink. It has Home
           (open another notebook without closing this one), Open (the
           notebooks you already have open), and Places (this notebook&rsquo;s
@@ -3708,7 +3732,7 @@
           <label class="check"><input type="checkbox" id="setFavBar"> Show the floating favourites bar (drag it where you like)</label>
           <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button to see its name</label>
           <label for="setFavSize">Button size <b id="favSizeOut"></b></label>
-          <input type="range" id="setFavSize" min="10" max="72" step="2">
+          <input type="range" id="setFavSize" min="28" max="76" step="2">
           <p class="hint">Use the arrows below to put the tools in the order
           you want them down the bar.</p>
           <p class="hint">Tick what it should carry. Tapping a tool you are
@@ -4040,6 +4064,7 @@
   <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move" data-help="Drag this to move the favourites bar anywhere on the screen.">&#8942;&#8942;</button>
   <button type="button" class="favmini" id="favMini" aria-label="Minimise the favourites bar" title="Minimise" data-help="Shrinks the bar to a single button. Hold that button still for a moment to bring the bar back. Drag it to move it.">&#8722;</button>
   <button type="button" class="favedit" id="favEdit" aria-label="Choose what is on the bar" title="Choose what is on the bar" data-help="Opens the settings for this bar, where you choose which pens and tools it carries.">&#9998;</button>
+  <button type="button" class="favsize" id="favSizeGrip" aria-label="Size of the favourites bar" title="Drag to resize" data-help="Drag to make this bar larger or smaller. Two taps: the usual size."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 20h6v-6M10 4H4v6M20 20l-6.5-6.5M4 4l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <button type="button" class="favdot" id="favDot" hidden aria-label="Show the favourites bar" title="Favourites">&#9670;</button>
 <div class="favbar jumpbar" id="jumpBar" hidden>
@@ -4063,6 +4088,7 @@
   <button type="button" id="jumpFull" aria-label="Full screen" title="Full screen — fill the screen and hide the browser bars. Tap to turn on or off." aria-pressed="false" data-help="Fills the screen and hides the browser tabs and bars. Tap again to bring them back. While it is on it re-fills the screen the next time you touch, after you have left to another app and come back.">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
+  <button type="button" class="favsize" id="jumpSizeGrip" aria-label="Size of the shortcuts bar" title="Drag to resize" data-help="Drag to make this bar larger or smaller. Two taps: the usual size."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 20h6v-6M10 4H4v6M20 20l-6.5-6.5M4 4l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <button type="button" class="favdot jumpdot" id="jumpDot" hidden aria-label="Show the shortcuts bar" title="Shortcuts">↪</button>
 <div class="holdmenu favpop jumppop" id="jumpPop" hidden></div>
@@ -11339,6 +11365,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var n = ((nb && nb.name) || "?").replace(/^\s+/, "");
     return (n.charAt(0) || "?").toUpperCase();
   }
+  /* What tells the open notebooks apart in one to three letters (b234): "Nb1 gh tab", "Nb2 signals" and "Notes" were three times an N. The first
+     letter where it is the only one; otherwise with the number in the name, else with the next word's letter, else with the second letter. */
+  function nbMarks(ids){
+    var out = {}, tries = [
+      function(n){ return n.charAt(0); },
+      function(n){ var d = /\d+/.exec(n); return d ? n.charAt(0) + d[0].slice(0, 2) : ""; },
+      function(n){ var w = n.split(/[\s_\-.,&+/]+/).filter(Boolean); return w.length > 1 ? w[0].charAt(0) + w[1].charAt(0) : ""; },
+      function(n){ return n.slice(0, 2); }, function(n){ return n.slice(0, 3); }];
+    var list = ids.map(function(id){ var nb = nbById(id); return { id: id, n: ((nb && nb.name) || "?").trim() || "?" }; });
+    list.forEach(function(a){
+      for (var k = 0; k < tries.length && !out[a.id]; k++){
+        var m = tries[k](a.n).toUpperCase();
+        if (m && !list.some(function(b){ return b !== a && tries[k](b.n).toUpperCase() === m; })) out[a.id] = m;
+      }
+      if (!out[a.id]) out[a.id] = a.n.charAt(0).toUpperCase() + (list.indexOf(a) + 1);
+    });
+    return out;
+  }
   function jumpNbColour(nb, slot){
     var key = nb && nb.colour;
     if (key && key !== "slate" && SWATCH[key]) return SWATCH[key];
@@ -15701,7 +15745,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paintLassoShape(){
     var b = $("lassoShapeBtn");
     if (!b) return;
-    var rect = ink.lassoShape === "rect";
+    var rect = ink.lassoShape === "rect", fav = $("favBar") && $("favBar").querySelector('[data-fav="lasso"]');
+    /* one lasso, and its picture says which of the two it is (b234) */
+    if ($("tool_lasso") && $("tool_lasso").hasAttribute("data-i")) m5Ico($("tool_lasso"), rect ? "lasso-box" : "lasso");
+    if (fav) fav.innerHTML = FAV_ICONS[rect ? "lassobox" : "lasso"];
     b.innerHTML = rect ? "▢ Box" : "⬭ Free";
     b.title = (rect
       ? "Lasso shape: drag a box. Tap for freehand."
@@ -18098,6 +18145,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     penHelp: true,     /* hover the pen over a control to hear what it does */
     favMin: false,     /* the favourites bar shrunk to its dot */
     favSize: 42,       /* how big its buttons are */
+    jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
     glideSpeed: 100,   /* how fast the page carries on after the finger lifts */
     glideStop: 50,     /* how long it takes to come to rest */
@@ -18184,7 +18232,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      share, so shrinking or hiding a bar on the laptop took it off the tablet at
      the next sync, which looked as if a new build had lost it. The first time a
      device comes here both are up; from then on only your hand changes that. */
-  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos"];
+  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize"];
   function keepBars(){
     var b = {};
     BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
@@ -18357,6 +18405,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setFavBar").checked = cfg.favBar === true;
     if ($("setJumpBar")) $("setJumpBar").checked = cfg.jumpBar !== false;
     $("setPenHelp").checked = cfg.penHelp !== false;
+    if ($("setJumpSize")){ $("setJumpSize").value = Number(cfg.jumpSize) || 42; $("jumpSizeOut").textContent = (Number(cfg.jumpSize) || 42) + " px"; }
     $("setFavSize").value = cfg.favSize;
     $("favSizeOut").textContent = cfg.favSize + " px";
     buildFavPick();
@@ -18705,6 +18754,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     bindCheck("setTapErase", "tapErase");
     bindCheck("setPenBtnErase", "penButtonErase");
     bindCheck("setPenHelp", "penHelp");
+    if ($("setJumpSize")) $("setJumpSize").addEventListener("input", function(){
+      cfg.jumpSize = Number(this.value);
+      $("jumpSizeOut").textContent = cfg.jumpSize + " px";
+      saveCfg(); buildJumpBar();
+    });
     $("setFavSize").addEventListener("input", function(){
       cfg.favSize = Number(this.value);
       $("favSizeOut").textContent = cfg.favSize + " px";
@@ -19021,7 +19075,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     marker:  { label: "▤", title: "Highlighter", ink: true },
     eraser:  { label: "⌫", title: "Eraser",      ink: true },
     lasso:   { label: "◌", title: "Lasso",       ink: true },
-    lassobox:{ label: "▢", title: "Lasso: box or freehand",
+    lassobox:{ label: "▢", title: "Lasso: box or freehand", gone: "lasso",     /* one lasso with a choice since b234: see oneLasso */
                run: function(){ $("lassoShapeBtn").click(); } },
     ruler:   { label: "📏", title: "Ruler (keep the stroke straight)",
                run: function(){ $("rulerBtn").click(); } },
@@ -19052,7 +19106,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     FAV_ITEMS[p.key] = { title: p.title, pen: p };
   });
   var FAV_ORDER = FAV_PENS.map(function(p){ return p.key; }).concat(
-                  ["pen","pencil","marker","eraser","lasso","lassobox","ruler",
+                  ["pen","pencil","marker","eraser","lasso","ruler",
                    "img","cam","pdf","rec","prac","mark","star",
                    "addpage","insert","focus","lock","undo","redo"]);
 
@@ -19062,7 +19116,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pencil:  "A softer, slightly transparent line, like a real pencil.",
     marker:  "A broad see-through stroke for highlighting over writing.",
     eraser:  "Rubs out what its ring touches: whole strokes, or only the part under the ring. Tap it again to choose, and to change its size.",
-    lasso:   "Draw a box around writing, pictures or words, then move, resize, restyle, copy or delete them.",
+    lasso:   "Take hold of writing, pictures or words, then move, resize, restyle, copy or delete them. Tap it again: draw round it, or drag a square.",
     lassobox:"Switches the lasso between drawing round a thing and dragging a box over it.",
     ruler:   "Keeps the next stroke straight, for underlines and axes.",
     img:     "Puts a picture from the tablet into this page.",
@@ -19145,9 +19199,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof panelsHidden === "function" ? panelsHidden() : true) return true;
     return !!(cfg.lockList || cfg.lockSec || cfg.lockRail);
   }
+  /* "If both lassos are doing similar work, then maybe a single lasso icon, and when I click it the options" (his seventh change, 29 Dec 2026).
+     A list of tools from before, or from a device with an older build, may still name the second one. */
+  function oneLasso(){
+    var t = cfg.favTools || [];
+    if (t.indexOf("lassobox") < 0) return;
+    cfg.favTools = t.map(function(k){ return k === "lassobox" ? "lasso" : k; }).filter(function(k, i, all){ return all.indexOf(k) === i; });
+  }
   function buildFavBar(){
     var host = $("favBar"), dot = $("favDot");
     if (!host) return;
+    oneLasso();
     /* Deliberately NOT hidden in typing mode. The bar is how you get back to a
        pen, so taking it away exactly when you want it was wrong. */
     var off = !favBarWanted();
@@ -19162,7 +19224,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* The bar's OWN buttons are not tools and must survive the rebuild.
        Removing everything but the grip took the minimise and edit buttons out
        the moment the bar was built, which is why there was nothing to tap. */
-    var KEEP = { favGrip: 1, favMini: 1, favEdit: 1 };
+    var KEEP = { favGrip: 1, favMini: 1, favEdit: 1, favSizeGrip: 1 };
     Array.prototype.slice.call(host.querySelectorAll("button")).forEach(function(b){
       if (!KEEP[b.id]) b.remove();
     });
@@ -19184,7 +19246,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (it.pen.tool === "marker"){ nib.style.opacity = ".5"; nib.style.height = "16px"; }
         b.appendChild(nib);
       } else if (FAV_ICONS[key]){
-        b.innerHTML = FAV_ICONS[key];
+        b.innerHTML = FAV_ICONS[key === "lasso" && ink.lassoShape === "rect" ? "lassobox" : key];
       } else {
         b.textContent = it.label;
       }
@@ -19223,6 +19285,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
       host.appendChild(b);
     });
+    host.appendChild($("favSizeGrip"));                 /* always the last */
     placeFavBar();
     paintFavBar();
   }
@@ -19234,6 +19297,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function buildFavPick(){
     var host = $("favPick");
     if (!host) return;
+    oneLasso();
     host.textContent = "";
     var chosen = (cfg.favTools || []).filter(function(k){ return FAV_ITEMS[k]; });
 
@@ -19635,7 +19699,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return !!state.nbId || (openNbs && openNbs.length > 0);
   }
   function paintJumpNbs(){
-    var ids = recentOpenThree();
+    var ids = recentOpenThree(), marks = nbMarks(ids);
     for (var i = 0; i < 3; i++){
       var b = $("jumpNb" + i);
       if (!b) continue;
@@ -19649,7 +19713,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       b.hidden = false;
       b.dataset.nb = id;
-      b.textContent = nbLetter(nb);
+      b.textContent = marks[id] || nbLetter(nb);
+      b.classList.toggle("two", b.textContent.length > 1);
       b.style.background = jumpNbColour(nb, i);
       b.setAttribute("aria-label", nb.name);
       b.title = nb.name;
@@ -19671,6 +19736,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!host) return;
     var off = !jumpBarWanted();
     host.hidden = off || cfg.jumpMin === true;
+    host.style.setProperty("--fav-size", (Number(cfg.jumpSize) || 42) + "px");
     if (dot){
       dot.hidden = off || cfg.jumpMin !== true;
       var p = cfg.jumpPos || defaultJumpPos();
@@ -19773,6 +19839,44 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     go({});
     hint("This notebook stays open. Tap another to have both.");
   });
+  /* ---- a bar is pulled larger or smaller by its lower end (b234: "both of these bars must be resizable") ----
+     The end stays under the finger: the bar grows by as much as it is pulled. Two taps: the usual size again. */
+  function barSizer(grip, bar, key, place, slider){
+    var d = null, tapped = 0;
+    if (!grip || !bar) return;
+    function set(px){
+      px = Math.max(28, Math.min(76, Math.round(px)));
+      cfg[key] = px; bar.style.setProperty("--fav-size", px + "px");
+      if (d && d.right) bar.style.left = (d.r - bar.offsetWidth) + "px";
+      if ($(slider)){ $(slider).value = px; if ($(slider.replace(/^set(.)(.*)$/, function(m, a, b){ return a.toLowerCase() + b + "Out"; }))) $(slider.replace(/^set(.)(.*)$/, function(m, a, b){ return a.toLowerCase() + b + "Out"; })).textContent = px + " px"; }
+    }
+    grip.addEventListener("pointerdown", function(e){
+      var r = bar.getBoundingClientRect(), s = Number(cfg[key]) || 42, h = bar.scrollHeight;
+      bar.style.setProperty("--fav-size", (s + 10) + "px"); var per = Math.max(1, (bar.scrollHeight - h) / 10); bar.style.setProperty("--fav-size", s + "px");      /* how much one step makes it grow */
+      d = { x: e.clientX, y: e.clientY, s: s, n: per, r: r.right, right: r.left + r.width / 2 > window.innerWidth / 2, moved: false };
+      bar.classList.add("sizing");
+      try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault(); e.stopPropagation();
+    });
+    grip.addEventListener("pointermove", function(e){
+      if (!d) return;
+      var dy = e.clientY - d.y, dx = (e.clientX - d.x) * (d.right ? -1 : 1);
+      if (Math.abs(dy) + Math.abs(dx) > 5) d.moved = true;
+      if (d.moved) set(d.s + dy / d.n + dx * 0.6);
+    });
+    function end(){
+      if (!d) return;
+      var moved = d.moved, right = d.right, r = d.r; bar.classList.remove("sizing");
+      if (!moved){ if (Date.now() - tapped < 420) set(42); tapped = Date.now(); }
+      d = null;
+      if (moved && right){ var q = bar.getBoundingClientRect(), pos = key === "jumpSize" ? "jumpPos" : "favPos"; cfg[pos] = { x: Math.round(r - q.width), y: Math.round(q.top) }; }
+      saveCfg(); place();
+    }
+    ["pointerup", "pointercancel"].forEach(function(t){ grip.addEventListener(t, end); });
+    grip.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); });
+  }
+  barSizer($("favSizeGrip"), $("favBar"), "favSize", placeFavBar, "setFavSize");
+  barSizer($("jumpSizeGrip"), $("jumpBar"), "jumpSize", placeJumpBar, "setJumpSize");
   function jumpToRecentNb(i){
     var b = $("jumpNb" + i);
     var id = b && b.dataset && b.dataset.nb;
@@ -19796,6 +19900,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   if ($("jumpOpen")) $("jumpOpen").addEventListener("click", function(e){
     e.preventDefault(); e.stopPropagation();
     if ($("jumpPop") && !$("jumpPop").hidden){ closeJumpPop(); return; }
+    if (m5.on && openNbs.length){ m5Open($("jumpOpen"), nbRows); return; }
     openJumpPop($("jumpOpen"), "open");
   });
   if ($("jumpPlaces")) $("jumpPlaces").addEventListener("click", function(e){
@@ -27756,6 +27861,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          doing that work a second time here would be paid at every join */
       repaintPeekInkIfStale(false);
       if ((wide || tall) && typeof redrawAll === "function") redrawAll();
+      if (tall && typeof paintNavChips === "function") paintNavChips();      /* a row or a notice came above the page: the chips lay on it */
     });
     ["prevPeekPage", "nextPeekPage"].forEach(function(id){
       var el = $(id);
@@ -31900,7 +32006,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     themeBtn: ["moon", "Dark paper"], topTabsBtn: ["panel-top", "Notebook tabs"], captureBtn: ["square-pen", "Quick note"],
     dataBtn: ["archive", "Backup and data"], setBtn: ["settings", "Settings"], helpBtn: ["circle-question-mark", "Keyboard help"],
     tool_pen: ["pen", "Pen", "Pen. Tap again: kind, colour, thickness"], tool_pencil: ["pencil", "Pencil", "Pencil. Tap again: kind, colour, thickness"], tool_marker: ["highlighter", "Highlighter", "Highlighter. Tap again: colour, thickness"],
-    tool_eraser: ["eraser", "Eraser", "Eraser. Tap again: kind, size"], tool_lasso: ["lasso", "Lasso", "Lasso. Tap again: box or free"],
+    tool_eraser: ["eraser", "Eraser", "Eraser. Tap again: kind, size"], tool_lasso: ["lasso", "Lasso", "Lasso. Tap again: round or square"],
     rulerBtn: ["ruler", "Ruler"], fmtBold: ["bold", "Bold"], fmtItalic: ["italic", "Italic"], fmtUnder: ["underline", "Underline"], fmtStrike: ["strikethrough", "Strike through"],
     fmtSup: ["superscript", "Raised"], fmtSub: ["subscript", "Lowered"], fmtUl: ["list", "Bullets"], fmtOl: ["list-ordered", "Numbers"], fmtTodo: ["square-check-big", "Tick box"],
     fmtH1: ["heading-1", "Title"], fmtH2: ["heading-2", "Heading"], fmtH3: ["heading-3", "Small heading"], fmtBody: ["pilcrow", "Plain text"], fmtClear: ["remove-formatting", "Clear the styling"],
@@ -31936,7 +32042,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function m5Place(m, from){
     var r = from.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = m.offsetWidth, h = m.offsetHeight;
-    var side = document.body.classList.contains("m5up") && from.closest("#inkTools");
+    var side = (document.body.classList.contains("m5up") && from.closest("#inkTools")) || from.closest("#favBar, #jumpBar");      /* beside a bar that stands upright, under one that lies */
     var x = side ? (r.left > vw / 2 ? r.left - w - 8 : r.right + 8) : r.left + r.width / 2 - w / 2;
     var y = side ? r.top : r.bottom + 7;
     if (!side && y + h > vh - 8 && r.top - 7 - h > 8) y = r.top - 7 - h;
@@ -32141,6 +32247,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var n = (M5_NAMES["tool_" + ink.tool] || M5_NAMES.tool_pen)[0], pen = $("tool_pen"), soft = m5.soft ? "pencil" : "pen";
     if (pen.getAttribute("data-i") !== soft){ m5Ico(pen, soft); pen.title = M5_NAMES["tool_" + soft][2]; }
     pen.classList.toggle("on", ink.tool === "pencil");                         /* only its look: which tool is on is still said by the tools' own buttons */
+    if (n === "lasso" && ink.lassoShape === "rect") n = "lasso-box";
     m5Ico(m5.pen, n); m5Ico(m5.dot, n);
   }
 
@@ -32150,10 +32257,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     m5.popOf = btn; m5Close(); m.classList.toggle("m5penset", tool !== "eraser" && tool !== "lasso");
     if (tool === "lasso"){
       m.textContent = "";
-      m.appendChild(m5Seg([["rect", "Drag a box"], ["free", "Draw around"]], ink.lassoShape === "rect" ? "rect" : "free", function(k){
-        if (k !== (ink.lassoShape === "rect" ? "rect" : "free")) $("lassoShapeBtn").click(); openFavPop(btn, "lasso"); }));
-      m.appendChild(m5Seg([["partial", "Catch what it touches"], ["full", "Only what is inside"]], cfg.lassoContain === "full" ? "full" : "partial", function(k){
-        cfg.lassoContain = k; saveCfg(); if ($("setLassoContain")) $("setLassoContain").value = k; openFavPop(btn, "lasso"); }));
+      var two = m5El("div", "m5seg m5kinds m5two2"), rect = ink.lassoShape === "rect";
+      [["free", "Draw round it", "lasso"], ["rect", "Drag a square", "lasso-box"]].forEach(function(k){
+        var b = m5El("button", (k[0] === "rect") === rect ? "on" : ""), ic = m5El("i", "m5big"); b.type = "button"; b.setAttribute("aria-pressed", String((k[0] === "rect") === rect));
+        ic.style.setProperty("--ico", "var(--i-" + k[2] + ")"); b.appendChild(ic); b.appendChild(m5El("span", "", k[1])); two.appendChild(b);
+        b.addEventListener("click", function(){ if ((k[0] === "rect") !== rect) $("lassoShapeBtn").click(); openFavPop(btn, "lasso"); });
+      });
+      m.appendChild(two);
+      m.appendChild(m5Switch("Also take what is only half inside", cfg.lassoContain !== "full", function(on){
+        cfg.lassoContain = on ? "partial" : "full"; saveCfg(); if ($("setLassoContain")) $("setLassoContain").value = cfg.lassoContain; }));
     } else if (tool === "eraser"){
       var back = m5Switch("Back to the pen after each rub", cfg.eraseBack, function(on){ cfg.eraseBack = on; saveCfg(); });
       m.appendChild(back);
@@ -32485,7 +32597,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
     /* the few places in the app this has to hear about */
     var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint, tabs = setChromeTabs, seen = penDetected, strip = paintChromeTabs;
-    openFavPop = function(b, t){ pop(b, t); if (b && b.closest && b.closest("#inkTools")) m5Dress(b, t); };
+    openFavPop = function(b, t){ pop(b, t); if (b && b.closest && (b.closest("#inkTools") || (b.closest("#favBar") && (t === "lasso" || t === "eraser")))) m5Dress(b, t); };
     buildPresets = function(){ pens(); m5Favs(); };
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
@@ -32512,6 +32624,44 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     see(); m5Favs(); m5Paint();
   }
   try { m5Start(); } catch (e) { document.body.classList.remove("m5"); console.error("MG-05: the old look stays", e); }
+  /* ---- the open notebooks behind one button (b234) ----
+     "When three notebooks are open it becomes cluttered … find the best way to go between them" (his eighth change, 29 Dec 2026), and nothing
+     more may stand on the writing area for it. With room (held sideways, the laptop) the tabs stay tabs. */
+  function nbOne(){ return openNbs.filter(nbById).length > 1 && window.innerWidth < 1100; }
+  function nbPillPaint(){
+    var pill = $("nbPill"), one = nbOne(), nb = nbById(state.nbId) || nbById(openNbs[0]);
+    document.body.classList.toggle("nbone", one); document.body.classList.toggle("nbnarrow", window.innerWidth < 1100);
+    pill.hidden = !one;
+    if (!one || !nb) return;
+    pill.querySelector(".nbdot").style.background = jumpNbColour(nb, Math.max(0, recentOpenThree().indexOf(nb.id)));
+    $("nbPillName").textContent = nb.name; $("nbPillN").textContent = openNbs.filter(nbById).length;
+    pill.setAttribute("aria-label", nb.name + ", " + $("nbPillN").textContent + " notebooks open");
+  }
+  function nbRows(m){
+    m.appendChild(m5El("h4", "", "Open notebooks"));
+    var host = m5El("div", "nbrows"), recent = recentOpenThree();
+    openNbs.map(nbById).filter(Boolean).forEach(function(nb, i){
+      var row = m5El("div", nb.id === state.nbId ? "on" : ""), go1 = m5El("button", "nbgo"), out = m5El("button", "nbout", "\u00D7"), dot = m5El("i", "nbdot"), words = m5El("span");
+      go1.type = out.type = "button"; out.setAttribute("aria-label", "Close " + nb.name); out.title = "Close it here";
+      dot.style.background = jumpNbColour(nb, Math.max(0, recent.indexOf(nb.id)));
+      words.appendChild(m5El("b", "", nb.name));
+      var last = (state.allNotes || []).filter(function(n){ return n.notebookId === nb.id && !n.deletedAt; }).sort(function(a, b){ return (b.lastEdited || 0) - (a.lastEdited || 0); })[0];
+      words.appendChild(m5El("small", "", nb.id === state.nbId ? "You are here" : last ? C.displayTitle(last) + ", " + C.relTime(last.lastEdited) : "Empty"));
+      go1.appendChild(dot); go1.appendChild(words); row.appendChild(go1); row.appendChild(out); host.appendChild(row);
+      go1.addEventListener("click", function(){ m5Close(); if (nb.id !== state.nbId){ flush(); go({ nbId: nb.id }); } });
+      out.addEventListener("click", function(){ closeNotebookTab(nb.id); if (openNbs.length < 2) m5Close(); else { m.textContent = ""; nbRows(m); } });
+    });
+    m.appendChild(host);
+    var more = m5El("button", "m5item", "Open another notebook"); more.type = "button"; more.style.setProperty("--ico", "var(--i-plus)");
+    more.addEventListener("click", function(){ m5Close(); $("chromeNew").click(); }); m.appendChild(more);
+  }
+  if (m5.on) try {
+    var paintTabsWas = paintChromeTabs;
+    paintChromeTabs = function(){ paintTabsWas(); nbPillPaint(); };
+    $("nbPill").addEventListener("click", function(){ m5Open($("nbPill"), nbRows); });
+    window.addEventListener("resize", function(){ nbPillPaint(); });
+    nbPillPaint();
+  } catch (e) { document.body.classList.remove("nbone"); console.error("the open notebooks", e); }
   /* ================= MG-05: the interface layer, end ================= */
 
   /* ================= Settings: a short first page, begin (b215) =================
@@ -32659,7 +32809,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setJumpBar", "Shortcuts bar", "Home, open notebooks, places, full screen. Drag it anywhere."],
       ["sw", "setFavBar", "Favourites bar", "Your own choice of tools. Drag it anywhere."],
       ["go", "favtools"],
-      ["sl", "setFavSize", "favSizeOut", "Size of the favourites bar", ""],
+      ["sl", "setFavSize", "favSizeOut", "Size of the favourites bar", "Or pull the bar itself by its lower end."],
+      ["sl", "setJumpSize", "jumpSizeOut", "Size of the shortcuts bar", ""],
       "The rows at the top",
       ["sw", "setInkBar", "Pen tools", ""],
       ["sw", "setFmtBar", "Typing tools", ""],
