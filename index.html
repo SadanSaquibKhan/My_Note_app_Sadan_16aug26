@@ -960,6 +960,12 @@
   .favbar .favsize{min-height:calc(var(--fav-size) * .6); height:calc(var(--fav-size) * .6); touch-action:none; cursor:nwse-resize; color:var(--ink-2)}
   .favbar .favsize svg{width:calc(var(--fav-size) * .33); height:calc(var(--fav-size) * .33)}
   .favbar.sizing{box-shadow:0 0 0 2px var(--live), 0 8px 28px var(--shadow) !important}
+  /* his pens lie on the bar with the tip to the page; the one in hand is pulled out a little */
+  .favbar button.favpen{min-height:calc(var(--fav-size) * .64); height:calc(var(--fav-size) * .64); overflow:visible; position:relative}
+  .favbar button.favpen svg{width:calc(var(--fav-size) * 1.06); height:calc(var(--fav-size) * .6); margin:0 0 0 calc(var(--fav-size) * -.06); transition:transform .12s}
+  .favbar button.favpen[aria-pressed="true"] svg{transform:translateX(calc(var(--fav-size) * .12)) scale(1.08)}
+  .favbar.toleft button.favpen svg{transform:scaleX(-1); margin:0} .favbar.toleft button.favpen[aria-pressed="true"] svg{transform:translateX(calc(var(--fav-size) * -.12)) scale(-1.08, 1.08)}
+  .favbar button.favadd{min-height:calc(var(--fav-size) * .66); height:calc(var(--fav-size) * .66); color:var(--ink-2)}
   .favrow{display:flex; align-items:center; gap:6px}
   .favrow .check{flex:1; margin:0}
   .favmove{
@@ -2139,6 +2145,8 @@
   :root{
     --i-archive:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='5' x='2' y='3' rx='1'/%3E%3Cpath d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8'/%3E%3Cpath d='M10 12h4'/%3E%3C/svg%3E");
     --i-arrow-down-to-line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17V3'/%3E%3Cpath d='m6 11 6 6 6-6'/%3E%3Cpath d='M19 21H5'/%3E%3C/svg%3E");
+    --i-arrow-up:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3Cpath d='M12 19V5'/%3E%3C/svg%3E");
+    --i-arrow-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='m19 12-7 7-7-7'/%3E%3C/svg%3E");
     --i-arrow-left:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7'/%3E%3Cpath d='M19 12H5'/%3E%3C/svg%3E");
     --i-arrow-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
     --i-arrow-up-to-line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h14'/%3E%3Cpath d='m18 13-6-6-6 6'/%3E%3Cpath d='M12 7v14'/%3E%3C/svg%3E");
@@ -2324,8 +2332,8 @@
   body.m5 #m5Tools > .inktools > #inkColours, body.m5 #m5Tools > .inktools > #inkWidths{ display:none !important; gap:0; flex:none; flex-wrap:nowrap; margin:0 0 0 4px }
   @media (min-width:770px){ body.m5:not(.m5float):not(.m5tighter):not([data-immerse="1"]) #m5Tools > .inktools > #inkColours{ display:inline-flex !important } }
   @media (min-width:1080px){ body.m5:not(.m5float):not(.m5tight):not([data-immerse="1"]) #m5Tools > .inktools > #inkWidths{ display:inline-flex !important } }
-  body.m5 #inkColours .swatchbtn, body.m5 .favpop .swatchbtn{ width:40px; height:40px; padding:7px; border:0; border-radius:50%; background-clip:content-box !important; box-shadow:none }
-  body.m5 #inkColours .swatchbtn[aria-pressed="true"], body.m5 .favpop .swatchbtn[aria-pressed="true"]{ box-shadow:inset 0 0 0 2.5px var(--live) }
+  body.m5 .m5menu .swatchbtn, body.m5 #inkColours .swatchbtn, body.m5 .favpop .swatchbtn{ width:40px; height:40px; padding:7px; border:0; border-radius:50%; background-clip:content-box !important; box-shadow:none }
+  body.m5 .m5menu .swatchbtn[aria-pressed="true"], body.m5 #inkColours .swatchbtn[aria-pressed="true"], body.m5 .favpop .swatchbtn[aria-pressed="true"]{ box-shadow:inset 0 0 0 2.5px var(--live) }
   body.m5 #inkWidths .widthbtn{ width:42px; height:42px; border:0; border-radius:12px; background:transparent } body.m5 #inkWidths .widthbtn:hover{ background:var(--m5-soft) }
   body.m5 #inkWidths .widthbtn[aria-pressed="true"]{ background:var(--m5-soft2) } body.m5 #inkWidths .widthbtn[aria-pressed="true"] i{ background:var(--ink) }
   body.m5 #m5Tools button{ flex:none }
@@ -2419,8 +2427,14 @@
   .m5line{ display:block; width:294px; height:44px; margin:0 0 8px; border-radius:12px; background:var(--field) }
   body.m5 .favpop .m5kinds button{ display:flex; flex-direction:column; align-items:center; gap:1px; min-height:60px; padding:3px 4px 5px; font-size:13px } .m5kinds svg{ width:38px; height:36px } .m5kinds svg g{ transform:none }
   .m5big{ display:block; width:30px; height:30px; margin:4px 0 3px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } body.m5 .favpop .m5two2{ min-width:250px; margin-bottom:6px }
-  body.m5 .favpop h4.m5num{ display:flex; justify-content:space-between; margin-right:4px } .m5num b{ font-weight:600; font-size:13px; color:var(--ink); font-variant-numeric:tabular-nums }
+  .m5menu h4.m5num, body.m5 .favpop h4.m5num{ display:flex; justify-content:space-between; margin-right:4px } .m5num b{ font-weight:600; font-size:13px; color:var(--ink); font-variant-numeric:tabular-nums }
   .m5slide{ display:flex; align-items:center; gap:6px } .m5slide button{ flex:none; width:42px; height:40px; border:0; border-radius:var(--m5-r); background:var(--m5-soft); color:var(--ink); font-size:19px; font-family:inherit } .m5slide input{ flex:1; min-width:0; height:40px; margin:0; accent-color:var(--live); touch-action:none }
+  /* the kinds of pen: standing side by side, the one in hand a little higher */
+  .m5pens{ display:grid; gap:0; margin:0 0 2px; padding:2px 2px 0; border-radius:12px; background:var(--m5-soft); overflow:hidden } .m5pens button{ height:54px; padding:6px 0 0; border:0; background:transparent; overflow:hidden; display:flex; justify-content:center }
+  .m5pens svg{ width:42px; height:48px; flex:none; transform:translateY(7px); transition:transform .12s } .m5pens button[aria-pressed="true"]{ background:var(--panel); border-radius:10px 10px 0 0 } .m5pens button[aria-pressed="true"] svg{ transform:none }
+  .m5lines svg{ width:44px; height:18px; display:block; margin:0 auto }
+  .m5pal{ display:flex; width:294px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain } .m5pal::-webkit-scrollbar{ display:none } .m5pal > .m5cols{ flex:0 0 294px; align-content:start; scroll-snap-align:start; min-height:82px }
+  .m5pgs{ display:flex; justify-content:center; height:26px } .m5pgs button{ width:30px; height:26px; padding:0; border:0; background:transparent; display:flex; align-items:center; justify-content:center } .m5pgs button::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--ink-2); opacity:.35 } .m5pgs button[aria-pressed="true"]::before{ background:var(--live); opacity:1; width:9px; height:9px }
   .m5cols{ display:grid; grid-template-columns:repeat(7, 40px); gap:2px } body.m5 .favpop .m5cols .swatchbtn[data-colour="#ffffff"]{ outline:1px solid var(--m5-line); outline-offset:-7px }
   .m5feet{ display:grid; grid-template-columns:1fr; margin-top:8px; border-top:1px solid var(--m5-line); padding-top:6px } .m5feet.m5three{ grid-template-columns:auto auto 1fr }
   body.m5 .favpop .m5check{ margin:0 4px } .m5mini{ margin-left:auto; display:inline-flex; gap:2px } .m5mini svg{ width:34px; height:36px; margin:-2px 0 } .m5mini i{ width:9px; height:18px; border-radius:3px; box-shadow:inset 0 0 0 1px var(--m5-line) } .m5set{ flex-wrap:wrap }
@@ -12637,6 +12651,80 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return out.concat(arc(X[0], Y[0], H[0], Math.atan2(sx, -sy), Math.PI));
     }
 
+    /* ---- pens that are not a round nib, and lines that are not whole (b235) ----
+       All of it works on the middle line (middle, above) and gives back middle lines, or closed outlines to be filled by the same rule.
+       What is stored is still the plain stroke: x, y and press of every point. */
+    function along(m){                              /* how far along the line each of its points lies */
+      var L = [0], i;
+      for (i = 1; i < m.x.length; i++){ var dx = m.x[i] - m.x[i-1], dy = m.y[i] - m.y[i-1]; L.push(L[i-1] + Math.sqrt(dx * dx + dy * dy)); }
+      return L;
+    }
+    /* the line read again at these distances (in rising order) */
+    function readAt(m, L, at){
+      var o = { x: [], y: [], h: [] }, k = 0, last = L.length - 1;
+      at.forEach(function(s){
+        while (k < last - 1 && L[k + 1] < s) k++;
+        var d = last ? L[k + 1] - L[k] : 0, t = d > 0 ? Math.max(0, Math.min(1, (s - L[k]) / d)) : 0, j = last ? k + 1 : k;
+        o.x.push(m.x[k] + (m.x[j] - m.x[k]) * t); o.y.push(m.y[k] + (m.y[j] - m.y[k]) * t); o.h.push(m.h[k] + (m.h[j] - m.h[k]) * t);
+      });
+      return o;
+    }
+    /* both ends run out to a point, over the lengths a and b */
+    function taper(m, a, b, thinA, thinB){
+      var L = along(m), all = L[L.length - 1], at, i, k, o;
+      if (!(all > 0)) return m;
+      a = Math.min(a, all * 0.45); b = Math.min(b, all * 0.45);
+      at = L.slice();
+      for (k = 1; k < 12; k++) at.push(a * k / 12, all - b * k / 12);
+      at.sort(function(p, q){ return p - q; });
+      at = at.filter(function(v, i){ return !i || v - at[i-1] > 1e-3; });
+      o = readAt(m, L, at);
+      for (i = 0; i < at.length; i++){
+        var u = a > 0 ? Math.min(1, at[i] / a) : 1, v = b > 0 ? Math.min(1, (all - at[i]) / b) : 1;
+        o.h[i] *= (thinA + (1 - thinA) * u * (2 - u)) * (thinB + (1 - thinB) * v * (2 - v));
+      }
+      return o;
+    }
+    /* A broad nib: an edge that is always held at the same slant (nx, ny: half of it). What it covers is one closed shape for as long as
+       the line runs to the same side of the edge; where it turns to the other side the next one begins. All run round the same way as
+       outline() does, so that where they lie on one another nothing is cancelled. */
+    function broad(m, nx, ny){
+      var X = m.x, Y = m.y, n = X.length, out = [], run = [0], side = 0, i;
+      function put(){
+        if (run.length < 2) return;
+        var sx = side > 0 ? -nx : nx, sy = side > 0 ? -ny : ny, o = [], k;
+        for (k = 0; k < run.length; k++) o.push(X[run[k]] + sx, Y[run[k]] + sy);
+        for (k = run.length - 1; k >= 0; k--) o.push(X[run[k]] - sx, Y[run[k]] - sy);
+        out.push(o);
+      }
+      for (i = 1; i < n; i++){
+        var c = (X[i] - X[i-1]) * ny - (Y[i] - Y[i-1]) * nx, now = c > 1e-9 ? 1 : c < -1e-9 ? -1 : side;
+        if (side && now !== side){ put(); run = [i - 1]; }
+        side = now; run.push(i);
+      }
+      put();
+      return out;
+    }
+    /* the line in pieces: on, off, on ...; never a crumb at the end */
+    function dashes(m, on, off){
+      var L = along(m), all = L[L.length - 1], out = [], a, k = 0;
+      if (all <= on * 1.2) return [m];
+      for (a = 0; a < all - on * 0.25; a += on + off){
+        var b = Math.min(all, a + on), at = [a];
+        while (k < L.length && L[k] <= a + 1e-6) k++;
+        for (var j = k; j < L.length && L[j] < b - 1e-6; j++) at.push(L[j]);
+        at.push(b); out.push(readAt(m, L, at));
+      }
+      return out;
+    }
+    function part(m, a, b){ var L = along(m); return readAt(m, L, [a].concat(L.filter(function(v){ return v > a + 1e-6 && v < b - 1e-6; }), [b])); }
+    function dots(m, gap){
+      var L = along(m), all = L[L.length - 1], n = Math.max(1, Math.round(all / gap)), at = [], i;
+      for (i = 0; i <= n; i++) at.push(all * i / n);
+      var o = readAt(m, L, at);
+      return at.map(function(v, i){ return { x: [o.x[i]], y: [o.y[i]], h: [o.h[i]] }; });
+    }
+
     /* ---- the eraser that rubs out PART of a stroke ----
        The line on the page is not its points, nor the straight lines between
        them: it is a curve THROUGH them, and each stretch of it takes its bend
@@ -13455,7 +13543,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return sh;
     }
 
-    return { settle: settle, evenPress: evenPress, middle: middle, outline: outline,
+    return { settle: settle, evenPress: evenPress, middle: middle, outline: outline, along: along, taper: taper, broad: broad, dashes: dashes, dots: dots, part: part,
              cut: cutStroke, tidy: tidy, stretch: stretch };
   })();
   /* MG-02 pen geometry: end */
@@ -13743,8 +13831,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!ctx) return;
       S.wipe(ctx);
       S.over._on = true;
-      if (!d.shape) putBy(d, ctx._px);
-      drawStroke(ctx, { tool: st.tool, colour: st.colour, width: st.width, done: d.shape ? null : d.done,
+      if (!d.shape){ fitWords(S, d); putBy(d, ctx._px); }
+      drawStroke(ctx, { tool: st.tool, colour: st.colour, width: st.width, nib: st.nib, dash: st.dash, see: st.see, done: d.shape ? null : d.done,
                         pts: d.shape ? d.shape.pts : penLine(d, ahead, d.doneTo) }, true);
     };
     S.liveOff = function(){
@@ -13892,7 +13980,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.eraseAt(p.x, p.y);
         return;
       }
-      var st = C.newStroke(ink.tool, ink.colour, ink.width);
+      var st = dress(C.newStroke(ink.tool, ink.colour, ink.width), ink);
       st.pts.push(p.x, p.y, strokePressure(e));
       if (typeof notePressure === "function" && e.pointerType === "pen") notePressure(e.pressure || 0);
       S.drawing = { stroke: st };
@@ -14078,6 +14166,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       lastStrokeEnd = Date.now();
       if (S.name === "note") setTimeout(growForInk, 0);
       if (cfg.pressure !== "off" && (d.even || samePress())) st.flat = true;     /* no press in it: this device reports none, or a ballpoint */
+      if (!d.shape) fitWords(S, d, true);
       var drawn = st.pts.slice();
       /* What is kept is the line you saw. It used to be thinned to within 0.6 of
          a unit after the lift — more than a screen pixel each side — which is
@@ -14112,7 +14201,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* "part of a stroke": what is under the ring goes, the rest stays */
       if (ink.eraseMode === "area"){ cutAt(S, x, y, r); return; }
       S.strokes.forEach(function(s, i){
-        if (ink.eraseMode === "marker" && s.tool !== "marker") return;
+        if (feltOnly() && s.tool !== "marker") return;
         if (C.strokeHit(s, x, y, r)) hit.push({ i:i, s:s });
       });
       if (!hit.length) return;
@@ -14213,9 +14302,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function strokePath(s, px, once){
     var q = Math.pow(2, Math.round(Math.log(px) / Math.LN2 * 2) / 2);     /* near enough is the same */
     var g = curveStrength() / 6, r = C.pressureRange();
-    var c = (!once && outlines) ? outlines.get(s) : null;
+    var c = (!once && outlines) ? outlines.get(s) : null, odd = s.nib || s.dash ? (s.nib || "") + " " + (s.dash || "") : "";
     if (c && c.pts === s.pts && c.n === s.pts.length && c.w === s.width && c.q === q &&
-        c.g === g && c.a === r.a && c.b === r.b) return c.path;
+        c.g === g && c.a === r.a && c.b === r.b && (c.odd || "") === odd) return c.path;
+    if (odd){
+      var p2 = oddPath(s, q, g);
+      if (!once && outlines) outlines.set(s, { pts: s.pts, n: s.pts.length, w: s.width, q: q, g: g, a: r.a, b: r.b, odd: odd, path: p2 });
+      return p2;
+    }
     /* Never thinner on the screen than about one of its pixels: less than that
        can only be shown as a paler line, and a pale line is what "faint" is. */
     var least = 0.45 / q, w = s.width;
@@ -14226,6 +14320,42 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     for (i = 2; i < o.length; i += 2) path.lineTo(o[i], o[i+1]);
     path.closePath();
     if (!once && outlines) outlines.set(s, { pts: s.pts, n: s.pts.length, w: w, q: q, g: g, a: r.a, b: r.b, path: path });
+    return path;
+  }
+  /* ---- the other pens (b235) ----
+     His seventh and eleventh change, 29 Dec 2026: "all those pens, all those options" of Samsung Notes. A stroke may carry
+       nib   "cal"    a broad nib held at 45 degrees: thick one way, a hairline the other
+             "brush"  much thicker where it is pressed, and it runs out to a point
+             "round"  (highlighter) round ends instead of cut ones
+       dash  "taper"  both ends run out; "dash", "dot"
+       see   how much of it is seen, 0.1 to 1, where it is not the usual (highlighter .32, pencil .55)
+     A build before b235 passes over all three and draws an ordinary line at the same place; nothing is lost by it. */
+  var CAL_AT = -Math.PI / 4;
+  function brushAt(p){ return 0.08 + 1.1 * Math.pow(Math.max(0, Math.min(1, p)), 1.25); }
+  function oddPath(s, q, g){
+    var w = s.width, tol = 0.08 / q, least = 0.45 / q, cal = s.nib === "cal", brush = s.nib === "brush", path = new Path2D(), nx = Math.cos(CAL_AT) * w / 2, ny = Math.sin(CAL_AT) * w / 2;
+    function add(o){ path.moveTo(o[0], o[1]); for (var i = 2; i < o.length; i += 2) path.lineTo(o[i], o[i+1]); path.closePath(); }
+    function lay(m){
+      if (!cal) return add(Pen.outline(m, tol));
+      if (m.x.length > 1) Pen.broad(m, nx, ny).forEach(add);
+      /* the hairline, along the edge of the nib: no farther than its round ends reach, or the cut end of a line gets a pimple */
+      var L = Pen.along(m), all = L[L.length - 1], r = Math.max(least, w * 0.05), t = all > r * 2.5 ? Pen.part(m, r, all - r) : m;
+      add(Pen.outline({ x: t.x, y: t.y, h: t.h.map(function(){ return r; }) }, tol));
+    }
+    var m = Pen.middle(s.pts, cal ? function(){ return Math.max(least, w / 2); } : brush ? function(p){ return Math.max(least, w * brushAt(p) / 2); }
+                                  : function(p){ return Math.max(least, C.penWidth(w, p) / 2); }, g, tol);
+    if (isDot(s.pts, w)){                                   /* a full stop, the dot of an i: the print of the nib */
+      if (cal) add(Pen.outline({ x: [m.x[0] - nx, m.x[0] + nx], y: [m.y[0] - ny, m.y[0] + ny], h: [Math.max(least, w * 0.12), Math.max(least, w * 0.12)] }, tol));
+      else add(Pen.outline({ x: [m.x[0]], y: [m.y[0]], h: [Math.max(least, w * (brush ? 0.42 : 0.32), m.h[0])] }, tol));
+      return path;
+    }
+    if (brush) m = Pen.taper(m, w * 1.1, w * 4, 0.3, 0.04);
+    if (s.dash === "taper"){ var L = Pen.along(m), all = L[L.length - 1]; m = Pen.taper(m, all * 0.38, all * 0.38, 0.06, 0.06); }
+    var W = 0, i; for (i = 0; i < m.h.length; i++) W += 2 * m.h[i]; W = Math.max(2 * least, W / m.h.length);
+    if (s.dash === "dash" || s.dash === "dot") m.h = m.h.map(function(h){ var k = s.dash === "dot" ? 0 : 0.35; return W / 2 * (1 - k) + h * k; });       /* a broken line is even, or its light parts are gone */
+    if (s.dash === "dash") Pen.dashes(m, Math.max(W * 3, 5), Math.max(W * 3, 5)).forEach(lay);
+    else if (s.dash === "dot") Pen.dots(m, Math.max(W * 2.3, 3.4)).forEach(function(d){ if (cal) d.h[0] *= 0.7; add(Pen.outline(d, tol)); });
+    else lay(m);
     return path;
   }
   /* A full stop, the dot of an i: a tap has hardly any press and no length, so by
@@ -14249,14 +14379,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (s.tool !== "marker" && s.tool !== "pencil"){
       /* nothing to put back afterwards, and on a full page the saving and the
          putting back cost more than the drawing */
+      if (s.see > 0 && s.see < 1){ ctx.save(); ctx.globalAlpha *= s.see; ctx.fillStyle = col; fillStroke(ctx, s, px, once); ctx.restore(); return; }
       ctx.fillStyle = col; fillStroke(ctx, s, px, once);
       return;
     }
     ctx.save();
     if (s.tool === "marker"){
       /* a felt tip has one width: one line along the same curve the pen follows */
-      ctx.globalAlpha *= 0.32; ctx.lineCap = "butt"; ctx.lineJoin = "round";
+      ctx.globalAlpha *= s.see > 0 ? s.see : 0.32; ctx.lineCap = s.nib === "round" ? "round" : "butt"; ctx.lineJoin = "round";
       ctx.lineWidth = s.width * 4; ctx.strokeStyle = col;
+      if (s.dash === "dash") ctx.setLineDash([s.width * 7, s.width * 5]); else if (s.dash === "dot"){ ctx.lineCap = "round"; ctx.setLineDash([0.01, s.width * 6]); }
       ctx.beginPath(); ctx.moveTo(p[0], p[1]);
       var g = curveStrength() / 6, n = p.length / 3;
       if (n === 1){ ctx.moveTo(p[0] - s.width * 2, p[1]); ctx.lineTo(p[0] + s.width * 2, p[1]); }
@@ -14267,7 +14399,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       ctx.stroke();
     } else {
-      ctx.globalAlpha *= 0.55;
+      ctx.globalAlpha *= s.see > 0 ? s.see : 0.55;
       ctx.fillStyle = col; fillStroke(ctx, s, px, once);
     }
     ctx.restore();
@@ -14356,7 +14488,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var v = Math.sqrt((x - was.x) * (x - was.x) + (y - was.y) * (y - was.y)) / (now - was.t);
       d.v += (Math.min(v, 1) - d.v) * 0.25;
     }
-    return 0.5 - 0.14 * Math.min(1, d.v / 0.4);
+    return ink.nib === "brush" ? 0.72 - 0.5 * Math.min(1, d.v / 0.7) : 0.5 - 0.14 * Math.min(1, d.v / 0.4);
   }
 
   /* ---- how coarse this pen's reports are ----
@@ -14379,9 +14511,43 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (d.g) r = Math.max(r, 3.5 / (d.g === 2 ? (window.devicePixelRatio || 1) : 1));
     return r / z;
   }
+  /* ---- a highlighter as tall as the words ("Adjust thickness to text" of Samsung Notes, b235) ----
+     A line drawn more or less level is laid straight over the words under it and takes their height: typed words first, else the
+     handwriting there. Drawn over nothing, or up and down, it stays the line that was drawn. */
+  function wordsUnder(S, st, x0, x1, y){
+    var top = [], end = [], at = S.where(), host = S.name === "note" ? $("body") : S.name === "practice" ? $("pracText") : null, k;
+    if (host && document.caretRangeFromPoint) for (k = 0; k <= 6; k++){
+      var X = at.x + (x0 + (x1 - x0) * (k + .5) / 7) * at.z, Y = at.y + y * at.z, r = document.caretRangeFromPoint(X, Y), n = r && r.startContainer;
+      if (!n || n.nodeType !== 3 || !host.contains(n)) continue;
+      var o = Math.min(r.startOffset, Math.max(0, n.length - 1)), c = document.createRange(); c.setStart(n, o); c.setEnd(n, Math.min(n.length, o + 1));
+      var q = c.getBoundingClientRect(); if (!q.height || Y < q.top - 3 || Y > q.bottom + 3 || X < q.left - 30 || X > q.right + 30) continue;
+      top.push((q.top - at.y) / at.z); end.push((q.bottom - at.y) / at.z);
+    }
+    if (!top.length) S.strokes.forEach(function(s){
+      if (s === st || s.tool === "marker") return;
+      var b = boundsOf(s); if (!b || b.maxX < x0 || b.minX > x1 || b.minY > y + 9 || b.maxY < y - 9 || b.maxY - b.minY > 90 || b.maxX - b.minX > 500) return;
+      top.push(b.minY - 2); end.push(b.maxY + 2);
+    });
+    if (!top.length) return null;
+    top.sort(function(a, b){ return a - b; }); end.sort(function(a, b){ return a - b; });
+    var t = top[Math.floor((top.length - 1) * .2)], e = end[Math.ceil((end.length - 1) * .8)], h = Math.max(8, Math.min(100, e - t));
+    return { y: (t + e) / 2, w: Math.round(h / 4 * 1000) / 1000 };
+  }
+  function fitWords(S, d, last){
+    var st = d.stroke, p = st.pts, n = p.length, now = nowMs();
+    if (st.tool !== "marker" || !ink.fit || (!last && d.fitAt && now - d.fitAt < 90)) return;
+    d.fitAt = now; if (!d.wide) d.wide = st.width;
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, y = 0, i;
+    for (i = 0; i + 1 < n; i += 3){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i+1]); y1 = Math.max(y1, p[i+1]); y += p[i+1]; }
+    var level = x1 - x0 > 8 && y1 - y0 < Math.max(16, (x1 - x0) * .2);
+    d.tall = level ? wordsUnder(S, st, x0, x1, y / (n / 3)) : null;
+    if (d.tall) d.tall.x = p[0] <= p[n-3] ? [x0, x1] : [x1, x0];
+    st.width = d.tall ? d.tall.w : d.wide;
+  }
   function penLine(d, ahead, from){
     var p = d.stroke.pts, n = p.length;
-    if (ink.ruler && n >= 6) return [p[0], p[1], p[2], p[n-3], p[n-2], p[n-1]];
+    if (d.tall) return [d.tall.x[0], d.tall.y, 0.5, d.tall.x[1], d.tall.y, 0.5];
+    if (straightNow() && n >= 6) return straightOf(p);
     if (from) return settledPart(d, from, 0, ahead);
     if (ahead && ahead.length) p = p.concat(ahead);
     return Pen.settle(p, penReach(d), 2.5 / Math.max(0.7, d.z || 1));
@@ -14400,7 +14566,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      not change any more, so its outline is put by and only the last part is new. */
   function putBy(d, px){
     var st = d.stroke, n = st.pts.length / 3, from = d.doneTo || 0;
-    if (n - from < 700 || st.tool === "marker" || ink.ruler) return;
+    if (n - from < 700 || st.tool === "marker" || st.nib || st.dash || straightNow()) return;
     var to = n - 200;
     if (!d.done) d.done = new Path2D();
     d.done.addPath(strokePath({ width: st.width, pts: settledPart(d, from, to) }, px, true));
@@ -14420,7 +14586,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      a corner is a line you did not write. */
   function aheadOf(S, e, at){
     var d = S.drawing, out = [], i, j;
-    if (cfg.penAhead === false || !e.getPredictedEvents || !d.raw || ink.ruler) return null;
+    if (cfg.penAhead === false || !e.getPredictedEvents || !d.raw || straightNow()) return null;
     var p = d.stroke.pts, n = p.length;
     if (n < 15) return null;
     var hx = 0, hy = 0, hl = 0;
@@ -14460,7 +14626,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (d.rest && Math.abs(e.clientX - d.rest.x) <= 4 && Math.abs(e.clientY - d.rest.y) <= 4) return;
     d.rest = { x: e.clientX, y: e.clientY };
     clearTimeout(d.restT);
-    if (shapeMode() === "off" || ink.ruler) return;
+    if (shapeMode() === "off" || straightNow() || d.tall) return;
     function clean(tiny){
       if (S.drawing !== d) return;
       var sh = shapeOf(d, d.stroke.pts, tiny);
@@ -14558,11 +14724,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      already understands — strokes added and strokes erased — so a page cut on one
      device and written on by another keeps both. One rub, from the nib landing to
      it lifting, is one step for Undo, which puts the very same strokes back. */
+  function feltOnly(){ return ink.eraseMode === "marker" || cfg.eraseFelt === true; }
   function cutAt(S, x, y, r){
     var d = S.drawing, a = d.cutFrom || { x: x, y: y }, g = curveStrength() / 6, cut = false;
     d.cutFrom = { x: x, y: y };
     var next = [];
     S.strokes.forEach(function(s){
+      if (cfg.eraseFelt && s.tool !== "marker"){ next.push(s); return; }
       /* the line is as wide as it is drawn: the ring takes what it touches */
       var b = boundsOf(s), k = r + (s.tool === "marker" ? s.width * 2 : C.penWidth(s.width, 1) / 2);
       if (!b || b.maxX < Math.min(a.x, x) - k || b.minX > Math.max(a.x, x) + k ||
@@ -14686,7 +14854,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function changedStroke(s, what){
     var c = {};
     Object.keys(s).forEach(function(k){ c[k] = s[k]; });
-    Object.keys(what).forEach(function(k){ c[k] = what[k]; });
+    Object.keys(what).forEach(function(k){ if (what[k] === undefined) delete c[k]; else c[k] = what[k]; });
     if (c.pts === s.pts && c.width === s.width && outlines && outlines.get(s)) outlines.set(c, outlines.get(s));
     return c;
   }
@@ -15684,14 +15852,40 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof paintFavBar === "function"){ try { paintFavBar(); } catch (e) {} }
   }
 
+  /* ---- the colours in the row (b235: "favourite colours") ----
+     Six stood there for good. Now each place is his: a second tap on the colour in hand, or holding any of them, puts another one there. */
+  function rowColours(){
+    var l = Array.isArray(cfg.rowColours) ? cfg.rowColours.filter(function(c, i, a){ return (C.INK_COLOURS.indexOf(c) >= 0 || /^#[0-9a-f]{6}$/i.test(c)) && a.indexOf(c) === i; }).slice(0, 10) : [];
+    return l.length ? l : C.INK_COLOURS.slice();
+  }
+  function colourSpot(m, i){
+    var now = rowColours()[i];
+    function keep(l){ cfg.rowColours = l; saveCfg(); buildInkTools(); paintInkTools(); if (typeof m5Room === "function") m5Room(); }
+    function look(c){ penAgain(); ink.colour = c; rememberCurrentTool(); paintInkTools(); }
+    m5Palette(m, now, function(c, done){
+      if (!done) return;
+      var l = rowColours(), was = l.indexOf(c);
+      if (was >= 0) l[was] = l[i];                                 /* it stands in the row already: the two change places */
+      l[i] = c; keep(l); look(c); m5Close();
+    }, false);
+    function item(words, icon, fn, off){ var b = m5El("button", "m5item", words); b.type = "button"; b.disabled = !!off; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", function(){ m5Close(); fn(); }); m.appendChild(b); }
+    item("One place more for a colour", "plus", function(){
+      var l = rowColours(), more = ["#e64980", "#f76707", "#15aabf", "#868e96", "#a5694f", "#7950f2", "#40c057"].filter(function(c){ return l.indexOf(c) < 0; })[0];
+      keep(l.concat([more])); hint("A new colour is the last one in the row. Hold it to choose another.");
+    }, rowColours().length >= 10);
+    item("Take this one out of the row", "minus", function(){ keep(rowColours().filter(function(c, k){ return k !== i; })); }, rowColours().length < 2);
+    if (Array.isArray(cfg.rowColours)) item("The first six again", "undo-2", function(){ keep(null); });
+  }
   function buildInkTools(){
     var cols = $("inkColours"); cols.textContent = "";
-    C.INK_COLOURS.forEach(function(c){
+    rowColours().forEach(function(c, i){
       var b = document.createElement("button");
       b.type = "button"; b.className = "swatchbtn"; b.dataset.colour = c;
-      b.setAttribute("aria-label", c);
+      b.setAttribute("aria-label", c); b.title = (c === "ink" ? "black" : c.charAt(0) === "#" ? "Own colour" : c.charAt(0).toUpperCase() + c.slice(1)) + ". Tap again: another colour here";
       b.style.background = inkHex(c);
+      b.addEventListener("contextmenu", function(e){ e.preventDefault(); m5Open(b, function(m){ colourSpot(m, i); }); });
       b.addEventListener("click", function(){
+        if (b.getAttribute("aria-pressed") === "true" && toolMem[ink.tool]){ m5Open(b, function(m){ colourSpot(m, i); }); return; }
         penAgain();
         ink.colour = c;
         rememberCurrentTool();
@@ -18143,10 +18337,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the last seven colours picked by hand, newest first. The first seven are the ones he
        writes with in Samsung Notes and StarNote */
     ownColours: ["#2c4fb0", "#0f36c2", "#6464c8", "#a66bff", "#ffac09", "#30c05a", "#ff3636"],
-    favTools: ["pen_ink", "pen_blue", "pen_red", "hl_amber", "eraser", "lasso", "undo"],
+    favTools: ["pens", "eraser", "lasso", "undo"],
     penHelp: true,     /* hover the pen over a control to hear what it does */
     favMin: false,     /* the favourites bar shrunk to its dot */
     favSize: 42,       /* how big its buttons are */
+    rowColours: null,  /* the colours in the row, his choice; null: the six it began with (b235) */
+    eraseFelt: false,  /* the eraser takes highlighter only, whichever way it rubs (b235) */
     jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
     glideSpeed: 100,   /* how fast the page carries on after the finger lifts */
@@ -19104,16 +19300,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   };
   /* the coloured pens join the same table, so everything below treats them
      identically to the plain tools */
+  /* Since b235 the bar has his own pens, the same ones as the row at the top ("Favourite pens" of Samsung Notes): one entry, "pens", stands for
+     all of them. The seven fixed ones above are only known so that an older choice can be carried over (favPensOver). */
+  FAV_ITEMS.pens = { title: "My pens", pens: true, label: "\u270E" };
   FAV_PENS.forEach(function(p){
-    FAV_ITEMS[p.key] = { title: p.title, pen: p };
+    FAV_ITEMS[p.key] = { title: p.title, pen: p, gone: "pens" };
   });
-  var FAV_ORDER = FAV_PENS.map(function(p){ return p.key; }).concat(
+  var FAV_ORDER = ["pens"].concat(
                   ["pen","pencil","marker","eraser","lasso","ruler",
                    "img","cam","pdf","rec","prac","mark","star",
                    "addpage","insert","focus","lock","undo","redo"]);
 
   /* what each favourite is for, in a sentence, for the hover help */
   var FAV_HELP = {
+    pens:    "Your own pens, the same as in the row at the top. One tap takes a pen up, a second tap changes it: its kind, thickness, line and colour.",
     pen:     "Writes in the current colour and thickness. Tap it again to change those.",
     pencil:  "A softer, slightly transparent line, like a real pencil.",
     marker:  "A broad see-through stroke for highlighting over writing.",
@@ -19172,6 +19372,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     p = favClamp(p.x, p.y);
     el.style.left = p.x + "px";
     el.style.top = p.y + "px";
+    el.classList.toggle("toleft", p.x + el.offsetWidth / 2 > (window.innerWidth || 1024) / 2);       /* at the right edge the pens point to the left */
     if (prac && prac.open) clearHead();
     barsApart();
   }
@@ -19208,6 +19409,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (t.indexOf("lassobox") < 0) return;
     cfg.favTools = t.map(function(k){ return k === "lassobox" ? "lasso" : k; }).filter(function(k, i, all){ return all.indexOf(k) === i; });
   }
+  /* The bar had up to seven fixed pens (black, blue, red ...). They give way to his own pens, once; one that he had put there himself and has
+     no pen like it among his own becomes one of them, so nothing he could reach is gone. */
+  function favPensOver(){
+    var t = cfg.favTools || [], old = t.filter(function(k){ return FAV_ITEMS[k] && FAV_ITEMS[k].pen; });
+    if (!old.length) return;
+    var asMade = t.join() === "pen_ink,pen_blue,pen_red,hl_amber,eraser,lasso,undo" || t.join() === "pen_ink,pen_blue,pen_red,hl_amber,eraser,lasso,lassobox,undo", added = 0;
+    if (!asMade) old.forEach(function(k){
+      var p = FAV_ITEMS[k].pen;
+      if (presets.length >= M5_PENS || presets.some(function(q){ return q.tool === p.tool && q.colour === p.colour; })) return;
+      presets = presets.concat([{ tool: p.tool, colour: p.colour === "pink" ? "#faa2c1" : p.colour, width: (toolMem.fav && toolMem.fav[k]) || (toolMem[p.tool] && toolMem[p.tool].width) || C.INK_WIDTHS[C.W_MED] }]); added++;
+    });
+    if (added) C.setMeta("presets", presets);
+    var at = t.indexOf(old[0]);
+    cfg.favTools = t.slice(0, at).concat(["pens"], t.slice(at)).filter(function(k, i, all){ return !(FAV_ITEMS[k] && FAV_ITEMS[k].pen) && all.indexOf(k) === i; });
+    saveCfg();
+  }
+  function favFace(b, p){ b.innerHTML = m5PenSide(p); b.title = m5PenName(p) + ". Tap again: change this pen"; b.setAttribute("aria-label", m5PenName(p)); b.setAttribute("data-help", m5PenName(p)); }
   function buildFavBar(){
     var host = $("favBar"), dot = $("favDot");
     if (!host) return;
@@ -19234,6 +19452,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     (cfg.favTools || []).forEach(function(key){
       var it = FAV_ITEMS[key];
       if (!it) return;
+      if (it.pens){
+        presets.forEach(function(p, i){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "favpen"; b.dataset.fav = "pens"; b.dataset.pen = i; favFace(b, p);
+          b.addEventListener("click", function(e){
+            e.preventDefault(); e.stopPropagation();
+            if (b.getAttribute("aria-pressed") === "true"){ if ($("favPop").hidden || m5.popOf !== b) openFavPop(b, ink.tool); else closeFavPop(); return; }
+            closeFavPop(); m5Take(i);
+          });
+          b.addEventListener("contextmenu", function(e){ e.preventDefault(); if (m5Mine() !== i) m5Take(i); openFavPop(b, ink.tool); });
+          host.appendChild(b);
+        });
+        if (presets.length < M5_PENS){
+          var add = document.createElement("button"); add.type = "button"; add.className = "favadd"; add.dataset.fav = "add"; add.title = "Add a pen"; add.setAttribute("aria-label", "Add a pen"); add.innerHTML = ico('<path d="M12 5.5v13M5.5 12h13"/>');
+          add.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); closeFavPop(); m5Open(add, m5Add); }); host.appendChild(add);
+        }
+        return;
+      }
       var b = document.createElement("button");
       b.type = "button";
       b.dataset.fav = key;
@@ -19359,12 +19595,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   function paintFavBar(){
-    var host = $("favBar");
+    var host = $("favBar"), mine = m5.on ? m5Mine() : -1;
     if (!host || host.hidden) return;
     Array.prototype.slice.call(host.querySelectorAll("button[data-fav]")).forEach(function(b){
       var k = b.dataset.fav, it = FAV_ITEMS[k];
       var on = false;
-      if (it && it.pen) on = (ink.tool === it.pen.tool && ink.colour === it.pen.colour);
+      if (it && it.pens) on = Number(b.dataset.pen) === mine;
+      else if (it && it.pen) on = (ink.tool === it.pen.tool && ink.colour === it.pen.colour);
       else if (it && it.ink) on = (ink.tool === k);
       else if (k === "immerse") on = document.body.getAttribute("data-immerse") === "1";
       b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -19940,7 +20177,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       b.appendChild(bar);
       b.addEventListener("click", function(){
         rememberCurrentTool();
-        ink.tool = p.tool; ink.colour = p.colour; ink.width = p.width; ink.even = !!p.even;
+        ink.tool = p.tool; ink.colour = p.colour; ink.width = p.width; takeBits(ink, p);
         if (ink.mode === "type") setMode("auto");
         lassoClear();
         rememberCurrentTool();                 /* or the next change of tool forgets it */
@@ -19949,7 +20186,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       b.addEventListener("contextmenu", function(e){
         e.preventDefault();
         var mine = { tool: toolMem[ink.tool] ? ink.tool : penLast, colour: ink.colour, width: ink.width };
-        if (ink.even) mine.even = true;
+        takeBits(mine, ink);
         presets[i] = mine; buildPresets();
         hint("Stored in place " + (i + 1) + ".");
         /* the other three as they are in storage now: another device may have
@@ -29154,11 +29391,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Shape tidying only fires when you hold still at the end. For axes and
      underlines you want the line straight while you draw it. */
   function rulerSnap(stroke){
-    if (!ink.ruler || stroke.pts.length < 6) return;
-    var x0 = stroke.pts[0], y0 = stroke.pts[1];
-    var n = stroke.pts.length;
-    var x1 = stroke.pts[n - 3], y1 = stroke.pts[n - 2];
-    stroke.pts = [x0, y0, stroke.pts[2], x1, y1, stroke.pts[n - 1]];
+    if (!straightNow() || stroke.pts.length < 6) return;
+    stroke.pts = straightOf(stroke.pts);
+  }
+  /* from the first point to the last; a line that is all but level, or all but upright, becomes so */
+  function straightOf(p){
+    var n = p.length, x = p[n-3], y = p[n-2], dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]);
+    if (dx > 20 && dy < dx * .05) y = p[1]; else if (dy > 20 && dx < dy * .05) x = p[0];
+    return [p[0], p[1], p[2], x, y, p[n-1]];
   }
   $("rulerBtn").addEventListener("click", function(){
     ink.ruler = !ink.ruler;
@@ -29897,10 +30137,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* the pen, pencil or highlighter you last wrote with: where the eraser, the
      lasso and a tap on a colour lead back to */
   var penLast = "pen";
+  /* What a pen is besides its tool, its colour and its thickness. even: one thickness however hard it is pressed (a ballpoint). nib, dash,
+     see: how its line looks (oddPath), and what a stroke carries. line: it draws straight lines only. fit: a highlighter as tall as the
+     words it runs over. A field that is not there is the usual; nothing is written for it. (b235) */
+  var PEN_BITS = ["even", "nib", "dash", "see", "line", "fit"], LOOK_BITS = ["nib", "dash", "see"];
+  function takeBits(to, from, bits){ (bits || PEN_BITS).forEach(function(k){ if (from && from[k]) to[k] = from[k]; else delete to[k]; }); return to; }
+  function dress(st, p){ return takeBits(st, st.tool === "marker" && p.nib !== "round" ? { see: p.see, dash: p.dash } : p, LOOK_BITS); }
+  function sameBits(a, b){ return PEN_BITS.every(function(k){ return (a[k] || 0) === (b[k] || 0); }); }
+  function straightNow(){ return ink.ruler || (ink.line && !!toolMem[ink.tool]); }
   function rememberCurrentTool(){
     if (!toolMem[ink.tool] || ink.tool === "fav") return;
-    toolMem[ink.tool] = { colour: ink.colour, width: ink.width };
-    if (ink.even) toolMem[ink.tool].even = true;
+    toolMem[ink.tool] = takeBits({ colour: ink.colour, width: ink.width }, ink);
     penLast = ink.tool;
     /* each coloured pen on the favourites bar keeps a thickness of its own */
     FAV_PENS.forEach(function(p){
@@ -29930,7 +30177,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ink.tool = penLast; restoreTool(penLast);
   }
   function restoreTool(t){
-    if (toolMem[t]){ ink.colour = toolMem[t].colour; ink.width = toolMem[t].width; ink.even = !!toolMem[t].even; }
+    if (toolMem[t]){ ink.colour = toolMem[t].colour; ink.width = toolMem[t].width; takeBits(ink, toolMem[t]); }
   }
 
   /* ---------- 3. undo / redo by finger ----------
@@ -30523,6 +30770,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      that draws exactly the thickness chosen, so nothing new is stored, and an older build
      or another device draws the same line. 0: this pen feels the press. */
   function samePress(){
+    if (ink.nib === "brush" && ink.tool === "pen") return 0;               /* a brush without press is no brush, whatever is set for the pens */
     if (cfg.pressure === "off") return 0.5;
     if (!ink.even || ink.tool === "marker") return 0;
     var r = C.pressureRange();
@@ -30532,6 +30780,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var same = samePress();
     if (same) return same;
     var p = (e && typeof e.pressure === "number" && e.pressure > 0) ? e.pressure : 0.5;
+    if (ink.nib === "brush" && ink.tool === "pen") return Math.max(0.05, Math.min(1, 0.5 * Math.pow(p / penMidNow(), 1.15)));     /* the whole swing of the hand: that is what a brush is for */
     var r = C.pressureRange();
     return Pen.evenPress(p, penMidNow(), r.a, r.b, cfg.pressure === "light" ? 0.35 : (cfg.pressure === "firm" ? 0.85 : 0.5));
   }
@@ -32041,7 +32290,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5Open(from, fill){
     if (m5.menuOf === from && !m5.menu.hidden) return m5Close();
     closeFavPop();
-    m5.menu.textContent = ""; fill(m5.menu); m5.menu.hidden = false; m5.menu.scrollTop = 0; m5.menuOf = from; m5Place(m5.menu, from);
+    m5.menu.textContent = ""; m5.menuOf = from; fill(m5.menu); m5.menu.hidden = false; m5.menu.scrollTop = 0; m5Place(m5.menu, from);
   }
   function m5Place(m, from){
     var r = from.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = m.offsetWidth, h = m.offsetHeight;
@@ -32128,55 +32377,88 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* the ready sets: [kind, colour, mm] */
   var M5_SETS = [
     ["Blue and black, six pens", [["ink", "#2c4fb0", .5], ["ball", "#1748ca", .3], ["ball", "#2c4fb0", .3], ["ink", "#2c4fb0", .35], ["ball", "#2c4fb0", .25], ["ball", "ink", .2]]],
+    ["Every kind of pen once", [["ink", "ink", .3], ["ball", "#1748ca", .3], ["cal", "ink", .9], ["brush", "#7950f2", 1.4], ["pencil", "ink", .35], ["ball", "#e03131", .3, { dash: "dash" }], ["marker", "#ffd43b", 4], ["round", "#8ce99a", 4]]],
     ["Eight colours, three highlighters", [["ball", "#0f36c2", .3], ["ball", "#6464c8", .3], ["ball", "ink", .3], ["ball", "#ffac09", .3], ["ball", "#30c05a", .3], ["ball", "#ff3636", .3], ["ball", "#ffffff", .3], ["ball", "#a66bff", .3], ["marker", "#c9a227", 3], ["marker", "#6fe06f", 3], ["marker", "#b23a3a", 3]]]
   ];
   /* How thick a line comes out, in millimetres on A4. A pen that feels the press draws about
      a third of its number at an ordinary press; a ballpoint draws all of it. */
-  function m5Per(tool, even){ return M5_UNIT * (tool === "marker" ? 4 : even || evenWidthOn() ? 1 : 1 / 3); }
-  function m5Mm(p){ var v = p.width * m5Per(p.tool, p.even); return p.tool === "marker" ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; }
-  function m5Wide(mm, tool, even){ return Math.round(mm / m5Per(tool, even) * 1000) / 1000; }
-  function m5KindOf(p){ return p.tool === "marker" ? "marker" : p.tool === "pencil" ? "pencil" : p.even ? "ball" : "ink"; }
-  function m5Made(a){ var t = a[0] === "marker" || a[0] === "pencil" ? a[0] : "pen", p = { tool: t, colour: a[1], width: m5Wide(a[2], t, a[0] === "ball") }; if (a[0] === "ball") p.even = true; return p; }
-  function m5InHand(){
-    var t = toolMem[ink.tool] ? ink.tool : penLast, k = toolMem[ink.tool] ? ink : toolMem[t], p = { tool: t, colour: k.colour, width: Number(k.width) };
-    if (k.even) p.even = true; return p;
+  /* The kinds, as they stand in the window of a pen (b235; his seventh and eleventh change: "all those pens" of Samsung Notes).
+     lo, hi, step: how thin, how thick, in mm; mm: as thick as this when it is taken for the first time */
+  var M5_KINDS = {
+    ink:    { name: "Fountain pen",      tool: "pen",    says: "Thicker where you press",                    lo: .05, hi: 1.5, step: .05, mm: .3 },
+    cal:    { name: "Calligraphy pen",   tool: "pen",    says: "A broad nib: thick one way, thin the other", lo: .2,  hi: 6,   step: .1,  mm: .9, nib: "cal" },
+    ball:   { name: "Ballpoint",         tool: "pen",    says: "The same thickness always",                  lo: .05, hi: 1.5, step: .05, mm: .3, even: true },
+    pencil: { name: "Pencil",            tool: "pencil", says: "Soft and a little see-through",              lo: .05, hi: 1.5, step: .05, mm: .35 },
+    brush:  { name: "Brush",             tool: "pen",    says: "Much thicker where you press, ends in a point", lo: .3, hi: 8, step: .1,  mm: 1.4, nib: "brush" },
+    marker: { name: "Highlighter",       tool: "marker", says: "Straight cut ends",                          lo: .5,  hi: 10,  step: .5,  mm: 4 },
+    round:  { name: "Round highlighter", tool: "marker", says: "Round ends",                                 lo: .5,  hi: 10,  step: .5,  mm: 4, nib: "round" }
+  };
+  function m5Per(tool, even, nib){ return M5_UNIT * (tool === "marker" ? 4 : nib === "cal" ? 1 : nib === "brush" ? brushAt(.5) : even || evenWidthOn() ? 1 : 1 / 3); }
+  function m5Mm(p){ var v = p.width * m5Per(p.tool, p.even, p.nib); return M5_KINDS[m5KindOf(p)].step >= .1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; }
+  function m5Wide(mm, tool, even, nib){ return Math.round(mm / m5Per(tool, even, nib) * 1000) / 1000; }
+  function m5KindOf(p){ return p.tool === "marker" ? (p.nib === "round" ? "round" : "marker") : p.tool === "pencil" ? "pencil" : p.nib === "cal" || p.nib === "brush" ? p.nib : p.even ? "ball" : "ink"; }
+  function m5Made(a){                             /* [kind, colour, mm, more] */
+    var k = M5_KINDS[a[0]], p = { tool: k.tool, colour: a[1], width: m5Wide(a[2], k.tool, k.even, k.nib) };
+    if (k.even) p.even = true; if (k.nib) p.nib = k.nib; if (a[3]) Object.keys(a[3]).forEach(function(b){ p[b] = a[3][b]; }); return p;
   }
-  function m5Same(p){ return ink.tool === p.tool && ink.colour === p.colour && Number(ink.width) === Number(p.width) && !!ink.even === !!p.even; }
+  function m5InHand(){
+    var t = toolMem[ink.tool] ? ink.tool : penLast, k = toolMem[ink.tool] ? ink : toolMem[t];
+    return takeBits({ tool: t, colour: k.colour, width: Number(k.width) }, k);
+  }
+  function m5Same(p){ return ink.tool === p.tool && ink.colour === p.colour && Number(ink.width) === Number(p.width) && sameBits(ink, p); }
   /* which of them is in hand: the one that was tapped, as long as nothing else has changed the pen since */
   function m5Mine(){
     if (!(presets[m5.mine] && m5Same(presets[m5.mine]))){ m5.mine = -1; presets.some(function(p, i){ if (m5Same(p)) m5.mine = i; return m5.mine >= 0; }); }
     return m5.mine;
   }
-  function m5PenSvg(p, bare){
-    var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p),       /* a white pen has to be seen on a white bar */
-      w = Math.max(1.3, Math.min(7.5, k === "marker" ? 7 : m5Mm(p) * 6)).toFixed(1);
-    var head = k === "marker"
-      ? '<path d="M15.5 28v-7l9-4.5V28z" fill="' + c + '"/><path d="M13.5 27h13v4h-13z" fill="var(--m5-metal)"/>'
-      : k === "pencil"
-      ? '<path d="M20 15.5l5.5 12.5h-11z" fill="#e3c396"/><path d="M20 15.5l2.3 5.2h-4.6z" fill="' + c + '"/><path d="M14.5 28h11v3h-11z" fill="var(--m5-metal)"/>'
-      : k === "ball"
-      ? '<path d="M20 14.8l1.5 4h-3z" fill="' + c + '"/><path d="M18.4 18.6h3.2l3.6 9h-10.4z" fill="var(--m5-metal)"/><path d="M14.5 27.5h11v4.5h-11z" fill="' + c + '"/>'
+  function m5PenHead(k, c){
+    return k === "marker" ? '<path d="M15.5 28v-7l9-4.5V28z" fill="' + c + '"/><path d="M13.5 27h13v4h-13z" fill="var(--m5-metal)"/>'
+      : k === "round" ? '<path d="M15.5 28v-6.5a4.5 4.5 0 0 1 9 0V28z" fill="' + c + '"/><path d="M13.5 27h13v4h-13z" fill="var(--m5-metal)"/>'
+      : k === "pencil" ? '<path d="M20 15.5l5.5 12.5h-11z" fill="#e3c396"/><path d="M20 15.5l2.3 5.2h-4.6z" fill="' + c + '"/><path d="M14.5 28h11v3h-11z" fill="var(--m5-metal)"/>'
+      : k === "ball" ? '<path d="M20 14.8l1.5 4h-3z" fill="' + c + '"/><path d="M18.4 18.6h3.2l3.6 9h-10.4z" fill="var(--m5-metal)"/><path d="M14.5 27.5h11v4.5h-11z" fill="' + c + '"/>'
+      : k === "cal" ? '<path d="M16.2 21.5l7.6-5v5.5l-1.5 6h-4.6l-1.5-4z" fill="' + c + '"/><path d="M20 21.5v5.5" stroke="var(--panel)" stroke-width=".8"/><path d="M15 27.5h10v3.5H15z" fill="var(--m5-metal)"/>'
+      : k === "brush" ? '<path d="M20.6 12.5c.3 4.3 4.4 6.6 4.4 11 0 3-2.3 5-5 5s-5-2-5-5c0-4.2 4.3-6 5.6-11z" fill="' + c + '"/><path d="M15.3 27h9.4v5h-9.4z" fill="var(--m5-metal)"/>'
       : '<path d="M20 15.5c1 4 4.5 7 4.5 12.5h-9c0-5.5 3.5-8.5 4.5-12.5z" fill="' + c + '"/><path d="M15 27.5h10v3.5H15z" fill="var(--m5-metal)"/>';
-    var line = k === "ink"
-      ? '<path d="M9 9.6C12 4.4 16 3.2 20 7.6s7.6 5.4 11.4 1.2C28 14.6 23.4 14.4 19.6 10.6S12.4 6.6 9 9.6z" fill="' + c + '" stroke="' + c + '" stroke-width="' + (w * .45).toFixed(1) + '" stroke-linejoin="round"/>'
-      : '<path d="M10 9c3.5-5 6.5-5 10 0s6.5 5 10 0" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" opacity="' + (k === "marker" ? .5 : k === "pencil" ? .7 : 1) + '"/>';
-    return '<svg viewBox="0 0 40 46" aria-hidden="true">' + line + '<g transform="translate(' + (bare ? 0 : -8) + ' 0)">' + head +
-      '<path d="M' + (k === "marker" ? "13 31h14v20H13z" : "14.5 31h11v20h-11z") + '" fill="' + (k === "pencil" ? c : "var(--m5-body)") + '"/></g></svg>';
+  }
+  /* the line it draws, small: its colour, about its thickness, whole or broken */
+  function m5PenLine(p, k, c){
+    var w = Math.max(1.3, Math.min(7.5, k === "marker" || k === "round" ? 7 : m5Mm(p) * (M5_KINDS[k].step >= .1 ? 2.4 : 6))), way = "M10 9c3.5-5 6.5-5 10 0s6.5 5 10 0", broken = p.dash === "dash" || p.dash === "dot";
+    if (!broken && (k === "ink" || k === "brush" || k === "cal" || p.dash === "taper"))
+      return (k === "cal" ? '<path d="M8 11.5L11 7C14 2.5 18 2.5 21.5 6s7 3.5 11-1l-2.5 5c-4 4.5-8.5 4-12 .5S11.5 8 8 11.5z" fill="' : '<path d="M9 9.6C12 4.4 16 3.2 20 7.6s7.6 5.4 11.4 1.2C28 14.6 23.4 14.4 19.6 10.6S12.4 6.6 9 9.6z" fill="') +
+        c + '" stroke="' + c + '" stroke-width="' + (w * (k === "brush" ? .7 : .45)).toFixed(1) + '" stroke-linejoin="round"/>';
+    return '<path d="' + way + '" fill="none" stroke="' + c + '" stroke-width="' + w.toFixed(1) + '" stroke-linecap="' + (k === "marker" ? "butt" : "round") + '"' +
+      (p.dash === "dash" ? ' stroke-dasharray="' + (w * 1.6 + 1).toFixed(1) + " " + (w * 1.8 + 1.4).toFixed(1) + '"' : p.dash === "dot" ? ' stroke-dasharray=".01 ' + (w * 1.7 + .8).toFixed(1) + '"' : "") +
+      ' opacity="' + (p.see || (k === "marker" || k === "round" ? .5 : k === "pencil" ? .7 : 1)) + '"/>';
+  }
+  function m5PenSvg(p, bare){
+    var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p), felt = k === "marker" || k === "round";       /* a white pen has to be seen on a white bar */
+    return '<svg viewBox="0 0 40 46" aria-hidden="true">' + m5PenLine(p, k, c) + '<g transform="translate(' + (bare ? 0 : -8) + ' 0)">' + m5PenHead(k, c) +
+      '<path d="M' + (felt ? "13 31h14v20H13z" : "14.5 31h11v20h-11z") + '" fill="' + (k === "pencil" ? c : "var(--m5-body)") + '"/></g></svg>';
+  }
+  /* the same pen lying down, its tip to the page: as on the favourites bar of Samsung Notes */
+  function m5PenSide(p){
+    var c = /^#f{6}$/i.test(p.colour) ? "#ccd2da" : inkHex(p.colour), k = m5KindOf(p), felt = k === "marker" || k === "round";
+    return '<svg class="favside" viewBox="0 0 46 26" aria-hidden="true"><g transform="translate(47 -7) rotate(90)">' + m5PenLine(p, k, c) + m5PenHead(k, c) +
+      '<path d="M' + (felt ? "13 31h14v20H13z" : "14.5 31h11v20h-11z") + '" fill="' + (k === "pencil" ? c : "var(--m5-body)") + '"/></g></svg>';
   }
   function m5PenName(p){
-    return { ink: "Pen", ball: "Ballpoint", pencil: "Pencil", marker: "Highlighter" }[m5KindOf(p)] + ", " +
-      (p.colour === "ink" ? "black" : /^#/.test(p.colour) ? "own colour" : p.colour) + ", " + m5Mm(p) + " mm";
+    return M5_KINDS[m5KindOf(p)].name + ", " + (p.colour === "ink" ? "black" : /^#/.test(p.colour) ? "own colour" : p.colour) + ", " + m5Mm(p) + " mm" +
+      ({ dash: ", dashed", dot: ", dotted", taper: ", tapered" }[p.dash] || "") + (p.line ? ", straight" : "");
   }
   function m5Face1(b, p){
     b.title = m5PenName(p) + ". Tap again: change this pen"; b.setAttribute("aria-label", m5PenName(p)); b.innerHTML = m5PenSvg(p);
     b.appendChild(m5El("span", "m5mm", String(m5Mm(p))));
+  }
+  function m5Faces(i){                          /* the pen has changed: in the row and on the favourites bar, without making either anew */
+    var p = presets[i], b = m5.favs && m5.favs.children[i], c = $("favBar").querySelector('[data-pen="' + i + '"]');
+    if (b) m5Face1(b, p); if (c) favFace(c, p);
   }
   function m5Favs(){
     if (!m5.favs) return;
     var at = m5.favs.scrollLeft;
     m5.favs.textContent = "";
     presets.forEach(function(p, i){
-      var b = m5El("button", "m5fav"); b.type = "button"; m5Face1(b, p);
+      var b = m5El("button", "m5fav"); b.type = "button"; b.dataset.pen = i; m5Face1(b, p);
       b.addEventListener("click", function(){
         if (Date.now() - m5.held < 700) return;
         var was = m5.popWas; m5.popWas = null;
@@ -32193,7 +32475,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5Take(i){
     var p = presets[i]; if (!p) return;
     rememberCurrentTool();
-    ink.tool = p.tool; ink.colour = p.colour; ink.width = Number(p.width); ink.even = !!p.even; m5.mine = i;
+    ink.tool = p.tool; ink.colour = p.colour; ink.width = Number(p.width); takeBits(ink, p); m5.mine = i;
     if (ink.mode === "type") setMode("auto");
     lassoClear();
     rememberCurrentTool(); paintInkTools(); m5Seen(i);
@@ -32214,13 +32496,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* the plus at the end of the strip */
   function m5Add(m){
-    var one = m5InHand(), full = presets.length >= M5_PENS;
+    var one = m5InHand(), full = presets.length >= M5_PENS; m5.addFrom = m5.menuOf && m5.menuOf.closest && m5.menuOf.closest("#favBar") ? "bar" : "row";
     function row(words, icon, fn, off){
       var b = m5El("button", "m5item", words); b.type = "button"; b.disabled = !!off; b.style.setProperty("--ico", "var(--i-" + icon + ")");
       b.addEventListener("click", function(){ m5Close(); fn(); }); m.appendChild(b); return b;
     }
     row(full ? "Sixteen pens are the most" : "Add the pen in hand", "plus", function(){
-      presets = presets.concat([one]); m5Keep1(); buildPresets(); m5Take(presets.length - 1); openFavPop(m5.favs.children[presets.length - 1], ink.tool);
+      var side = m5.addFrom === "bar"; presets = presets.concat([one]); m5Keep1(); buildPresets(); m5Take(presets.length - 1);
+      openFavPop((side && $("favBar").querySelector('[data-pen="' + (presets.length - 1) + '"]')) || m5.favs.children[presets.length - 1], ink.tool);
     }, full).insertAdjacentHTML("beforeend", '<span class="m5mini">' + m5PenSvg(one, 1) + "</span>");
     m.appendChild(m5El("h4", "", "Or a ready set, in place of these"));
     function swap(list){
@@ -32270,8 +32553,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       m.appendChild(m5Switch("Also take what is only half inside", cfg.lassoContain !== "full", function(on){
         cfg.lassoContain = on ? "partial" : "full"; saveCfg(); if ($("setLassoContain")) $("setLassoContain").value = cfg.lassoContain; }));
     } else if (tool === "eraser"){
-      var back = m5Switch("Back to the pen after each rub", cfg.eraseBack, function(on){ cfg.eraseBack = on; saveCfg(); });
-      m.appendChild(back);
+      m.textContent = "";
+      var part = ink.eraseMode === "area", way = m5El("div", "m5seg m5kinds m5two2");
+      [["all", "Whole strokes", '<path d="M5 20C9 8 14 8 18 18s8 8 13-4" opacity=".28" stroke-dasharray="3 3.4"/><circle cx="18" cy="17" r="6" stroke-width="1.6"/>'],
+       ["area", "Only what it touches", '<path d="M5 20C7 13 9 10 11.5 10.2M24.5 20.6C27 20.6 29 18 31 14"/><circle cx="18" cy="17" r="7" stroke-width="1.6"/>']].forEach(function(k){
+        var b = m5El("button"); b.type = "button"; b.setAttribute("aria-pressed", String((k[0] === "area") === part)); b.innerHTML = '<svg viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">' + k[2] + "</svg>"; b.appendChild(m5El("span", "", k[1]));
+        b.addEventListener("click", function(){ if ((k[0] === "area") === part && ink.eraseMode !== "marker") return; ink.eraseMode = k[0]; if ($("eraseMode")) $("eraseMode").value = k[0]; C.setMeta("eraseMode", k[0]); paintInkTools(); openFavPop(btn, "eraser"); }); way.appendChild(b);
+      });
+      m.appendChild(way);
+      var eh = m5El("h4", "m5num", "Size"), en = m5El("b"), er = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), es = document.createElement("input"), lo = part ? CUT_MIN * 2 : ER_MIN, hi = part ? CUT_MAX * 2 : ER_MAX;
+      eh.appendChild(en); m.appendChild(eh); less.type = more.type = "button"; less.setAttribute("aria-label", "Smaller"); more.setAttribute("aria-label", "Larger");
+      es.type = "range"; es.min = lo; es.max = hi; es.step = 2; es.setAttribute("aria-label", "Size of the eraser");
+      function eraserPut(v){ v = Math.max(lo, Math.min(hi, v)); if (part) cfg.cutSize = v / 2; else cfg.eraserSize = v; saveCfg(); eraserShow(); paintNib(); }
+      function eraserShow(){
+        var v = part ? cutSizeNow() * 2 : eraserSizeNow(); en.textContent = v + " px"; es.value = v;
+        if ($(part ? "setCut" : "setEraser")) $(part ? "setCut" : "setEraser").value = part ? v / 2 : v; if ($(part ? "cutOut" : "eraserOut")) $(part ? "cutOut" : "eraserOut").textContent = v + (part ? " px across" : " px");
+      }
+      less.addEventListener("click", function(){ eraserPut((part ? cutSizeNow() * 2 : eraserSizeNow()) - 4); }); more.addEventListener("click", function(){ eraserPut((part ? cutSizeNow() * 2 : eraserSizeNow()) + 4); });
+      es.addEventListener("input", function(){ eraserPut(Number(es.value)); }); [less, es, more].forEach(function(x){ er.appendChild(x); }); m.appendChild(er); eraserShow();
+      m.appendChild(m5Switch("Only the highlighter", feltOnly(), function(on){ cfg.eraseFelt = on; saveCfg(); if (!on && ink.eraseMode === "marker"){ ink.eraseMode = "all"; if ($("eraseMode")) $("eraseMode").value = "all"; C.setMeta("eraseMode", "all"); } paintNib(); }));
+      m.appendChild(m5Switch("Back to the pen after each rub", cfg.eraseBack, function(on){ cfg.eraseBack = on; saveCfg(); }));
+      var ef = m5El("div", "m5feet"), eb = m5El("button", "m5item warn", "Erase all handwriting on this page"); eb.type = "button"; eb.style.setProperty("--ico", "var(--i-eraser)");
+      eb.addEventListener("click", function(){
+        var S = activeSurface(); if (!S || !S.strokes || !S.strokes.length) return hint("No handwriting on this page.");
+        var n = S.strokes.length; S.clear(); closeFavPop(); hint("Erased " + n + " stroke" + (n === 1 ? "" : "s") + " on this page. Undo brings " + (n === 1 ? "it" : "them") + " back.");
+      }); ef.appendChild(eb); m.appendChild(ef);
     } else if (row) m5PenSet(m, btn);
     m5Place(m, btn);
   }
@@ -32284,88 +32590,131 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      Opened from the pen button they are the tool's; opened from a pen of one's own they
      are that pen's, and it keeps them. */
   function m5PenSet(m, btn){
-    var i = btn.classList.contains("m5fav") ? Array.prototype.indexOf.call(m5.favs.children, btn) : -1, mark = ink.tool === "marker";
-    var lo = mark ? .5 : .05, hi = mark ? 10 : 1.5, step = lo, cv = document.createElement("canvas"), num, sl;
+    var i = btn.dataset.pen ? Number(btn.dataset.pen) : -1, now = m5KindOf(ink), K = M5_KINDS[now], felt = K.tool === "marker", cv = document.createElement("canvas"), num, sl;
     m.textContent = "";
     function kept(again){                                    /* a change: the pen in hand, and the pen it was opened from */
       rememberCurrentTool();
-      if (i >= 0 && presets[i]){ presets[i] = m5InHand(); m5.mine = i; m5Face1(btn, presets[i]); clearTimeout(m5.keepT); m5.keepT = setTimeout(m5Keep1, 300); }
+      if (i >= 0 && presets[i]){ presets[i] = m5InHand(); m5.mine = i; m5Faces(i); clearTimeout(m5.keepT); m5.keepT = setTimeout(m5Keep1, 300); }
       paintInkTools(); if (again) openFavPop(btn, ink.tool); else m5Draw(cv);
     }
-    function say(){ var v = m5Mm(ink); num.textContent = (mark ? v.toFixed(1) : v.toFixed(2)) + " mm"; sl.value = v; }
-    function thick(v){ v = Math.max(lo, Math.min(hi, v)); ink.width = m5Wide(v, ink.tool, ink.even); say(); kept(); }
-
     cv.className = "m5line"; m.appendChild(cv);
-    if (!mark){
-      var kinds = evenWidthOn() ? [["ball", "Pen"], ["pencil", "Pencil"]] : [["ink", "Pen"], ["ball", "Ballpoint"], ["pencil", "Pencil"]], now = m5KindOf(ink), ks = m5El("div", "m5seg m5kinds");
-      if (evenWidthOn() && now === "ink") now = "ball";
-      kinds.forEach(function(k){
-        var b = m5El("button"); b.type = "button"; b.dataset.kind = k[0]; b.setAttribute("aria-pressed", k[0] === now ? "true" : "false");
-        b.title = { ink: "Thicker where you press", ball: "The same thickness always", pencil: "Soft and a little see-through" }[k[0]];
-        b.innerHTML = m5PenSvg({ tool: k[0] === "pencil" ? "pencil" : "pen", even: k[0] === "ball", colour: ink.colour, width: m5Wide(.35, "pen", k[0] === "ball") }, 1); b.appendChild(m5El("span", "", k[1]));
-        b.addEventListener("click", function(){
-          if (k[0] === now) return;
-          var mm = m5Mm(ink);
-          ink.tool = k[0] === "pencil" ? "pencil" : "pen"; ink.even = k[0] === "ball" && !evenWidthOn();
-          ink.width = m5Wide(mm, ink.tool, ink.even);        /* the line stays as thick as it was */
-          kept(true);
-        });
-        ks.appendChild(b);
-      });
-      m.appendChild(ks);
-    }
-    var h = m5El("h4", "m5num", "Thickness"); num = m5El("b"); h.appendChild(num); m.appendChild(h);
-    var r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"); sl = document.createElement("input");
-    less.type = more.type = "button"; less.setAttribute("aria-label", "Thinner"); more.setAttribute("aria-label", "Thicker");
-    sl.type = "range"; sl.min = lo; sl.max = hi; sl.step = step; sl.setAttribute("aria-label", "Thickness");
-    less.addEventListener("click", function(){ thick((Math.ceil(m5Mm(ink) / step - .001) - 1) * step); });
-    more.addEventListener("click", function(){ thick((Math.floor(m5Mm(ink) / step + .001) + 1) * step); });
-    sl.addEventListener("input", function(){ thick(Number(sl.value)); });
-    [less, sl, more].forEach(function(x){ r.appendChild(x); }); m.appendChild(r); say();
 
-    m.appendChild(m5El("h4", "", "Colour"));
-    var cs = m5El("div", "m5cols");
-    function dot(c, name){
-      var b = m5El("button", "swatchbtn"); b.type = "button"; b.dataset.colour = c; b.title = name; b.setAttribute("aria-label", name); b.style.background = inkHex(c);
-      b.setAttribute("aria-pressed", c === ink.colour ? "true" : "false");
-      b.addEventListener("click", function(){ ink.colour = c; kept(true); }); cs.appendChild(b);
-    }
-    C.INK_COLOURS.forEach(function(c){ dot(c, c === "ink" ? "black" : c); });
-    var own = m5El("label", "m5sw m5own"), box = document.createElement("input"); own.title = "Any other colour"; box.type = "color"; box.value = /^#[0-9a-f]{6}$/i.test(ink.colour) ? ink.colour : inkHex(ink.colour);
-    own.appendChild(m5El("i")); own.appendChild(box); cs.appendChild(own);
-    box.addEventListener("input", function(){ ink.colour = box.value; kept(); });
-    box.addEventListener("change", function(){
-      cfg.ownColours = [box.value].concat((cfg.ownColours || []).filter(function(c){ return c !== box.value; })).slice(0, 7); saveCfg();
-      ink.colour = box.value; kept(true);
+    /* the kinds: a pen of one's own can become any of them, the pen button has the pens, the highlighter button the highlighters */
+    var list = Object.keys(M5_KINDS).filter(function(k){ return (i >= 0 || (M5_KINDS[k].tool === "marker") === felt) && !(k === "ink" && evenWidthOn()); });
+    if (evenWidthOn() && now === "ink") now = "ball";
+    var head = m5El("h4", "m5num", now === "ball" && evenWidthOn() ? "Pen" : K.name), ks = m5El("div", "m5pens"); m.appendChild(head); m.appendChild(ks);
+    ks.style.gridTemplateColumns = "repeat(" + Math.max(5, list.length) + ", 1fr)";
+    list.forEach(function(k){
+      var b = m5El("button"), L = M5_KINDS[k], look = m5Made([k, ink.colour, Math.min(L.mm, 3)]); b.type = "button"; b.dataset.kind = k; b.setAttribute("aria-pressed", k === now ? "true" : "false");
+      b.title = L.name + ". " + L.says; b.setAttribute("aria-label", L.name); b.innerHTML = m5PenSvg(look, 1);
+      b.addEventListener("click", function(){
+        if (k === now) return;
+        var mm = m5Mm(ink), was = M5_KINDS[now], fine = K.step < .1 && L.step < .1, wide = toolMem.kw = toolMem.kw || {};
+        wide[now] = mm;
+        if (was.tool !== L.tool && (was.tool === "marker" || L.tool === "marker")){       /* a black highlighter is of no use, nor a pen in yellow */
+          if (i < 0 || !toolMem[L.tool]) ink.colour = toolMem[L.tool] ? toolMem[L.tool].colour : ink.colour; else ink.colour = toolMem[L.tool].colour;
+          delete ink.see; delete ink.fit; if (L.tool === "marker") delete ink.dash;
+        }
+        ink.tool = L.tool; takeBits(ink, { even: L.even && !evenWidthOn(), nib: L.nib }, ["even", "nib"]);
+        ink.width = m5Wide(fine ? mm : wide[k] || L.mm, ink.tool, ink.even, ink.nib);        /* from one fine pen to another the line stays as thick as it was */
+        kept(true);
+      });
+      ks.appendChild(b);
     });
-    var mineC = cfg.ownColours || [];
-    mineC.forEach(function(c){ if (/^#[0-9a-f]{6}$/i.test(c)) dot(c, "own colour " + c); });
-    m.appendChild(cs);
+
+    function slide(name, lo, hi, step, get, set, say, tag){
+      var h = m5El("h4", "m5num", name), n = m5El("b"), r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), sl = document.createElement("input");
+      h.appendChild(n); m.appendChild(h); r.dataset.of = tag;
+      less.type = more.type = "button"; less.setAttribute("aria-label", "Less"); more.setAttribute("aria-label", "More");
+      sl.type = "range"; sl.min = lo; sl.max = hi; sl.step = step; sl.setAttribute("aria-label", name);
+      function put(v){ set(Math.max(lo, Math.min(hi, v))); show(); kept(); }
+      function show(){ n.textContent = say(get()); sl.value = get(); }
+      less.addEventListener("click", function(){ put((Math.ceil(get() / step - .001) - 1) * step); });
+      more.addEventListener("click", function(){ put((Math.floor(get() / step + .001) + 1) * step); });
+      sl.addEventListener("input", function(){ put(Number(sl.value)); });
+      [less, sl, more].forEach(function(x){ r.appendChild(x); }); m.appendChild(r); show();
+    }
+    slide("Thickness", K.lo, K.hi, K.step, function(){ return m5Mm(ink); }, function(v){ ink.width = m5Wide(v, ink.tool, ink.even, ink.nib); }, function(v){ return v.toFixed(K.step < .1 ? 2 : 1) + " mm"; }, "width");
+    if (felt) slide("Opacity", 10, 100, 5, function(){ return Math.round((ink.see || .32) * 100); }, function(v){ ink.see = v / 100; }, function(v){ return v + " %"; }, "see");
+
+    if (!felt){
+      m.appendChild(m5El("h4", "", "Line"));
+      var ls = m5El("div", "m5seg m5lines");
+      [["", "Whole", '<path d="M4 9h36" stroke-width="2.6"/>'], ["taper", "Tapered", '<path d="M3 9C15 6.4 29 6.4 41 9 29 11.6 15 11.6 3 9z" fill="currentColor" stroke="none"/>'],
+       ["dash", "Dashed", '<path d="M4 9h36" stroke-width="2.6" stroke-dasharray="5 5.3"/>'], ["dot", "Dotted", '<path d="M4 9h37" stroke-width="3.2" stroke-dasharray=".01 5.2"/>']].forEach(function(k){
+        var b = m5El("button"); b.type = "button"; b.dataset.dash = k[0]; b.title = k[1]; b.setAttribute("aria-label", k[1] + " line"); b.setAttribute("aria-pressed", (ink.dash || "") === k[0] ? "true" : "false");
+        b.innerHTML = '<svg viewBox="0 0 44 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">' + k[2] + "</svg>";
+        b.addEventListener("click", function(){ if (k[0]) ink.dash = k[0]; else delete ink.dash; kept(true); }); ls.appendChild(b);
+      });
+      m.appendChild(ls);
+    }
+    m.appendChild(m5Switch("Straight lines", straightNow(), function(on){ if (on) ink.line = true; else { delete ink.line; if (ink.ruler) $("rulerBtn").click(); } kept(); }));
+    if (felt) m.appendChild(m5Switch("As tall as the words", ink.fit, function(on){ if (on) ink.fit = true; else delete ink.fit; kept(); }));
+
+    m5Palette(m, ink.colour, function(c, again){ ink.colour = c; kept(again); }, felt);
 
     var f = m5El("div", "m5feet");
     function foot(words, icon, fn, cls, off){
       var b = m5El("button", "m5item" + (cls || ""), words); b.type = "button"; b.disabled = !!off; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", fn); f.appendChild(b);
     }
     function move(d){
-      var p = presets.splice(i, 1)[0]; presets.splice(i + d, 0, p); m5.mine = i + d; m5Keep1(); buildPresets(); m5Seen(i + d); openFavPop(m5.favs.children[i + d], ink.tool);
+      var side = btn.closest("#favBar"), p = presets.splice(i, 1)[0]; presets.splice(i + d, 0, p); m5.mine = i + d; m5Keep1(); buildPresets(); m5Seen(i + d);
+      openFavPop(side ? $("favBar").querySelector('[data-pen="' + (i + d) + '"]') : m5.favs.children[i + d], ink.tool);
     }
     if (i >= 0){
-      f.className += " m5three";
-      foot("Left", "arrow-left", function(){ move(-1); }, "", i === 0); foot("Right", "arrow-right", function(){ move(1); }, "", i === presets.length - 1);
-      foot("Take out", "minus", function(){ closeFavPop(); presets.splice(i, 1); m5.mine = -1; m5Keep1(); buildPresets(); hint("Taken out of the row. You still have it in hand; the plus puts it back."); }, " warn");
+      f.className += " m5three"; var up = !!btn.closest("#favBar");
+      foot(up ? "Up" : "Left", up ? "arrow-up" : "arrow-left", function(){ move(-1); }, "", i === 0); foot(up ? "Down" : "Right", up ? "arrow-down" : "arrow-right", function(){ move(1); }, "", i === presets.length - 1);
+      foot("Take out", "minus", function(){ closeFavPop(); presets.splice(i, 1); m5.mine = -1; m5Keep1(); buildPresets(); hint("Taken out. You still have it in hand; the plus puts it back."); }, " warn");
       m.appendChild(f);
     } else {
-      foot(presets.length < M5_PENS ? "Keep this pen in the row" : "The row is full: sixteen pens", "plus", function(){
-        presets = presets.concat([m5InHand()]); m5.mine = presets.length - 1; m5Keep1(); buildPresets(); m5Seen(m5.mine); closeFavPop(); hint("It is the last pen in the row now.");
+      foot(presets.length < M5_PENS ? "Keep it among my pens" : "My pens are full: sixteen", "plus", function(){
+        presets = presets.concat([m5InHand()]); m5.mine = presets.length - 1; m5Keep1(); buildPresets(); m5Seen(m5.mine); closeFavPop(); hint("It is the last of your pens now.");
       }, "", presets.length >= M5_PENS);
       m.appendChild(f);
-      m.appendChild(m5Switch("Straight lines only", ink.ruler, function(){ $("rulerBtn").click(); }));
       m.appendChild(m5El("h4", "", "Who draws"));
       m.appendChild(m5Seg([["pen", "Pen"], ["penmouse", "Pen, mouse"], ["any", "Finger too"]], ink.input, function(k){
         $("inkInput").value = k; $("inkInput").dispatchEvent(new Event("change")); openFavPop(btn, ink.tool); }));
       f = m5El("div", "m5feet"); foot("How my writing looks", "settings", function(){ closeFavPop(); openSettings("writing"); }); m.appendChild(f);
     }
     m5Draw(cv);
+  }
+
+  /* ---- colours, on pages one swipes through, as in Samsung Notes (b235) ----
+     The first page is his: the six that turn with the dark paper, and the ones he used last. */
+  var M5_PAGES = [
+    ["Strong", ["#e03131", "#f76707", "#fab005", "#40c057", "#12b886", "#15aabf", "#228be6", "#4263eb", "#7950f2", "#be4bdb", "#e64980", "#a5694f", "#868e96", "#000000"]],
+    ["Deep", ["#9b1c1c", "#b45309", "#8a6d00", "#2b6e2f", "#0b6b57", "#0b6478", "#1c4f9c", "#2c3e9e", "#5030a0", "#7b2a8f", "#9c2456", "#6b3f2a", "#495057", "#212529"]],
+    ["Soft", ["#ffa8a8", "#ffc078", "#ffe066", "#b2f2bb", "#96f2d7", "#99e9f2", "#a5d8ff", "#bac8ff", "#d0bfff", "#eebefa", "#fcc2d7", "#e6ccb8", "#ced4da", "#ffffff"]],
+    ["Highlighters", ["#fff200", "#ffd43b", "#ffa94d", "#ff8787", "#faa2c1", "#e599f7", "#b197fc", "#91a7ff", "#74c0fc", "#66d9e8", "#63e6be", "#8ce99a", "#c0eb75", "#d8c3a5"]]
+  ];
+  function m5Used(c){ if (/^#[0-9a-f]{6}$/i.test(c)){ cfg.ownColours = [c].concat((cfg.ownColours || []).filter(function(x){ return x !== c; })).slice(0, 7); saveCfg(); } }
+  function m5Palette(m, now, take, felt){
+    var h = m5El("h4", "m5num", "Colour"), name = m5El("b"), strip = m5El("div", "m5pal"), dots = m5El("div", "m5pgs"), mine = (cfg.ownColours || []).filter(function(c){ return /^#[0-9a-f]{6}$/i.test(c); }), at = -1, tick = 0;
+    var pages = [["Mine", C.INK_COLOURS.slice(), mine]].concat(felt ? [M5_PAGES[3], M5_PAGES[2], M5_PAGES[0], M5_PAGES[1]] : M5_PAGES);
+    h.appendChild(name); m.appendChild(h); m.appendChild(strip); m.appendChild(dots);
+    function dot(host, c, words, page){
+      var b = m5El("button", "swatchbtn"); b.type = "button"; b.dataset.colour = c; b.title = words; b.setAttribute("aria-label", words); b.style.background = inkHex(c);
+      b.setAttribute("aria-pressed", c === now ? "true" : "false"); if (c === now && at < 0) at = page;
+      b.addEventListener("click", function(){ if (page) m5Used(c); m5.pal = page; take(c, true); }); host.appendChild(b);
+    }
+    pages.forEach(function(p, n){
+      var g = m5El("div", "m5cols"), d = m5El("button"); strip.appendChild(g);
+      p[1].forEach(function(c){ dot(g, c, c === "ink" ? "black" : c.charAt(0) === "#" ? p[0] + " " + c : c, n); });
+      if (!n){
+        var own = m5El("label", "m5sw m5own"), box = document.createElement("input"); own.title = "Any other colour"; box.type = "color"; box.value = /^#[0-9a-f]{6}$/i.test(now) ? now : inkHex(now);
+        own.appendChild(m5El("i")); own.appendChild(box); g.appendChild(own);
+        box.addEventListener("input", function(){ take(box.value, false); });
+        box.addEventListener("change", function(){ m5Used(box.value); m5.pal = 0; take(box.value, true); });
+        p[2].forEach(function(c){ dot(g, c, "own colour " + c, 0); });
+      }
+      d.type = "button"; d.title = p[0]; d.setAttribute("aria-label", "Colours: " + p[0]); d.addEventListener("click", function(){ go1(n, true); }); dots.appendChild(d);
+    });
+    function here(n){ name.textContent = pages[n][0]; Array.prototype.forEach.call(dots.children, function(d, k){ d.setAttribute("aria-pressed", k === n ? "true" : "false"); }); m5.pal = n; }
+    function go1(n, smooth){ here(n); strip.scrollTo({ left: n * strip.clientWidth, behavior: smooth ? "smooth" : "auto" }); }
+    strip.addEventListener("scroll", function(){ clearTimeout(tick); tick = setTimeout(function(){ if (strip.clientWidth) here(Math.max(0, Math.min(pages.length - 1, Math.round(strip.scrollLeft / strip.clientWidth)))); }, 60); });
+    /* the page he was on, if the colour in hand stands there; else the one it stands on */
+    var on = typeof m5.pal === "number" && strip.children[m5.pal] && strip.children[m5.pal].querySelector('[aria-pressed="true"]') ? m5.pal : at < 0 ? 0 : at;
+    here(on); requestAnimationFrame(function(){ strip.scrollLeft = on * strip.clientWidth; });
   }
   /* a line with the pen in hand, as thick as it comes out on the page as it stands now */
   function m5Draw(cv){
@@ -32375,8 +32724,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var t = k / n, a = t * Math.PI * 7;
       pts.push((16 + t * (w - 32)) / z, (h / 2 - (mark ? 0 : Math.sin(a) * 12 * (1 - t * .45))) / z, same || Math.min(1, mid * (.95 + .4 * Math.cos(a))));
     }
+    if (straightNow()) pts = [16 / z, h / 2 / z, same || mid, (w - 16) / z, h / 2 / z, same || mid];
+    if (ink.nib === "brush") for (k = 2; k < pts.length; k += 3) pts[k] = straightNow() ? .5 : .5 + .3 * Math.cos(k * .33);
     var x = cv.getContext("2d"); x.setTransform(r * z, 0, 0, r * z, 0, 0);
-    drawStroke(x, { tool: ink.tool, colour: ink.colour, width: Math.min(ink.width, mark ? 34 / z / 4 : 1e3), pts: pts }, true);
+    drawStroke(x, dress({ tool: ink.tool, colour: ink.colour, width: Math.min(ink.width, (mark ? 34 / 4 : 30) / z), pts: pts }, ink), true);
   }
 
   /* ---- where the tools stand: in the row, or a pill you carry about ----
@@ -32600,8 +32951,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
     /* the few places in the app this has to hear about */
     var pop = openFavPop, pens = buildPresets, paint = paintInkTools, typing = setTypingEnabled, mode = setMode, imm = setImmerse, bars = applyBars, says = hint, tabs = setChromeTabs, seen = penDetected, strip = paintChromeTabs;
-    openFavPop = function(b, t){ pop(b, t); if (b && b.closest && (b.closest("#inkTools") || (b.closest("#favBar") && (t === "lasso" || t === "eraser")))) m5Dress(b, t); };
-    buildPresets = function(){ pens(); m5Favs(); };
+    openFavPop = function(b, t){ pop(b, t); if (b && b.closest && b.closest("#inkTools, #favBar")) m5Dress(b, t); };
+    buildPresets = function(){ pens(); m5Favs(); buildFavBar(); };          /* the same pens in the row and on the favourites bar */
     paintInkTools = function(){ paint(); m5Marks(); };
     setTypingEnabled = function(on){ typing(on); if (!on) m5Face(false); };
     setMode = function(k){ if (ink.reading && k !== "type") return; mode(k); m5Face(k === "type" || (k !== "write" && m5.type)); };
@@ -33221,8 +33572,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     strokes.forEach(function(s){
       var p = s && s.pts; if (!p || p.length < 3 || p[1] > 1160) return;
       var mark = s.tool === "marker", lx = p[0], ly = p[1], j;
-      x.strokeStyle = inkHex(s.colour); x.globalAlpha = mark ? .34 : s.tool === "pencil" ? .6 : 1; x.lineCap = mark ? "butt" : "round";
-      x.lineWidth = mark ? s.width * 4 : Math.max(s.width * (even || (p[2] > .7 && s.flat) ? 1 : .4), (big ? 1 : .8) / k);
+      x.strokeStyle = inkHex(s.colour); x.globalAlpha = s.see || (mark ? .34 : s.tool === "pencil" ? .6 : 1); x.lineCap = mark && s.nib !== "round" ? "butt" : "round";
+      x.lineWidth = mark ? s.width * 4 : Math.max(s.width * (s.nib ? .55 : even || (p[2] > .7 && s.flat) ? 1 : .4), (big ? 1 : .8) / k);
+      x.setLineDash(s.dash === "dash" ? [x.lineWidth * 3, x.lineWidth * 3] : s.dash === "dot" ? [.01, x.lineWidth * 2.3] : []);
       x.beginPath(); x.moveTo(lx - off, ly);
       for (j = 3; j + 1 < p.length; j += 3){
         if (j + 3 < p.length && Math.abs(p[j] - lx) < gap && Math.abs(p[j+1] - ly) < gap) continue;
@@ -33591,14 +33943,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      a line that was even gets the middle press of a pen, so that it comes out as thick as that pen writes. */
   function pcLook(s, p){
     if (!s || !s.pts || (s.tool === "marker") !== (p.tool === "marker")) return null;
-    var what = { tool: p.tool, colour: p.colour, width: Number(p.width) }, r = C.pressureRange(), q = 0, i, even = true;
+    var what = { tool: p.tool, colour: p.colour, width: Number(p.width), nib: p.nib || undefined, dash: p.dash || undefined, see: p.see || undefined }, r = C.pressureRange(), q = 0, i, even = true;
     if (p.tool !== "marker" && r.b){
       for (i = 5; i < s.pts.length; i += 3) if (Math.abs(s.pts[i] - s.pts[2]) > .001){ even = false; break; }
       if (p.even) q = Math.sqrt(Math.max(.01, (1 - r.a) / r.b)); else if (even) q = Math.sqrt(Math.max(.01, (1 / 3 - r.a) / r.b));
       if (q && !(even && Math.abs(s.pts[2] - q) < .002)){ what.pts = s.pts.slice(); for (i = 2; i < what.pts.length; i += 3) what.pts[i] = q; }
       if (p.even) what.flat = true;
     }
-    if (!what.pts && s.tool === what.tool && s.colour === what.colour && Math.abs(s.width - what.width) < .001) return null;
+    if (!what.pts && s.tool === what.tool && s.colour === what.colour && Math.abs(s.width - what.width) < .001 && LOOK_BITS.every(function(k){ return (s[k] || 0) === (what[k] || 0); })) return null;
     return what;
   }
   /* the pens in the pop-up of a selection */
@@ -33612,7 +33964,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     placeLassoPop();                                            /* it has grown by a row or two */
   }
-  function m5Alike(a, b){ return a.tool === b.tool && a.colour === b.colour && Number(a.width) === Number(b.width) && !!a.even === !!b.even; }
+  function m5Alike(a, b){ return a.tool === b.tool && a.colour === b.colour && Number(a.width) === Number(b.width) && sameBits(a, b); }
   function pcGive(p){
     var S = lasso.surface; if (!S || !lasso.picked.length) return;
     var before = lassoCapture(), ids = {}; lasso.picked.forEach(function(s){ ids[s.id] = 1; });
@@ -35632,7 +35984,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ink.mode = prefs[2] || "auto";
     ink.lock = !!prefs[3];
     ink.hideLists = prefs[4] !== false;
-    C.getMeta("presets", null).then(function(p){ if (p) { presets = p; buildPresets(); } });
+    C.getMeta("presets", null).then(function(p){ if (p) presets = p; favPensOver(); buildPresets(); });
     C.getMeta("recent", []).then(function(r){ state.recent = r || []; paintRecent(); });
     C.getMeta("recentSearch", []).then(function(r){ state.recentSearch = r || []; });
     C.getMeta("toolMem", null).then(loadPens);
