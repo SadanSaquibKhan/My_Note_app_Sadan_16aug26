@@ -1002,6 +1002,17 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - Whatever lies in the zoomed page and is meant for a finger is divided by the zoom (`--g:calc(24px / var(--z, 1))`), and so is what the canvas draws for the hand (`drawLasso`).
 - `MarginDiag.lassoBox()` gives the frame on the screen. Test: `corner-browser.mjs` (his build b231 passes 8 of the first 28).
 
+### A notebook's own paper, and more room in between (b238)
+
+- **Paper** (`paperOf(nbId)`, `paperNow()`, `paperWindow`): two optional fields in the notebook's record, `paper` (one of `C.TEMPLATES`) and `ground` (`GROUNDS`: cream, grey, green, blue, rose). Without them the notebook has `cfg.template` on white.
+  Never read `cfg.template` for a page: ask `paperOf(note.notebookId)`; the page pictures, the PDF and the pages for Claude do. The colours are `--g-cream` … (light and dark); `#paper[data-ground]` hands them to `--field`, working pages and
+  short notes keep their own ground. `paperNow()` runs wherever `state.nbId` or `state.notebooks` changes. The window writes through `C.updateNotebook` and always takes the record from `state.notebooks` anew: the lists are read again after every tap.
+- **More room** (`sp`, `spaceUse`, `spaceWire`): armed under the paperclip or on the favourites bar (`space`), good for one drag of pen, finger or mouse (`mayDraw` says yes while `sp.on`). What has its middle below the pen moves by whole lines (`leadOf()`):
+  strokes, free pictures, and the typed words, whose first block gets `margin-top` (the room between two blocks is the larger of the two margins, not their sum). It borrows the lasso's Undo: `lassoCapture`, `lassoCommit`, with `marginTop` in the shot.
+  Up closes only empty room (`least`). The page gets longer when the last stroke needs it (`pageExtra`). A second finger takes it back (`fingerYields`).
+- **Signs are not text:** `button` and the bars (`header.top`, `.chrometabs`, `.inktools`, `.favbar`, `.fmtbar`, `.lassobar`, `.trashbar`) carry `user-select: none`. A new bar gets it too: a drag that begins on it would mark its signs and the words of the page. Fields inside stay usable (Chrome lets what one types in be marked).
+- Test: `paper-browser.mjs`.
+
 ### Settings: a short first page (b215)
 
 The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is

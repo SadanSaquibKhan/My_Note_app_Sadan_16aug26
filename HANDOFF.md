@@ -34,12 +34,17 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b237 — live since 29 Dec 2026, LIVE7** (chat MG-01; his change 12, told in the app at 07:45: "I drag such that the size should increase … it deviates from my pen nib … You can think of more such problems and try to solve all of them").
+- Current build: **b238 — live since 29 Dec 2026, 14:23** (chat MG-01; "keep doing work without needing my inputs": two points that had waited on the list since the study of Samsung Notes and StarNote). **b237 went out with it.**
+  **Every notebook can have its own paper:** three dots, "Paper of this notebook": eight patterns, six colours, seen at once; everywhere else the paper chosen in Settings stays. **More room in between:** paperclip, "More room", then drag down from the place where a line is missing: handwriting, words and
+  pictures below move on by whole lines, one Undo takes it back; up closes empty room. **The signs on bars and buttons are never marked blue:** a drag that began there marked "Pen Marker Eraser 0.19" and the words of the page below.
+  *Stored data: no migration. A notebook's record may carry two small fields more (`paper`, `ground`); older builds pass over them and show the usual paper. "More room" moves what is there as the lasso does (a moved stroke is a new stroke, the old one is marked as gone), the first typed block below gets a `margin-top`.*
+  **The way back to b237:** `git checkout 8ad3f56 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b237 — went live together with b238** (chat MG-01; his change 12, told in the app at 07:45: "I drag such that the size should increase … it deviates from my pen nib … You can think of more such problems and try to solve all of them").
   **The corner stays under the nib** while something caught with the lasso is pulled larger or smaller, at every zoom. On his build it ran up to 253 px away, and a straight line leapt to eight times its size at the first touch. Near a dotted line the writing keeps its shape by itself; a switch in the lasso's
   window makes it keep it always. A picture and typed words keep their shape: their corner is as near to the pen as that allows. **Found beside it and repaired:** two fingers on a selected picture, or on something caught, now zoom (they moved it, and the picture's menu came up); two zooms in a row at the same spot; a picture in the
   text no longer falls out of it when the lasso pulls it; typed words pulled larger no longer lie on each other or leave the page; a box round a picture no longer takes words from the other side of the page along; the round grips of a picture are as large on the screen at every zoom.
   *Stored data: no migration, nothing new in a stroke.* A paragraph that was pulled larger may carry a `line-height` in its style; older builds show it the same. **The way back to b236:** `git checkout f2d9299 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- The build before it: **b236 — live since 29 Dec 2026, 12:35** (chat MG-01; his changes 7 and 11: "I want all those things. All those pens, all those options, features in those pens … leave no stone unturned"). **b235 went out with it.**
+- **b236 — live since 29 Dec 2026, 12:35** (chat MG-01; his changes 7 and 11: "I want all those things. All those pens, all those options, features in those pens … leave no stone unturned"). **b235 went out with it.**
   **b235: the pens of Samsung Notes.** Fountain pen, calligraphy pen, ballpoint, pencil, brush, highlighter, round highlighter; a line whole, tapered, dashed or dotted; opacity; straight lines; a highlighter as tall as the words. The same pens on the
   favourites bar as in the row, lying with the tip to the page; a tap takes one, a second tap changes it. Colours on pages one swipes, his own colours in the row. What the bar carries is chosen beside it by tapping and dragging.
   **b236:** tape that hides what it covers until it is tapped; a pointer that leaves a red trail and writes nothing; "Save as a PDF" for a page, a section or the whole notebook (P067). The hunt for faults in Undo (left over from MG-06) is done: a test that works at random and undoes everything found none.
@@ -177,9 +182,8 @@ That's it. Everything it needs to catch up is in those two files.
   proper organization of those settings"). *Stored data: not touched, no migration.* **The way back to b214:**
   `git checkout f4eacd9 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
 - **What was learnt from the two apps, thing by thing**, with what is taken, what stays and what comes next, is in his own file
-  `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, in
-  this order:** paper per notebook (one new field at the notebook); pages moved by hand in the large pictures; insert space (it changes stored pages); a panel with
-  everything about this page. Done meanwhile: a whole notebook as one PDF and tape (b236).
+  `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, if he
+  asks for it:** pages moved by hand in the large pictures (the order is made by the names S1P3 …, so a move renames the pages between); a panel with everything about this page. Done meanwhile: the whole notebook as one PDF and tape (b236), paper per notebook and room in between (b238).
 - The build before it: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
   user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
@@ -521,7 +525,7 @@ only thing they share, so the repo is the memory.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
   device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. The leftovers of MG-06 are done: b228 (pictures, places, links to a spot, full screen) and b236 (the whole notebook as one PDF, P067; the hunt for faults in Undo). The keyboard
   that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `claude/mg01-b237` too. Not to be merged again.
+- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `claude/mg01-b238` too. Not to be merged again.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -688,8 +692,10 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
-- **b237** `B237HASH` - **the corner stays under the nib; two fingers always zoom** (chat MG-01, 29 Dec 2026; change 12). See "A corner under the nib" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No. Nothing already written is changed; what one pulls is stored as before (points and thickness of the
-  strokes, width of a picture, now with two places after the point, letter size and, new, line height of a typed block). `corner` 34 of 34, upright and on its side; b231 passes 8 of the first 28. RUN237
+- **b238** `3e35538` - **a notebook's own paper; more room in between** (chat MG-01, 29 Dec 2026). See "A notebook's own paper" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration. Two optional fields at the notebook, nothing on a page. `paper` 25 of 25 upright, 24 of 24 on its side; `look` has a check for the blue marks, b236 fails it.
+  b237 and b238 together: 51 suites at the size of the tablet, more than 1,600 checks, none failed; 24 suites on the low screen (1400 x 827), where only `penlasso` stumbles, on b236 just the same: it is written for the upright screen.
+- **b237** `8ad3f56` - **the corner stays under the nib; two fingers always zoom** (chat MG-01, 29 Dec 2026; change 12). See "A corner under the nib" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No. Nothing already written is changed; what one pulls is stored as before (points and thickness of the
+  strokes, width of a picture, now with two places after the point, letter size and, new, line height of a typed block). `corner` 34 of 34, upright and on its side; b231 passes 8 of the first 28. The full run is the one of b238.
 - **b236** `f2d9299` - **tape, a pointer, a whole notebook as one PDF; Undo hunted through** (chat MG-01, 29 Dec 2026; change 11, P067, the leftovers of MG-06). See "Kinds of pen, kinds of line, tape, the pointer" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration. A strip of tape is a highlighter stroke with
   `nib: "tape"`; which ones are lifted is not stored. `tape` 18 of 18, `undoall` 10 of 10 (three random runs; by hand nine). b235 and b236 together: 50 suites at the size of the tablet, 1,585 checks, none failed in the end (four suites were restated for the new pen windows; one fault found by them and repaired: on a low screen a pen's window lay over the row of tools). Sixty-six ordinary strokes of pen, pencil and highlighter look the same to the last pixel as in b234.
 - **b235** `ead20ac` - **seven kinds of pen, four kinds of line, opacity, own colours; one set of pens on both bars** (chat MG-01, 29 Dec 2026; changes 7 and 11). *Does this touch stored data? Is there a migration?* No migration. A stroke may carry `nib`, `dash`, `see`, each only when it is not the usual; what is already written stays as it is and is drawn as before.
