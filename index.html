@@ -20906,7 +20906,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.style.top = rec.top || "";
       el.style.fontSize = rec.fontSize || "";
       el.style.lineHeight = rec.lineHeight || "";
-      if (!el.classList.contains("imgblock")) el.style.marginTop = rec.marginTop || "";
+      el.style.marginTop = rec.marginTop || "";
       el.style.color = rec.color || "";
       el.style.fontWeight = rec.fontWeight || "";
       el.style.fontStyle = rec.fontStyle || "";
@@ -30546,7 +30546,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function spaceWire(S){
     var begin = S.begin, extend = S.extend, end = S.end;
     S.begin = function(e){ if (!sp.on) return begin(e); ink.active = S.name; spaceDown(S, e); };
-    S.extend = function(e){ var d = S.drawing; if (!d || !d.space) return extend(e); var k = Math.max(d.least, Math.min(400, Math.round((S.toPage(e).y - d.y) / d.lead))); if (k !== d.k) spaceTo(S, d, k); };
+    S.extend = function(e){ var d = S.drawing; if (!d || !d.space) return extend(e); var k = Math.max(d.least, Math.min(400, Math.round((S.toPage(e).y - d.y) / d.lead))) || 0; if (k !== d.k) spaceTo(S, d, k); };
     S.end = function(){ var d = S.drawing; if (!d || !d.space) return end(); S.drawing = null; spaceEnd(S, d); };
   }
   function penAgain(){
