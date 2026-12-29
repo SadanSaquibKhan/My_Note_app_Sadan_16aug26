@@ -54,7 +54,7 @@ eq("Settings has the even-thickness box", /id="setEvenWidth"/.test(html));
 eq("setEvenWidth writes cfg.pressure", /function setEvenWidth\(on, quiet\)\{/.test(html));
 eq("turning Even on remembers the last feel", /cfg\.pressureLast = cfg\.pressure/.test(html));
 eq("new samples store 0.5 while Even is on",
-   /function samePress\(\)\{\s*if \(cfg\.pressure === "off"\) return 0\.5;/.test(html) &&
+   /function samePress\(\)\{\s*if \(ink\.nib === "brush" && ink\.tool === "pen"\) return 0;[^\n]*\n\s*if \(cfg\.pressure === "off"\) return 0\.5;/.test(html) &&
    /function strokePressure\(e\)\{\s*var same = samePress\(\);\s*if \(same\) return same;/.test(html));
 eq("start uses strokePressure, not raw e.pressure",
    /st\.pts\.push\(p\.x, p\.y, strokePressure\(e\)\)/.test(html));

@@ -26,7 +26,8 @@ eq("single tap does NOT type",      A.CFG_DEFAULTS.tapToType === false);
 eq("double tap does",               A.CFG_DEFAULTS.dblType === true);
 eq("hold-to-erase on",              A.CFG_DEFAULTS.holdErase === true);
 eq("shape tidy defaults to hold",   A.CFG_DEFAULTS.shapeMode === "hold");
-eq("favourites has 7 items",        A.CFG_DEFAULTS.favTools.length === 7);
+/* b235: "pens" stands for all of his own pens, where four fixed ones stood */
+eq("favourites: his pens, eraser, lasso, undo", A.CFG_DEFAULTS.favTools.join() === "pens,eraser,lasso,undo");
 
 console.log("counting what changed:");
 A.setOpened(JSON.parse(JSON.stringify(A.cfg)));
