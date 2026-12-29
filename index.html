@@ -31457,6 +31457,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function pullThrown(){ return nowMs() - (pan.t || 0) < 60 && Math.abs(pan.vy || 0) > 0.9 && nowMs() - pull.at < 500; }
   function pullShow(h){
     var g = $("pullNew"), was = pull.h;
+    /* Going back, the page goes with it by the app's own hand. Where the browser has to cut the scroll short itself, it remembers the old place and
+       jumps there as soon as there is room again: 53 points, under the nib, when he pulled at the end of the last page and at once wrote under it
+       (b244, found by the monkey). */
+    if (h < was){ var p = $("paper"), room = p.scrollHeight - p.clientHeight - (was - Math.max(0, h)); if (p.scrollTop > room) p.scrollTop = Math.max(0, room); }
     pull.h = h; g.hidden = !(h > 0); g.style.height = (h / (state.zoom || 1)) + "px";
     $("pageEnd").classList.toggle("pulling", h > 0);
     if (!(h > 0)){ pull.over = 0; return was; }
