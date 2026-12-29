@@ -986,6 +986,23 @@ His changes 7 and 11 (29 Dec 2026, eight pictures of Samsung Notes): "all those 
 - **Save as a PDF** (P067): `tcOpen({ pdf: true, book })` is the plain way of "Pages for Claude", with a door of its own; working pages stand behind their page.
 - Tests: `penkinds-browser.mjs`, `tape-browser.mjs`, and `undoall-browser.mjs`: things done at random, then Undo to the very beginning and Redo to the very end (`SEED=1,2 STEPS=16`).
 
+### A corner under the nib, and two fingers that always zoom (b237)
+
+His change 12 (29 Dec 2026): "they start with the corner, but when I keep increasing the size, it deviates from my pen nib … any image, any text … while zooming out, zooming in … think of more such problems".
+
+- **The lasso's corner** (`lassoBeginScale`, `lassoBoxFromHandle`, `lassoScaleTo`): handwriting goes where the nib goes, wide or high. Within 7 px of the line from corner to corner it keeps its shape; that line is
+  drawn dotted (`scaleOrig.guide`), the frame thicker. A picture or typed words in the box, or `cfg.lassoKeep`, keep the shape always: the corner is the nearest place on that line. Never take the larger of two growths: over a flat
+  piece of writing the corner ran 200 px ahead of the pen. The nib rarely lands on the very corner: the rest melts away on the first 40 px (`off`, `far`).
+- **A catch is never thinner than 20** (`lassoSnapBox`): a straight line had no height, its corners lay on one spot and it leapt to eight times its size.
+- **A picture's corners** (`figStart`, `figPull`) have one rule for the finger's grips and for the lasso. A picture that stands in the text stays in it (`scaleOrig.fig`); it used to fall out and cover the words below.
+- **Typed words count where they stand** (`lassoWordsIn`, `lassoWordsBox`, `lasso.words`): a paragraph is as wide as the page, and a box round a picture on the right took words on the left along. The frame hugs the words that were caught;
+  the block grows as a whole, its `line-height` by whole lines of the paper, and never out of the page on the left (`lassoScaleWords`).
+- **A second finger means zoom or scroll** (`touchGesture`, first lines): what the first finger had begun goes back (`fingerYields` for writing and the lasso, `imgYields` for a picture). A finger on a selected picture counts as a finger
+  (it did not: two fingers moved the picture, tore it out of the text and opened its menu). Scrolling and zooming leave a picture selected; a tap beside it puts it down (`imgAway`).
+- **The little window with the zoom stands at the top of the page**, never where the fingers were: the second of two pinches at the same spot did nothing. A finger or the pen on the paper takes it away.
+- Whatever lies in the zoomed page and is meant for a finger is divided by the zoom (`--g:calc(24px / var(--z, 1))`), and so is what the canvas draws for the hand (`drawLasso`).
+- `MarginDiag.lassoBox()` gives the frame on the screen. Test: `corner-browser.mjs` (his build b231 passes 8 of the first 28).
+
 ### Settings: a short first page (b215)
 
 The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
