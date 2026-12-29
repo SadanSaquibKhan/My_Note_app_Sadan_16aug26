@@ -2470,8 +2470,11 @@
 
   /* ---- what floats over the page: quiet, and quieter while the pen writes ---- */
   body.m5 .barrail{ display:none !important }
-  body.m5 .edgestack{ gap:2px } body.m5 .edgestack .edgetab{ width:40px; height:46px; border-radius:0 12px 12px 0; background:color-mix(in srgb, var(--panel) 82%, transparent); color:var(--ink-2); box-shadow:0 2px 10px var(--shadow); padding:0 }
-  body.m5 .edgestack .edgetab.on{ background:var(--panel); color:var(--live) } body.m5.lefty .edgestack .edgetab{ border-radius:12px 0 0 12px } body.m5 .edgetab::before{ width:18px !important; height:18px !important }
+  body.m5 .edgestack{ gap:2px } body.m5 .edgestack .edgetab{ width:calc(var(--edge, 46px) * .87); height:var(--edge, 46px); border-radius:0 calc(var(--edge, 46px) * .26) calc(var(--edge, 46px) * .26) 0; background:color-mix(in srgb, var(--panel) 82%, transparent); color:var(--ink-2); box-shadow:0 2px 10px var(--shadow); padding:0 }
+  body.m5 .edgestack .edgetab.on{ background:var(--panel); color:var(--live) } body.m5.lefty .edgestack .edgetab{ border-radius:calc(var(--edge, 46px) * .26) 0 0 calc(var(--edge, 46px) * .26) } body.m5 .edgetab::before{ width:calc(var(--edge, 46px) * .39) !important; height:calc(var(--edge, 46px) * .39) !important }
+  /* His change 13, 29 Dec 2026: "I should be able to change the transparency and size of all these three". --op is what he chose (barLooks); under a finger, a
+     mouse or a hovering pen, and while it is being pulled, a bar is there in full. */
+  .favbar, .favdot, .edgestack{ opacity:var(--op, 1) } .favbar:hover, .favdot:hover, .edgestack:hover, .favbar.sizing, .favbar:focus-within{ opacity:1 }
   body.m5 .favbar{ border:1px solid var(--m5-line); border-radius:18px; padding:5px; gap:2px; box-shadow:0 8px 28px var(--shadow) }
   body.m5 .favbar button{ border:0; border-radius:12px } body.m5 .favbar button:hover{ background:var(--m5-soft) }
   body.m5 .favbar button[aria-pressed="true"]{ background:var(--m5-on); color:var(--live) } body.m5 .favbar .favnib{ box-shadow:none }
@@ -2483,7 +2486,7 @@
   body.m5 .immerseout{ width:44px; height:44px; min-height:44px; background:color-mix(in srgb, var(--panel) 88%, transparent); color:var(--ink); border:1px solid var(--m5-line) }
   @media (prefers-reduced-motion:no-preference){ body.m5 .favbar, body.m5 .favdot, body.m5 .edgestack, body.m5 .endkit, body.m5 .immerseout{ transition:opacity .18s ease } }
   /* only the opacity: a bar the pen falls through could never be reached again */
-  body.m5.pennear .favbar:not(:hover), body.m5.pennear .favdot:not(:hover), body.m5.pennear .edgestack:not(:hover), body.m5.pennear .endkit:not(:hover), body.m5.pennear .immerseout:not(:hover){ opacity:.22 }
+  body.m5.pennear .favbar:not(:hover), body.m5.pennear .favdot:not(:hover), body.m5.pennear .edgestack:not(:hover), body.m5.pennear .endkit:not(:hover), body.m5.pennear .immerseout:not(:hover){ opacity:min(.22, var(--op, 1)) }
   body.m5 .coverband:empty{ display:none }
   /* A page drawn small because the lists are open is shorter than the screen. While nothing
      lies below it (the last page of a notebook; any page, for the moment before the look at
@@ -3769,6 +3772,13 @@
           <label class="check"><input type="checkbox" id="setJumpBar"> Show the floating shortcuts bar</label>
           <label for="setJumpSize">Button size <b id="jumpSizeOut"></b></label>
           <input type="range" id="setJumpSize" min="10" max="72" step="2">
+          <label for="setJumpSee">See-through <b id="jumpSeeOut"></b></label>
+          <input type="range" id="setJumpSee" min="0" max="85" step="5">
+          <label for="setEdgeSize">Size of the three tabs at the edge <b id="edgeSizeOut"></b></label>
+          <input type="range" id="setEdgeSize" min="24" max="72" step="2">
+          <label for="setEdgeSee">See-through <b id="edgeSeeOut"></b></label>
+          <input type="range" id="setEdgeSee" min="0" max="85" step="5">
+          <label class="check"><input type="checkbox" id="setDockTabs"> The last working sheet and short note as small tabs at the foot of the page</label>
           <p class="hint">A small bar you can drag and shrink. It has Home
           (open another notebook without closing this one), Open (the
           notebooks you already have open), and Places (this notebook&rsquo;s
@@ -3783,6 +3793,8 @@
           <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button to see its name</label>
           <label for="setFavSize">Button size <b id="favSizeOut"></b></label>
           <input type="range" id="setFavSize" min="10" max="72" step="2">
+          <label for="setFavSee">See-through <b id="favSeeOut"></b></label>
+          <input type="range" id="setFavSee" min="0" max="85" step="5">
           <p class="hint">Use the arrows below to put the tools in the order
           you want them down the bar.</p>
           <p class="hint">Tick what it should carry. Tapping a tool you are
@@ -4113,14 +4125,14 @@
 <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
 <input type="file" id="anyFile" multiple hidden>
 <div class="favbar" id="favBar" hidden>
-  <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move" data-help="Drag this to move the favourites bar anywhere on the screen.">&#8942;&#8942;</button>
+  <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move. Tap: size and see-through" data-help="Drag to move the bar. Tap: how large it is, and how far the page shows through.">&#8942;&#8942;</button>
   <button type="button" class="favmini" id="favMini" aria-label="Minimise the favourites bar" title="Minimise" data-help="Shrinks the bar to a single button. Hold that button still for a moment to bring the bar back. Drag it to move it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="favedit" id="favEdit" aria-label="Choose what is on the bar" title="Choose what is on the bar" data-help="Shows what the bar carries: tap a tool to put it on or take it off, drag to change the order."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7.5h9M19 7.5h1M4 16.5h1M11 16.5h9M16 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="favsize" id="favSizeGrip" aria-label="Size of the favourites bar" title="Drag to resize" data-help="Drag to make this bar larger or smaller. Two taps: the usual size."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 20h6v-6M10 4H4v6M20 20l-6.5-6.5M4 4l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <button type="button" class="favdot" id="favDot" hidden aria-label="Show the favourites bar" title="Favourites">&#9670;</button>
 <div class="favbar jumpbar" id="jumpBar" hidden>
-  <button type="button" class="favgrip" id="jumpGrip" aria-label="Move the shortcuts bar" title="Drag to move" data-help="Drag this to move the shortcuts bar anywhere on the screen.">&#8942;&#8942;</button>
+  <button type="button" class="favgrip" id="jumpGrip" aria-label="Move the shortcuts bar" title="Drag to move. Tap: size and see-through" data-help="Drag to move the bar. Tap: how large it is, and how far the page shows through.">&#8942;&#8942;</button>
   <button type="button" class="favmini" id="jumpMini" aria-label="Minimise the shortcuts bar" title="Minimise" data-help="Shrinks the bar to a single button. Hold that button still for a moment to bring the bar back. Drag it to move it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" id="jumpHome" aria-label="Home" title="Home — open another notebook, keep this one open" data-help="Goes to the notebook list. This notebook stays open, so you can open another beside it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7M6.2 9.6v9.9h11.6V9.6M10 19.5v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="jumpnb" id="jumpNb0" hidden aria-label="Open notebook 1"></button>
@@ -16817,14 +16829,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The last working page and the last short note you closed, as two small tabs
      at the foot of the screen — the way back when every bar is hidden. It used
      to be a bar across the whole foot of the page, there for good once a sheet
-     had been opened. */
+     had been opened.
+     Since b242 they are there only when nothing else leads back. "At the bottom left, you can see L01p6w1, Short note 1 … is it redundant … while I'm
+     writing it is taking some area unnecessarily" (his change 18). It was: the two icons in the top row open the same sheets, and the list behind the
+     flag on the shortcuts bar names both. Whoever wants the tabs always has a switch for them (Settings, Bars and buttons). */
+  function lastSheets(){
+    var last = {};
+    (prac.tabs || []).forEach(function(t){ if (t && t.id) last[t.kind === "summary" ? "summary" : "working"] = t; });
+    return ["working", "summary"].map(function(k){ return last[k]; }).filter(Boolean);
+  }
+  function sheetsInReach(){
+    var seen = function(id){ var e = $(id), r = e && !e.hidden && e.getBoundingClientRect(); return !!(r && r.width && r.height && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth); };
+    return (seen("pracBtn") && seen("sumBtn")) || seen("jumpPlaces") || seen("jumpDot");
+  }
+  function dockSoon(){ clearTimeout(dockSoon.t); dockSoon.t = setTimeout(paintDockRail, 60); }
   function paintDockRail(){
     var rail = $("dockRail");
     if (!rail) return;
-    var last = {};
-    (prac.tabs || []).forEach(function(t){ if (t && t.id) last[t.kind === "summary" ? "summary" : "working"] = t; });
-    var tabs = ["working", "summary"].map(function(k){ return last[k]; }).filter(Boolean);
-    if (!tabs.length || prac.open){ rail.hidden = true; return; }
+    var tabs = lastSheets();
+    if (!tabs.length || prac.open || !(cfg.dockTabs || !sheetsInReach())){ rail.hidden = true; return; }
     rail.hidden = false;
     rail.textContent = "";
     tabs.forEach(function(t){
@@ -18448,6 +18471,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     rowColours: null,  /* the colours in the row, his choice; null: the six it began with (b235) */
     eraseFelt: false,  /* the eraser takes only highlighter (true) or only tape ("tape"), whichever way it rubs (b235, b236) */
     jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
+    edgeSize: 46,      /* and the three tabs at the edge: pages, sections, notebooks (b242) */
+    favSee: 0,         /* how far the page shows through each of the three, per cent (b242) */
+    jumpSee: 0,
+    edgeSee: 0,
+    dockTabs: false,   /* the last working sheet and short note as small tabs at the foot of the page, always (b242) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
     glideSpeed: 100,   /* how fast the page carries on after the finger lifts */
     glideStop: 50,     /* how long it takes to come to rest */
@@ -18535,7 +18563,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      share, so shrinking or hiding a bar on the laptop took it off the tablet at
      the next sync, which looked as if a new build had lost it. The first time a
      device comes here both are up; from then on only your hand changes that. */
-  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize"];
+  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize", "edgeSize", "favSee", "jumpSee", "edgeSee"];
   function keepBars(){
     var b = {};
     BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
@@ -18557,6 +18585,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return C.setMeta("cfg", cfg);
   }
   function applyCfg(){
+    barLooks();
     document.documentElement.style.setProperty("--body-size", cfg.fontSize + "px");
     document.documentElement.style.setProperty("--lead", cfg.lineHeight + "px");
     ink.hideLists = cfg.collapseOnWrite;
@@ -18759,6 +18788,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("favSizeOut").textContent = cfg.favSize + " px";
     buildFavPick();
     $("setKeepFoot").checked = cfg.keepFoot === true;
+    if ($("setDockTabs")) $("setDockTabs").checked = cfg.dockTabs === true;
     $("setTapType").checked = cfg.tapToType;
     $("setDblType").checked = cfg.dblType !== false;
     $("setSpell").checked = cfg.spellcheck !== false;
@@ -19120,6 +19150,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       $("favSizeOut").textContent = cfg.favSize + " px";
       saveCfg(); buildFavBar();
     });
+    [["setFavSee", "fav"], ["setJumpSee", "jump"], ["setEdgeSee", "edge"]].forEach(function(q){ if ($(q[0])) $(q[0]).addEventListener("input", function(){ barLookSet(q[1], "see", Number(this.value)); }); });
+    if ($("setEdgeSize")) $("setEdgeSize").addEventListener("input", function(){ barLookSet("edge", "size", Number(this.value)); });
+    if ($("setDockTabs")) $("setDockTabs").addEventListener("change", function(){ cfg.dockTabs = this.checked; saveCfg(); paintDockRail(); });
     bindCheck("setHoldErase", "holdErase");
     $("setSpringErase").addEventListener("change", function(){
       cfg.holdEraseMode = this.checked ? "spring" : "latch";
@@ -19623,14 +19656,44 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (at >= 0){ var rest = t.filter(function(k){ return !is(k); }), n = t.slice(0, at).filter(function(k){ return !is(k); }).length; cfg.favTools = rest.slice(0, n).concat(["undo", "redo"], rest.slice(n)); }
     saveCfg();
   }
+  /* ---- size and see-through of what floats at the edges: the two bars and the three tabs (b242) ----
+     One window for all three: the sliders button of the favourites bar has it below its tools, a tap on the grip of either bar opens it alone. */
+  var BAR_LOOKS = {
+    fav:  { name: "Favourites", size: "favSize", see: "favSee", usual: 42, lo: 20, hi: 72, els: ["favBar", "favDot"], sets: ["setFavSize", "favSizeOut", "setFavSee", "favSeeOut"] },
+    jump: { name: "Shortcuts", size: "jumpSize", see: "jumpSee", usual: 42, lo: 20, hi: 72, els: ["jumpBar", "jumpDot"], sets: ["setJumpSize", "jumpSizeOut", "setJumpSee", "jumpSeeOut"] },
+    edge: { name: "Side tabs", size: "edgeSize", see: "edgeSee", usual: 46, lo: 24, hi: 72, els: ["edgeStack"], sets: ["setEdgeSize", "edgeSizeOut", "setEdgeSee", "edgeSeeOut"] } };
+  function barLooks(){
+    if (!BAR_LOOKS) return;                                           /* the app is only just starting */
+    Object.keys(BAR_LOOKS).forEach(function(k){
+      var L = BAR_LOOKS[k], see = Math.max(0, Math.min(85, Number(cfg[L.see]) || 0));                /* never quite away: it has to be found again */
+      L.els.forEach(function(id){ var e = $(id); if (!e) return; if (see) e.style.setProperty("--op", String(1 - see / 100)); else e.style.removeProperty("--op"); });
+      var s = Number(cfg[L.size]) || L.usual;
+      if ($(L.sets[0])){ $(L.sets[0]).value = s; $(L.sets[1]).textContent = s + " px"; }
+      if ($(L.sets[2])){ $(L.sets[2]).value = see; $(L.sets[3]).textContent = see + " %"; }
+    });
+    var es = Number(cfg.edgeSize) || 46; if ($("edgeStack")) $("edgeStack").style.setProperty("--edge", es + "px");
+  }
+  function barLookSet(k, what, v){
+    var L = BAR_LOOKS[k]; cfg[L[what]] = what === "see" ? Math.max(0, Math.min(85, Math.round(v))) : Math.max(L.lo, Math.min(L.hi, Math.round(v)));
+    saveCfg(); barLooks(); if (k === "jump") buildJumpBar(); else buildFavBar();              /* the favourites bar stands above the tabs: it makes room for them */
+  }
+  function barLookRows(host, k){
+    host.textContent = ""; host.appendChild(m5El("h4", "", "Size and see-through"));
+    host.appendChild(m5Seg(Object.keys(BAR_LOOKS).map(function(x){ return [x, BAR_LOOKS[x].name]; }), k, function(x){ barLookRows(host, x); }));
+    var L = BAR_LOOKS[k];
+    [["size", "Size", L.lo, L.hi, 2, " px", "Smaller", "Larger"], ["see", "See-through", 0, 85, 5, " %", "Less", "More"]].forEach(function(q){
+      var h = m5El("h4", "m5num", q[1]), n = m5El("b"), r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), sl = document.createElement("input");
+      function now(){ var v = Number(cfg[L[q[0]]]); return q[0] === "size" ? v || L.usual : v || 0; }
+      function show(){ n.textContent = now() + q[5]; sl.value = now(); }
+      function put(v){ barLookSet(k, q[0], v); show(); }
+      less.type = more.type = "button"; less.setAttribute("aria-label", q[6]); more.setAttribute("aria-label", q[7]); sl.type = "range"; sl.min = q[2]; sl.max = q[3]; sl.step = q[4]; sl.setAttribute("aria-label", q[1] + ": " + L.name); sl.dataset.of = k + "-" + q[0];
+      less.addEventListener("click", function(){ put(now() - q[4]); }); more.addEventListener("click", function(){ put(now() + q[4]); }); sl.addEventListener("input", function(){ put(Number(sl.value)); });
+      h.appendChild(n); host.appendChild(h); [less, sl, more].forEach(function(x){ r.appendChild(x); }); host.appendChild(r); show();
+    });
+  }
   function favChoose(m){
     var host = m5El("div", "favpick"); m.appendChild(host); buildFavPick(host);
-    var h = m5El("h4", "m5num", "Size of the bar"), n = m5El("b"), r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), sl = document.createElement("input");
-    less.type = more.type = "button"; less.setAttribute("aria-label", "Smaller"); more.setAttribute("aria-label", "Larger"); sl.type = "range"; sl.min = 20; sl.max = 72; sl.step = 2; sl.setAttribute("aria-label", "Size of the bar");
-    function put(v){ cfg.favSize = Math.max(20, Math.min(72, v)); saveCfg(); buildFavBar(); show(); if ($("setFavSize")) $("setFavSize").value = cfg.favSize; if ($("favSizeOut")) $("favSizeOut").textContent = cfg.favSize + " px"; }
-    function show(){ n.textContent = (Number(cfg.favSize) || 42) + " px"; sl.value = Number(cfg.favSize) || 42; }
-    less.addEventListener("click", function(){ put((Number(cfg.favSize) || 42) - 2); }); more.addEventListener("click", function(){ put((Number(cfg.favSize) || 42) + 2); }); sl.addEventListener("input", function(){ put(Number(sl.value)); });
-    h.appendChild(n); m.appendChild(h); [less, sl, more].forEach(function(x){ r.appendChild(x); }); m.appendChild(r); show();
+    var look = m5El("div", "barlook"); m.appendChild(look); barLookRows(look, "fav");
     var off = m5El("button", "m5item", "Put this bar away"); off.type = "button"; off.style.setProperty("--ico", "var(--i-eye-off)");
     off.addEventListener("click", function(){ m5Close(); cfg.favBar = false; saveCfg(); buildFavBar(); if ($("setFavBar")) $("setFavBar").checked = false; hint("Settings, Bars and buttons, brings it back."); }); m.appendChild(off);
   }
@@ -19995,12 +20058,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var favDrag = null;
   $("favGrip").addEventListener("pointerdown", function(e){
     var r = $("favBar").getBoundingClientRect();
-    favDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    favDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, tap: true };
     try { $("favGrip").setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault(); e.stopPropagation();   /* never start a stroke or a long press */
   });
   document.addEventListener("pointermove", function(e){
     if (!favDrag) return;
+    if (favDrag.tap && Math.abs(e.clientX - favDrag.x) + Math.abs(e.clientY - favDrag.y) < 7) return;
+    favDrag.tap = false;
     if (favDrag.jump){
       var jp = jumpClamp(e.clientX - favDrag.dx, e.clientY - favDrag.dy);
       $("jumpBar").style.left = jp.x + "px";
@@ -20013,6 +20078,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   document.addEventListener("pointerup", function(){
     if (!favDrag) return;
+    if (favDrag.tap){                              /* not moved: how large, how clear */
+      var jump = favDrag.jump; favDrag = null;
+      if (m5.on) m5Open($(jump ? "jumpGrip" : "favGrip"), function(m){ var h = m5El("div", "barlook"); m.appendChild(h); barLookRows(h, jump ? "jump" : "fav"); });
+      return;
+    }
     if (favDrag.jump){
       favDrag = null;
       var jr = $("jumpBar").getBoundingClientRect();
@@ -20186,7 +20256,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       dot.style.top = Math.max(4, Math.min(p.y, vh - 52)) + "px";
     }
     if (!host.hidden) placeJumpBar();
-    paintJumpNbs();
+    paintJumpNbs(); dockSoon();
   }
   function closeJumpPop(){ if ($("jumpPop")) $("jumpPop").hidden = true; }
   function openJumpPop(btn, kind){
@@ -20240,6 +20310,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           else addPageInSection(s.id);
         }, state.note && state.note.sectionId === s.id);
       });
+      var put = lastSheets().filter(function(){ return !prac.open; });
+      if (put.length){
+        head("Sheets you had open");
+        put.forEach(function(t){ row(t.name || (t.kind === "summary" ? "Short note" : "Working sheet"), t.kind === "summary" ? "short note" : "working sheet", function(){ openPracticeById(t.id); }); });
+      }
       head("Bookmarks");
       var marks = (state.marks || []).slice();
       if (!marks.length){
@@ -20263,7 +20338,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   if ($("jumpGrip")) $("jumpGrip").addEventListener("pointerdown", function(e){
     var r = $("jumpBar").getBoundingClientRect();
-    favDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top, jump: true };
+    favDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, tap: true, jump: true };
     try { $("jumpGrip").setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault(); e.stopPropagation();
   });
@@ -29491,15 +29566,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.body.classList.toggle("panelsoff", off);
     /* the favourites bar follows the same answer, from the same place */
     if (typeof buildFavBar === "function") buildFavBar();
+    /* and the way back to the sheets, when the bars have just gone or come (b242) */
+    dockSoon();
   }
   function toggleEdge(which){
     if (edgeHold.fired){ edgeHold.fired = false; return; }
+    var gone = panelsHidden();                 /* all of them put away to write: a tap means "show this one", whatever it was before (b242; it used to hide it for good and show the others) */
     if (document.body.dataset.immerse === "1") setImmerse(false);
     setFocus(false);
     ink.focusOverride = true;
-    if (which === "list") cfg.listMin = !cfg.listMin;
-    if (which === "sec") cfg.secMin = !cfg.secMin;
-    if (which === "rail") cfg.railMin = !(cfg.railMin !== false);
+    if (which === "list") cfg.listMin = gone ? false : !cfg.listMin;
+    if (which === "sec") cfg.secMin = gone ? false : !cfg.secMin;
+    if (which === "rail") cfg.railMin = gone ? false : !(cfg.railMin !== false);
     saveCfg(); applyPanes(); paintEdge();
   }
   /* Hold an arrow to pin that list open while you write. A tap still
@@ -33848,7 +33926,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setFavBar", "Favourites bar", "Your own choice of tools. Drag it anywhere."],
       ["go", "favtools"],
       ["sl", "setFavSize", "favSizeOut", "Size of the favourites bar", "Or pull the bar itself by its lower end."],
-      ["sl", "setJumpSize", "jumpSizeOut", "Size of the shortcuts bar", ""],
+      ["sl", "setFavSee", "favSeeOut", "See-through", "How far the page shows through it. Under the finger it is there in full."],
+      ["sl", "setJumpSize", "jumpSizeOut", "Size of the shortcuts bar", "A tap on the six dots of a bar brings these here too."],
+      ["sl", "setJumpSee", "jumpSeeOut", "See-through", ""],
+      "At the edges of the page",
+      ["sl", "setEdgeSize", "edgeSizeOut", "Size of the three tabs", "Pages, sections, notebooks."],
+      ["sl", "setEdgeSee", "edgeSeeOut", "See-through", ""],
+      ["sw", "setDockTabs", "Tabs of the sheets you put away", "The last working sheet and short note, at the foot of the page. Without them: the flag on the shortcuts bar has both."],
       "The rows at the top",
       ["sw", "setInkBar", "Pen tools", ""],
       ["sw", "setFmtBar", "Typing tools", ""],
