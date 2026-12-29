@@ -41,16 +41,18 @@ console.log("\nwhat it must still do:");
    but soft at every other zoom, so a neighbour's handwriting sharpened the moment
    its page became the live one. Now it has the dots the band covers on the
    screen, so the drawing carries the zoom and the box is that size divided by the
-   zoom the CSS puts back. clientWidth still has no part in it. */
+   zoom the CSS puts back. clientWidth still has no part in it.
+   b232: and it reaches as far beyond the page as its handwriting does (more.l, .r, .u, .d, in page units): a canvas that ended at the
+   page's edge is why a stroke lying over the join was there while its page was in hand and gone when the other one took over. */
 const peek = html.slice(html.indexOf("function paintPeekInk("), html.indexOf("function paintPrevPeek("));
 eq("the backing store is in the screen's own pixels, at the zoom on the screen",
-   /var fw = Math\.max\(1, Math\.round\(hr0\.width \* dpr\)\), fh = Math\.max\(1, Math\.round\(hr0\.height \* dpr\)\);/.test(peek) &&
+   /var fw = Math\.max\(1, Math\.round\(\(hr0\.width \+ \(more\.l \+ more\.r\) \* z\) \* dpr\)\), fh = Math\.max\(1, Math\.round\(\(hr0\.height \+ \(more\.u \+ more\.d\) \* z\) \* dpr\)\);/.test(peek) &&
    /cv\.width = Math\.max\(1, Math\.round\(fw \* k\)\);/.test(peek));
 eq("the box is that many pixels, in the units the band's CSS zoom will multiply",
-   /px = dpr \* z;/.test(peek) && /cv\.style\.width = \(fw \/ px\) \+ "px"; cv\.style\.height = \(fh \/ px\) \+ "px";/.test(peek));
+   /px = dpr \* z[,;]/.test(peek) && /cv\.style\.width = \(fw \/ px\) \+ "px"; cv\.style\.height = \(fh \/ px\) \+ "px";/.test(peek));
 eq("the canvas is still cleared before it is redrawn", /ctx\.clearRect\(0, 0, cv\.width, cv\.height\);/.test(peek));
 eq("and the transform is dpr times the zoom, page x = 0 where the live page has it",
-   /ctx\.setTransform\(px \* k, 0, 0, px \* k, \(-offX \* px - fx\) \* k, -fy \* k\);/.test(peek));
+   /ctx\.setTransform\(px \* k, 0, 0, px \* k, \(\(more\.l - offX\) \* px - fx\) \* k, \(more\.u \* px - fy\) \* k\);/.test(peek));
 
 /* ---- the arithmetic, both ways, on the numbers actually measured ---- */
 console.log("\nthe two derivations, on real measurements:");

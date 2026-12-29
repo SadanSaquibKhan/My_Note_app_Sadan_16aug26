@@ -26,7 +26,7 @@ eq("peek ink paint does not restretch the band from strokes",
 eq("the band sizes to its content, no fixed one-page floor fighting it",
    has(/host\.style\.minHeight = "0px";/));
 eq("the canvas is re-measured against the grown band before the ink is drawn",
-   has(/var c2 = fit\(\);\s*\/\* re-measure against the grown band \*\//));
+   has(/var c2 = fit\(strokes\);\s*\/\* re-measure against the grown band \*\//));
 eq("the first page's thin band clears any tall height left behind",
    has(/\$\("prevPeekBody"\)\.style\.minHeight = "";/) &&
    has(/\$\("prevPeekPage"\)\.style\.minHeight = "";/));
