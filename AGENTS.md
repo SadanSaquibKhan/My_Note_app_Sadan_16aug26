@@ -1014,6 +1014,12 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - **Signs are not text:** `button` and the bars (`header.top`, `.chrometabs`, `.inktools`, `.favbar`, `.fmtbar`, `.lassobar`, `.trashbar`) carry `user-select: none`. A new bar gets it too: a drag that begins on it would mark its signs and the words of the page. Fields inside stay usable (Chrome lets what one types in be marked).
 - Test: `paper-browser.mjs`.
 
+### A button that repeats, and a tap of two fingers (b239)
+- `holdRepeat(el, fn)` watches the end of the press at the **window**. Never at the button alone: bars are rebuilt (`buildFavBar` on every page, `paintEdge`, `setMode`), a removed element gets no `pointerup` and no `lostpointercapture`, and Undo then went on for ever: the whole session, and every new stroke 0.28 seconds after it was written. Any other thing that goes on while something is pressed has to end the same five ways: lifted, cancelled, seen hovering (`pointermove` without `buttons`), another press, window out of sight.
+- `globalUndo` / `globalRedo` answer `false` when there is nothing to go on with or the page is being changed; the repeating stops there. While the page Undo asked for is on its way (`jumpPending`), further presses do nothing.
+- Two fingers undo, three redo (`tapG`): only on the page, none broader than `TAP_BROAD` (76 CSS pixels), no pen near; a tap that ends in `pointercancel` waits 280 ms for a pen, because that is what Android does with a hand when the pen comes.
+- Test: `undohold-browser.mjs`.
+
 ### Settings: a short first page (b215)
 
 The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
