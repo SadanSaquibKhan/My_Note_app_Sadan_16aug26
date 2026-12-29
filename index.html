@@ -371,7 +371,7 @@
   }
   /* while the catch is being dragged or resized the bar must not steal the
      corner the pen is aiming at — that is "nothing moves until I press minus" */
-  .lassobar.busy{pointer-events:none}
+  .lassobar{transition:opacity .12s} .lassobar.busy{pointer-events:none; opacity:0; transition-delay:.1s}      /* out of the way while something is moved or pulled; a mere tap does not make it blink */
   .lassobar.busy #lassoGrip{pointer-events:auto}
   #lassoBar .lassoico{
     width:36px; min-width:36px; height:36px; padding:0; min-height:36px;
@@ -14095,7 +14095,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (d.moving || d.scaling){
         if (d.moving && S.name === "note" && lassoCross(S, lasso.undoBefore)){ lasso.undoBefore = null; return; }
         if (typeof lassoCommit === "function") lassoCommit(S, lasso.undoBefore);
-        lasso.undoBefore = null;
+        lasso.undoBefore = null; lasso.scaleOrig = null;
+        if (d.scaling) S.redraw();                 /* without the line that showed the shape */
         S.queueSave(); markDirty(); return;
       }
       if (d.erasing){
@@ -14696,7 +14697,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var dx = x - d.held.x, dy = y - d.held.y, l = Math.sqrt(dx * dx + dy * dy), slack = 6 / z;
     if (!d.pulled && l < slack) return;
     d.pulled = true;
-    var f = l > slack ? (l - slack) / l : 0;
+    var f = l > slack ? (l - slack * Math.max(0, 1 - (l - slack) * z / 40)) / l : 0;      /* the first 6 px it waits; then it catches up with the nib (b237) */
     Pen.stretch(d.shape, dx * f, dy * f);
     S.live();
   }
@@ -14941,20 +14942,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!poly || poly.length < 4) return;
     ctx.save();
     if (selected){
-      /* After a catch: a clean box with four corner handles. Corners keep
-         the aspect; anywhere else on the catch is a move. */
-      var b = C.polyBounds(poly);
+      /* After a catch: a clean box with four corner handles, as large on the
+         screen at every zoom (they grew with the page and hid the writing).
+         Anywhere else on the catch is a move. */
+      var b = C.polyBounds(poly), z = zoomOf(lasso.surface) || 1, r = 7 / z, o = lasso.scaleOrig, pulled = !!(o && o.guide && lasso.surface && lasso.surface.drawing && lasso.surface.drawing.scaling);
       if (!b){ ctx.restore(); return; }
-      ctx.setLineDash([]);
-      ctx.lineWidth = 1.4;
       ctx.strokeStyle = "#3b82f6";
+      if (pulled){                                 /* along this line it keeps its shape */
+        var g = o.guide, on = 170 / z / g.l;
+        ctx.setLineDash([5 / z, 5 / z]); ctx.lineWidth = 1.2 / z; ctx.globalAlpha = .75;
+        ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x + g.dx * (g.t + on), g.y + g.dy * (g.t + on)); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.setLineDash([]);
+      ctx.lineWidth = (pulled && o.guide.kept ? 2.4 : 1.4) / z;
       ctx.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
       lassoHandlePts(b).forEach(function(h){
         ctx.fillStyle = "#fff";
-        ctx.strokeStyle = "#3b82f6";
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(h.x - 7, h.y - 7, 14, 14);
-        ctx.strokeRect(h.x - 7, h.y - 7, 14, 14);
+        ctx.lineWidth = 1.2 / z;
+        ctx.fillRect(h.x - r, h.y - r, 2 * r, 2 * r);
+        ctx.strokeRect(h.x - r, h.y - r, 2 * r, 2 * r);
       });
     } else {
       ctx.setLineDash([6, 5]);
@@ -20294,8 +20300,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return (state && state.zoom) || 1;
   }
   function lassoBarBusy(on){
-    var bar = $("lassoBar");
+    var bar = $("lassoBar"), was = bar && bar.classList.contains("busy");
     if (bar) bar.classList.toggle("busy", !!on);
+    if (was && !on) placeLassoPop();
   }
 
   function hideLassoStyle(){
@@ -20355,32 +20362,27 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { k:"se", x:b.maxX, y:b.maxY }, { k:"sw", x:b.minX, y:b.maxY }
     ];
   }
-  function lassoHandlePad(b){
-    var z = zoomOf(lasso.surface) || 1;
-    var w = Math.max(1, b.maxX - b.minX), h = Math.max(1, b.maxY - b.minY);
-    /* 28 screen pixels on a large box; never more than a fifth of the short
-       side, or the four corners swallow a small catch and every drag resizes. */
-    var want = 28 / z;
-    var cap = Math.min(w, h) * 0.20;
-    return Math.max(8 / z, Math.min(want, cap));
-  }
+  /* From outside, a corner is caught up to 20 px away on the screen, however small the box is; inside it leaves the box to be moved by:
+     never more than a fifth of the short side, or the four corners swallow a small catch and every drag resizes. */
   function lassoHitHandle(px, py){
     if (!lasso.poly) return null;
     var b = C.polyBounds(lasso.poly);
     if (!b) return null;
-    var w = Math.max(1, b.maxX - b.minX), h = Math.max(1, b.maxY - b.minY);
+    var z = zoomOf(lasso.surface) || 1, w = Math.max(1, b.maxX - b.minX), h = Math.max(1, b.maxY - b.minY);
     /* the middle of the catch is always a move, even if a corner pad would
        reach it on a tiny box */
     var insetX = Math.max(w * 0.28, 6), insetY = Math.max(h * 0.28, 6);
     if (px > b.minX + insetX && px < b.maxX - insetX &&
         py > b.minY + insetY && py < b.maxY - insetY)
       return null;
-    var pad = lassoHandlePad(b);
-    var hs = lassoHandlePts(b);
-    for (var i = 0; i < hs.length; i++){
-      if (Math.abs(px - hs[i].x) <= pad && Math.abs(py - hs[i].y) <= pad) return hs[i].k;
-    }
-    return null;
+    var deep = Math.max(8 / z, Math.min(28 / z, Math.min(w, h) * 0.20)), out = Math.max(deep, 20 / z), best = null, near = Infinity;
+    lassoHandlePts(b).forEach(function(q){
+      var dx = q.k.charAt(1) === "e" ? px - q.x : q.x - px, dy = q.k.charAt(0) === "s" ? py - q.y : q.y - py;      /* outwards is more */
+      if (dx < -deep || dy < -deep || dx > out || dy > out) return;
+      var l = dx * dx + dy * dy;
+      if (l < near){ near = l; best = q.k; }
+    });
+    return best;
   }
   function lassoBoxHit(b, px, py, pad){
     return !!(b && px >= b.minX - pad && px <= b.maxX + pad &&
@@ -20412,7 +20414,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function lassoClear(){
     lasso.poly = null; lasso.draft = null; lasso.drawn = null;
-    lasso.picked = []; lasso.pickedEls = []; lasso.under = []; lasso.surface = null;
+    lasso.picked = []; lasso.pickedEls = []; lasso.under = []; lasso.surface = null; lasso.words = null;
     lasso.scaleOrig = null;
     lassoBarBusy(false);
     $("lassoBar").hidden = true;
@@ -20425,7 +20427,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function placeLassoPop(){
     var bar = $("lassoBar");
-    if (!bar || bar.hidden) return;
+    if (!bar || bar.hidden || bar.classList.contains("busy")) return;      /* it takes its place when the pen is up (lassoBarBusy) */
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
     bar.style.transform = "none";
     var x = lasso.cx || (vw / 2);
@@ -20606,11 +20608,44 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
          or along, with the writing on top of it: the box always touches it. It stays where
          it is now, and what the box shows of it can be copied (b219). */
       if (isLocked(el)){ if (el.classList.contains("imgblock") && boxHitsLasso(box, poly, false)) lasso.under.push(el); return; }
+      /* Typed words count where they stand (b237). A line of text is as wide as the page: a box round a picture on the right took the
+         words on the left along, and "only what is wholly inside" never found any words at all. */
+      if (!el.matches("figure, pre, .callout")){ if (lassoWordsIn(el, poly, S, lassoFull())) sel.push(el); return; }
       if (boxHitsLasso(box, poly, lassoFull())) sel.push(el);
     });
     return sel.filter(function(el){
       return !sel.some(function(o){ return o !== el && o.contains(el); });
     });
+  }
+  /* The typed words the box was drawn round, as places in the block's own text: it moves and grows as a whole, the frame keeps to these words (b237). */
+  function lassoWordsIn(el, poly, S, all){
+    var t = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange(), n, at = 0, from = -1, to = -1, left = false;
+    while ((n = t.nextNode())){
+      var re = /\S+/g, m;
+      while ((m = re.exec(n.data))){
+        r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        var q = elPageBox(r, S), w = q.maxX - q.minX, y = (q.minY + q.maxY) / 2;
+        if (w <= 0 || q.maxY <= q.minY) continue;                  /* not to be seen */
+        if (C.pointInPoly(q.minX + w / 2, y, poly) || (!all && (C.pointInPoly(q.minX + w / 4, y, poly) || C.pointInPoly(q.minX + w * .75, y, poly)))){ if (from < 0) from = at + m.index; to = at + m.index + m[0].length; }
+        else left = true;
+      }
+      at += n.length;
+    }
+    return from < 0 || (all && left) ? null : { from: from, to: to };
+  }
+  function lassoWordsBox(el, S){
+    var w = lasso.words && lasso.words[el.getAttribute("data-lasso-uid")];
+    if (!w) return null;
+    var t = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange(), n, at = 0, a = null, b = null;
+    while ((n = t.nextNode())){
+      if (!a && w.from < at + n.length) a = [n, w.from - at];
+      if (w.to <= at + n.length){ b = [n, w.to - at]; break; }
+      at += n.length;
+    }
+    if (!a || !b) return null;
+    r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
+    var q = elPageBox(r, S);
+    return q.maxX - q.minX > 2 && q.maxY - q.minY > 2 ? q : null;
   }
   function lassoSnapBox(){
     var xs = [], ys = [];
@@ -20627,8 +20662,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        and its handles stay where you put them. */
     var db = (lasso.drawn && C.polyBounds(lasso.drawn)) || null;
     (lasso.pickedEls || []).forEach(function(el){
-      var b = elPageBox(el, lasso.surface);
-      if (db){
+      var b = elPageBox(el, lasso.surface), said = isPic(el) ? null : lassoWordsBox(el, lasso.surface);
+      if (said){ xs.push(said.minX - 4, said.maxX + 4); ys.push(said.minY, said.maxY); return; }
+      if (db && !isPic(el)){                       /* a picture is always framed whole: its corners are the frame's */
         var iMinX = Math.max(b.minX, db.minX), iMaxX = Math.min(b.maxX, db.maxX);
         var iMinY = Math.max(b.minY, db.minY), iMaxY = Math.min(b.maxY, db.maxY);
         /* only when they really do overlap, and enough of it to grab */
@@ -20646,6 +20682,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
     var x1 = Math.max.apply(null, xs), y1 = Math.max.apply(null, ys);
+    /* a straight line has no height to take hold of: two corners lay on one spot (b237) */
+    var thin = 20 - (x1 - x0), flat = 20 - (y1 - y0);
+    if (thin > 0){ x0 -= thin / 2; x1 += thin / 2; }
+    if (flat > 0){ y0 -= flat / 2; y1 += flat / 2; }
     lasso.poly = [x0, y0, x1, y0, x1, y1, x0, y1];
   }
   function lassoFinish(S, poly){
@@ -20690,7 +20730,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (imgs) bits.push(imgs + (imgs === 1 ? " picture" : " pictures"));
     if (words) bits.push(words + (words === 1 ? " block" : " blocks"));
     $("lassoCount").textContent = bits.join(" · ") || "";
-    (lasso.pickedEls || []).forEach(function(el){ lassoEnsureUid(el); });
+    lasso.words = {};
+    (lasso.pickedEls || []).forEach(function(el){ var u = lassoEnsureUid(el), w = isPic(el) ? null : lassoWordsIn(el, poly, S); if (w) lasso.words[u] = w; });
     lassoSnapBox();
     S.redraw();
     requestAnimationFrame(function(){ placeLassoPop(); });
@@ -20725,6 +20766,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         left: el.style.left || "",
         top: el.style.top || "",
         fontSize: el.style.fontSize || "",
+        lineHeight: el.style.lineHeight || "",
         color: el.style.color || "",
         fontWeight: el.style.fontWeight || "",
         fontStyle: el.style.fontStyle || "",
@@ -20768,6 +20810,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.style.left = rec.left || "";
       el.style.top = rec.top || "";
       el.style.fontSize = rec.fontSize || "";
+      el.style.lineHeight = rec.lineHeight || "";
       el.style.color = rec.color || "";
       el.style.fontWeight = rec.fontWeight || "";
       el.style.fontStyle = rec.fontStyle || "";
@@ -20861,20 +20904,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (S) S.redraw();
     placeLassoPop();
   }
+  /* ---- the corner stays under the nib (his twelfth change, b237) ----
+     The box took the LARGER of the two growths, across and down. Over a flat piece of writing the corner so ran 200 px ahead of a pen that had
+     gone 120, and a straight line, which has no height, leapt to eight times its size at the first touch.
+     Handwriting goes wherever the nib goes, wide or high. Within 7 px of the line from corner to corner it keeps its shape, and that line is shown.
+     A picture and typed words cannot be pulled out of shape: with one of them in the box the corner is the place on that line nearest to the nib. */
   function lassoBeginScale(S, handle, p){
     hideLassoStyle();
     if (!lasso.undoBefore) lasso.undoBefore = lassoCapture();
-    var b = C.polyBounds(lasso.poly);
+    var b = C.polyBounds(lasso.poly), els = lasso.pickedEls || [], words = els.filter(function(el){ return !isPic(el); });
+    var alone = !lasso.picked.length && els.length === 1 ? els[0] : null;
     lasso.scaleOrig = {
-      handle: handle,
+      handle: handle, from: p, far: 0,
+      /* the nib rarely lands on the very corner: what is missing melts away on the first 40 px, so that nothing jumps */
+      off: { x: (handle.charAt(1) === "e" ? b.maxX : b.minX) - p.x, y: (handle.charAt(0) === "s" ? b.maxY : b.minY) - p.y },
+      keep: !!els.length, words: words.length && words.length === els.length && !lasso.picked.length,
+      fig: alone && isPic(alone) && alone.getAttribute("data-free") !== "1" ? figStart(alone, S) : null,
       b: { minX:b.minX, minY:b.minY, maxX:b.maxX, maxY:b.maxY },
       drawn: lasso.drawn ? lasso.drawn.slice() : null,
       strokes: JSON.parse(JSON.stringify(lasso.picked)),
-      els: (lasso.pickedEls || []).map(function(el){
+      els: els.map(function(el){
         var box = elPageBox(el, S);
         return {
           el: el,
           box: box,
+          said: isPic(el) ? null : lassoWordsBox(el, S) || box,          /* where the words caught stand */
           /* Where the block has already been dragged to. left/top are an
              offset from where it naturally sits, and box is measured where it
              SHOWS — offset included — so a new offset worked out from box
@@ -20890,25 +20944,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     };
     S.drawing = { scaling:true, last:p };
   }
-  function lassoBoxFromHandle(ob, handle, p){
-    var w0 = Math.max(1, ob.maxX - ob.minX), h0 = Math.max(1, ob.maxY - ob.minY);
-    var ax, ay, sx, sy;
-    if (handle === "se"){ ax = ob.minX; ay = ob.minY; sx = 1; sy = 1; }
-    else if (handle === "nw"){ ax = ob.maxX; ay = ob.maxY; sx = -1; sy = -1; }
-    else if (handle === "ne"){ ax = ob.minX; ay = ob.maxY; sx = 1; sy = -1; }
-    else if (handle === "sw"){ ax = ob.maxX; ay = ob.minY; sx = -1; sy = 1; }
-    else {
-      /* leftover edge handle: still lock aspect from the box centre */
-      ax = (ob.minX + ob.maxX) / 2; ay = (ob.minY + ob.maxY) / 2;
-      sx = handle.indexOf("w") >= 0 ? -1 : 1;
-      sy = handle.indexOf("n") >= 0 ? -1 : 1;
-    }
-    var dw = sx * (p.x - ax), dh = sy * (p.y - ay);
-    var s = Math.max(dw / w0, dh / h0, 16 / w0, 16 / h0);
-    var nw = w0 * s, nh = h0 * s;
-    var minX = sx > 0 ? ax : ax - nw;
-    var minY = sy > 0 ? ay : ay - nh;
-    return { minX: minX, minY: minY, maxX: minX + nw, maxY: minY + nh };
+  function isPic(el){ return !!(el && el.classList && el.classList.contains("imgblock")); }
+  function lassoBoxFromHandle(ob, handle, p, keep, z){
+    var w0 = Math.max(1, ob.maxX - ob.minX), h0 = Math.max(1, ob.maxY - ob.minY), l2 = w0 * w0 + h0 * h0;
+    var sx = handle.charAt(1) === "e" ? 1 : -1, sy = handle.charAt(0) === "s" ? 1 : -1;
+    var ax = sx > 0 ? ob.minX : ob.maxX, ay = sy > 0 ? ob.minY : ob.maxY;             /* the corner across stays where it is */
+    var w = sx * (p.x - ax), h = sy * (p.y - ay), t = (w * w0 + h * h0) / l2;
+    var kept = keep || Math.sqrt((w - t * w0) * (w - t * w0) + (h - t * h0) * (h - t * h0)) * z <= 7, least = 12 / z;
+    if (kept){ t = Math.max(t, Math.min(1, least / Math.max(w0, h0))); w = w0 * t; h = h0 * t; }
+    else { w = Math.max(w, Math.min(w0, least)); h = Math.max(h, Math.min(h0, least)); t = (w * w0 + h * h0) / l2; }
+    var minX = sx > 0 ? ax : ax - w, minY = sy > 0 ? ay : ay - h;
+    return { minX: minX, minY: minY, maxX: minX + w, maxY: minY + h, guide: { x: ax, y: ay, dx: sx * w0, dy: sy * h0, l: Math.sqrt(l2), t: t, kept: kept } };
   }
   function lassoMapPt(x, y, ob, nb){
     var sx = (nb.maxX - nb.minX) / Math.max(1, ob.maxX - ob.minX);
@@ -20918,7 +20964,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function lassoScaleTo(p){
     var o = lasso.scaleOrig, S = lasso.surface;
     if (!o || !S) return;
-    var nb = lassoBoxFromHandle(o.b, o.handle, p);
+    var z = zoomOf(S) || 1, far = Math.sqrt((p.x - o.from.x) * (p.x - o.from.x) + (p.y - o.from.y) * (p.y - o.from.y)) * z;
+    o.far = Math.max(o.far, far);
+    var rest = Math.max(0, 1 - o.far / 40);
+    if (o.fig){                                    /* a picture that stands in the text stays in it: only its size changes */
+      figPull(o.fig, o.handle, (p.x - o.from.x + o.off.x * (rest - 1)) * z, (p.y - o.from.y + o.off.y * (rest - 1)) * z);
+      lassoSnapBox(); S.redraw(); placeLassoPop();
+      return;
+    }
+    var nb = lassoBoxFromHandle(o.b, o.handle, { x: p.x + o.off.x * rest, y: p.y + o.off.y * rest }, o.keep, z);
+    o.guide = o.words ? null : nb.guide;           /* typed words go by their own lines */
     var ids = {};
     (o.strokes || []).forEach(function(s){ ids[s.id] = 1; });
     var mapped = (o.strokes || []).map(function(s){
@@ -20930,36 +20985,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       var c = {}; Object.keys(s).forEach(function(k){ c[k] = s[k]; });
       c.pts = pts;
-      if (last) c.width = Math.max(0.55, s.width * (last.sx + last.sy) / 2);
+      if (last) c.width = Math.max(0.55, s.width * Math.sqrt(last.sx * last.sy));
       return c;
     });
     S.strokes = S.strokes.map(function(s){ return ids[s.id] ? mapped.shift() : s; });
     lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; });
     (o.els || []).forEach(function(rec){
-      var a = lassoMapPt(rec.box.minX, rec.box.minY, o.b, nb);
-      var c = lassoMapPt(rec.box.maxX, rec.box.maxY, o.b, nb);
       var el = rec.el;
-      if (el.classList && el.classList.contains("imgblock") &&
-          typeof isLocked === "function" && isLocked(el)) return;
-      if (el.classList && el.classList.contains("imgblock")){
+      if (isPic(el)){
+        if (typeof isLocked === "function" && isLocked(el)) return;
+        var a = lassoMapPt(rec.box.minX, rec.box.minY, o.b, nb);
+        var c = lassoMapPt(rec.box.maxX, rec.box.maxY, o.b, nb);
         var host = lassoHost();
         var hw = pcWide(host, S);
-        pcPut(el, host, S, a.x, a.y);
-        var nw = Math.max(12, ((c.x - a.x) / hw) * 100);
-        el.setAttribute("data-pct", Math.round(nw));
+        var nw = Math.max(2, ((c.x - a.x) / hw) * 100);
+        el.setAttribute("data-pct", Math.round(nw * 100) / 100);
         el.style.width = nw + "%";
-        applyImagePlace(el);
-      } else {
-        el.style.position = "relative";
-        var nx = (rec.ox || 0) + (a.x - rec.box.minX);
-        var ny = (rec.oy || 0) + (a.y - rec.box.minY);
-        el.setAttribute("data-lasso-x", nx);
-        el.setAttribute("data-lasso-y", ny);
-        el.style.left = nx + "px";
-        el.style.top = ny + "px";
-        var f = (a.sx + a.sy) / 2;
-        el.style.fontSize = Math.max(8, rec.fs * f) + "px";
-      }
+        pcPut(el, host, S, a.x, a.y);
+      } else lassoScaleWords(rec, o, nb, S);
     });
     lasso.poly = [nb.minX, nb.minY, nb.maxX, nb.minY, nb.maxX, nb.maxY, nb.minX, nb.maxY];
     if (o.drawn){
@@ -20970,9 +21013,30 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       lasso.drawn = nd;
     }
+    if (o.words) lassoSnapBox();                   /* typed words break into lines as they like: the frame goes by the words */
     dropBounds(S.strokes);
     S.redraw();
     placeLassoPop();
+  }
+  /* Typed words grow as a block. Its lines grow with them, by whole lines of the paper: they were printed over each other. The words
+     that were caught go where the frame goes, but never out of the page on the left: then the block grows from the margin, and its far side goes with the nib. */
+  function lassoScaleWords(rec, o, nb, S){
+    var el = rec.el, f = (nb.maxX - nb.minX) / Math.max(1, o.b.maxX - o.b.minX), left = elPageBox(lassoHost(), S).minX;
+    var was = rec.said, at = lassoMapPt(was.minX, (was.minY + was.maxY) / 2, o.b, nb);
+    var held = rec.box.minX >= left - 1 && at.x - (was.minX - rec.box.minX) * f < left;
+    if (held && o.words && o.handle.charAt(1) === "e" && was.maxX - rec.box.minX > 8) f = Math.max(.1, (nb.maxX - (o.b.maxX - was.maxX) - left) / (was.maxX - rec.box.minX));
+    var fs = Math.max(8, Math.min(400, rec.fs * f)), lead = Number(cfg.lineHeight) || 28, lines = Math.ceil(fs / (lead * Math.max(.9, rec.fs / lead)) - .001);
+    el.style.position = "relative";
+    el.style.fontSize = Math.round(fs * 100) / 100 + "px";
+    el.style.lineHeight = lines > 1 ? lines * lead + "px" : "";
+    el.style.left = rec.ox + "px"; el.style.top = rec.oy + "px";
+    var now = lassoWordsBox(el, S) || elPageBox(el, S), box = elPageBox(el, S);
+    var dx = at.x - now.minX, dy = at.y - (now.minY + now.maxY) / 2;
+    if (rec.box.minX >= left - 1) dx = Math.max(dx, left - box.minX);
+    el.setAttribute("data-lasso-x", Math.round((rec.ox + dx) * 100) / 100);
+    el.setAttribute("data-lasso-y", Math.round((rec.oy + dy) * 100) / 100);
+    el.style.left = (rec.ox + dx) + "px";
+    el.style.top = (rec.oy + dy) + "px";
   }
   $("lassoDelete").addEventListener("click", function(){
     var S = lasso.surface; if (!S) return;
@@ -21147,6 +21211,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     lasso.scaleOrig = null;
     S.drawing = null;   /* do not leave the catch stuck in resize */
+    S.redraw();
     lassoCommit(S, lasso.undoBefore);
     lasso.undoBefore = null;
     S.queueSave();
@@ -22967,7 +23032,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!pickedImage) return;
     if (lockedStop()) return;
     snapText();
-    var pct = Math.max(20, Math.min(100, Number(pickedImage.fig.getAttribute("data-pct") || 70) + delta));
+    var was = Number(pickedImage.fig.getAttribute("data-pct") || 70), pct = Math.max(Math.min(was, delta < 0 && was <= 20 ? 5 : 10), Math.min(100, was <= 20 && delta < 0 ? was - 5 : was + delta));
     pickedImage.fig.setAttribute("data-pct", pct);
     pickedImage.fig.style.width = pct + "%";
     /* by the figure's own id, not the loaded record: the record may still be
@@ -23371,25 +23436,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.cancelable) e.preventDefault();
     clearTimeout(imgHoldTimer);          /* a drag is not a long press */
     if (imgAct.grip){
-      /* the left-hand grips grow the picture when dragged outward, so the
-         gesture matches the side you took hold of */
-      var fg = imgAct.fig, host = (fg.closest("#pracText") || $("body")).getBoundingClientRect().width || 600;
-      var dir = (imgAct.grip === "nw" || imgAct.grip === "sw") ? -1 : 1;
-      /* The corner stays under the finger (b228). Only a centred picture grows to both sides, and so by
-         twice the way; every other kind ran away from the finger at double its speed. */
-      var free = fg.getAttribute("data-free") === "1", both = !free && fg.getAttribute("data-align") === "center";
-      var pct = Math.round((imgAct.pct0 + (dx * dir / host) * (both ? 200 : 100)) * 10) / 10;
-      pct = Math.max(15, Math.min(100, pct));
-      fg.setAttribute("data-pct", pct);
-      fg.style.width = pct + "%";
-      if (free){                                    /* the corner opposite stays where it is */
-        if (dir < 0) fg.setAttribute("data-x", (imgAct.at.x + imgAct.pct0 - pct).toFixed(2));
-        if (imgAct.grip.charAt(0) === "n"){
-          var zg = (fg.closest("#pracText") ? sheetZoom() : state.zoom) || 1;
-          fg.setAttribute("data-y", Math.max(0, Math.round(imgAct.at.y + (imgAct.at.h - fg.getBoundingClientRect().height) / zg)));
-        }
-        applyImagePlace(fg);
-      }
+      figPull(imgAct.start, imgAct.grip, dx, dy);
     } else {
       /* moved, not reordered: it follows the finger in both directions */
       var inSheet = imgAct.fig.closest("#pracText");
@@ -23418,9 +23465,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Undo knows what is done to a picture (b228): the page as it was before, and where the picture stands,
      so that Undo shows it. Until now it took back whatever had been typed before that. */
   function imgBefore(act){
-    var r = act.fig.getBoundingClientRect();
-    act.at = { x: Number(act.fig.getAttribute("data-x")) || 0, y: Number(act.fig.getAttribute("data-y")) || 0, h: r.height };
+    act.start = figStart(act.fig);
     snapText();
+  }
+  /* A picture's size from the way of one of its corners, for the finger's grips and for the lasso (b237). A picture keeps its shape, so a
+     corner can only run on one line: the corner is the place on that line nearest to the finger. (b228 went by the way across alone: pulled
+     downwards, the corner stayed behind.) A picture laid freely grows away from the corner across. One that stands in the text grows
+     downwards, and to the side where it has room: from the left margin to the right, from the right margin to the left, in the middle to both. */
+  function figStart(fig){
+    var r = fig.getBoundingClientRect(), sheet = fig.closest("#pracText"), wide = (sheet || $("body")).getBoundingClientRect().width || 600;
+    var pct = Number(fig.getAttribute("data-pct")) || 70, true1 = r.width / wide * 100;
+    return { fig: fig, z: (sheet ? sheetZoom() : state.zoom) || 1, w: Math.max(1, r.width), h: Math.max(1, r.height), pct: Math.abs(pct - true1) < 1.5 ? pct : true1,
+             free: fig.getAttribute("data-free") === "1", side: fig.getAttribute("data-align") || "left",
+             x: Number(fig.getAttribute("data-x")) || 0, y: Number(fig.getAttribute("data-y")) || 0 };
+  }
+  function figPull(f, grip, dx, dy){
+    var ox = grip.charAt(1) === "e" ? 1 : -1, oy = grip.charAt(0) === "s" ? 1 : -1;
+    var ex = f.free || f.side === (ox > 0 ? "left" : "right") ? f.w : f.side === "center" ? f.w / 2 : 0, ey = f.free || oy > 0 ? f.h : 0;
+    if (!ex){ ex = f.w; ey = f.h; }               /* the side that cannot move: pulling it outwards still makes the picture larger */
+    var pct = f.pct * (1 + (ox * dx * ex + oy * dy * ey) / (ex * ex + ey * ey));
+    pct = Math.round(Math.max(Math.min(f.pct, 4), Math.min(100, pct)) * 100) / 100;
+    f.fig.setAttribute("data-pct", pct);
+    f.fig.style.width = pct + "%";
+    if (!f.free) return;
+    if (ox < 0) f.fig.setAttribute("data-x", (f.x + f.pct - pct).toFixed(2));
+    if (oy < 0) f.fig.setAttribute("data-y", Math.max(0, f.y + (f.h - f.fig.getBoundingClientRect().height) / f.z).toFixed(1));
+    applyImagePlace(f.fig);
   }
   function imgStep(fig){
     if (!fig.closest("#body")) return snapText();
@@ -28299,6 +28369,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                                   inHand: Object.keys(warm.ink).filter(function(k){ return !!(warm.ink[k] && warm.ink[k].strokes); }) }; };
   diag.strokes = function(){ return (noteSurface.strokes || []).map(function(s){ return { id: s.id, tool: s.tool, pts: s.pts.slice() }; }); };
   diag.strokesFull = function(){ return (noteSurface.strokes || []).map(function(s){ return JSON.parse(JSON.stringify(s)); }); };
+  /* the frame round what the lasso holds, on the screen: left, top, right, bottom; and whether it keeps its shape just now */
+  diag.lassoBox = function(){ if (!lassoHas() || !lasso.poly) return null; var b = C.polyBounds(lasso.poly), S = lasso.surface || noteSurface, p = pageToClient(S, b.minX, b.minY), q = pageToClient(S, b.maxX, b.maxY); return [p.clientX, p.clientY, q.clientX, q.clientY, lasso.scaleOrig && lasso.scaleOrig.guide ? lasso.scaleOrig.guide.kept : null]; };
   /* the middle of what the lasso holds, on the screen */
   diag.lasso = function(){
     if (!lassoHas() || !lasso.poly) return null;
