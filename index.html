@@ -3718,7 +3718,7 @@
         <div class="field">
           <label class="check"><input type="checkbox" id="setJumpBar"> Show the floating shortcuts bar</label>
           <label for="setJumpSize">Button size <b id="jumpSizeOut"></b></label>
-          <input type="range" id="setJumpSize" min="28" max="76" step="2">
+          <input type="range" id="setJumpSize" min="10" max="72" step="2">
           <p class="hint">A small bar you can drag and shrink. It has Home
           (open another notebook without closing this one), Open (the
           notebooks you already have open), and Places (this notebook&rsquo;s
@@ -3732,7 +3732,7 @@
           <label class="check"><input type="checkbox" id="setFavBar"> Show the floating favourites bar (drag it where you like)</label>
           <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button to see its name</label>
           <label for="setFavSize">Button size <b id="favSizeOut"></b></label>
-          <input type="range" id="setFavSize" min="28" max="76" step="2">
+          <input type="range" id="setFavSize" min="10" max="72" step="2">
           <p class="hint">Use the arrows below to put the tools in the order
           you want them down the bar.</p>
           <p class="hint">Tick what it should carry. Tapping a tool you are
@@ -4154,7 +4154,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b233";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b234";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -19847,7 +19847,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var d = null, tapped = 0;
     if (!grip || !bar) return;
     function set(px){
-      px = Math.max(28, Math.min(76, Math.round(px)));
+      px = Math.max(20, Math.min(72, Math.round(px)));               /* smaller still (to 10) in Settings: here the end has to stay large enough to be taken again */
       cfg[key] = px; bar.style.setProperty("--fav-size", px + "px");
       if (d && d.right) bar.style.left = (d.r - bar.offsetWidth) + "px";
       if ($(slider)){ $(slider).value = px; if ($(slider.replace(/^set(.)(.*)$/, function(m, a, b){ return a.toLowerCase() + b + "Out"; }))) $(slider.replace(/^set(.)(.*)$/, function(m, a, b){ return a.toLowerCase() + b + "Out"; })).textContent = px + " px"; }

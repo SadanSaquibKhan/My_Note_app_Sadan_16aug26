@@ -42,7 +42,7 @@ try {
     const b0 = await box(bar), k0 = await box(first), w = await pull(grip, 0, 110), b1 = await box(bar), k1 = await box(first);
     T.eq(`${bar}: pulled down, larger, and its end stays at the finger`, b1.h > b0.h + 60 && k1.w > k0.w + 4 && Math.abs(w.held.y - (w.from.y + 110)) < 30, [b0, b1, w]);
     T.eq(`${bar}: still wholly on the screen`, b1.l >= 0 && b1.t >= 0 && b1.r <= W + .5 && b1.b <= H + .5, b1);
-    await pull(grip, 0, -200); const b2 = await box(bar), k2 = await box(first); T.eq(`${bar}: pushed up, smaller, never too small to hit`, b2.h < b1.h - 100 && k2.w < k1.w && k2.w >= 28, [b2, k2]);
+    await pull(grip, 0, -200); const b2 = await box(bar), k2 = await box(first); T.eq(`${bar}: pushed up, smaller, never too small to hit with the pen`, b2.h < b1.h - 100 && k2.w < k1.w && k2.w >= 20, [b2, k2]);
     T.eq(`${bar}: kept in the settings`, Math.abs((await cfgOf(key)) - k2.w) < 1.5, [await cfgOf(key), k2.w]);
     await tap(grip); const b3a = await box(grip); await touch("touchStart", [{ x: b3a.x, y: b3a.y, id: 1 }]); await sleep(40); await touch("touchEnd", []); await sleep(120); const b3b = await box(grip); await touch("touchStart", [{ x: b3b.x, y: b3b.y, id: 1 }]); await sleep(40); await touch("touchEnd", []); await sleep(400);
     T.eq(`${bar}: two taps, the usual size again`, (await cfgOf(key)) === 42, await cfgOf(key));
