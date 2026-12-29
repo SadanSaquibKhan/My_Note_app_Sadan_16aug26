@@ -7,13 +7,15 @@
    b231 fails nearly all of it.   Run: node tests/browser-run.mjs crossing */
 import { openTab, openNote, call, ev, sleep, pinch, penStroke, line, kit, touchDrag } from "./_browser.mjs";
 import { writeFileSync } from "node:fs";
-const T = kit(), OUT = process.env.OUT || "", tab = await openTab({ width: 876, height: 1300, dpr: 1 }), cdp = tab.cdp;
-const fixture = (n, over) => call(cdp, async function(n, over){
-  const C = MarginCore, nb = await C.createNotebook("__cross " + Date.now(), "slate"), sec = (await C.sectionsIn(nb.id))[0], made = [], first = (await C.notesIn(nb.id))[0];
+const T = kit(), OUT = process.env.OUT || "", H = +process.env.MARGIN_H || 1300, side = H <= 1100, LOW = side ? 1440 : 1300, tab = await openTab({ width: 876, height: 1300, dpr: 1 }), cdp = tab.cdp;
+/* on its side the tablet shows a third of a page: the line that is carried over stands nearer to the join there (LOW) */
+const fixture = (n, over) => call(cdp, async function(n, over, low){
+  const C = MarginCore; await C.setMeta("inkPin", 41);          /* fixed to the paper, as the tablet does it by itself: 41 is what it is anyway when held upright */
+  const nb = await C.createNotebook("__cross " + Date.now(), "slate"), sec = (await C.sectionsIn(nb.id))[0], made = [], first = (await C.notesIn(nb.id))[0];
   for (let i = 0; i < n; i++){ const p = i ? await C.createNote(nb.id, "S1P" + (i + 1), sec.id) : first; await C.saveNote(p.id, { title: "S1P" + (i + 1), sectionId: sec.id, html: "" }); const k = await C.getPageInk(p.id, { create: true }), st = [];
     const mk = (x, y, len) => { const s = C.newStroke("pen", "ink", 3), q = []; for (let t = 0; t <= len; t += 6) q.push(x + t, y + 6 * Math.sin(t / 9), .6); s.pts = q; st.push(s); return s.id; };
-    const ids = [mk(120, 300, 90), mk(120, 1300, 90)]; if (over && i === 0) ids.push(mk(420, 1524 + 160, 110)); await C.saveAsset(k.id, { strokes: st }); made.push({ id: p.id, n: i + 1, ids }); }
-  return { nbId: nb.id, pages: made }; }, n, over);
+    const ids = [mk(120, 300, 90), mk(120, low, 90)]; if (over && i === 0) ids.push(mk(420, 1524 + 160, 110)); await C.saveAsset(k.id, { strokes: st }); made.push({ id: p.id, n: i + 1, ids }); }
+  return { nbId: nb.id, pages: made }; }, n, over, LOW);
 const hide = () => call(cdp, function(){ if (document.getElementById("__only")) return; const s = document.createElement("style"); s.id = "__only"; s.textContent = ".favbar,.favdot,.jumpbar,.jumpdot,.navchip,.dockrail,.edgestack,.edgetab,.scrolldot,.zoompop,.endkit,.barrail,#hint,#penTip,.immerseout,.hovernib{visibility:hidden !important}"; document.head.appendChild(s); });
 const stored = id => call(cdp, async function(id){ const a = await MarginCore.getPageInk(id), g = (a && a.removed) || {}, b = (a && a.restored) || {}; return ((a && a.strokes) || []).filter(s => g[s.id] == null || b[s.id] >= g[s.id]).map(s => { const y = s.pts.filter((_, i) => i % 3 === 1), x = s.pts.filter((_, i) => i % 3 === 0); return { id: s.id, y0: Math.round(Math.min(...y)), y1: Math.round(Math.max(...y)), x0: Math.round(Math.min(...x)), x1: Math.round(Math.max(...x)) }; }); }, id);
 const geo = () => call(cdp, function(){ const $ = i => document.getElementById(i), p = $("paper"), s = p.querySelector(".sheet").getBoundingClientRect(), z = parseFloat(p.style.getPropertyValue("--z")) || 1, f = (w, q, c) => { const e = $(w); if (!e || e.hidden || e.classList.contains("thin") || !$(q).offsetParent) return null; const r = $(q).getBoundingClientRect(); return { id: $(c).getAttribute("data-for"), top: r.top, bottom: r.bottom, left: r.left }; }; return { hand: $("body").dataset.noteId, top: s.top, bottom: s.bottom, left: s.left, right: s.right, z, x0: s.left - MarginDiag.inkInset() * z, up: f("prevPeek", "prevPeekPage", "prevPeekInk"), down: $("pageEnd").hidden ? null : f("nextPeek", "nextPeekPage", "nextPeekInk"), strokes: MarginDiag.strokes().length, caught: $("lassoBar").hidden ? 0 : 1 }; });
@@ -30,9 +32,9 @@ const open = async (fx, i) => { await openNote(cdp, fx, i); await hide(); await 
 try {
   T.head("a stroke that lies on the next page, but belongs to the page above:");
   let fx = await fixture(3, true); await open(fx, 0); const over = fx.pages[0].ids[2];
-  let g = await geo(); await scrollBy(g.bottom - 700); g = await geo(); const where = q => ({ x: q.x0 + 470 * q.z, y: q.top + 1690 * q.z });
+  let g = await geo(); await scrollBy(g.bottom - (side ? 430 : 700)); g = await geo(); const where = q => ({ x: q.x0 + 470 * q.z, y: q.top + 1690 * q.z });
   await snap("a1"); T.eq("the page above in hand: it is there", g.hand === fx.pages[0].id && await dark(where(g).x, where(g).y, 12) > 3, g);
-  let y = where(g).y; const x = where(g).x; await scrollBy(500); g = await geo(); y = g.up ? g.up.top + 1690 * g.z : -1;
+  let y = where(g).y; const x = where(g).x; await scrollBy(side ? 300 : 500); g = await geo(); y = g.up ? g.up.top + 1690 * g.z : -1;
   await snap("a2"); T.eq("the next page in hand: it is still there", g.hand === fx.pages[1].id && y > 60 && await dark(x, y, 12) > 3, { g, y });
   await tool("tool_eraser"); await penStroke(cdp, line(x - 30, y - 24, x + 30, y + 24, 14)); await sleep(500); g = await geo(); await snap("a3");
   T.eq("the eraser takes it, where it lies", g.hand === fx.pages[1].id && await dark(x, y, 14) === 0, await dark(x, y, 14));
@@ -48,9 +50,9 @@ try {
   await tool("lassoDone"); await tool("tool_pen");
 
   T.head("dragged over the join:");
-  fx = await fixture(3, false); await open(fx, 0); g = await geo(); await scrollBy(g.bottom - 760); g = await geo(); let sx = g.x0 + 165 * g.z, sy = g.top + 1300 * g.z;
+  fx = await fixture(3, false); await open(fx, 0); g = await geo(); await scrollBy(g.bottom - (side ? 480 : 760)); g = await geo(); let sx = g.x0 + 165 * g.z, sy = g.top + LOW * g.z;
   await tool("tool_lasso"); await penStroke(cdp, await loop(sx - 80, sy - 40, sx + 80, sy + 40), { stepMs: 5 }); await sleep(500); T.eq("(setup) caught on the page above", (await geo()).caught === 1);
-  const ty = g.down.top + 180; await penStroke(cdp, line(sx, sy, sx + 40, ty, 22)); await sleep(700); g = await geo(); await snap("c1");
+  const ty = g.down.top + (side ? 130 : 180); await penStroke(cdp, line(sx, sy, sx + 40, ty, 22)); await sleep(700); g = await geo(); await snap("c1");
   T.eq("the page it was dropped on is in hand, and it is still caught", g.hand === fx.pages[1].id && g.caught === 1, g); T.eq("it is where it was dropped, once", await dark(sx + 40, ty, 16) > 3 && await dark(sx, sy, 16) === 0);
   await sleep(1500); let a = await stored(fx.pages[0].id), b = await stored(fx.pages[1].id); T.eq("stored there, and no longer on the page above", a.length === 1 && b.length === 3 && b.every(s => s.y0 >= 0), [a, b]);
   await penStroke(cdp, line(sx + 40, ty, sx + 90, ty + 70, 14)); await sleep(500); await snap("c2"); T.eq("it can be dragged on", await dark(sx + 90, ty + 70, 16) > 3);
@@ -60,9 +62,10 @@ try {
   await press("gRedo"); await sleep(500); await snap("c5"); T.eq("Redo: over the join again", await dark(sx + 40, ty, 16) > 3 && await dark(sx, sy, 16) === 0); await sleep(1500);
   a = await stored(fx.pages[0].id); b = await stored(fx.pages[1].id); T.eq("in storage too", a.length === 1 && b.length === 3, [a, b]); await tool("lassoDone"); await tool("tool_pen");
 
+  if (side) throw "done";                                  /* on its side there is no room to write under the last page, and the paper fills the width */
   T.head("writing under the last page:");
-  fx = await fixture(2, false); await open(fx, 1); await pinch(cdp, { cx: 438, cy: 600, d0: 380, d1: 200 }); await sleep(800); await scrollBy(3000); g = await geo(); const uy = g.bottom + 70;
-  T.eq("(setup) there is room under it", uy < 1150 && !g.down, g);
+  fx = await fixture(2, false); await open(fx, 1); await pinch(cdp, { cx: 438, cy: 600, d0: 380, d1: 200 }); await sleep(800); await scrollBy(3000); g = await geo(); const uy = g.bottom + (side ? 30 : 70);
+  T.eq("(setup) there is room under it", uy < (side ? 740 : 1150) && !g.down, [uy, g]);
   await penStroke(cdp, line(330, uy, 520, uy + 20, 14)); await sleep(900); g = await geo(); await snap("d1");
   const pages = await call(cdp, async function(nb){ return (await MarginCore.notesIn(nb)).filter(n => !n.deletedAt).map(n => ({ id: n.id, t: n.title })); }, fx.nbId), fresh = pages.find(p => !fx.pages.some(q => q.id === p.id));
   T.eq("a new page has come there, with its name", pages.length === 3 && fresh && fresh.t === "S1P3", pages); T.eq("the line is where it was written", await dark(425, uy + 10, 10) > 3);
@@ -72,7 +75,7 @@ try {
 
   T.head("beside a page that is drawn small:");
   const all = async () => { await sleep(1500); let n = 0; for (const p of [...fx.pages.map(p => p.id), fresh.id]) n += (await stored(p)).length; return n; };
-  g = await geo(); const n0 = await all(); await penStroke(cdp, line(g.left - 120, 500, g.left - 60, 520, 10)); T.eq("the desk takes no ink", await all() === n0, [n0, await all()]);
-  g = await geo(); await penStroke(cdp, line(g.left + 8, 700, g.left + 90, 710, 10)); T.eq("the paper does, up to its edge", await all() === n0 + 1, await all());
-} catch (e){ T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
+  g = await geo(); const n0 = await all(); await penStroke(cdp, line(g.left - 120, H * .37, g.left - 60, H * .37 + 20, 10)); T.eq("the desk takes no ink", await all() === n0, [n0, await all()]);
+  g = await geo(); await penStroke(cdp, line(g.left + 8, H * .52, g.left + 90, H * .52 + 10, 10)); T.eq("the paper does, up to its edge", await all() === n0 + 1, await all());
+} catch (e){ if (e !== "done") T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
 finally { await tab.close(); T.done(); }

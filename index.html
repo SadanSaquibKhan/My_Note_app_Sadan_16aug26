@@ -22403,7 +22403,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        next page down: here the free room is only what is left of the sheet. (In vh like the room itself, so that it holds on every screen.) */
     if (!prev) return;
     var id = S === pracSurface ? (prac.rec && prac.rec.id) : state.noteId, b = (prev.getBoundingClientRect().bottom - h.top) / z, room = pageHeightOf(id) - b, free = window.innerHeight / 5;
-    var foot = room < free + leadOf() && b > pageHeightOf(id) / 2 ? "min(" + leadOf() + "px, calc(" + Math.round(Math.max(room, leadOf())) + "px - 20vh))" : "";
+    var foot = room < free + leadOf() && b > pageHeightOf(id) / 2 ? "min(" + leadOf() + "px, calc(" + Math.round(room >= 0 ? room : leadOf()) + "px - 20vh))" : "";
     if (prev.style.marginBottom !== foot && (foot || /20vh/.test(prev.style.marginBottom))) prev.style.marginBottom = foot;
   }
   onEditHost("input", function(){
