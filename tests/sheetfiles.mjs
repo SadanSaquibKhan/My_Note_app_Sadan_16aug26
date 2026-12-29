@@ -16,7 +16,7 @@ console.log("an attachment lands in the page it was attached to:");
    stayed behind pointing at nothing. */
 eq("the chip goes into the host you were typing in", /var host = activeTextHost\(\);\s*\n(?:\s*if \(host\.id !== "pracText"\) snapText\(\);\s*\n)?\s*return C\.createFile/.test(html));
 eq("and the selection is checked against that host, not the note",
-   /if \(r && r\.rangeCount && host\.contains\(r\.anchorNode\)\)\{/.test(html));
+   /if \(!to && sel && sel\.rangeCount && host\.contains\(sel\.anchorNode\)\)\{/.test(html));          /* b241: only while he types; otherwise it stands where he looks */
 eq("with the fallback in the same place", /\} else host\.appendChild\(chip\);/.test(html));
 eq("the file is still owned by the page being written on", /var owner = activeNoteId\(\);/.test(html));
 /* the save has to be the sheet's own, or the chip is drawn and never stored */
