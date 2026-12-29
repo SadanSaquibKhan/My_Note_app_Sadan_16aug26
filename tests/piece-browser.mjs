@@ -88,7 +88,7 @@ try {
   T.eq("and leaves the page of the PDF where it is", k.figs.length === 1 && k.figs[0].img === pdf, k.figs);
   await click("gUndo"); k = await page(P[1]); T.eq("Undo brings the writing back", k.strokes.length === 1);
   T.eq("and the page of the PDF is there as well", k.figs.length === 1, k.figs);
-  await box(100, 200, 300, 300); b = await bar();
+  await box(100, 330, 270, 470); b = await bar();                              /* (higher up it lies under the tools on a low screen) */
   T.eq("a frame with no writing in it can still be copied, not deleted", b.on && await ev(cdp, `document.getElementById("lassoDelete").disabled && !document.getElementById("lassoCopy").disabled`), b);
 
   T.head("a piece of a PDF page, copied and pasted on another page:");
