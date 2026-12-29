@@ -5,10 +5,14 @@ Three tools take turns on this same project: **Claude Code**, **Grok Build**,
 and **ChatGPT Codex**. They all edit the same repo. This file is how the next
 one picks up cleanly where the last one left off.
 
-> If you are an AI reading this: read this whole file, then read `AGENTS.md`
-> for the deep technical rules. After you ship a build, **add one line to the
-> Build log at the bottom** and update anything here that went stale. That is
-> the deal — do it every time.
+**What to read, and what not (29 Dec 2026).** Reading costs him tokens, and at every later step again: this file and `AGENTS.md` read through are 80,000 tokens, what is needed is about 10,000.
+1. Here: Part 1 and Part 2. Part 3, Part 4 and the build log are for looking something up.
+2. In `AGENTS.md`: the head down to "Architecture, by the numbers". Then only the sections of the part you work on: `grep -n "^### " AGENTS.md` shows them all.
+3. **Before you change a function: `grep -n "<its name>" AGENTS.md`.** The rules name the functions they are about. That is cheaper than reading everything, and safer than remembering it.
+4. `index.html` has lines of a megabyte: always `| cut -c1-200`.
+
+After you ship a build, **add one line to the Build log at the bottom** and update
+anything here that went stale. That is the deal — do it every time.
 
 ---
 
@@ -34,7 +38,12 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b243 — live since 29 Dec 2026, 18:45** (chat MG-01; his changes 13, 15, 16 and 18, told in the app between 15:21 and 15:47). **b241 and b242 went out with it.**
+- Current build: **b244 — live since 29 Dec 2026, 20:37** (chat MG-01; his change 19, told in the app at 15:50: "one audio file goes in parts … and then it deletes from the server to save space on the server").
+  **Recordings travel between tablet and laptop, and the server keeps none of them.** What he has just recorded is put down on the sync server at once, in pieces of half a megabyte, for the device that will come; it fetches them when he opens Margin there, even if the tablet is shut by then; what has arrived is deleted from the server (it is the only thing there that is ever deleted). Never more than 100 MB lie there. When something was said, on which page he was, what he was writing: those are ordinary records, as before, on both devices and on the server all the time. Attached files go the same way. A choice stands in Settings, "Sync and backup", and how full the server is.
+  **Typed lines stay on the page he taps.** While the page above still filled most of the screen, eleven of fourteen lines typed on the lower page landed on the upper one (b243, and every build since b233): the first movement of the view with the typing line gave the hand back to the page above. Now the page he takes, with the pen or two taps, stays in hand until he moves the view himself.
+  **The page stands still under the nib** when he has pulled at the end of the last page and at once writes under it: on b243 it jumped by up to 70 points while the new page came. **Undo at the line between two pages** brings the place to the middle of the screen; the other page took over at the first step and it stopped there. (Both found by the monkey, `tests/monkey-browser.mjs`, runs 5 and 6.)
+  *Does this touch stored data? Is there a migration?* No migration, and no note, stroke or picture is touched. A device gets the sound it did not have, in the place in its own record where it was missing; nothing is taken away from the device that made it. The sync server has two small tables more (`tray`, `asks`). **The way back to b243:** `git checkout 1dd7856 -- index.html sw.js sync-client.js`, `python tests/bump.py . <next number>`, commit those three files, push. The server may stay as it is.
+- The build before it: **b243 — live since 29 Dec 2026, 18:45** (chat MG-01; his changes 13, 15, 16 and 18, told in the app between 15:21 and 15:47). **b241 and b242 went out with it.**
   **b241: a PDF, two ways.** Whichever way it comes in (paperclip, "PDF as pages", dropped, shared), one window asks: as pages to write on, right behind the page he looks at, each with the shape of its own sheet, 2,000 points wide; or as an icon on this page. Only some of the pages, or a notebook of its own, if he likes. The search finds what a PDF says. **Pages are steps for Undo too:** put in, thrown away, brought in from a file. **A new builder chat** can be begun from the changes window: the first message is copied, the project opens, the new chat writes its address into Margin.
   **b242: size and see-through** for the favourites bar, the shortcuts bar and the three side tabs, in one window (a tap on the six dots of a bar). **Nothing at the foot of the page any more:** the two tabs of put-away sheets (L01p6w1, Short note 1) are there only when nothing else leads back; the flag on the shortcuts bar lists them.
   **b243: words while he speaks.** They stand in grey in the box about a second and a half after he has said them (6.5 on b240); when a part is complete the good text takes their place. The model is told the app's own words with every part ("note-taking app" had become "Nottingham app").
@@ -44,6 +53,256 @@ That's it. Everything it needs to catch up is in those two files.
   **Undo goes there.** Undo and Redo go to the page and the place of the change and stay there (going to the page above, it turned back at once); a soft ring shows where. A crop, a quarter turn, moving over to the next page and a caption are steps too.
   **Nothing big behind his back while he writes.** Since b226 the whole library was read again after every word (11 times in 13 seconds of writing): two functions had the same name. Now it waits until the hands are off the page.
   *Stored data: no migration, nothing new. Crop and turn write a picture's record as Crop did before (the untouched picture stays beside it).* **The way back to b239:** `git checkout 6d1c0d6 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- **The notes in the app are test notes for now** (the user, 28 Dec 2026, 08:40: "I have made those notes just to test this app ... I will
+  let you know the data will be important"). So work does not wait for a backup at the moment. THE DATA RULE stays as it is: every change
+  still says what it does to stored data, and when he says that the notes count, "Data, Save notes" comes first again.
+- **What was learnt from the two apps, thing by thing**, with what is taken, what stays and what comes next, is in his own file
+  `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, if he
+  asks for it:** pages moved by hand in the large pictures (the order is made by the names S1P3 …, so a move renames the pages between); a panel with everything about this page. Done meanwhile: the whole notebook as one PDF and tape (b236), paper per notebook and room in between (b238).
+- Everything older (b239 and before) stands in Part 4.
+
+**The golden rule for every AI (so nothing breaks silently).** After any change:
+run the tests in the `tests/` folder, bump the build number with the script
+(never by hand), commit only `index.html` + `sw.js`, push. Full steps are in
+`AGENTS.md`. Then it should tell you, in plain words, what to test on the tablet.
+
+**One thing about you they should all know.** You are not a programmer, you can't
+check code by reading it, and you test on the real tablet and report back (often
+with photos). So each AI should *verify as much as it can by itself* before
+saying something is fixed — because every round-trip to you is slow.
+
+---
+
+## PART 2 — The handoff rule (for every AI)
+
+### When he says: "build my changes"
+
+What he wants different he tells Margin itself (since b227): one icon, his words, the picture of his screen. So he explains nothing again in the chat. Whoever he says it to:
+1. Read all of them in one call with the **Margin connector**: `read`, notebook "Margin changes", pages "section Open" (older tool list: `read_section`). Each page: his words, a line that says
+   which build, which device and which page, the picture of the screen (his marks are red). Only the chat that builds Margin acts on them; for any other chat they are notes like any other.
+2. Copy his words into the prompts doc, one date line for each, as if he had typed them in the chat ("change 7, told in Margin").
+3. Build, test, release as always.
+4. When it is **live**: one line at the foot of each page that is done: `add_page`, `to_page` = that page's id, content "Done in b230: what to try, in one sentence." The app sees "Done in b…",
+   moves the page to "Done" and turns the icon green. What was not built stays in "Open"; say in the reply which ones, and why.
+5. A **new** builder chat makes itself known: `add_page`, notebook "Margin changes", section "Done", `make_new` true, title "Builder chat", content = its own address (`https://claude.ai/chat/…`). The newest such page counts.
+
+### Several AIs, several accounts, one repo — how no work is lost
+
+Four kinds of worker have built this app: Claude Code, Grok Build and Codex on the
+PC, and (from b208) the Claude app in a cloud session, from more than one Claude
+account. None of them can see another's chat, memory or account. **The repo is the
+only thing they share, so the repo is the memory.**
+
+1. **GitHub `main` is the truth.** Not a chat, not an AI's memory, not the copy in a
+   folder. Anything that is not committed and pushed does not exist for the next
+   worker. *(For the user: "is it saved?" means "is it pushed?")*
+2. **Start by pulling:** `git pull --ff-only origin main`, then read the top of
+   this file. If the pull refuses, or `git status` shows changes you did not make,
+   **stop and tell the user** — another worker left something unfinished. Never
+   force, never stash someone else's work away, never "tidy" it.
+3. **One writer at a time.** `index.html` is one 23,000-line file: two workers
+   editing it at once cannot be merged by anyone. The user runs one at a time; a
+   worker that finds another's session open in the folder says so and waits.
+4. **Never leave with work only on your side.** Either ship it (tests, bump, commit,
+   push, log line) or park it: push a branch named `wip/<tool>-<what>` and write
+   one line under "Parked work" below saying what it is and what is left. A
+   half-done edit sitting uncommitted in the folder is how a week's work is lost.
+5. **A cloud session** (the Claude app, any account) works in its own clone, not in
+   the PC folder. After it pushes, the PC folder is behind until someone runs
+   `git pull` there — which is rule 2, so every PC worker does it anyway.
+6. **The PC folder lives in Google Drive.** Drive copies `.git` in the background.
+   Let it finish (its tray icon) before starting another worker or switching PCs,
+   and never run two tools in the folder at once.
+7. **What to say to a brand-new AI or a new account:** *"Read HANDOFF.md and
+   AGENTS.md in this repo first, then continue."* Nothing else needs to be
+   re-explained, and if something does, that is a gap in these two files: fix the
+   file, not just the chat.
+8. **The log line carries the real commit hash.** Commit the app first, then put
+   its hash in the log line in a second, docs-only commit. (b167–b207 were all
+   logged as `PENDING`; they were filled in from `git log` at b209.)
+
+**Parked work** (a branch someone must come back to — delete the line when merged):
+- **For the next builder chat.** MG-01 has become very long; on 29 Dec 2026 he was advised to start a new one (speech bubble in Margin, "Start a new builder chat"). Two branches are finished
+  and in their last tests, chat MG-01 releases them itself: `claude/mg01-b245` (favourite notebooks, several at once, what is new) and `claude/mg01-b246` (two taps of the pen: a window at the nib).
+  **`claude/accounts` is the night work** (a scheduled task of his, 3:10 at night, 45 to 60 minutes): several people, each with a closed place of their own. Its plan, its rules and its switch are in
+  `parallel/ACCOUNTS.md` on that branch. It never touches `main`; when "READY FOR RELEASE" stands at its top, the builder chat takes it over. Open: what he reports from part A of his `Margin_TestList_since_b220_29dec26_v5.md`; words written on "the page below" before b210 (his answer: move them or leave them); selling the app
+  (his `Margin_SellPlan_29dec26_v1.md`), only when he says so and in a chat of its own, MG-08. A thought for later: pictures of PDF pages travel as rows and fill the free 500 MB of the database in
+  time; Settings, "Sync and backup" says how full it is since b244, and they could go over the tray too.
+- **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
+  ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
+- **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
+  connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
+  (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
+- **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Sound and files travel over the tray since b244; a file store (R2) at
+  Cloudflare is not needed for one person. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. The leftovers of MG-06 are done: b228 (pictures, places, links to a spot, full screen) and b236 (the whole notebook as one PDF, P067; the hunt for faults in Undo). The keyboard
+  that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
+- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `claude/mg01-b243` too. Not to be merged again.
+- `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
+  reports) stays in the repo until parts B to E are done, then it goes.
+- `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
+  Its first point is answered: `lightturn` at 779 x 1244, 2.25 passes on b211 on a quiet machine (the one
+  failure was seen while 13 helpers were running).
+- MG-05's "Enter in a Settings box moves all handwriting" is repaired in b212.
+
+
+1. **On arrival:** read what the head of this file says, no more. `AGENTS.md`
+   (Claude Code's copy is `CLAUDE.md` — same content bar the first paragraph)
+   holds the load-bearing invariants and the exact build ritual; do not
+   re-derive them, look them up.
+2. **While working:** follow `AGENTS.md`'s build ritual exactly. The tests live
+   in `tests/` in the repo now (not the old `mtest` scratch folder). Run
+   `node tests/check.js index.html`, `node tests/ids.js index.html`,
+   `node tests/nest.js index.html`, the relevant `tests/*.mjs`, and
+   `tests/shapes3.mjs`, then `python tests/bump.py . <N>` (it runs on Windows,
+   macOS and Linux alike since b209). For anything to do with scrolling, zoom,
+   the pen or saving, also run **`node tests/browser-run.mjs`** — the real-browser
+   suites; it needs only Node and an installed Chrome, and says how to point it at
+   one if it cannot find it.
+3. **On departure (every shipped build):**
+   - One build is 1–3 related changes only. Then bump, commit, push, and
+     start the next cluster. Tell the user **Latest shipped: bN** first.
+   - Add one line to the **Build log** at the bottom of this file:
+     `bN <hash> — one-sentence what-changed — (which AI)`.
+   - Update the "Where things stand" line in Part 1 if the current focus moved.
+   - If you changed a load-bearing invariant (pen, chips, scroll, lasso, data
+     model), update `AGENTS.md` **and** `CLAUDE.md` to match — they must stay in
+     sync — and, for Claude Code, its auto-memory too.
+   - You may `git add` `AGENTS.md`, `CLAUDE.md`, `HANDOFF.md`, and `tests/` in a
+     docs/tests commit. For an **app** commit, stage only `index.html` + `sw.js`.
+
+---
+
+## PART 3 — Detailed context for the incoming AI
+
+### The app in one screen
+- One `index.html` (~16k lines, inline HTML/CSS/JS) + a cache-first `sw.js`.
+  No build step, no framework, no server code.
+- Deployed on **GitHub Pages**, repo `SadanSaquibKhan/My_Note_app_Sadan_16aug26`,
+  branch `main`. Pushing to `main` ships live to the tablet.
+- Data is **IndexedDB** in each browser (stores: `meta`, `notebooks`, `notes`,
+  `sections`, `assets`, `practices`, `groups`). A **page** is one `notes`
+  record; handwriting/images/audio are `assets` keyed by `noteId`. Hierarchy:
+  **notebook → sections → pages**. Notes never touch the repo.
+- Local folder on the PC:
+  `…\files_v12ofhtml_16aug26_7pm\margin-pwa_2026-08-16_v7\margin-pwa_2026-08-16_v7`
+- Current build: **b151** — always confirm with `var BUILD` in `index.html`
+  and `git log`; do not trust a number once time has passed.
+
+### How to verify without the tablet (the core discipline)
+No one on the AI side has the physical tablet, so tests carry the weight. Two
+layers, both in `tests/`:
+1. **Static checks:** `check.js` (syntax of every inline script), `ids.js`
+   (every `$("id")` resolves, no dup ids), `nest.js` (tags nest correctly).
+2. **`*.mjs` suites**, one per area (chips, eraser, fingerjoin, crop, lasso,
+   pageheight, shapes3…). Many *pin the exact source text* of a design, so when
+   you deliberately replace a design they go red — that is **not** a regression.
+   Tell a real regression from a stale assertion by running each suite against
+   the **previous** build too and comparing counts. **`pass3sim.mjs` is
+   inverted** (a FAILING check there means the bug is gone). When you change a
+   design, rewrite the stale assertions to state the new intent — don't delete
+   them.
+3. For anything that only misbehaves at runtime, **drive a real browser.** Since
+   b208 this is one command: **`node tests/browser-run.mjs`** starts its own web
+   server and a headless Chrome, runs the `*-browser.mjs` suites and stops both.
+   `tests/_browser.mjs` is the kit they share: a fixture notebook written straight
+   into IndexedDB, real touch / pen / pinch / wheel input, and a **frame recorder**
+   that reads the screen after every painted frame and says whether any line of a
+   page moved against the rest, whether the handwriting was drawn anywhere but on
+   its page, whether a page's ink blinked out, and whether the page stayed under
+   the finger. **Run the same suites on the previous build to see what a change
+   bought** (`git worktree add ../prev <hash>`, copy the suite across) — that is
+   how b208/b209 were measured, and how you tell a real fault from a test's.
+
+### Load-bearing invariants — do NOT undo without reading `AGENTS.md` first
+`AGENTS.md` has these in full with the reasoning. The short list:
+- **S Pen side button (b230):** on Android Chrome keeps every touch that begins with the button down and selects text with it; the page gets no pen events.
+  The app reads the place from the selection on `.pengrid`. "Is this the pen?" is always `isPenType(e)`; "is the nib down?" is never `buttons 1` alone (that is
+  the button in the air). All three eraser gestures (button, hold-still, double-tap) go through ONE gate (`eraserPress`), ONE clock (`PRESS_ONE_MS`), ONE
+  memory (`eraserReturn`). Read "The S Pen side button" in `AGENTS.md` before touching any of it.
+- **Chips (b229):** the two page numbers are one scroll bar over all pages, one number `p` from 0 to 1 (`chipMap`, `chipRead`, `chipPut`, one loop `chipRun`). Never a
+  second sum beside it. The mounted page decides what is scrolled, never `state.noteId`.
+- **Scroll/handover:** only the newest page load may finish (`renderSeq`).
+  A finger still down when a page swaps must be re-based (`rebasePan`). A page
+  opened from the list scrolls to its own top (it doesn't inherit the old
+  scroll). Preview bands must match the live page's height and CSS exactly.
+- **Page turns (b208):** a page reached by scrolling is mounted from memory
+  (`lightOpen` → `lightMount`), never through `render()`. Whatever is kept in hand
+  (`warm`) must be dropped when storage changes underneath it (`warmDropAll` — a
+  sync pull, another window, an import). A save names the page it belongs to; it
+  never reads `state.noteId` at write time.
+- **Zoom (b209):** the sheet is `width:794`, never `max-width`. The zoom you keep
+  is the ratio `state.zr`; `state.zoom` follows from it and the screen. A zoom
+  change holds a point of the page still and then **tells the band watcher**
+  (`padSeen`) — leave that out and every step is corrected twice. A pinch moves a
+  transform and commits once; nothing may measure the page through it. Page x = 0
+  is asked of `inkInset()` and of nothing else.
+- **Repo hygiene:** never blind `git add -A` — `.gitignore` keeps the user's
+  personal `*.docx/*.pdf` out of a public repo, and a blind add leaked two once.
+
+### Current focus and open items (2026-08-20, at b148)
+- **Phase 0 backup (shipped b143, restore confirmed):** daily Data button is
+  **Save notes (no recordings)**. User restored in incognito: notes came back,
+  audio did not (expected).
+- **Sync Phase 1 (b144) + harden (b145) + section cursor fix (b146) +
+  laptop home/tabs (b147):**
+  Settings URL+password in IndexedDB. Header **Sync** chip. Incremental push.
+  **b146:** pull cursor is the newest *received* `updated_at`, never server
+  `now`. That `now` skip is why Sec4 stayed on the server but the tablet
+  showed S4P1 unfiled. One-time `syncCursorRev=1` resets the cursor so the
+  missed section is pulled. Apply order is notebooks/groups/sections then
+  notes. Creating a section schedules a copy.
+  **b147:** Chrome reload must not prune `openNotebooks` before notebooks
+  load. `lastHash` restores the page. Home/`+` show the folder board and
+  do not close tabs. `+` does not create a notebook. Top bar: Sync, Full,
+  Tabs. Recently opened and Weak/working lists fold; recent resizes by drag.
+  **b148:** inserted pictures copy as small `imgdata` chunks (no Worker
+  change). A missing slot is a label, not a wipe of nested pictures. Local
+  blobs are kept when a light pull has none. Audio still does not copy.
+- **Sync not done:** very large pictures / crop-originals may still skip;
+  R2 later if the library grows. Opening a note never waits on the network.
+  Full plan: `SYNC-PLAN.md`.
+- **Sync bug-hunt (2026-08-20) — confirmed findings still OPEN after b151:**
+  1. **Cursor wedge at scale (HIGH):** the pull is `updated_at > ? ORDER BY
+     updated_at ASC LIMIT 5000` with no tiebreak, and the client cursor is a
+     single `updated_at`. If ever >5000 rows share one timestamp (realistic:
+     `bumpImagesForSync` stamps every image with one `now`, so hundreds of pasted
+     screenshots become thousands of chunks at one ms), the pull returns the same
+     first 5000 forever and the cursor pins — that device receives nothing new
+     again and tail pictures stay "missing". Fix: keyset pagination — Worker
+     `ORDER BY updated_at, id` + cursor `(updated_at,id)` + a client loop while a
+     page returns exactly LIMIT; and/or stagger bulk-stamp timestamps. Needs a
+     Worker redeploy. Not urgent while the library is small. Modelled in
+     `tests/syncpix.js`.
+  2. **Lasso move/scale/recolor of an existing stroke does not propagate (MED):**
+     mergeInk keeps a stroke by id but "keeps either" geometry, so a moved stroke
+     can lose to the old copy and devices diverge. Fix: stamp a modified time on
+     the stroke when a lasso op changes it, and have mergeInk keep the newer.
+  3. **Pulled ink for the currently-open page isn't always re-loaded (MED):** a
+     merge that changes the open page's ink can be overwritten by the next local
+     save. Fix: after a pull touches the open note, reload its surface strokes.
+  (b151 fixed the HIGH "undo-of-erase reverted by sync" finding.)
+- **Chips (mostly done):** freeze at page joins is gone, drag lands where you let
+  go, section boundaries cross cleanly, the grey divider now shows during the
+  crossing but **briefly** — the open question the user raised is whether to
+  widen that window so the page number lingers long enough to read.
+- **Lasso on typed text:** open reports of not being able to drag/resize the
+  selection and of not being able to tap away to deselect. Partly addressed
+  across b129–b138; verify on the current build before more work (the user's
+  build number in a report can be off by one — see the memory note).
+- **Finger scroll:** "better, not perfect." Lower priority than the chips.
+
+### Starting a session in Codex (what the user does)
+1. `npm install -g @openai/codex`, then run `codex` inside the project folder,
+   sign in with the ChatGPT account (Plus plan includes CLI usage).
+2. First message: *"Read HANDOFF.md and AGENTS.md in this folder, confirm the
+   build ritual, then continue with <task>."*
+3. Codex can edit files and run the `tests/`. It reads `AGENTS.md` on its own;
+   point it at `HANDOFF.md` too (this file) the first time.
+
+---
+
+## PART 4 — Older builds and older notes (to look something up, not to read through)
+
 - Before that: **b239 — live since 29 Dec 2026, 16:21** (chat MG-01; his change 13, told in the app at 15:21: "I am writing something and it is disappearing").
   **One press on Undo is one step.** The Undo button repeats while it is held. The favourites bar draws itself anew when the app goes to another page, and that is what Undo does when the change to take back stands on another page: the pressed button was gone from the screen, never heard the pen being lifted, and went on every 0.28 seconds. One tap took back the whole session, and then every new stroke the moment it was written. The press is watched at the window now; the lifting, a cancel, a pen seen hovering, any other press or the app going out of sight ends it, and so does "nothing left" or "gone to another page".
   **A hand is not a tap of two fingers.** Two fingers that tap undo. The ball of the hand that comes down a moment before the pen makes two or three touches as well, Android cancels them when the pen is near, and that counted as the tap. Now every finger has to be on the page and as small as a finger, and a cancelled tap waits 0.28 seconds for a pen.
@@ -161,9 +420,6 @@ That's it. Everything it needs to catch up is in those two files.
   the tablet. *Stored data: no migration, no new kind of record; a page with a table opens in older builds too (the words in their place, no lines).
   Erasing for good now hands a shared picture to the page that still shows it; it never erases more than before.* **The way back to b220:**
   `git checkout 2191df2 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- **The notes in the app are test notes for now** (the user, 28 Dec 2026, 08:40: "I have made those notes just to test this app ... I will
-  let you know the data will be important"). So work does not wait for a backup at the moment. THE DATA RULE stays as it is: every change
-  still says what it does to stored data, and when he says that the notes count, "Data, Save notes" comes first again.
 - **b220 — live since 28 Dec 2026, 05:30** (chat MG-01), together with b216 to b219: b219 with three small gaps
   closed (a finger held on an empty spot offers Paste for a piece of a PDF too). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b220_28dec26_v1.md`. *Stored data: not touched, no migration.* **The way back to b219:** `git checkout
@@ -197,9 +453,6 @@ That's it. Everything it needs to catch up is in those two files.
   from his 39 pictures of Samsung Notes and 73 of StarNote (28 Dec, 02:06 to 02:46: "learn everything from those images ... the
   proper organization of those settings"). *Stored data: not touched, no migration.* **The way back to b214:**
   `git checkout f4eacd9 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
-- **What was learnt from the two apps, thing by thing**, with what is taken, what stays and what comes next, is in his own file
-  `Margin_Study_SamsungNotes_StarNote_28dec26_v1.md` (his folder and the Claude project, not in this repo). **Next in chat MG-01, if he
-  asks for it:** pages moved by hand in the large pictures (the order is made by the names S1P3 …, so a move renames the pages between); a panel with everything about this page. Done meanwhile: the whole notebook as one PDF and tape (b236), paper per notebook and room in between (b238).
 - The build before it: **b214 — live since 28 Dec 2026, 01:37** (chat MG-05 built it, MG-01 joined it with b213 and released both; the
   user: "Do as you recommend and push if you recommend it"). Not yet seen on the tablet; the card is
   `Margin_TabletTestCard_b214_28dec26_v1.md`. **The writing screen is new: two slim rows instead of seven.** Upright the
@@ -472,242 +725,11 @@ That's it. Everything it needs to catch up is in those two files.
   stroke wiped on one device does not come back from the other. Audio stays
   manual.
 
-**The golden rule for every AI (so nothing breaks silently).** After any change:
-run the tests in the `tests/` folder, bump the build number with the script
-(never by hand), commit only `index.html` + `sw.js`, push. Full steps are in
-`AGENTS.md`. Then it should tell you, in plain words, what to test on the tablet.
-
-**One thing about you they should all know.** You are not a programmer, you can't
-check code by reading it, and you test on the real tablet and report back (often
-with photos). So each AI should *verify as much as it can by itself* before
-saying something is fixed — because every round-trip to you is slow.
-
----
-
-## PART 2 — The handoff rule (for every AI)
-
-### When he says: "build my changes"
-
-What he wants different he tells Margin itself (since b227): one icon, his words, the picture of his screen. So he explains nothing again in the chat. Whoever he says it to:
-1. Read all of them in one call with the **Margin connector**: `read`, notebook "Margin changes", pages "section Open" (older tool list: `read_section`). Each page: his words, a line that says
-   which build, which device and which page, the picture of the screen (his marks are red). Only the chat that builds Margin acts on them; for any other chat they are notes like any other.
-2. Copy his words into the prompts doc, one date line for each, as if he had typed them in the chat ("change 7, told in Margin").
-3. Build, test, release as always.
-4. When it is **live**: one line at the foot of each page that is done: `add_page`, `to_page` = that page's id, content "Done in b230: what to try, in one sentence." The app sees "Done in b…",
-   moves the page to "Done" and turns the icon green. What was not built stays in "Open"; say in the reply which ones, and why.
-5. A **new** builder chat makes itself known: `add_page`, notebook "Margin changes", section "Done", `make_new` true, title "Builder chat", content = its own address (`https://claude.ai/chat/…`). The newest such page counts.
-
-### Several AIs, several accounts, one repo — how no work is lost
-
-Four kinds of worker have built this app: Claude Code, Grok Build and Codex on the
-PC, and (from b208) the Claude app in a cloud session, from more than one Claude
-account. None of them can see another's chat, memory or account. **The repo is the
-only thing they share, so the repo is the memory.**
-
-1. **GitHub `main` is the truth.** Not a chat, not an AI's memory, not the copy in a
-   folder. Anything that is not committed and pushed does not exist for the next
-   worker. *(For the user: "is it saved?" means "is it pushed?")*
-2. **Start by pulling:** `git pull --ff-only origin main`, then read the top of
-   this file. If the pull refuses, or `git status` shows changes you did not make,
-   **stop and tell the user** — another worker left something unfinished. Never
-   force, never stash someone else's work away, never "tidy" it.
-3. **One writer at a time.** `index.html` is one 23,000-line file: two workers
-   editing it at once cannot be merged by anyone. The user runs one at a time; a
-   worker that finds another's session open in the folder says so and waits.
-4. **Never leave with work only on your side.** Either ship it (tests, bump, commit,
-   push, log line) or park it: push a branch named `wip/<tool>-<what>` and write
-   one line under "Parked work" below saying what it is and what is left. A
-   half-done edit sitting uncommitted in the folder is how a week's work is lost.
-5. **A cloud session** (the Claude app, any account) works in its own clone, not in
-   the PC folder. After it pushes, the PC folder is behind until someone runs
-   `git pull` there — which is rule 2, so every PC worker does it anyway.
-6. **The PC folder lives in Google Drive.** Drive copies `.git` in the background.
-   Let it finish (its tray icon) before starting another worker or switching PCs,
-   and never run two tools in the folder at once.
-7. **What to say to a brand-new AI or a new account:** *"Read HANDOFF.md and
-   AGENTS.md in this repo first, then continue."* Nothing else needs to be
-   re-explained, and if something does, that is a gap in these two files: fix the
-   file, not just the chat.
-8. **The log line carries the real commit hash.** Commit the app first, then put
-   its hash in the log line in a second, docs-only commit. (b167–b207 were all
-   logged as `PENDING`; they were filled in from `git log` at b209.)
-
-**Parked work** (a branch someone must come back to — delete the line when merged):
-- **MG-01** builds everything on the screen that is learnt from Samsung Notes and StarNote. It has taken over MG-05's parts B to E
-  ("you can do all the building work and all in this chat itself"). What comes next stands above, under "What was learnt".
-- **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
-  connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
-  (28 Dec, 09:09). **A push to `main` that changes `claude-link/` is online at Cloudflare a minute later.**
-- **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
-  device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. The leftovers of MG-06 are done: b228 (pictures, places, links to a spot, full screen) and b236 (the whole notebook as one PDF, P067; the hunt for faults in Undo). The keyboard
-  that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `claude/mg01-b243` too. Not to be merged again.
-- `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
-  reports) stays in the repo until parts B to E are done, then it goes.
-- `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
-  Its first point is answered: `lightturn` at 779 x 1244, 2.25 passes on b211 on a quiet machine (the one
-  failure was seen while 13 helpers were running).
-- MG-05's "Enter in a Settings box moves all handwriting" is repaired in b212.
-
-
-1. **On arrival:** read this file top to bottom, then read `AGENTS.md`
-   (Claude Code's copy is `CLAUDE.md` — same content bar the first paragraph).
-   `AGENTS.md` holds the load-bearing invariants and the exact build ritual;
-   do not re-derive them.
-2. **While working:** follow `AGENTS.md`'s build ritual exactly. The tests live
-   in `tests/` in the repo now (not the old `mtest` scratch folder). Run
-   `node tests/check.js index.html`, `node tests/ids.js index.html`,
-   `node tests/nest.js index.html`, the relevant `tests/*.mjs`, and
-   `tests/shapes3.mjs`, then `python tests/bump.py . <N>` (it runs on Windows,
-   macOS and Linux alike since b209). For anything to do with scrolling, zoom,
-   the pen or saving, also run **`node tests/browser-run.mjs`** — the real-browser
-   suites; it needs only Node and an installed Chrome, and says how to point it at
-   one if it cannot find it.
-3. **On departure (every shipped build):**
-   - One build is 1–3 related changes only. Then bump, commit, push, and
-     start the next cluster. Tell the user **Latest shipped: bN** first.
-   - Add one line to the **Build log** at the bottom of this file:
-     `bN <hash> — one-sentence what-changed — (which AI)`.
-   - Update the "Where things stand" line in Part 1 if the current focus moved.
-   - If you changed a load-bearing invariant (pen, chips, scroll, lasso, data
-     model), update `AGENTS.md` **and** `CLAUDE.md` to match — they must stay in
-     sync — and, for Claude Code, its auto-memory too.
-   - You may `git add` `AGENTS.md`, `CLAUDE.md`, `HANDOFF.md`, and `tests/` in a
-     docs/tests commit. For an **app** commit, stage only `index.html` + `sw.js`.
-
----
-
-## PART 3 — Detailed context for the incoming AI
-
-### The app in one screen
-- One `index.html` (~16k lines, inline HTML/CSS/JS) + a cache-first `sw.js`.
-  No build step, no framework, no server code.
-- Deployed on **GitHub Pages**, repo `SadanSaquibKhan/My_Note_app_Sadan_16aug26`,
-  branch `main`. Pushing to `main` ships live to the tablet.
-- Data is **IndexedDB** in each browser (stores: `meta`, `notebooks`, `notes`,
-  `sections`, `assets`, `practices`, `groups`). A **page** is one `notes`
-  record; handwriting/images/audio are `assets` keyed by `noteId`. Hierarchy:
-  **notebook → sections → pages**. Notes never touch the repo.
-- Local folder on the PC:
-  `…\files_v12ofhtml_16aug26_7pm\margin-pwa_2026-08-16_v7\margin-pwa_2026-08-16_v7`
-- Current build: **b151** — always confirm with `var BUILD` in `index.html`
-  and `git log`; do not trust a number once time has passed.
-
-### How to verify without the tablet (the core discipline)
-No one on the AI side has the physical tablet, so tests carry the weight. Two
-layers, both in `tests/`:
-1. **Static checks:** `check.js` (syntax of every inline script), `ids.js`
-   (every `$("id")` resolves, no dup ids), `nest.js` (tags nest correctly).
-2. **`*.mjs` suites**, one per area (chips, eraser, fingerjoin, crop, lasso,
-   pageheight, shapes3…). Many *pin the exact source text* of a design, so when
-   you deliberately replace a design they go red — that is **not** a regression.
-   Tell a real regression from a stale assertion by running each suite against
-   the **previous** build too and comparing counts. **`pass3sim.mjs` is
-   inverted** (a FAILING check there means the bug is gone). When you change a
-   design, rewrite the stale assertions to state the new intent — don't delete
-   them.
-3. For anything that only misbehaves at runtime, **drive a real browser.** Since
-   b208 this is one command: **`node tests/browser-run.mjs`** starts its own web
-   server and a headless Chrome, runs the `*-browser.mjs` suites and stops both.
-   `tests/_browser.mjs` is the kit they share: a fixture notebook written straight
-   into IndexedDB, real touch / pen / pinch / wheel input, and a **frame recorder**
-   that reads the screen after every painted frame and says whether any line of a
-   page moved against the rest, whether the handwriting was drawn anywhere but on
-   its page, whether a page's ink blinked out, and whether the page stayed under
-   the finger. **Run the same suites on the previous build to see what a change
-   bought** (`git worktree add ../prev <hash>`, copy the suite across) — that is
-   how b208/b209 were measured, and how you tell a real fault from a test's.
-
-### Load-bearing invariants — do NOT undo without reading `AGENTS.md` first
-`AGENTS.md` has these in full with the reasoning. The short list:
-- **S Pen side button (b230):** on Android Chrome keeps every touch that begins with the button down and selects text with it; the page gets no pen events.
-  The app reads the place from the selection on `.pengrid`. "Is this the pen?" is always `isPenType(e)`; "is the nib down?" is never `buttons 1` alone (that is
-  the button in the air). All three eraser gestures (button, hold-still, double-tap) go through ONE gate (`eraserPress`), ONE clock (`PRESS_ONE_MS`), ONE
-  memory (`eraserReturn`). Read "The S Pen side button" in `AGENTS.md` before touching any of it.
-- **Chips (b229):** the two page numbers are one scroll bar over all pages, one number `p` from 0 to 1 (`chipMap`, `chipRead`, `chipPut`, one loop `chipRun`). Never a
-  second sum beside it. The mounted page decides what is scrolled, never `state.noteId`.
-- **Scroll/handover:** only the newest page load may finish (`renderSeq`).
-  A finger still down when a page swaps must be re-based (`rebasePan`). A page
-  opened from the list scrolls to its own top (it doesn't inherit the old
-  scroll). Preview bands must match the live page's height and CSS exactly.
-- **Page turns (b208):** a page reached by scrolling is mounted from memory
-  (`lightOpen` → `lightMount`), never through `render()`. Whatever is kept in hand
-  (`warm`) must be dropped when storage changes underneath it (`warmDropAll` — a
-  sync pull, another window, an import). A save names the page it belongs to; it
-  never reads `state.noteId` at write time.
-- **Zoom (b209):** the sheet is `width:794`, never `max-width`. The zoom you keep
-  is the ratio `state.zr`; `state.zoom` follows from it and the screen. A zoom
-  change holds a point of the page still and then **tells the band watcher**
-  (`padSeen`) — leave that out and every step is corrected twice. A pinch moves a
-  transform and commits once; nothing may measure the page through it. Page x = 0
-  is asked of `inkInset()` and of nothing else.
-- **Repo hygiene:** never blind `git add -A` — `.gitignore` keeps the user's
-  personal `*.docx/*.pdf` out of a public repo, and a blind add leaked two once.
-
-### Current focus and open items (2026-08-20, at b148)
-- **Phase 0 backup (shipped b143, restore confirmed):** daily Data button is
-  **Save notes (no recordings)**. User restored in incognito: notes came back,
-  audio did not (expected).
-- **Sync Phase 1 (b144) + harden (b145) + section cursor fix (b146) +
-  laptop home/tabs (b147):**
-  Settings URL+password in IndexedDB. Header **Sync** chip. Incremental push.
-  **b146:** pull cursor is the newest *received* `updated_at`, never server
-  `now`. That `now` skip is why Sec4 stayed on the server but the tablet
-  showed S4P1 unfiled. One-time `syncCursorRev=1` resets the cursor so the
-  missed section is pulled. Apply order is notebooks/groups/sections then
-  notes. Creating a section schedules a copy.
-  **b147:** Chrome reload must not prune `openNotebooks` before notebooks
-  load. `lastHash` restores the page. Home/`+` show the folder board and
-  do not close tabs. `+` does not create a notebook. Top bar: Sync, Full,
-  Tabs. Recently opened and Weak/working lists fold; recent resizes by drag.
-  **b148:** inserted pictures copy as small `imgdata` chunks (no Worker
-  change). A missing slot is a label, not a wipe of nested pictures. Local
-  blobs are kept when a light pull has none. Audio still does not copy.
-- **Sync not done:** very large pictures / crop-originals may still skip;
-  R2 later if the library grows. Opening a note never waits on the network.
-  Full plan: `SYNC-PLAN.md`.
-- **Sync bug-hunt (2026-08-20) — confirmed findings still OPEN after b151:**
-  1. **Cursor wedge at scale (HIGH):** the pull is `updated_at > ? ORDER BY
-     updated_at ASC LIMIT 5000` with no tiebreak, and the client cursor is a
-     single `updated_at`. If ever >5000 rows share one timestamp (realistic:
-     `bumpImagesForSync` stamps every image with one `now`, so hundreds of pasted
-     screenshots become thousands of chunks at one ms), the pull returns the same
-     first 5000 forever and the cursor pins — that device receives nothing new
-     again and tail pictures stay "missing". Fix: keyset pagination — Worker
-     `ORDER BY updated_at, id` + cursor `(updated_at,id)` + a client loop while a
-     page returns exactly LIMIT; and/or stagger bulk-stamp timestamps. Needs a
-     Worker redeploy. Not urgent while the library is small. Modelled in
-     `tests/syncpix.js`.
-  2. **Lasso move/scale/recolor of an existing stroke does not propagate (MED):**
-     mergeInk keeps a stroke by id but "keeps either" geometry, so a moved stroke
-     can lose to the old copy and devices diverge. Fix: stamp a modified time on
-     the stroke when a lasso op changes it, and have mergeInk keep the newer.
-  3. **Pulled ink for the currently-open page isn't always re-loaded (MED):** a
-     merge that changes the open page's ink can be overwritten by the next local
-     save. Fix: after a pull touches the open note, reload its surface strokes.
-  (b151 fixed the HIGH "undo-of-erase reverted by sync" finding.)
-- **Chips (mostly done):** freeze at page joins is gone, drag lands where you let
-  go, section boundaries cross cleanly, the grey divider now shows during the
-  crossing but **briefly** — the open question the user raised is whether to
-  widen that window so the page number lingers long enough to read.
-- **Lasso on typed text:** open reports of not being able to drag/resize the
-  selection and of not being able to tap away to deselect. Partly addressed
-  across b129–b138; verify on the current build before more work (the user's
-  build number in a report can be off by one — see the memory note).
-- **Finger scroll:** "better, not perfect." Lower priority than the chips.
-
-### Starting a session in Codex (what the user does)
-1. `npm install -g @openai/codex`, then run `codex` inside the project folder,
-   sign in with the ChatGPT account (Plus plan includes CLI usage).
-2. First message: *"Read HANDOFF.md and AGENTS.md in this folder, confirm the
-   build ritual, then continue with <task>."*
-3. Codex can edit files and run the `tests/`. It reads `AGENTS.md` on its own;
-   point it at `HANDOFF.md` too (this file) the first time.
-
 ---
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b244** `ccad340` - **recordings and files pass from one device to the other over a tray on the server** (chat MG-01, 29 Dec 2026, his change 19). See "The tray" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration; the sound is filled in on the device that lacked it. Server: `tray`, `asks`, `POST /tray`, `PUT` and `GET /tray/<name>/<piece>`, `/hello` says `tray`, `/changes` says whether there is something to do. `tray` 23 of 23 (7 MB through a tray of 3 MB in 10 s, the same bytes; tablet and laptop never open together; the connection cut in the middle: no piece sent twice), `server2` 65 of 65. On b243 every recording stays on the device that made it. On Cloudflare's own engine (`realserver.mjs`) 30 of 30: a piece of 700,000 letters is taken in 11 to 20 ms, and the database does not grow with use. `names.mjs` looks into `sync-client.js` too: three names of the tray were taken there. **Also:** `pullShow` takes the page back by its own hand; where the browser cuts the scroll short itself, it remembers the old place and jumps there as soon as there is room again (`pullnew` 21 of 21; b243: 70 points under the nib). `revealBounds` lets no page take over while it scrolls (`undoall`, its last check; fails on b243). `handKept` and `movedByHand`: fourteen lines typed on the page below are all there (`typehere` 16 of 16; b243: three).
 - **b243** `95ae8ee` - **words while he speaks** (chat MG-01, 29 Dec 2026, his change 15). See "Speaking" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No. `speaking` 39 of 39: with a made-up voice and a model that needs 0.35 s and 6 % of the sound, a word is to be seen 1.5 s after it was said (b240: 6.5 s; the longest wait 3 s instead of 11). It sends 3.6 times the sound; after 40 minutes of that in a day only complete parts go. **All of b241 to b243 together:** 43 suites at the tablet's size and density upright (1,269 checks), the ones that touch the new things on its side too; two suites had to learn that a page put in is a step for Undo (`monkey`) and that a PDF is asked about first (`pictures`).
 - **b242** `40930f3` - **size and see-through of the bars and side tabs; nothing at the foot of the page** (his changes 13 and 18). See "The look of what floats" in `AGENTS.md`. *Stored data?* No; four small settings of the device, one of the app. `barlook` 18 of 18 upright and on its side. A tap on a side tab always shows its list now (it could hide it for good while the others came).
 - **b241** `1a7d02d` - **a PDF as pages or as an icon; pages are steps for Undo; a new builder chat** (his changes 16 and 17). See "A PDF, two ways" in `AGENTS.md`. *Stored data? Migration?* No migration; one new optional field, `words`, on pages made from a PDF. `pdfpages` 25 of 25, `changes` 59 of 59.
