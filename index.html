@@ -18851,7 +18851,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ]},
     { group: "Selecting with lasso", items: [
       { id: "tool_lasso", name: "Lasso", brief: "Draw around writing or pictures to move, copy, or restyle them.",
-        more: "A dotted box appears, then a solid box with handles, and a small bar of icons. Drag inside to move. Drag a handle to resize. Tap outside the box to drop the selection." },
+        more: "A dotted box appears, then a solid box with handles, and a small bar of icons. Drag inside to move. Pull a corner to make it larger or smaller: the corner stays under the pen. Along the dotted line writing keeps its shape, beside it you stretch it; a picture always keeps its shape. Tap outside the box to drop the selection." },
       { id: "lassoShapeBtn", name: "Box or free lasso", brief: "Drag a rectangle, or draw a free shape around it.",
         more: "Box is faster for a block of lines. Free is better for a diagram tucked among other writing. Hold the button to switch \u201ccatch a piece\u201d vs \u201conly what is fully inside\u201d." },
       { id: "lassoCut", name: "Cut / Copy / Paste", brief: "The scissors, pages, and clipboard icons on the lasso bar.",
@@ -18890,6 +18890,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." },
       { id: null, name: "Save as a PDF", brief: "The three dots, then \u201cSave as a PDF\u201d: this page, a section, from page to page, or the whole notebook.",
         more: "One file, page after page as they look, with the lines of the paper. Working pages and short notes come right behind the page they belong to. The dots over the list of pages have it for the whole notebook." },
+      { id: null, name: "Paper of a notebook", brief: "The three dots, then \u201cPaper of this notebook\u201d: lines, squares, dots and more, in six colours.",
+        more: "It counts for this notebook alone, on all your devices. What you wrote stays as it is. Every other notebook has the paper chosen in Settings." },
+      { id: null, name: "More room in between", brief: "The paperclip, then \u201cMore room\u201d: drag down where a line is missing.",
+        more: "Handwriting, words and pictures below move on by whole lines; one Undo takes it back. Dragging up takes empty room away. It can stand on the favourites bar as well." },
       { id: "tcBtn", name: "Pages to Claude", brief: "This page, a section, or from page to page, as one PDF that Claude reads.",
         more: "Handwriting, photographs and drawings as you see them, typed words as text. The pages are packed closely, so that it costs Claude few tokens; the first lines tell it what the file is and how to write back. Works without the net. With that switched off it is a plain PDF, page by page, for anybody." }
     ]},
@@ -26629,6 +26633,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!$("holdMenu").hidden){ closeHoldMenu(); e.preventDefault(); return; }
     var open = document.querySelector("dialog[open]");
     if (open){ if (!(open === $("setDlg") && sx.on && sxBack())) open.close(); e.preventDefault(); return; }
+    if (sp.on){ spaceUse(false); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (document.body.dataset.immerse === "1"){ setImmerse(false); e.preventDefault(); return; }
     if ($("viewer") && !$("viewer").hidden){
       $("viewer").hidden = true;
