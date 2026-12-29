@@ -59,8 +59,8 @@ eq("the contextmenu route uses the same rule too",
 
 console.log("");
 console.log("double-tap still latches, so the two gestures do not overlap:");
-eq("the double-tap path is untouched", has(/cfg\.tapErase && S\.name === "note" && st\.pts\.length === 3/));
-eq("its label says it stays on", has(/turn the eraser on and off \(stays on\)/));
+eq("the double-tap path is there for whoever chooses it (b246: two taps open a window at the nib)", has(/nkMode\(\) === "eraser" && S\.name === "note" && st\.pts\.length === 3/));
+eq("Settings say so", has(/<option value="eraser">Turn the eraser on and off<\/option>/));
 
 console.log("");
 console.log("the eraser's size, beside the eraser:");
