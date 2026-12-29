@@ -26827,8 +26827,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       return ctx;
     }
+    if (!noteId){ emptyPeekInk(canvasId); return; }
     fit();                                     /* something on screen at once */
-    if (!noteId) return;
     /* THE SHIFT AT THE JOIN.
 
        Growing this band pushes the live page down, and every stroke on the live
@@ -26897,6 +26897,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).catch(function(){});
   }
 
+  /* A band without a page has no handwriting either (b232). Its canvas has a size of its own, so it did not shrink with the band:
+     back on the first page of a notebook, everything written there stood a second time, a finger's breadth of a line higher, because
+     the band above went on showing the very page that was now in hand. */
+  function emptyPeekInk(id){
+    var cv = $(id);
+    if (!cv) return;
+    cv.removeAttribute("data-for");
+    cv.width = cv.height = 1;
+    cv.style.left = cv.style.top = cv.style.width = cv.style.height = "0px";
+  }
+
   /* the tail of the page before this one, so the two run together */
   function paintPrevPeek(){
     var box = $("prevPeek");
@@ -26917,6 +26928,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       $("prevPeekBody").style.minHeight = "";
       $("prevPeekPage").style.minHeight = "";
       $("prevPeekLabel").textContent = "start of the first page";
+      emptyPeekInk("prevPeekInk");
       box.classList.add("thin");
       markSectionJoin(box.querySelector(".pageend-line"), null, null);
       box.hidden = false;
@@ -26956,6 +26968,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       markSectionJoin(box.querySelector(".pageend-line"), null, null);
       box.classList.add("last");
       peek.hidden = true;
+      emptyPeekInk("nextPeekInk");
       return;
     }
     box.classList.remove("last");
