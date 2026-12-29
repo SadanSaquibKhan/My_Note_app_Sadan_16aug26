@@ -47,7 +47,8 @@ const hide = () => call(cdp, function(){ const s = document.createElement("style
 /* the head of the lower page of a join, whichever of the two is in hand */
 const joinAt = low => call(cdp, function(low){ const live = document.getElementById("body").dataset.noteId, e = live === low ? document.querySelector("#paper .sheet") : document.getElementById("nextPeekPage"), p = document.getElementById("paper").getBoundingClientRect(); return { y: e.getBoundingClientRect().top, top: p.top, h: p.height, live, st: document.getElementById("paper").scrollTop }; }, low);
 const scrollTo = async (y, low) => { for (let k = 0; k < 60; k++){ const j = await joinAt(low), d = j.y - y; if (Math.abs(d) < .6) return j; const step = Math.sign(d) * Math.min(Math.abs(d), 160); await call(cdp, function(s){ document.getElementById("paper").scrollTop += s; }, step); await sleep(30); } return joinAt(low); };
-const shot = async () => (await cdp.send("Page.captureScreenshot", { format: "png" })).data;
+/* one dot of the picture for one unit of the screen, whatever the screen has */
+const DPR = await ev(cdp, "devicePixelRatio"), shot = async () => { const [w, h] = await ev(cdp, "[innerWidth, innerHeight]"); return (await cdp.send("Page.captureScreenshot", { format: "png", ...(DPR === 1 ? {} : { clip: { x: 0, y: 0, width: w, height: h, scale: 1 / DPR } }) })).data; };
 /* patches of 10 by 10 dots that differ, joined into boxes; the edge of a line falling half a dot aside is nothing */
 const differ = (a, b, box) => call(cdp, async function(a, b, box){
   const load = async d => { const im = new Image(); im.src = "data:image/png;base64," + d; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
