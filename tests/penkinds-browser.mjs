@@ -68,6 +68,13 @@ try {
   await tap("#favPop .m5feet button:nth-child(3)"); q = await pens(); T.eq("\u201cTake out\u201d: gone from both", q.row.length === 3 && q.bar.length === 3 && q.kept.length === 3, q);
   await tap("#favBar .favadd"); await tap("#m5Menu .m5item:nth-child(1)", 500); q = await pens(); T.eq("the plus on the bar puts the pen in hand back, and opens it there", q.row.length === 4 && /dashed/.test(q.bar[3]) && !!(await mid("#favPop .m5pens")), q); await away();
   await draw([[420, 480], [600, 480]]); T.eq("and it writes as it looks", (await last(P0)).dash === "dash");
+  T.head("what the bar carries:");
+  const onBar = () => call(cdp, async function(){ const f = [...document.querySelectorAll("#favBar [data-fav]")].map(b => b.dataset.fav).filter((k, i, a) => a.indexOf(k) === i && k !== "add"); return { bar: f.join(), kept: ((await MarginCore.getMeta("cfg", {})).favTools || []).join(), tiles: [...document.querySelectorAll('#m5Menu .favtiles[data-group="on"] .favtile')].map(b => b.dataset.key).join() }; });
+  await tap("#favEdit", 400); let v = await onBar(); const mw = await mid("#m5Menu"), bw = await mid("#favBar"); T.eq("the choice stands beside the bar", !!mw && (mw.l >= bw.r - 1 || mw.r <= bw.l + 1) && v.tiles === v.kept, [v, mw, bw]); const v0 = v.kept;
+  await tap('#m5Menu .favtiles:not([data-group]) [data-key="ruler"]', 400); v = await onBar(); T.eq("a tap on a tool puts it on the bar at once, as the last one", v.bar.endsWith(",ruler") && v.kept === v0 + ",ruler" && v.tiles === v.kept, v);
+  const t1 = await mid('#m5Menu .favtiles[data-group="on"] [data-key="ruler"]'), t2 = await mid('#m5Menu .favtiles[data-group="on"] .favtile:nth-child(1)'); await mouse("mouseMoved", t1.x, t1.y); await mouse("mousePressed", t1.x, t1.y, { buttons: 1 }); for (let i = 1; i <= 14; i++){ await mouse("mouseMoved", t1.x + (t2.x - 14 - t1.x) * i / 14, t1.y + (t2.y - t1.y) * i / 14, { buttons: 1 }); await sleep(16); } await mouse("mouseReleased", t2.x - 14, t2.y); await sleep(400); v = await onBar();
+  T.eq("dragged to the first place: first on the bar too", v.kept === "ruler," + v0 && v.bar === v.kept, v);
+  await tap('#m5Menu .favtiles[data-group="on"] [data-key="ruler"]', 400); v = await onBar(); T.eq("a tap takes it off again, the others stay as they were", v.kept === v0 && v.bar === v0, v); await away();
   T.head("colours of one's own in the row:");
   const inRow = async () => call(cdp, function(){ return [...document.querySelectorAll("#inkColours .swatchbtn")].map(b => b.dataset.colour + (b.getAttribute("aria-pressed") === "true" ? "*" : "")); });
   if (await mid("#inkColours .swatchbtn")){
