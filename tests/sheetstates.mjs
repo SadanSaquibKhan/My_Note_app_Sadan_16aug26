@@ -27,7 +27,7 @@ const closeSheet = span("function closePractice", "function flushPractice");
 const flushSheet = span("function flushPractice", "function paintPracHead");
 const head = span("function paintPracHead", "function loadPracInk");
 const goPage = span("function sheetPutDown", "function sheetTurnUnder");
-const dockMarker = html.search(/(?:dockTabs|sheetTabs|prac\.tabs|summarySheet|shortSheet)/i);
+const dockMarker = html.search(/var MAX_DOCK_TABS\b/);                  /* b242: the word dockTabs stands in Settings now, far above */
 const dockCode = dockMarker < 0 ? "" : html.slice(Math.max(0, dockMarker - 1200), dockMarker + 14000);
 
 console.log("all four states exist for both sheet kinds:");

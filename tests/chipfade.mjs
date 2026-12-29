@@ -26,7 +26,7 @@ eq("only the one you are holding, not both", /chipDrag\.kind === chipKindOf\(el\
 console.log("\ninserting a page next to the open one:");
 eq("there is a button for it", /id="insertPageBtn"/.test(html) &&
    /insBtn\.addEventListener\("click", insertPageHere\);/.test(html));
-eq("it inserts after the page you have open", /return C\.insertPageAfter\(nbId, afterId\);/.test(html));
+eq("it inserts after the page you have open", /return C\.insertPagesAfter\(nbId, afterId, \[""\]\);/.test(html) && /pagesStep\(\{ label: "a new page", nbId: nbId, ids: \[n\.id\], moved: r\.moved, back: afterId \}\);/.test(html));          /* b241: one step for Undo, numbers and all */
 /* Without this an inserted page dropped out of its chunk and split one heading
    into three: the sitting before it, the new page alone, the same sitting again
    underneath. */
