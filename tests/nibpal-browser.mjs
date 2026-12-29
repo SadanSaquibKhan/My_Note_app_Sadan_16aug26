@@ -42,6 +42,8 @@ try {
   await tap(X - 100, Y - 200); await sleep(100); await tap(X - 100, Y - 195); await sleep(200); T.eq("(setup) two dots very close open it", !!(await pal())); await stroke(X - 60, Y - 200, 90); n = await strokes(id);
   T.eq("he writes on: it is gone, the dots stay, the line is whole", !(await pal()) && n.length === 5 && Math.max(...n) > 5, n);
   await taps(X, Y); await tap(X - 200, Y + 210); await sleep(300); n = await strokes(id); T.eq("a tap beside it puts it away, and no dot is left", !(await pal()) && n.length === 5, n);
+  const was = await mine(); for (let i = 0; i < 3; i++){ await tap(X + 120 + i * 6, Y - 260); await sleep(60); } await sleep(400); n = await strokes(id); T.eq("three dots set quickly, 6 points apart, are three dots; the pen stays the same", !(await pal()) && n.length === 8 && (await mine()) === was, [n, await mine(), was]);
+  for (let i = 0; i < 3; i++){ await call(cdp, () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }))); await sleep(160); } n = await strokes(id); T.eq("(setup) and Undo takes them one by one", n.length === 5, n);
   await taps(X, Y); await clean(); T.eq("Escape too", !(await pal()) && (await strokes(id)).length === 5);
 
   T.head("Undo from there:");

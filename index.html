@@ -34851,7 +34851,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      as long as nothing in it is used. He writes on: it is gone, and they were dots; also when the next letter begins on the window itself, which is where one
      writes on after a colon: a nib that moves there is writing, and the page gets the line from its first point (nkThrough). He takes something, or taps
      beside it: they were taps, and go. */
-  var nk = { el: null, on: false, cur: null, prev: null, wait: 0, down: null, tap: null, out: null, press: null, still: 0, dots: [], S: null, page: null, x: 0, y: 0, idle: 0 }, NK_NEAR = 7, NK_TAP = 260, NK_TWICE = 450;
+  var nk = { el: null, on: false, cur: null, prev: null, wait: 0, down: null, tap: null, out: null, press: null, still: 0, at: 0, dots: [], S: null, page: null, x: 0, y: 0, idle: 0 }, NK_NEAR = 7, NK_TAP = 260, NK_TWICE = 450;
   function nkMode(){ return cfg.penTwice || "window"; }
 
   /* ---- the tool before this one ----
@@ -34905,7 +34905,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (nk.wait) nkTrack(); nk.S = S; nk.x = b.x; nk.y = b.y; nk.page = S === pracSurface ? prac.rec && prac.rec.id : state.noteId; nk.dots = [];
     S.undo.slice(from).forEach(function(op){ if (op.t === "add" && op.s && op.s.pts.length <= 6) nk.dots.push(op.s); else if (op.t === "del" || op.t === "swap") back = true; });
     if (back){ nkDrop(); while (S.undo.length > from){ S.doUndo(); S.redo.pop(); } }                    /* the two taps of an eraser took something with them: it is there again */
-    nkFill(S === pracSurface); var el = nk.el, w = window.innerWidth, h = window.innerHeight; el.hidden = false; el.style.left = el.style.top = "0px"; nk.on = true;
+    nkFill(S === pracSurface); var el = nk.el, w = window.innerWidth, h = window.innerHeight; el.hidden = false; el.style.left = el.style.top = "0px"; nk.on = true; nk.at = Date.now();
     var r = el.getBoundingClientRect(), l = el.querySelector(".nklast").getBoundingClientRect();
     el.style.left = Math.round(Math.max(8, Math.min(b.x - l.left - l.width / 2, w - r.width - 8))) + "px"; el.style.top = Math.round(Math.max(8, Math.min(b.y - l.top - l.height / 2, h - r.height - 8))) + "px"; nkIdle();
   }
@@ -34933,7 +34933,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.addEventListener("pointerdown", function(e){
       var pen = e.pointerType === "pen" && penNibOnGlass(e), S;
       if (nk.on){
-        if (el.contains(e.target)){ nk.press = pen ? { x: e.clientX, y: e.clientY, list: [nkCopy(e)] } : null; return nkIdle(); }
+        if (el.contains(e.target)){
+          nk.press = pen ? { x: e.clientX, y: e.clientY, list: [nkCopy(e)] } : null;
+          /* the third dot of "...", set beside the others the moment the window comes: a dot, not a choice */
+          if (pen && Date.now() - nk.at < 350 && Math.hypot(e.clientX - nk.x, e.clientY - nk.y) > 4){ var w = nk.press; nk.press = null; setTimeout(function(){ nkThrough(w); }, 0); return; }
+          return nkIdle();
+        }
         if (e.pointerType === "touch") return;                          /* the ball of the hand lies there while he taps; a finger that scrolls closes it below */
         nk.on = false; el.hidden = true; clearTimeout(nk.idle); nk.out = pen ? { x: e.clientX, y: e.clientY, t: Date.now(), last: nk.S.undo[nk.S.undo.length - 1] || null } : null; if (!pen) nk.dots = [];
         return;                                                         /* and the pen writes, as always */
