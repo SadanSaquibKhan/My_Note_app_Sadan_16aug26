@@ -29,7 +29,7 @@ function path(corners, { step = 9, a = 3 } = {}){
 const oval = (cx, cy, rx, ry, { n = 64, a = 2.5 } = {}) => Array.from({ length: n + 1 }, (_, i) => {
   const t = -Math.PI / 2 + 2 * Math.PI * i / n, w = wob(i, a);
   return [cx + rx * Math.cos(t) + w[0], cy + ry * Math.sin(t) + w[1]]; });
-const poly = (cx, cy, list) => path(list.concat([list[0]]).map(([x, y]) => [cx + x, cy + y]));
+const poly = (cx, cy, list, how) => path(list.concat([list[0]]).map(([x, y]) => [cx + x, cy + y]), how);
 const turned = (r, deg) => [0, 1, 2, 3].map(i => { const t = (deg + 45 + 90 * i) * Math.PI / 180; return [r * Math.cos(t), r * Math.sin(t)]; });
 const CX = 330, CY = 330;
 const starPts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 46 : 120, t = -Math.PI / 2 + i * Math.PI / 5; return [r * Math.cos(t), r * Math.sin(t)]; });
@@ -102,7 +102,7 @@ const blank = async (idx, keep = []) => {
 try {
   fx = await makeFixture(cdp, { pages: 4, lines: 44 });
 
-  for (const [name, want, shape] of KINDS){
+  if (!process.env.SMALL) for (const [name, want, shape] of KINDS){          /* SMALL=1: only what is small, two minutes instead of ten */
     T.head(name + ", held at the end:");
     const id = await blank(0);
     const pts = await toScreen(shape), end = pts[pts.length - 1];
@@ -128,7 +128,7 @@ try {
   }
 
   T.head("hold, then drag outward:");
-  for (const [name, shape, from, to] of [
+  if (!process.env.SMALL) for (const [name, shape, from, to] of [
       ["circle", oval(CX, CY, 90, 90), [CX, CY - 90], [CX, CY - 170]],
       ["line", path([[180, 300], [380, 300]]), [380, 300], [520, 300]]]){
     const id = await blank(1);
@@ -146,9 +146,14 @@ try {
 
   /* "small circles and small straight lines are not auto corrected, large ones are" (his second change, 28 Dec 2026): his own
      drawings were circles of about 17 x 23, 20 x 30 and 27 x 43 units and lines of 19, 28 and 45 */
-  T.head("small circles and short lines, held at the end:");
+  T.head("small shapes of every kind, held at the end:");
   const tiny = [["circle 17 x 23", ["circle", "ellipse"], oval(300, 300, 8.5, 11.5, { n: 24, a: 0.6 })], ["circle 20 x 30", ["circle", "ellipse"], oval(300, 300, 10, 15, { n: 26, a: 0.7 })],
     ["circle 27 x 43", ["circle", "ellipse"], oval(300, 300, 13.5, 21.5, { n: 30, a: 0.9 })], ["round circle of 22", ["circle"], oval(300, 300, 11, 11, { n: 24, a: 0.5 })],
+    /* "small small triangles, rectangles, square etc. … also auto corrected, not just the bigger triangles" (his fifth change, 29 Dec 2026) */
+    ["triangle of 20", ["triangle"], poly(300, 300, [[0, -10], [11, 9], [-11, 9]], { step: 2.4, a: 0.5 })], ["triangle of 34", ["triangle"], poly(300, 300, [[-3, -17], [17, 16], [-17, 15]], { step: 3, a: 0.7 })],
+    ["square of 20", ["square"], poly(300, 300, [[-10, -10], [10, -10], [10, 10], [-10, 10]], { step: 2.4, a: 0.5 })], ["square of 34", ["square"], poly(300, 300, [[-17, -17], [17, -17], [17, 17], [-17, 17]], { step: 3, a: 0.7 })],
+    ["rectangle of 36 x 18", ["rect"], poly(300, 300, [[-18, -9], [18, -9], [18, 9], [-18, 9]], { step: 2.6, a: 0.5 })], ["rhombus of 34", ["rhombus", "square"], poly(300, 300, [[0, -17], [12, 0], [0, 17], [-12, 0]], { step: 2.6, a: 0.4 })],
+    ["star of 32", ["star"], poly(300, 300, starPts.map(q => [q[0] * .135, q[1] * .135]), { step: 1.8, a: 0.25 })],
     ["line of 19", ["line"], path([[290, 300], [309, 301]], { step: 3, a: 0.5 })], ["line of 28, leaning", ["line"], path([[290, 310], [310, 290]], { step: 3, a: 0.6 })], ["line of 45", ["line"], path([[280, 300], [325, 303]], { step: 4, a: 0.8 })]];
   for (const [name, want, shape] of tiny){
     const id = await blank(2), pts = await toScreen(shape);
@@ -179,7 +184,8 @@ try {
   }
 
   T.head("a letter that is neither a line nor an o stays itself, however long he rests:");
-  for (const ch of ["1", "D"]){ const id = await blank(2); await stroke(await toScreen(small(22)[ch]), 1300); await sleep(SAVE); const s = await inkOf(id);
+  const more = { ...small(22), v: path([[290, 290], [300, 311], [310, 290]], { step: 3, a: .4 }), "7": path([[290, 290], [308, 290], [297, 312]], { step: 3, a: .4 }), L: path([[292, 288], [292, 310], [306, 310]], { step: 3, a: .4 }), "4": path([[302, 288], [290, 304], [312, 304]], { step: 3, a: .4 }), z: path([[292, 292], [306, 292], [292, 308], [306, 308]], { step: 2.5, a: .4 }) };
+  for (const ch of ["1", "D", "v", "7", "L", "4", "z"]){ const id = await blank(2); await stroke(await toScreen(more[ch]), 1300); await sleep(SAVE); const s = await inkOf(id);
     T.eq(ch, s.length === 1 && !s[0].shaped, s.map(x => x.shaped)); }
 
   T.head("a line of 30 letter-like strokes, each with a pause:");
