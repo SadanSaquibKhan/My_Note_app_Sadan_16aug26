@@ -4219,7 +4219,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b243";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b244";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -32100,7 +32100,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       locks: navigator.locks || null, name: deviceName(), fetch: syncFetch,
       applied: function(info){ return syncApplied(info, false); }, state: paintSync, wake: function(){ scheduleSync(1500); },
       metered: function(){ var c = navigator.connection; return !!(c && (c.saveData || c.type === "cellular")); },
-      soundFrom: function(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : trayOnly() ? (sync.trayAt || Date.now()) - 30 * 864e5 : (sync.filesAt || Date.now()); },
+      soundFrom: soundFrom,
       free: function(){ return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().then(function(e){ return e.quota ? e.quota - (e.usage || 0) : Infinity; }, function(){ return Infinity; }) : Promise.resolve(Infinity); }
     });
     C.onWrote(function(store, recs){ if (syncReady()) sync.eng.mark(store, recs); });
@@ -32236,11 +32236,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function canFetch(){ return !!(sync.eng && syncReady() && (sync.eng.state.files || sync.eng.state.tray)); }
   /* Without a file store the bytes come straight from the device that has them, over the tray of the server (b244, his change 19). */
   function trayOnly(){ return !!(sync.eng && sync.eng.wantNow && sync.eng.state.tray && !sync.eng.state.files); }
+  /* recordings made after this moment come by themselves */
+  function soundFrom(){ return cfg.soundSync === "all" ? 0 : cfg.soundSync === "off" ? Infinity : trayOnly() ? (sync.trayAt || Date.now()) - 30 * 864e5 : (sync.filesAt || Date.now()); }
   function farAway(a){
     if (!canFetch()) return "";
     var mb = a.size ? Math.max(1, Math.round(a.size / 1048576)) + " MB" : "", mv = sync.eng.state.moving;
     if (!trayOnly()) return " \u2193 tap to fetch" + (mb ? " (" + mb + ")" : "");
-    return mv && mv.id === a.id ? " \u2193 coming: " + (mv.at + 1) + " of " + mv.of + " MB" : " \u2193 on the other device, tap to fetch" + (mb ? " (" + mb + ")" : "");
+    if (mv && mv.id === a.id) return " \u2193 coming: " + (mv.at + 1) + " of " + mv.of + " MB";
+    return (a.createdAt || 0) >= soundFrom() ? " \u2193 on its way" + (mb ? " (" + mb + ")" : "") : " \u2193 on the other device, tap to fetch" + (mb ? " (" + mb + ")" : "");
   }
   function bringBytes(a, then){
     if (!canFetch()) return false;
@@ -32249,7 +32252,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       sync.wished = sync.wished || {}; sync.wished[a.id] = { at: Date.now(), then: then, what: what };
       sync.eng.wantNow(a.id).then(function(ok){
         if (!ok) return say("The other device has not said yet which sound belongs to it. Open Margin there once and leave it open for a minute.");
-        hint("Fetching " + what + " from your other device. Leave Margin open on both.");
+        hint("Fetching " + what + ". If nothing comes within a minute, open Margin on the device that made it.");
       });
       return true;
     }
