@@ -83,7 +83,8 @@ eq("picture keeps its data-img", out.includes('data-img="img_1"'));
 eq("picture keeps its width",    /width:\s*70%/.test(out));
 eq("picture has no id",          !/<figure[^>]*\sid=/.test(out));
 eq("no <img> until it is loaded", !out.includes("<img"));
-eq("attachment became a marker", /peekstub[^>]*>attachment</.test(out));
+/* since b232: the chip itself, as wide and as high as on the page, or the line jumped when its page came into hand */
+eq("a file keeps its chip and its name", /<span[^>]*class="filechip"[^>]*>notes\.pdf</.test(out));
 eq("the words survive",          out.includes("Heading") && out.includes("Some"));
 /* A link in a peek band used to be tappable, which meant a stray finger on the
    page below the one you were reading could navigate you away mid-scroll. */

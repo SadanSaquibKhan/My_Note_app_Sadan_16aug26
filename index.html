@@ -539,7 +539,9 @@
     padding:0 var(--page-pad) 24px;
     min-height:var(--page-h);
   }
-  .peekink{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+  /* as high as the live handwriting (.inklayer): a dragged picture stands at 2, and what was written over it went under it
+     until its page came into hand (b232) */
+  .peekink{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:6}
   /* The Strip is listed here rather than given rules of its own. Copying the
      peek CSS a third time makes it look right on the day it is written, and
      then a later heading or picture rule changes only two of the three and the
@@ -26549,13 +26551,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       el.classList.remove("on", "missing", "cropping");
       el.style.width = (el.getAttribute("data-pct") || 70) + "%";
     });
-    /* the rest keep their box so the height still matches, but hold nothing */
+    /* A file's chip stays the chip it is, name and all: the small label that stood here was narrower and lower, so the
+       line moved when the page came into hand (b232). */
+    Array.prototype.forEach.call(box.querySelectorAll(".filechip"), function(el){ el.removeAttribute("title"); });
     Array.prototype.forEach.call(
-      box.querySelectorAll(".filechip, .audioblock"),
+      box.querySelectorAll(".audioblock"),
       function(el){
         var tag = document.createElement("span");
         tag.className = "peekstub";
-        tag.textContent = el.classList.contains("filechip") ? "attachment" : "recording";
+        tag.textContent = "recording";
         el.parentNode.replaceChild(tag, el);
       });
     /* In a peek band the links are inert: they belong to the real page, and a
@@ -33872,11 +33876,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- one page, laid out out of sight exactly as it stands in the notebook ---- */
   function tcLay(st, n){
-    var own = noteSurface.owner === n.id && !noteSurface.loading, names = [], box = document.createElement("template"); box.innerHTML = n.html || "";
-    Array.prototype.forEach.call(box.content.querySelectorAll(".filechip,.audioblock"), function(e){ names.push(e.classList.contains("filechip") ? "file: " + (e.textContent || "").trim() : "recording"); });
+    var own = noteSurface.owner === n.id && !noteSurface.loading;
     return (own ? Promise.resolve({ strokes: noteSurface.strokes.slice() }) : C.getPageInk(n.id)).then(function(a){
       st.body.innerHTML = previewHtml(n.html || ""); Array.prototype.forEach.call(st.body.querySelectorAll(".peekempty"), function(e){ e.remove(); });
-      Array.prototype.forEach.call(st.body.querySelectorAll(".peekstub"), function(e, i){ if (names[i]) e.textContent = names[i]; });
+      Array.prototype.forEach.call(st.body.querySelectorAll(".filechip"), function(e){ e.textContent = "file: " + (e.textContent || "").trim(); });
       renderMath(st.body);
       return Promise.all(Array.prototype.map.call(st.body.querySelectorAll("figure.imgblock"), function(f){
         f.style.width = (f.getAttribute("data-pct") || 70) + "%"; applyImageAlign(f); if (f.getAttribute("data-free") === "1") applyImagePlace(f);
