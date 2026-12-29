@@ -23,6 +23,13 @@ try {
   await toEnd(); for (let i = 0; i < 2; i++){ await touchDrag(cdp, { x: W * .45, y0: H * .8, y1: H * .25, steps: 7, stepMs: 8 }); await sleep(1300); }
   T.eq("a throw that ends at the foot brings none", (await pages(fx.nbId)).length === 4, await pages(fx.nbId));
   await openNote(cdp, fx, 0); await sleep(500); await toEnd(); await openNote(cdp, fx, 0); await sleep(500); await drag(H * .8, H * .2, 250, false); await sleep(900); T.eq("nor does pulling a page that has one after it", (await pages(fx.nbId)).length === 4, await pages(fx.nbId));
+  T.head("pulled, let go, and at once the pen under the page (b244):");
+  { const f2 = await makeFixture(cdp, { pages: 2, lines: 4 }); await openNote(cdp, f2, 1); await sleep(500); for (let i = 0; i < 5; i++){ await ev(cdp, `document.getElementById("zoomOut").click()`); await sleep(250); } await toEnd(); await sleep(400);      /* made small, so that there is desk under the page */
+    await call(cdp, function(){ window.__y = []; window.__on = true; (function f(){ if (!window.__on) return; if (document.body.classList.contains("drawing")) window.__y.push(Math.round(document.querySelector("#paper .sheet").getBoundingClientRect().top * 10) / 10); requestAnimationFrame(f); })(); });
+    await drag(H * .7, H * .7 - 90, 40, false); const q = await geo(), x = Math.round(W * .4), y = Math.round(q.paper.b - 50), P = { button: "left", buttons: 1, force: .6 };
+    await pen("mouseMoved", x, y); await pen("mousePressed", x, y, { ...P, clickCount: 1 }); for (let i = 1; i <= 16; i++){ await pen("mouseMoved", x + i * 6, y + (i % 5) * 3, P); await sleep(12); } await pen("mouseReleased", x + 96, y + 3, { ...P, buttons: 0, clickCount: 1 });
+    const ys = await ev(cdp, "window.__on = false, window.__y"), slip = Math.max(...ys) - Math.min(...ys); T.eq("the page stands still under the nib while the new page comes (" + slip.toFixed(1) + " points)", ys.length > 5 && slip < 2, ys); await sleep(1500);
+    const got = await call(cdp, async function(nb){ const l = (await MarginCore.notesIn(nb)).filter(n => !n.deletedAt), out = []; for (const n of l){ const a = await MarginCore.getPageInk(n.id); out.push([n.title, ((a && a.strokes) || []).length]); } return out; }, f2.nbId); T.eq("the stroke is on the new page", got.length === 3 && got.some(g => g[1] === 1), [got, q, y]); }
   T.head("the corner at the end of the last page:");
   await openNote(cdp, fx, 2, { immerse: false }); await sleep(500); await toEnd(); await sleep(500);
   const over = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, c1 = await mid("#secChip"), c2 = await mid("#bookChip"), e = await mid("#endInsert");
