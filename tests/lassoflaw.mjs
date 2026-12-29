@@ -75,7 +75,7 @@ eq("11 maybeReplace slop matches a finger on glass (16px)",
 eq("12 tap-away slop is 22px so a jittery tap is still a tap",
    has(/lassoAway\.x\) > 22/));
 eq("13 the bar hides its pointer-events while the catch is dragged",
-   has(/\.lassobar\.busy\{pointer-events:none\}/) && has(/function lassoBarBusy/));
+   has(/\.lassobar\.busy\{pointer-events:none/) && has(/function lassoBarBusy/));
 eq("14 begin of a move or scale marks the bar busy",
    has(/lassoBarBusy\(true\);/) && has(/lassoBeginScale/));
 eq("15 the bar is parked beside the catch, not on the north handles",
@@ -246,18 +246,16 @@ console.log("transcribed: a small catch's middle is a move, corners keep aspect:
      Math.abs(mid.x - small.minX) <= oldPad && Math.abs(mid.y - small.minY) <= oldPad);
   eq("40c now the middle is not a handle", hitHandle(small, mid.x, mid.y) === null);
   eq("40d the actual SE corner is still a handle", hitHandle(small, 160, 240) === "se");
-  function cornerBox(ob, handle, p){
-    const w0 = ob.maxX - ob.minX, h0 = ob.maxY - ob.minY;
-    const ax = ob.minX, ay = ob.minY;
-    const dw = p.x - ax, dh = p.y - ay;
-    const s = Math.max(dw / w0, dh / h0, 16 / w0, 16 / h0);
-    return { minX: ax, minY: ay, maxX: ax + w0 * s, maxY: ay + h0 * s, s };
-  }
+  /* the app's own function (b237): the corner is where the nib is; near the line from corner to corner, or when the shape has to be kept, the nearest place on that line */
+  const src = html.slice(html.indexOf("  function lassoBoxFromHandle("), html.indexOf("  function lassoMapPt("));
+  const cornerBox = new Function(src + "\n return lassoBoxFromHandle;")();
   const ob = { minX: 0, minY: 0, maxX: 100, maxY: 50 };
-  const nb = cornerBox(ob, "se", { x: 200, y: 80 }); /* drag mostly right */
-  eq("40e aspect stays 2:1 when the SE corner is dragged",
-     Math.abs((nb.maxX - nb.minX) / (nb.maxY - nb.minY) - 2) < 1e-9);
-  eq("40f the scale follows the farther axis", Math.abs(nb.s - 2) < 1e-9);
+  const free = cornerBox(ob, "se", { x: 200, y: 80 }, false, 1), kept = cornerBox(ob, "se", { x: 200, y: 80 }, true, 1), close = cornerBox(ob, "se", { x: 200, y: 104 }, false, 1);
+  eq("40e handwriting: the corner is exactly where the nib is", free.maxX === 200 && free.maxY === 80 && !free.guide.kept);
+  eq("40f a picture: the shape stays 2:1, the corner is the nearest place on the line", Math.abs(kept.maxX / kept.maxY - 2) < 1e-9 && Math.abs(kept.maxX - 192) < 1e-9);
+  eq("40g within 7 px of the line handwriting keeps its shape too", Math.abs(close.maxX / close.maxY - 2) < 1e-9 && close.guide.kept === true);
+  const nw = cornerBox(ob, "nw", { x: -40, y: -90 }, false, 1);
+  eq("40h by the upper left corner the lower right one stays", nw.maxX === 100 && nw.maxY === 50 && nw.minX === -40 && nw.minY === -90);
 }
 
 console.log("");
@@ -266,16 +264,16 @@ eq("41 four corner handles are drawn",
    has(/function lassoHandlePts/) && has(/k:"nw"/) && has(/k:"se"/) &&
    has(/four corners only/));
 eq("41b a point in the middle of a small catch is not a handle",
-   has(/the middle of the catch is always a move/) && has(/function lassoHandlePad/));
-eq("41c corner resize keeps the aspect ratio",
-   has(/var s = Math\.max\(dw \/ w0, dh \/ h0/) && has(/nw = w0 \* s, nh = h0 \* s/));
+   has(/the middle of the catch is always a move/) && has(/function lassoHitHandle/));
+eq("41c a corner never takes the larger of the two growths any more (b237)",
+   !has(/Math\.max\(dw \/ w0, dh \/ h0/) && has(/if \(kept\)\{ t = Math\.max\(t, Math\.min\(1, least \/ Math\.max\(w0, h0\)\)\); w = w0 \* t; h = h0 \* t; \}/));
 eq("41d move/scale/recolour push a lasso undo op",
    has(/t: "lasso"/) && has(/function lassoCommit/) && has(/function lassoCapture/) &&
    has(/lassoReplayEls\(op\.before\)/) && has(/lassoReplayEls\(op\.after\)/));
 eq("42 dragging inside still starts a move", has(/S\.drawing = \{ moving:true, last:p \}/));
 eq("43 scale keeps the original offset so a prior drag is not undone",
    has(/ox: Number\(el\.getAttribute\("data-lasso-x"/) &&
-   has(/nx = \(rec\.ox \|\| 0\) \+ \(a\.x - rec\.box\.minX\)/));
+   has(/el\.style\.left = \(rec\.ox \+ dx\) \+ "px";/));
 eq("44 locked pictures are not moved", has(/isLocked\(el\)\) return;/));
 eq("45 an empty box is dropped, not left as a ghost",
    has(/hint\("Nothing in that box\."\)/));
@@ -283,7 +281,7 @@ eq("46 paste stays selected", has(/lasso\.picked = added/) && has(/still selecte
 eq("47 coolUntil ignores the finishing stroke as a tap-away",
    has(/lasso\.coolUntil = Date\.now\(\) \+ 320/));
 eq("48 lassoClear also drops the busy class",
-   /function lassoClear\(\)\{[\s\S]{0,200}lassoBarBusy\(false\)/.test(html));
+   /function lassoClear\(\)\{[\s\S]{0,240}lassoBarBusy\(false\)/.test(html));
 eq("49 S.end of a move saves",
    has(/if \(d\.moving \|\| d\.scaling\)\{/) && has(/lassoCommit\(S, lasso\.undoBefore\)/) &&
    has(/S\.queueSave\(\); markDirty\(\); return;/));

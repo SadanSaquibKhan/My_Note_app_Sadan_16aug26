@@ -147,8 +147,8 @@ eq("the existing offset is captured once, at the start of the resize",
    has(/ox: Number\(el\.getAttribute\("data-lasso-x"\) \|\| 0\),/) &&
    has(/oy: Number\(el\.getAttribute\("data-lasso-y"\) \|\| 0\),/));
 eq("and added to, not replaced",
-   has(/var nx = \(rec\.ox \|\| 0\) \+ \(a\.x - rec\.box\.minX\);/) &&
-   has(/el\.setAttribute\("data-lasso-x", nx\);/));
+   has(/el\.setAttribute\("data-lasso-x", Math\.round\(\(rec\.ox \+ dx\) \* 100\) \/ 100\);/) &&      /* b237: measured on the words themselves, from where the block stood */
+   has(/el\.style\.left = rec\.ox \+ "px"; el\.style\.top = rec\.oy \+ "px";/));
 eq("deleting typed blocks is recorded for Undo, before and after",
    has(/var hitBody = !!\(lasso\.pickedEls && lasso\.pickedEls\.length\) && S\.name !== "practice";/) &&
    (html.match(/if \(hitBody && typeof snapText === "function"\) snapText\(\);/g) || []).length === 2);
