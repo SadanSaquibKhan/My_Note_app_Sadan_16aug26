@@ -30,9 +30,10 @@ const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.
 const CHIP = ["chipdrag-browser.mjs"];                                   /* the two page chips, one scroll bar over all pages (b229) */
 const B230 = ["sidebutton-browser.mjs", "home-browser.mjs"];             /* the pen's side button as Chrome on Android passes it on; Home (b230) */
 const SEEN = ["turnlook-browser.mjs", "crossing-browser.mjs", "pinned-browser.mjs", "monkey-browser.mjs"];    /* what is written is always seen, once, where it was written: also by a hand that does things at random (b232) */
+const B233 = ["typehere-browser.mjs", "pullnew-browser.mjs"];              /* words where he taps; the end of the last page; the names of the buttons (b233) */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };

@@ -603,6 +603,13 @@
   .pageend-line.secjoin{height:max(var(--join,12px), 24px); background:var(--live); border-color:var(--live)}
   .pageend-line.secjoin span{font-size:11px; color:var(--panel); text-transform:uppercase; letter-spacing:.12em}
   .pageend.last .pageend-line{background:transparent}
+  .pageend.last.pulling .pageend-line{background:var(--slab)}
+  /* the last page pulled up past its end: a new one comes in from below (b233) */
+  .pullnew{position:relative; overflow:hidden; height:0}
+  .pullnew[hidden]{display:none}
+  .pullnew .pullpaper{min-height:900px}
+  .pullnew span{position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; font-size:calc(15px / var(--z,1)); color:var(--ink-2)}
+  .pullnew.ready span{color:var(--live); font-weight:600}
   .nextpeek{padding:0}
   .nextpeek[hidden]{display:none}
   .nextpeek-head{
@@ -3277,6 +3284,7 @@
                own HTML and would be saved into the note. -->
           <div class="pageend" id="pageEnd" hidden>
             <div class="pageend-line"><span id="pageEndLabel">end of page</span></div>
+            <div class="pullnew" id="pullNew" hidden><div class="peekpage pullpaper"></div><span id="pullSay"></span></div>
             <div class="nextpeek" id="nextPeek" hidden>
               <span class="nextpeek-head" id="nextPeekHead"></span>
               <div class="peekpage" id="nextPeekPage">
@@ -3698,7 +3706,7 @@
         <summary>The favourites bar</summary>
         <div class="field">
           <label class="check"><input type="checkbox" id="setFavBar"> Show the floating favourites bar (drag it where you like)</label>
-          <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button for two seconds to see what it does</label>
+          <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button to see its name</label>
           <label for="setFavSize">Button size <b id="favSizeOut"></b></label>
           <input type="range" id="setFavSize" min="10" max="72" step="2">
           <p class="hint">Use the arrows below to put the tools in the order
@@ -14954,6 +14962,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function stopGlide(){
     if (glide.raf) cancelAnimationFrame(glide.raf);
     glide.raf = 0; glide.S = null;
+    if (typeof pull === "object" && pull) pullStop();
     if (!(typeof pan === "object" && pan && pan.on))
       document.body.classList.remove("fly");
   }
@@ -18120,7 +18129,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      everyone else has the old value written to disk and keeps it for ever.
      These are the few defaults worth pushing through to an existing config,
      each one done exactly once. */
-  var CFG_REV = 4;
+  var CFG_REV = 5;
   function migrateCfg(saved){
     var rev = Number(saved && saved.cfgRev) || 0;
     if (rev < 2){
@@ -18135,6 +18144,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* The side button held = the eraser, as he asked for it a dozen times. It could not work before b230, so whoever has "press on, press off"
        or "off" chose it only for want of the other. Once; whatever is chosen from here on stays. */
     if (rev < 4){ cfg.penBtnMode = "hold"; cfg.penButtonErase = true; }
+    /* "a short hint about that icon should appear, very concisely" (his sixth change, 29 Dec 2026) */
+    if (rev < 5) cfg.penHelp = true;
     cfg.cfgRev = CFG_REV;
     return rev !== CFG_REV;
   }
@@ -23361,20 +23372,38 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     return null;
   }
+  /* The name and nothing else ("very concisely", b233): what comes after the first stop, dash, colon or bracket is for the help page. */
+  var HINT_SHORT = { cgBtn: "Tell a change", jumpWish: "Tell a change", syncChip: "Sync", evenWidthBtn: "Even thickness", railFootHide: "Fewer lists", railFootShow: "More lists", insertPageBtn: "Insert a page",
+    addChunkBtn: "New chunk", pickClaude: "Give to Claude", lassoPromote: "Into the short note", imgUncrop: "Whole picture", imgMove: "Move", imgLock: "Lock", sstripOpen: "Open it", pracKindWork: "Rough working",
+    pracKindSum: "Short notes", inkPinLeft: "Handwriting left", inkPinRight: "Handwriting right", favEdit: "Choose the tools", zoomPop100: "100 %", zoomPopFit: "Whole page", endInsert: "New page", endNext: "Next page" };
+  function hintShort(el, text){
+    if (el && el.id && HINT_SHORT[el.id]) return HINT_SHORT[el.id];
+    var t = String(text || "").split(/ \u2014 | \u2013 |\. |[:;] | \(|\n/)[0].replace(/[.\u2026\s]+$/, "");
+    if (t.length <= 30) return t;
+    t = t.split(/, /)[0]; if (t.length <= 30) return t;
+    return t.slice(0, 30).replace(/\s+\S*$/, "") + "\u2026";
+  }
   function showPenHelp(found){
     var box = $("penTip");
     if (!box || !found) return;
-    box.textContent = found.text;
+    box.textContent = hintShort(found.el, found.text);
+    penHelp.shown = (penHelp.shown || 0) + 1;
     box.hidden = false;
     var r = found.el.getBoundingClientRect();
-    var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
-    box.style.left = Math.max(8, Math.min(r.left, vw - box.offsetWidth - 8)) + "px";
-    /* above the control by preference, below it when there is no room */
-    var above = r.top - box.offsetHeight - 10;
-    box.style.top = (above > 8 ? above : Math.min(r.bottom + 10, vh - box.offsetHeight - 8)) + "px";
+    var vw = window.innerWidth || 1024, vh = window.innerHeight || 768, w = box.offsetWidth, h = box.offsetHeight;
+    /* beside a button of an upright bar (its neighbours are above and below it), above any other, below it when there is no room */
+    var bar = found.el.closest(".jumpbar, .favbar"), up = bar && bar.offsetHeight > bar.offsetWidth * 1.4;
+    if (up){
+      box.style.left = (r.left > vw / 2 ? r.left - w - 12 : r.right + 12) + "px";
+      box.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, vh - h - 8)) + "px";
+    } else {
+      var above = r.top - h - 10;
+      box.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8)) + "px";
+      box.style.top = (above > 8 ? above : Math.min(r.bottom + 10, vh - h - 8)) + "px";
+    }
   }
   function hidePenHelp(){
-    clearTimeout(penHelp.timer);
+    clearTimeout(penHelp.timer); clearTimeout(penHelp.gone);
     penHelp.el = null;
     if ($("penTip")) $("penTip").hidden = true;
   }
@@ -23389,30 +23418,55 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function helpHost(el){
     return (el && el.closest) ? el.closest("button, [role=button], select, .chip, .penchip, #buildTag, #saveState, .navchip, summary, label.check") : null;
   }
-  document.addEventListener("pointermove", function(e){
+  /* b233 — with a mouse the names came, under the S Pen never (his words). What a pen in the air sends on the tablet is not as steady as a
+     mouse: it is reported gone and there again between two moves, a move can be the only one there is, and a bar that is drawn anew puts
+     another button in the place of the one that was waited for. So: any sign of the pen over a button starts the wait, "gone" counts only if
+     nothing comes after it, and when the time is up it is asked what is under the nib NOW. */
+  function hintOver(e){
     if (e.pointerType === "touch") return;
-    if (e.buttons){ hidePenHelp(); return; }
+    var air = airButton(e);
+    if (e.buttons && !air){ hidePenHelp(); return; }
     if (cfg.penHelp === false) return;
+    clearTimeout(penHelp.gone);
     var host = helpHost(e.target);
+    penHelp.x = e.clientX; penHelp.y = e.clientY;
     if (host && penHelp.el === host) return;          /* still above the same thing: let the wait run, or the hint stand */
     hidePenHelp();
     if (!host) return;
-    var found = helpTextFor(host);
-    if (!found) return;
+    penHelp.over = (penHelp.over || 0) + 1;
+    penHelp.el = host;
+    penHelp.timer = setTimeout(hintNow, e.pointerType === "pen" ? 380 : 600);
+  }
+  function hintNow(){
+    var host = penHelp.el, there;
+    if (!host) return;
+    if (!document.contains(host)){ there = document.elementFromPoint(penHelp.x, penHelp.y); host = penHelp.el = helpHost(there); if (!host) return; }
+    var found = helpTextFor(host); if (!found) return;
+    /* the browser's own tooltip would come up as well, a second later: one hint is enough */
+    if (host.getAttribute("title")){ host.setAttribute("data-help", host.getAttribute("title")); host.removeAttribute("title"); }
     found.el = host;
-    penHelp.el = host; penHelp.x = e.clientX; penHelp.y = e.clientY;
-    penHelp.timer = setTimeout(function(){
-      if (penHelp.el !== host || !document.contains(host)) return;
-      /* the browser's own tooltip would come up as well, a second later: one hint is enough */
-      if (host.getAttribute("title")){ host.setAttribute("data-help", host.getAttribute("title")); host.removeAttribute("title"); }
-      showPenHelp(found);
-    }, e.pointerType === "pen" ? 550 : 800);
+    showPenHelp(found);
+  }
+  ["pointermove", "pointerover"].forEach(function(t){ document.addEventListener(t, hintOver, true); });
+  /* Held down, a button says its name too, as buttons do on Android, and then it is not pressed: for a finger, and should a tablet report no pen
+     in the air at all. Not where holding already means something. */
+  function holdMeans(el){ return !!(el.closest(".m5fav, .row, .navchip, .m5cols, .chrometab, .nbcard, .jumpgrip, .favgrip, #jumpGrip, #favGrip, #lassoGrip, #pracGrip, dialog, .holdmenu") || /^(gUndo|gRedo|inkUndo|edgeList|edgeSec|edgeRail|fullScrBtn|lassoGrip|recBtn)$/.test(el.id)); }
+  document.addEventListener("pointerdown", function(e){
+    hidePenHelp();
+    penHelp.held = false; clearTimeout(penHelp.down);
+    var host = e.pointerType === "mouse" || cfg.penHelp === false ? null : helpHost(e.target);
+    if (!host || host.disabled || host.tagName === "SELECT" || holdMeans(host)) return;
+    var x = e.clientX, y = e.clientY;
+    penHelp.at = [x, y];
+    penHelp.down = setTimeout(function(){ if (!document.contains(host)) return; penHelp.held = true; penHelp.el = host; penHelp.x = x; penHelp.y = y; hintNow(); }, 650);
   }, true);
-  document.addEventListener("pointerdown", hidePenHelp, true);
+  document.addEventListener("pointermove", function(e){ if (penHelp.at && (Math.abs(e.clientX - penHelp.at[0]) > 9 || Math.abs(e.clientY - penHelp.at[1]) > 9)){ clearTimeout(penHelp.down); penHelp.at = null; } }, true);
+  ["pointerup", "pointercancel"].forEach(function(t){ document.addEventListener(t, function(){ clearTimeout(penHelp.down); penHelp.at = null; if (penHelp.held){ clearTimeout(penHelp.gone); penHelp.gone = setTimeout(hidePenHelp, 1100); setTimeout(function(){ penHelp.held = false; }, 60); } }, true); });
+  window.addEventListener("click", function(e){ if (penHelp.held){ e.preventDefault(); e.stopImmediatePropagation(); penHelp.held = false; } }, true);
   document.addEventListener("click", hidePenHelp, true);      /* the button may be gone after its own press */
   document.addEventListener("pointerout", function(e){
-    /* left the window, or the pen went out of range */
-    if (!e.relatedTarget) hidePenHelp();
+    /* left the window, or the pen went out of range: if nothing more comes from it */
+    if (!e.relatedTarget && !penHelp.held){ clearTimeout(penHelp.gone); penHelp.gone = setTimeout(hidePenHelp, 260); }
   }, true);
   window.addEventListener("blur", hidePenHelp);
 
@@ -26347,8 +26401,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function chipTrack(){
     var p = $("paper");
     if (!p) return null;
-    var v = usablePageViewport();
-    return { top: v.top + 28, h: Math.max(80, v.height - 56), paper: p };
+    /* the corner below belongs to "+ page", "next" and the button that brings the bars back: on the last page the chips lay on them, and
+       neither could be pressed (his eighth change, b233). With a sheet up that corner is the sheet's, and the chips end above it. */
+    var v = usablePageViewport(), corner = v.bottomInset > 0 ? 28 : 84;
+    return { top: v.top + 28, h: Math.max(80, v.height - 28 - corner), paper: p };
   }
   /* After a second of not touching either chip they tuck toward the edge,
      leaving about half of each still showing. Touching a tucked one brings
@@ -27729,7 +27785,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("endInsert").addEventListener("click", function(){
     /* the same insert the list pane offers, so the numbering cascade and the
        renaming are handled in exactly one place */
-    if ($("insertPageBtn")) $("insertPageBtn").click();
+    if (!neighbourPage(1) && pullMay()) pullTake();      /* behind the last page: it comes in from below, as when it is pulled */
+    else if ($("insertPageBtn")) $("insertPageBtn").click();
   });
   $("endNext").addEventListener("click", function(){
     var next = neighbourPage(1);
@@ -30243,6 +30300,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the surface is stashed because fingerPanUp is called without one */
     pan.S = S;
     pan.vx = pan.vy = 0; pan.t = 0; pan.px = e.clientX; pan.py = e.clientY;
+    pan.fromEnd = S.name === "note" && S.scroller.scrollTop >= S.scroller.scrollHeight - S.scroller.clientHeight - 40;      /* it began at the end of the page */
     pan.noGlide = false;     /* a fresh touch may throw again */
     pan.rail = null; pan.x0 = e.clientX; pan.y0 = e.clientY;
     return true;
@@ -30279,13 +30337,55 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var rx = Math.abs(e.clientX - pan.x0), ry = Math.abs(e.clientY - pan.y0);
       if (rx + ry > 10) pan.rail = (ry >= rx * 1.5) ? "y" : (rx >= ry * 1.5 ? "x" : "xy");
     }
-    if (pan.rail !== "x") S.scroller.scrollTop = pan.top - (e.clientY - pan.y);
+    if (pan.rail !== "x"){ S.scroller.scrollTop = pan.top - (e.clientY - pan.y); if (S.name === "note") pullPast(pan.top - (e.clientY - pan.y)); }
     if (pan.rail === "x" || pan.rail === "xy") S.scroller.scrollLeft = pan.left - (e.clientX - pan.x);
     return true;
+  }
+  /* ---- the last page pulled up past its end brings a new one (b233) ----
+     "At the end of the last page when I drag further with my finger, it should add a new page" (his eighth change, 29 Dec 2026). The page
+     gives way, less and less, and the next sheet comes in under it with what to do written on it; let go far enough and it is there, let go
+     sooner and it slides back. A throw that ends at the foot never does it: the finger has to be down and pulling. */
+  var pull = { h: 0, over: 0, at: 0, raf: 0 };
+  function pullMay(){ return cfg.pageFlow !== false && state.view === "note" && !!state.nbId && !ink.reading && !neighbourPage(1) && !!pageById($("body").dataset.noteId); }
+  function pullReady(){ return pull.h > 0 && pull.over >= (pan.fromEnd ? 100 : 190) && nowMs() - pull.at > 160; }
+  function pullShow(h){
+    var g = $("pullNew"), was = pull.h;
+    pull.h = h; g.hidden = !(h > 0); g.style.height = (h / (state.zoom || 1)) + "px";
+    $("pageEnd").classList.toggle("pulling", h > 0);
+    if (!(h > 0)){ pull.over = 0; return was; }
+    var ready = pullReady(); g.classList.toggle("ready", ready);
+    $("pullSay").textContent = ready ? "Let go: a new page" : "Pull up for a new page";
+    return was;
+  }
+  function pullPast(want){
+    var p = $("paper"), over = want - (p.scrollHeight - p.clientHeight - pull.h);
+    if (over <= 0 || !pullMay()){ if (pull.h) pullShow(0); return; }
+    if (!pull.h) pull.at = nowMs();
+    pull.over = over;
+    pullShow(200 * (1 - Math.exp(-over / 210)));
+    p.scrollTop = p.scrollHeight;
+  }
+  function pullStop(){ if (pull.raf){ cancelAnimationFrame(pull.raf); pull.raf = 0; } if (pull.back){ pull.back = false; pullShow(0); } }
+  function pullRun(ms, step, done){
+    var t0 = nowMs(), was = 0;
+    pullStop();
+    (function go(){ pull.raf = requestAnimationFrame(function(){ var t = Math.min(1, (nowMs() - t0) / ms), k = 1 - Math.pow(1 - t, 3); step(k, k - was); was = k; noteSurface.redraw(); if (t < 1) go(); else { pull.raf = 0; if (done) done(); } }); })();
+  }
+  function pullBack(){ var h = pull.h; pullRun(170, function(k){ pull.back = true; pullShow(h * (1 - k)); }, function(){ pull.back = false; pullShow(0); }); }
+  function pullTake(){
+    pageAtEnd().then(function(n){
+      var p = $("paper"), v = usablePageViewport();
+      pullShow(0);                            /* in the same moment the page itself stands in its place */
+      var by = $("nextPeekPage").getBoundingClientRect().top - (v.top + v.height * 0.3);
+      if ($("nextPeek").hidden || !(by > 0)) return;
+      /* step by step and never "to": on the way the new page becomes the one in hand, and the scroll is counted from it */
+      pullRun(300, function(k, d){ p.scrollTop += by * d; }, function(){ hint((n.title || "A new page") + ", a new page."); });
+    }).catch(function(e){ pullBack(); say("Could not add a page: " + whyNot(e)); });
   }
   function fingerPanUp(e){
     if (!pan.on || e.pointerId !== pan.id) return false;
     pan.on = false; pan.id = null;
+    if (pull.h > 0){ if (pullReady() && e.type !== "pointercancel") pullTake(); else pullBack(); return true; }
     /* Lifting mid-swap must NOT start a glide now: finishHandover is about to
        re-anchor the page and a glide started here fights it for scrollTop — the
        shiver/jump you see when you let go right at a join. Hand the throw to the
@@ -32551,7 +32651,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setWake", "Keep the screen on", ""],
       ["sw", "setLeft", "Left-handed", "The bars move to the other side."],
       ["sw", "setHints", "Small messages", "Such as \u201cUndo\u201d or \u201cCopied\u201d."],
-      ["sw", "setPenHelp", "Names of the buttons", "Rest the pen over a button for two seconds."],
+      ["sw", "setPenHelp", "Names of the buttons", "Rest the pen over a button, or hold a finger on it."],
       ["sw", "setKeepFoot", "Keep the strip under the page", "When it was edited, words and tags, also while you write."]
     ] },
     bars: { name: "Bars and buttons", icon: "panel-top", now: function(){ return cfg.jumpBar !== false && cfg.favBar ? "Shortcuts and favourites are up" : cfg.jumpBar !== false ? "The shortcuts bar is up" : cfg.favBar ? "The favourites bar is up" : "No floating bar"; }, rows: [
