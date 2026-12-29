@@ -19157,16 +19157,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function defaultFavPos(){
     var el = $("favBar"), h = (el && el.offsetHeight) || 432, a = $("edgeStack"), p = $("paper");
     var top = p ? p.getBoundingClientRect().top + 6 : 48, vh = window.innerHeight || 768;
+    /* a notice above the page comes and goes; the bar's place is reckoned without it, or the bar jumps from above the arrows to below them (b234) */
+    Array.prototype.forEach.call(document.querySelectorAll(".notice"), function(n){ top -= n.offsetHeight || 0; });
     var r = a && !a.hidden ? a.getBoundingClientRect() : null;
     if (!r || !r.height) r = { top: vh / 2 - 82, bottom: vh / 2 + 82, right: 28 };
-    if (r.top - h - 8 >= top) return { x: 4, y: Math.round(r.top - h - 8) };          /* above the three arrows */
-    if (r.bottom + 8 + h <= vh - 56) return { x: 4, y: Math.round(r.bottom + 8) };    /* below them */
+    var over = r.top - h - 8 >= top, under = r.bottom + 8 + h <= vh - 56;
+    /* where it stood last, if there is still room for it there */
+    if (over && !(under && defaultFavPos.was === "under")) return { x: 4, y: Math.round(r.top - h - 8), at: "over" };      /* above the three arrows */
+    if (under) return { x: 4, y: Math.round(r.bottom + 8), at: "under" };                                                     /* below them */
     return { x: Math.max(34, Math.round(r.right) + 4), y: Math.round(Math.max(top, vh * 0.28)) };   /* beside them */
   }
   function placeFavBar(){
     var el = $("favBar");
     if (!el || el.hidden) return;
     var p = cfg.favPos || defaultFavPos();
+    if (p.at) defaultFavPos.was = p.at;                            /* only what was really shown counts */
     /* always re-clamped: a position saved on the laptop would otherwise land
        off-screen on the tablet */
     p = favClamp(p.x, p.y);
