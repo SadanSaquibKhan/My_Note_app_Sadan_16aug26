@@ -37,7 +37,7 @@ function parkRun(currentId){
   return new Function("body", "currentId", `
     var textHists = {}, pageUndo = {}, ink = { active: "note" }, prac = { open: false };
     var state = { noteId: currentId, nbId: "nb", sectionId: "s" }, noteSurface = { undo: [], redo: [] };
-    var $ = function(){ return body; }, seq = 0;
+    var $ = function(){ return body; }, seq = 0, undoChain = 0;
     function serializeHost(el){ return el.innerHTML; }
     function nextSeq(){ return ++seq; }
     function caretPagePos(){ return null; }
@@ -61,7 +61,7 @@ eq("holding Undo keeps undoing until you let go",
    has(/function holdRepeat\(el, fn\)/) && has(/holdRepeat\(\$\("gUndo"\), globalUndo\)/));
 eq("a parked page keeps its section so undo can leave this one",
    has(/sectionId: state\.sectionId/) &&
-   has(/if \(best\.sectionId\) state\.sectionId = best\.sectionId;/));
+   has(/if \(best\.sectionId \|\| n\.sectionId\) state\.sectionId = best\.sectionId \|\| n\.sectionId;/));
 
 console.log("undo/redo jumps to the exact LOCATION of the change:");
 eq("each ink op stores its midpoint as atX/atY",
@@ -82,7 +82,7 @@ eq("text undo/redo keep that spot and scroll to it",
      restores(null) === true && restores({ atY: 220 }) === false && restores({}) === false);
 }
 eq("after the dest page undoes, it scrolls to the stored spot",
-   has(/if \(loc && loc\.atY != null/) && has(/revealXY\(loc\.atX, loc\.atY\)/));
+   has(/if \(loc && loc\.atY != null\) revealXY\(loc\.atX, loc\.atY, true\);/));          /* b240: at once, not gliding */
 eq("already looking at the change: do not jump",
    has(/already looking at this change: do not jump/) &&
    has(/if \(top >= p\.scrollTop \+ 40 && bottom <= p\.scrollTop \+ view - 40\) return;/));
@@ -90,8 +90,7 @@ eq("reveal accounts for the previous-page pad",
    has(/var padv = \(typeof prevPad === "function"\) \? prevPad\(\) : 0;/) &&
    has(/var top = b\.minY \* z \+ padv, bottom = b\.maxY \* z \+ padv;/));
 eq("global undo/redo remember the dest spot before leaving",
-   has(/undoReveal = peekOpLoc\(best\.noteId, "undo"\)/) &&
-   has(/undoReveal = peekOpLoc\(best\.noteId, "redo"\)/));
+   has(/undoReveal = \(best\.kind === "big" \? locFromOp\(best\.op\) : peekOpLoc\(best\.noteId, which\)\) \|\| \{\};/));
 eq("old ops without atY still get a spot from their strokes",
    has(/function locFromOp\(op\)/) && has(/return locFromOp\(iu\)/));
 
