@@ -53,7 +53,7 @@ try {
   T.eq("the lower right corner stays under the finger (" + Math.round(g.r - f.r) + " for 80)", near(g.r - f.r, 80, 10) && near(g.l, f.l, 2), g.r - f.r);
   await undo(); h = await fig("left"); T.eq("Undo gives it its size back", h && near(h.r - h.l, f.r - f.l, 2), h && h.pct);
   f = await see("mid"); await tap(f.cx, f.cy); f = await fig("mid"); await touchDrag(cdp, { x: f.r, y0: f.b, x1: f.r + 60, y1: f.b + 30, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("mid");
-  T.eq("one in the middle grows to both sides, the corner under the finger", near(g.r - f.r, 60, 10) && near(f.l - g.l, 60, 10), [g.r - f.r, f.l - g.l]); await undo();
+  { const w = (f.r - f.l) / 2, h = f.b - f.t, best = (60 * w + 30 * h) / (w * w + h * h) * w; T.eq("one in the middle grows to both sides alike, its corner as near to the finger as its shape allows (b237)", near(g.r - f.r, best, 6) && near(f.l - g.l, best, 6), [g.r - f.r, f.l - g.l, best]); } await undo();
   f = await see("free"); await tap(f.cx, f.cy); f = await fig("free"); await touchDrag(cdp, { x: f.l, y0: f.t, x1: f.l - 60, y1: f.t - 60, steps: 20, stepMs: 12 }); await sleep(300); g = await fig("free");
   T.eq("a placed one by its upper left corner: that corner follows, the opposite one stays", near(f.l - g.l, 60, 10) && near(g.r, f.r, 4) && near(g.b, f.b, 5), [f.l - g.l, g.r - f.r, g.b - f.b]); await undo();
 
