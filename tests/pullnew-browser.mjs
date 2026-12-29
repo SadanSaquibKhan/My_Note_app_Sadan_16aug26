@@ -30,7 +30,7 @@ try {
     await pen("mouseMoved", x, y); await pen("mousePressed", x, y, { ...P, clickCount: 1 }); for (let i = 1; i <= 16; i++){ await pen("mouseMoved", x + i * 6, y + (i % 5) * 3, P); await sleep(12); } await pen("mouseReleased", x + 96, y + 3, { ...P, buttons: 0, clickCount: 1 });
     const ys = await ev(cdp, "window.__on = false, window.__y"), slip = Math.max(...ys) - Math.min(...ys); T.eq("the page stands still under the nib while the new page comes (" + slip.toFixed(1) + " points)", ys.length > 5 && slip < 2, ys); await sleep(1500);
     const got = await call(cdp, async function(nb){ const l = (await MarginCore.notesIn(nb)).filter(n => !n.deletedAt), out = []; for (const n of l){ const a = await MarginCore.getPageInk(n.id); out.push([n.title, ((a && a.strokes) || []).length]); } return out; }, f2.nbId); const desk = H > 1000;      /* a low screen has no desk under the page: the pen writes on the page itself, and the stroke has to be kept there */
-    T.eq(desk ? "the stroke is on the new page" : "the stroke is kept (low screen: on the page itself)", (!desk || got.length === 3) && got.some(g => g[1] === 1), [got, q, y]); }
+    T.eq(desk ? "the stroke is on the new page" : "the stroke is kept (low screen: on the page itself)", desk ? got.length === 3 && got.some(g => g[1] === 1) : got.some(g => g[1] === 63), [got, q, y]);      /* (the pages of the fixture have 62 strokes) */ }
   T.head("the corner at the end of the last page:");
   await openNote(cdp, fx, 2, { immerse: false }); await sleep(500); await toEnd(); await sleep(500);
   const over = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, c1 = await mid("#secChip"), c2 = await mid("#bookChip"), e = await mid("#endInsert");
