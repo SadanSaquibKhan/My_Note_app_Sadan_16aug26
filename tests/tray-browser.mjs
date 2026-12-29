@@ -36,10 +36,9 @@ try {
   T.eq("the attached file came too", await until(async () => (await print(B, P.f)) !== null && (await print(B, P.f)) === (await print(A, P.f)), 15000), [await print(A, P.f), await print(B, P.f)]);
 
   T.head("the connection is cut in the middle:");
-  srv.env.TRAY_MB = 40; const r2 = await rec(A, P.n, 5200000, 11); await A.sync(); await B.sync();
-  const puts = () => srv.stats.log.filter(e => e.method === "PUT" && /^\/tray\//.test(e.path) && e.status === 200).length, gets = () => srv.stats.log.filter(e => e.method === "GET" && /^\/tray\/[0-9a-f]{64}\/\d/.test(e.path) && e.status === 200).length, p0 = puts(), g0 = gets();
+  srv.env.TRAY_MB = 40; const puts = () => srv.stats.log.filter(e => e.method === "PUT" && /^\/tray\//.test(e.path) && e.status === 200).length, gets = () => srv.stats.log.filter(e => e.method === "GET" && /^\/tray\/[0-9a-f]{64}\/\d/.test(e.path) && e.status === 200).length, p0 = puts(), g0 = gets();
   srv.faults.only = /^\/tray\//; const cut = setInterval(() => { if (gets() - g0 >= 3) { srv.faults.offline = true; clearInterval(cut); } }, 5);
-  await pump(A, B, async () => srv.faults.offline, 20000); await sleep(500); T.eq("nothing half is kept as the recording", (await print(B, r2)) === null && srv.faults.offline, gets() - g0);
+  const r2 = await rec(A, P.n, 5200000, 11); await pump(A, B, async () => srv.faults.offline, 20000); await sleep(500); T.eq("nothing half is kept as the recording", (await print(B, r2)) === null && srv.faults.offline, gets() - g0);
   srv.faults.offline = false; srv.faults.only = null; const two = await pump(A, B, async () => (await print(B, r2)) !== null, 90000);
   T.eq("it goes on where it stopped: the same bytes, no piece sent twice, one fetched again at most", two && (await print(B, r2)) === (await print(A, r2)) && puts() - p0 <= 11 && gets() - g0 <= 12, [puts() - p0, gets() - g0]);
 

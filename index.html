@@ -30564,6 +30564,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* already looking at this change: do not jump */
     if (top >= p.scrollTop + 40 && bottom <= p.scrollTop + view - 40) return;
     var want = Math.max(0, (top + bottom) / 2 - view / 2), how = now ? "auto" : "smooth";
+    /* The place is on the page in hand, so none may take over on the way there. Written at the head of the next page while the page above still filled
+       the screen, Undo set off, the page above took over at its first step, and it stopped there (b244, found by the monkey). */
+    if (!now) handover.until = Math.max(handover.until || 0, Date.now() + Math.min(1300, 120 + 17 * Math.sqrt(Math.abs(want - p.scrollTop))));
     p.scrollTo({ top: want, behavior: how });
     if (b.minX != null && isFinite(b.minX)){
       var left = b.minX * z;
