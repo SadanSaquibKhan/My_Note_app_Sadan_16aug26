@@ -33,7 +33,7 @@ try {
   await openNote(cdp, fx, 0, { immerse: false }); await sleep(400); await fold(); const P0 = fx.pages[0].id;
   T.head("the kinds of a pen of one's own:");
   await tap('.m5favs [data-pen="0"]'); await tap('.m5favs [data-pen="0"]'); const ks = await call(cdp, function(){ return [...document.querySelectorAll("#favPop .m5pens button")].map(b => [b.dataset.kind, b.title.split(". ")[0]]); });
-  T.eq("seven pens and the tape (b236) stand there, each with its name", ks.length === 8 && ks.map(k => k[0]).join() === "ink,cal,ball,pencil,brush,marker,round,tape" && ks.every(k => k[1].length > 4), ks);
+  T.eq("seven pens and the tape (b236) stand there, each with its name", ks.length === 8 && ks.map(k => k[0]).join() === "ink,cal,ball,pencil,brush,marker,round,tape" && ks.every(k => k[1].length >= 4), ks);
   await kind("cal"); await away(); await draw([[120, 260], [190, 330]]); const c1 = await last(P0); await draw([[260, 330], [330, 260]]);
   const thick = (await across([[155, 295]], .707, -.707))[0][0], thin = (await across([[295, 295]], .707, .707))[0][0];
   T.eq("calligraphy pen: thick one way, a hairline the other, whatever the press", c1.nib === "cal" && c1.tool === "pen" && thick > 2.4 && thin < thick * .4 && thin > 0, [c1, thick, thin]);

@@ -103,6 +103,16 @@ try {
   T.eq("it stays small: far under the 30 MB a Project takes", f.every(x => x.size < 6e6), f.map(x => x.size)); console.log("       (" + ms + " ms for 104 pages here)");
   await open(); await press("whole notebook"); await press("^Make the file"); await sleep(60); await press("^Stop"); await waitFor(cdp, `[...document.querySelectorAll("#tcDlg button")].some(b => /^Make the file/.test(b.textContent))`, "the choices again", 15000); T.eq("Stop stops, and the choices are there again", (await files()).length === 0); await ev(cdp, `document.getElementById("tcDlg").close(); 1`);
 
+  T.head("\u201cSave the notebook as a PDF\u201d (P067, b236):");
+  if (await ev(cdp, `[...document.querySelectorAll("button")].some(b => /^This notebook/.test(b.title || b.getAttribute("aria-label") || ""))`)){
+    await openNote(cdp, fx, 0, { immerse: false }); await sleep(700); await ev(cdp, `window.__files.length = 0; 1`);
+    await call(cdp, function(){ [...document.querySelectorAll("button")].find(b => /^This notebook/.test(b.title || b.getAttribute("aria-label") || "")).click(); }); await sleep(250);
+    const row = await call(cdp, function(){ const b = [...document.querySelectorAll("#m5Menu button")].find(b => /Save the notebook as a PDF/.test(b.textContent)); if (!b) return false; b.click(); return true; }); T.eq("it stands behind the dots over the list of pages", row);
+    await waitFor(cdp, `document.getElementById("tcDlg").open`, "the window"); await sleep(200);
+    const win = await call(cdp, function(){ const d = document.getElementById("tcDlg"); return [d.querySelector("h3").textContent, (d.querySelector('.tcone[aria-pressed="true"]') || {}).textContent || "", /Claude/.test(d.textContent), [...d.querySelectorAll(".tcsw input")].map(i => i.checked).join()]; });
+    T.eq("the whole notebook is chosen, working pages with it, and not a word about Claude", win[0] === "Save as a PDF" && /whole notebook/.test(win[1]) && !win[2] && win[3] === "true", win);
+  }
+
   T.head("a PDF page as the neighbour of the page in hand:");
   await openNote(cdp, fx, 2); await sleep(900); const see = q => call(cdp, function(q){ const e = document.querySelector(q + " figure.pdfpage img"); if (!e) return null; const b = e.getBoundingClientRect(), h = e.closest(".sheet,.peekpage").getBoundingClientRect(); return [b.left, b.width, b.height, b.top - h.top].map(v => Math.round(v)); }, q);
   const near = await see("#nextPeekBody"); await openNote(cdp, fx, 3); await sleep(900); const live = await see("#body");

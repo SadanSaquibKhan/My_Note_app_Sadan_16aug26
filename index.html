@@ -2750,6 +2750,7 @@
   /* Files that become pages ==== end */
   /* Pages for Claude ==== begin */
   body.m5{
+    --i-file-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M12 18v-6'/%3E%3Cpath d='m9 15 3 3 3-3'/%3E%3C/svg%3E");
     --i-file-output:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M4 9.344V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-1.821-1.172'/%3E%3Cpath d='m7 12-3 3'/%3E%3Cpath d='m7 18-3-3h8'/%3E%3C/svg%3E");
   }
   /* measured exactly as a page stands in the notebook, its head room too: the handwriting lies over it */
@@ -18795,6 +18796,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "A large PDF becomes many note pages, in order, inside this notebook." },
       { id: "ffBtn", name: "File to pages", brief: "Open what Claude gives you, or any document, as pages.",
         more: "Markdown, Word, a web page, LaTeX, a table, a drawing, a .zip of these. Formulas, tables and drawings keep their shape. You can also drop the file on Margin, or share it to Margin on the tablet." },
+      { id: null, name: "Save as a PDF", brief: "The three dots, then \u201cSave as a PDF\u201d: this page, a section, from page to page, or the whole notebook.",
+        more: "One file, page after page as they look, with the lines of the paper. Working pages and short notes come right behind the page they belong to. The dots over the list of pages have it for the whole notebook." },
       { id: "tcBtn", name: "Pages to Claude", brief: "This page, a section, or from page to page, as one PDF that Claude reads.",
         more: "Handwriting, photographs and drawings as you see them, typed words as text. The pages are packed closely, so that it costs Claude few tokens; the first lines tell it what the file is and how to write back. Works without the net. With that switched off it is a plain PDF, page by page, for anybody." }
     ]},
@@ -32441,7 +32444,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (page){
       var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
       rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
-      m5Items(m, "This page", [rd, "tcBtn", "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
+      m5Items(m, "This page", [rd, "tcBtn", tcPdfItem(), "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -32466,7 +32469,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function m5Insert(m){ m5Items(m, "Put on the page", ["imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
   function m5Style(m){ m5Items(m, "Size of the words", ["fmtH1", "fmtH2", "fmtH3", "fmtBody"]); }
-  function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["tcBtn", "mdBtn", "pngBtn", "printBtn"]); }
+  function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["tcBtn", tcPdfItem(), "mdBtn", "pngBtn", m5Item("printBtn", "Print this page")]); }
+  function tcPdfItem(){
+    if (!tc.on) return null;
+    var b = m5El("button", "m5item", "Save as a PDF"); b.type = "button"; b.id = "pdfOut"; b.style.setProperty("--ico", "var(--i-file-down)"); b.addEventListener("click", function(){ m5Close(); tcOpen({ pdf: true }); }); return b;
+  }
   function m5Colours(m){
     [["Colour of the words", "fmtColours"], ["Highlight", "fmtHighlights"]].forEach(function(p){
       m.appendChild(m5El("h4", "", p[0]));
@@ -33762,6 +33769,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lhRow(m, "Insert a page after this one", "file-plus", function(){ $("insertPageBtn").click(); });
     if ($("ffBtn")) lhRow(m, "Open a file as pages", "file-input", function(){ $("ffBtn").click(); });
     if ($("tcBtn")) lhRow(m, "Give pages to Claude", "file-output", function(){ $("tcBtn").click(); });
+    if (tc.on) lhRow(m, "Save the notebook as a PDF", "file-down", function(){ tcOpen({ pdf: true, book: true }); });
     lhRow(m, "Start a new chunk at this page", "layers", function(){ $("addChunkBtn").click(); });
     lhRow(m, "Number the pages S1P1, S1P2 \u2026", "list-ordered", function(){ $("fixNamesBtn").click(); });
     lhRow(m, "Name and colour of the notebook", "notebook", function(){ $("editNotebook").click(); });
@@ -35314,9 +35322,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return flush().then(tcBook).then(function(book){
       var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0] || { name: "Notebook" }, here = state.view === "note" && state.note ? state.note : null, flat = book.flat.map(function(x){ return x.n; }), at = here && book.place[here.id] != null ? book.place[here.id] : -1, sec = at >= 0 ? book.flat[at].sec : currentSectionId && currentSectionId(), inSec = book.flat.filter(function(x){ return x.sec === sec; }).map(function(x){ return x.n; });
       if (!flat.length && !here) return say("There is no page in this notebook yet.");
-      var ids = pre && pre.ids && pre.ids.length ? pre.ids : null, how = ids ? "ids" : here ? "page" : "book", a = Math.max(0, at), b = Math.min(flat.length - 1, a + 9), o = { extra: false, claude: tc.forClaude !== false }, T = function(n){ return C.displayTitle(n); };
+      var ids = pre && pre.ids && pre.ids.length ? pre.ids : null, pdf = !!(pre && pre.pdf), how = ids ? "ids" : pre && pre.book ? "book" : here ? "page" : "book", a = Math.max(0, at), b = Math.min(flat.length - 1, a + 9), o = { extra: pdf, claude: !pdf && tc.forClaude !== false }, T = function(n){ return C.displayTitle(n); };
       body.textContent = "";
-      body.appendChild(m5El("h3", "", "Give pages to Claude")); body.appendChild(m5El("p", "ffsum", "One file with everything on them: handwriting, photographs, drawings, typed words. It works without the net."));
+      /* P067, "save note as pdf: printed in order, working areas right after their page" (b236): the plain way had been there since b223, behind Claude's door */
+      D.setAttribute("aria-label", pdf ? "Save as a PDF" : "Give pages to Claude");
+      body.appendChild(m5El("h3", "", pdf ? "Save as a PDF" : "Give pages to Claude")); body.appendChild(m5El("p", "ffsum", pdf ? "One file, page after page as they look, with the lines of the paper. To print, to send, to keep. It works without the net." : "One file with everything on them: handwriting, photographs, drawings, typed words. It works without the net."));
       var seg = m5El("div", "tcwhat"), rng = m5El("div", "tcrange"), sum = m5El("p", "ffsum tcsum"), opts = m5El("div", "tcopts"), foot = m5El("div", "tcfoot"); body.appendChild(seg); body.appendChild(rng); body.appendChild(opts); body.appendChild(sum); body.appendChild(foot);
       var choices = [ids ? ["ids", "The " + ids.length + " you selected", ""] : null, here ? ["page", at >= 0 || !here.worksFor ? "This page" : "This sheet", T(here)] : null, inSec.length ? ["section", "This section", inSec.length + (inSec.length === 1 ? " page" : " pages")] : null, ["book", "The whole notebook", flat.length + (flat.length === 1 ? " page" : " pages")], flat.length > 1 ? ["range", "From \u2026 to \u2026", ""] : null].filter(Boolean);
       choices.forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.what = c[0]; q.appendChild(m5El("b", "", c[1])); if (c[2]) q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ how = c[0]; paint(); }); seg.appendChild(q); });
@@ -35324,7 +35334,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var s1 = pickOne("From", a, function(v){ a = v; if (b < a) b = a; }), s2 = pickOne("to", b, function(v){ b = v; if (b < a) a = b; });
       function sw(words, sub, key){ var l = m5El("label", "tcsw"), i = document.createElement("input"), t = m5El("span"); i.type = "checkbox"; i.checked = o[key]; t.appendChild(m5El("b", "", words)); t.appendChild(m5El("small", "", sub)); l.appendChild(i); l.appendChild(t); i.addEventListener("change", function(){ o[key] = i.checked; if (key === "claude") tc.forClaude = i.checked; paint(); }); opts.appendChild(l); return l; }
       sw("Short notes and working pages too", "each behind the page it belongs to", "extra");
-      sw("Packed closely, for Claude", "few sheets, so it costs few tokens; off: a plain PDF, page by page, for anybody", "claude");
+      if (!pdf) sw("Packed closely, for Claude", "few sheets, so it costs few tokens; off: a plain PDF, page by page, for anybody", "claude");
       function list(){ return how === "ids" ? ids.map(function(id){ return (state.notes || []).concat(state.allNotes || []).filter(function(n){ return n.id === id; })[0]; }).filter(Boolean).sort(function(x, y){ return (book.place[x.id] == null ? 1e9 : book.place[x.id]) - (book.place[y.id] == null ? 1e9 : book.place[y.id]); }) : how === "page" ? [here] : how === "section" ? inSec : how === "book" ? flat : flat.slice(a, b + 1); }
       function paint(){
         var l = list(); Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(q.dataset.what === how)); }); rng.hidden = how !== "range"; s1.value = a; s2.value = b;
@@ -35332,7 +35342,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         foot.textContent = ""; var go = m5El("button", "tcgo", "Make the file"); go.type = "button"; go.addEventListener("click", function(){ run(l); }); foot.appendChild(go);
       }
       function run(l){
-        var first = T(l[0]), last = T(l[l.length - 1]), job = { book: nb.name, claude: o.claude, title: nb.name + ": " + (l.length === 1 ? first : first + " to " + last), name: nb.name + " " + (l.length === 1 ? first : first + " to " + last) }, d = new Date();
+        var first = T(l[0]), last = T(l[l.length - 1]), job = { book: nb.name, claude: o.claude, title: nb.name + ": " + (l.length === 1 ? first : first + " to " + last), name: nb.name + (how === "book" && l.length > 1 ? "" : " " + (l.length === 1 ? first : first + " to " + last)) }, d = new Date();
         job.about = (l.length === 1 ? "One page" : l.length + " pages") + " out of the note app Margin, " + d.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getMonth()] + " " + d.getFullYear() + ".";
         tc.busy = true; [seg, rng, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
         var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt);
@@ -35340,8 +35350,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           tc.busy = false; var size = files.reduce(function(q, f){ return q + f.size; }, 0); sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + (files.picture ? "a picture" : files.sheets === 1 ? "1 sheet" : files.sheets + " sheets") + (o.claude ? ", about " + String(files.cost).replace(/(\d)(?=(\d{3})+$)/g, "$1,") + " tokens for Claude" : "") + " \u00b7 " + (size > 1e6 ? (size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB");
           foot.textContent = ""; tc.files = files;
           var can = false; try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: files })); } catch (e) {}
-          if (can){ var sh = m5El("button", "tcgo", "Give it to Claude\u2026"); sh.type = "button"; sh.title = "Opens the list of apps: choose Claude"; sh.addEventListener("click", function(){ navigator.share({ files: files, title: job.title }).then(function(){ D.close(); }).catch(function(e){ if (e && e.name !== "AbortError") say("This device would not hand it over: " + e.message + " Save the file instead, and attach it in Claude."); }); }); foot.appendChild(sh); foot.appendChild(m5El("p", "ffsum", "The list of apps opens. Choose Claude.")); }
-          var sv = m5El("button", can ? "m5item" : "tcgo", files.length === 1 ? "Save the file" : "Save the files"); sv.type = "button"; if (can) sv.style.setProperty("--ico", "var(--i-archive)"); sv.addEventListener("click", function(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, 500); }); }); }, Promise.resolve()).then(function(){ D.close(); hint((files.length === 1 ? "It is" : "They are") + " in your Downloads. In Claude: the + beside the text, then the file."); }); }); foot.appendChild(sv);
+          if (can){ var sh = m5El("button", "tcgo", pdf ? "Send it\u2026" : "Give it to Claude\u2026"); sh.type = "button"; sh.title = pdf ? "Opens the list of apps" : "Opens the list of apps: choose Claude"; sh.addEventListener("click", function(){ navigator.share({ files: files, title: job.title }).then(function(){ D.close(); }).catch(function(e){ if (e && e.name !== "AbortError") say("This device would not hand it over: " + e.message + " Save the file instead, and attach it in Claude."); }); }); foot.appendChild(sh); foot.appendChild(m5El("p", "ffsum", pdf ? "The list of apps opens: mail, WhatsApp, Drive, a printer." : "The list of apps opens. Choose Claude.")); }
+          var sv = m5El("button", can ? "m5item" : "tcgo", files.length === 1 ? "Save the file" : "Save the files"); sv.type = "button"; if (can) sv.style.setProperty("--ico", "var(--i-archive)"); sv.addEventListener("click", function(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, 500); }); }); }, Promise.resolve()).then(function(){ D.close(); hint((files.length === 1 ? "It is" : "They are") + " in your Downloads." + (pdf ? "" : " In Claude: the + beside the text, then the file.")); }); }); foot.appendChild(sv);
         }).catch(function(e){ tc.busy = false; if (e && e.message === "stopped"){ [seg, opts].forEach(function(q){ q.hidden = false; }); return paint(); } console.error("pages for Claude", e); D.close(); say("The file could not be made: " + (e && e.message ? e.message : e) + "."); });
       }
       paint(); if (!D.open) D.showModal(); body.scrollTop = 0;
