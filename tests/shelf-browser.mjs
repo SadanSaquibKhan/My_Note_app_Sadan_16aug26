@@ -82,6 +82,10 @@ try {
   v = await call(cdp, id => { const c = document.querySelector('#homeBooks .homecard[data-nb="' + id + '"]'), n = c.querySelector(".cardname"); return { h: c.offsetHeight, w: c.offsetWidth, cut: n.scrollHeight > n.clientHeight + 2 || n.scrollWidth > n.clientWidth + 2 }; }, fx.A); T.eq("as a list a long name stands there whole", v.h < 100 && v.w > 300 && !v.cut, v); await snap("5");
   await ev(cdp, `(function(){ [...document.querySelectorAll(".lhbar .m5btn")][0].click(); [...document.querySelectorAll("#m5Menu .m5item")].filter(b => /^Pictures/.test(b.textContent))[0].click(); document.getElementById("homeEvery").click(); })()`); await sleep(300);
 
+  T.head("a quick note:");
+  await home(); const q0 = await at("#homeQuick"); await press("#homeQuick"); await sleep(900); v = await call(cdp, async () => { const id = document.getElementById("body").dataset.noteId, n = id && await MarginCore.getNote(id), b = n && await MarginCore.getNotebook(n.notebookId); return [document.body.dataset.view, b && b.name, document.activeElement && document.activeElement.id]; });
+  T.eq("the round button on Home opens a new page in Inbox, ready for the pen (no keyboard)", q0 && q0.b <= await ev(cdp, "innerHeight") && v[0] === "note" && v[1] === "Inbox" && v[2] !== "body", [q0, v]); T.eq("on a page it is not there", !(await at("#homeQuick"))); await home();
+
   T.head("what is new:");
   const news = JSON.parse(readFileSync(new URL("../news.json", import.meta.url), "utf8"));
   await ev(cdp, `document.querySelector('.m5btn[title="More"]').click()`); await sleep(250); T.eq("it stands behind the three dots", await ev(cdp, `!!document.getElementById("wnBtn")`), await ev(cdp, `[...document.querySelectorAll(".m5btn")].map(b => b.title)`));

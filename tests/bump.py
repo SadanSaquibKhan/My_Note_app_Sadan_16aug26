@@ -27,3 +27,12 @@ k = re.search(r'const CACHE\s*=\s*"([^"]+)"', c2).group(1)
 print("build:", b.encode("ascii", "replace").decode())
 print("cache:", k)
 print("MATCH" if b.rstrip('"').endswith("b" + n) and k.endswith("v" + n) else "MISMATCH")
+
+# what is new (b245): the user reads it behind the three dots, so every build needs its line there
+import json
+try:
+    first = json.load(io.open(os.path.join(d, "news.json"), encoding="utf-8"))[0]["n"]
+    if str(first) != str(n):
+        print("STILL TO DO: a line for b" + n + " at the top of news.json (it begins with b" + str(first) + ")")
+except Exception as e:
+    print("news.json could not be read:", e)

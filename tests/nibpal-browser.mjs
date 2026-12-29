@@ -67,7 +67,7 @@ try {
   T.head("on a short note:");
   await openNote(cdp, fx, 0, { immerse: false }); await sleep(500); await ev(cdp, `document.getElementById("sumBtn").click()`); await sleep(1400); const sh = await call(cdp, () => { const r = document.getElementById("pracPaper").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: r.width }; });
   await ev(cdp, `(document.querySelectorAll("#favBar [data-pen]")[1] || document.querySelector('.m5fav[data-pen="1"]')).click()`); await sleep(150); await taps(sh.x, sh.y); p = await pal(); T.eq("it comes there too", !!p && p.l >= 0 && p.r <= W, p); await tap(sh.x, sh.y); await sleep(300); T.eq("and the third tap works", (await mine()) !== 1 && !(await pal()), await mine()); await snap("3");
-  T.eq("no error on the way", (await ev(cdp, "window.__errs")).length === 0, await ev(cdp, "window.__errs"));
+  const errs = await ev(cdp, "(window.__errs || []).slice(0, 3)"); T.eq("no error on the way", errs.length === 0, errs);
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e)); }
 finally { await tab.close(); }
 T.done();

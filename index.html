@@ -2733,6 +2733,7 @@
   }
   .favstar{ flex:none; width:18px; height:18px; background:#e0a100; -webkit-mask:var(--i-star-fill) center/contain no-repeat; mask:var(--i-star-fill) center/contain no-repeat }
   .shfavhead .rowtitle{ font-weight:600 } .favline{ display:block; height:1px; margin:6px 12px; background:var(--m5-line) }
+  .tagchip.clearall{ background:transparent !important; box-shadow:none !important; border-color:transparent !important; color:var(--ink-2) }
   #homeFavs{ margin:0 0 22px } #homeFavs[hidden]{ display:none } #homeFavs h2{ display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:16px; font-weight:600 }
   .shfavs{ display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:8px }
   .shfav{ position:relative; display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:12px; align-items:center; min-height:56px; padding:8px 12px; border:0; border-radius:14px; background:var(--panel); box-shadow:0 0 0 1px var(--m5-line); text-align:left; font-family:inherit; color:var(--ink); touch-action:manipulation }
@@ -2751,6 +2752,9 @@
   #shBar[hidden], #shSaid[hidden]{ display:none } #shBar b{ padding:0 10px 0 12px; font-size:14px; font-weight:600; white-space:nowrap }
   .shbtn{ display:flex; align-items:center; gap:8px; min-height:46px; padding:0 11px; border:0; border-radius:12px; background:transparent; font-family:inherit; font-size:14px; color:inherit; touch-action:manipulation } .shbtn::before{ content:""; width:19px; height:19px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } .shbtn:hover:not(:disabled){ background:var(--m5-soft) } .shbtn:disabled{ opacity:.35 } .shbtn.bare{ padding:0 13px } .shbtn.bad{ color:var(--warn) }
   body.shpick .homecard.folder, body.shpick .shfav{ padding-right:44px } body.shpick .homeboard{ padding-bottom:120px } body.shpick #notebookList{ padding-bottom:84px }
+  /* a quick note: the one thing that floats over the notebooks, as in Samsung Notes (his change 24) */
+  #homeQuick{ display:none; position:fixed; z-index:40; right:20px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); align-items:center; justify-content:center; width:60px; height:60px; border:0; border-radius:50%; background:var(--live); color:#fff; box-shadow:0 4px 16px var(--shadow); touch-action:manipulation } #homeQuick::before{ content:""; width:25px; height:25px; background:currentColor; -webkit-mask:var(--i-square-pen) center/contain no-repeat; mask:var(--i-square-pen) center/contain no-repeat }
+  body.m5[data-view="home"]:not(.shpick) #homeQuick{ display:flex } body.m5[data-view="home"] .homeboard{ padding-bottom:104px }
   /* what has just been done, with a way back */
   #shSaid{ position:fixed; z-index:81; left:50%; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:min(680px, calc(100vw - 24px)); padding:6px 8px 6px 18px; border-radius:16px; background:var(--ink); color:var(--panel); font-size:14px; line-height:1.35; box-shadow:0 8px 30px var(--shadow) } #shSaid span{ padding:7px 0 }
   #shSaid button{ flex:none; min-height:42px; padding:0 14px; border:0; border-radius:11px; background:rgba(128,128,128,.28); color:inherit; font-family:inherit; font-size:14px; font-weight:600 }
@@ -4078,6 +4082,7 @@
         <tr><td>Hold Undo</td><td>keep undoing until you let go</td></tr>
         <tr><td>Blue chip / grey chip</td><td>this section / the whole notebook</td></tr>
         <tr><td>Pen side button</td><td>hold it: eraser; let go: the pen again</td></tr>
+        <tr><td>Hold a notebook or a folder</td><td>take it, and then others: favourite, move, copy, name and colour, delete</td></tr>
         <tr><td>Two taps of the pen</td><td>a window at the nib: the last tool (tap a third time), your pens, eraser, lasso, Undo</td></tr>
         <tr><td>Pull the last page up past its end</td><td>a new page</td></tr>
         <tr><td>Two taps of a finger on empty paper</td><td>type right there</td></tr>
@@ -21844,17 +21849,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("switchBtn").addEventListener("click", openSwitcher);
 
   /* ---- quick capture ---- */
-  $("captureBtn").addEventListener("click", function(){
-    C.allNotebooks().then(function(nbs){
+  $("captureBtn").addEventListener("click", function(){ quickNote(true); });
+  function quickNote(typing){
+    return C.allNotebooks().then(function(nbs){
       var inbox = nbs.filter(function(n){ return n.name.toLowerCase() === "inbox"; })[0];
       return inbox ? inbox : C.createNotebook("Inbox", "yellow");
     }).then(function(nb){
       return C.createNote(nb.id, "").then(function(n){
         go({ nbId:nb.id, noteId:n.id });
-        setTimeout(function(){ $("body").focus(); }, 80);
+        if (typing) setTimeout(function(){ $("body").focus(); }, 80);
       });
-    });
-  });
+    }).catch(dbFail("Could not make the page"));
+  }
 
   /* ---- markdown export ---- */
   $("mdBtn").addEventListener("click", function(){
@@ -31263,6 +31269,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
       host.appendChild(b);
     });
+    if (list.length < 2) return;
+    var all = document.createElement("button"); all.type = "button"; all.className = "tagchip clearall"; all.textContent = "Clear"; all.title = "Forget these searches";
+    all.addEventListener("click", function(){ state.recentSearch = []; C.setMeta("recentSearch", []); paintRecentSearch(); }); host.appendChild(all);
   }
 
   /* ---------- 11. jump to the top or bottom of a note ---------- */
@@ -33974,7 +33983,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["go", "lists"],
       ["sw", "setHover", "Show where the nib will land", "A small dot under the pen."],
       ["sw", "setAutoScroll", "Scroll on near the bottom", ""],
-      ["sw", "setTapGrow", "Two taps of the pen near the bottom: more paper", "Half a page more each time."],
+      ["sw", "setTapGrow", "Two taps of the pen near the bottom: more paper", "Half a page more each time. It is a button in the window that comes at the nib."],
       ["sw", "setInkPin", "Keep handwriting fixed to the paper", "Switch it on once, on the tablet. Then writing never slides sideways when the lists fold or the tablet turns."],
       ["put", "inkPinRow", "If older handwriting stands to one side, move all of it:"],
       "more",
@@ -34797,6 +34806,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* after an update: one line that says what has come, once, and never while he writes */
   function wnTell(){
     var me = wnBuild(), was = 0; try { was = Number(localStorage.getItem(wn.key)) || 0; localStorage.setItem(wn.key, String(me)); } catch (e) { return; }
+    if (!was && (state.notebooks || []).some(function(b){ return b.createdAt < Date.now() - 864e5; })) was = 244;      /* here since before there was such a list */
     if (!was || was >= me) return;
     wnGet().then(function(list){
       var top = list.filter(function(e){ return e.n <= me && e.n > was; }); if (!top.length) return;
@@ -34813,6 +34823,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     btn("", "square-check-big", "All", shAll); btn("star", "star", "Favourite", function(){ var b = shBooks(); if (b.length) shFav(b); }); btn("move", "folder-input", "Move", function(){ shWhere(false); }); btn("copy", "copy", "Copy", function(){ shWhere(true); });
     btn("name", "pencil", "Name, colour", function(){ var b = shBooks()[0], g = shGroups()[0]; shPick(false); if (b) openNbDialog(b); else if (g) openGroupDialog(g); }); btn("bin", "trash-2", "Delete", function(){ shBin(shBooks(), shGroups()); }, "bad");
     var x = btn("", "x", "", function(){ shPick(false); }, "bare"); x.title = "Done"; x.setAttribute("aria-label", "Done"); document.body.appendChild(bar);
+    var quick = m5El("button"); quick.type = "button"; quick.id = "homeQuick"; quick.title = "Quick note: a new page in the notebook Inbox"; quick.setAttribute("aria-label", "Quick note"); quick.addEventListener("click", function(){ quickNote(false); }); document.body.appendChild(quick);
     sh.said = m5El("div"); sh.said.id = "shSaid"; sh.said.hidden = true; sh.said.setAttribute("role", "status"); document.body.appendChild(sh.said);
     /* Home */
     var board = $("homeBoard"), fav = sh.favs = m5El("div"), h = m5El("h2", "", ""), st = m5El("span", "favstar"); fav.id = "homeFavs"; fav.hidden = true; st.setAttribute("aria-hidden", "true"); h.appendChild(st); h.appendChild(document.createTextNode("Favourites")); fav.appendChild(h); fav.appendChild(m5El("div", "shfavs")); board.insertBefore(fav, lh.go);
