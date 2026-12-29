@@ -10142,7 +10142,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (now - (state.lastEditAt || 0) < 1500) return true;
     if (now - (state.lastScrollAt || 0) < 350) return true;
     if (now - (state.lastTurnAt || 0) < 450) return true;
-    return false;
+    return followBusy();
   }
   function refreshListsSoon(){
     if (!handsBusy()){
@@ -22870,12 +22870,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the page in hand. On a page of handwriting that is its very top, out of sight; and the page in hand can be the one above the one he looks
      at. Now it goes to what he is looking at when he asks for it: laid freely, where there is room, and it is in his hand, to be pulled or
      carried at once. While he types it goes in at the caret, between the lines, as before (b240). */
-  var typedAt = 0;
-  onEditHost("input", function(){ typedAt = Date.now(); });
+  var typedWhen = 0;
+  onEditHost("input", function(){ typedWhen = Date.now(); });
   function picLook(){
     if (!state.note) return null;
     var host = activeTextHost(), sheet = host && host.id === "pracText", s = window.getSelection(), r = s && s.rangeCount && host.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : null, v = sheet ? $("pracPaper").getBoundingClientRect() : usablePageViewport();
-    var typing = !!r && (document.body.classList.contains("m5type") || (typedAt > (ink.lastPenAt || 0) && Date.now() - typedAt < 600000)) && (!r.height || (r.bottom > v.top && r.top < v.bottom));
+    var typing = !!r && (document.body.classList.contains("m5type") || (typedWhen > (ink.lastPenAt || 0) && Date.now() - typedWhen < 600000)) && (!r.height || (r.bottom > v.top && r.top < v.bottom));
     if (typing) return null;
     if (!sheet){ var dir = pageUnder((v.top + v.bottom) / 2); if (dir) turnNow(dir); }
     return { id: sheet ? (prac.rec && prac.rec.id) : state.note.id, nbId: state.nbId, sheet: sheet, y: (sheet ? $("pracPaper") : $("paper")).scrollTop, at: Date.now() };
@@ -26169,8 +26169,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (follow.mine === id || follow.turning === id){ follow.mine = null; return; }
     follow.away = playPage(play.now) !== id; follow.heldOff = Date.now() + 6000;
   }
-  function handsBusy(){
-    return !!(follow.raf || noteSurface.drawing || noteSurface.loading || (pan && pan.on) || (glide && glide.raf) || chipDrag || chipRun.on ||
+  /* Playback moves the page only when nothing else does. (From b226 to b239 this one was called handsBusy too and had silently taken the place
+     of the one above: the lists were read again right after a stroke, in the middle of a sentence.) */
+  function followBusy(){
+    return !!((follow && follow.raf) || noteSurface.drawing || noteSurface.loading || (pan && pan.on) || (glide && glide.raf) || chipDrag || chipRun.on ||
               (pinchLive && pinchLive.on) || swapping() || openingNow() || undoReveal || document.body.classList.contains("drawing"));
   }
   /* ten times a second is enough for a word to light up as it is said; the sound's own four are not */
@@ -26191,7 +26193,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (there) follow.away = false;
     $("playFollow").hidden = there || !follow.away;
     playLight(now);
-    if (!asked && (au.paused || follow.away || Date.now() < follow.heldOff || handsBusy())) return;
+    if (!asked && (au.paused || follow.away || Date.now() < follow.heldOff || followBusy())) return;
     if (there) playReveal(now, asked); else playTurn(want, asked);
   }
   function playTurn(id, asked){
