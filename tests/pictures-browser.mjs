@@ -73,6 +73,7 @@ try {
 
   T.head("a file on the page:");
   await call(cdp, async function(){ const i = document.getElementById("anyFile"), d = new DataTransfer(); d.items.add(new File(["%PDF-1.4 test"], "notes.pdf", { type: "application/pdf" })); i.files = d.files; i.dispatchEvent(new Event("change")); }); await sleep(900);
+  await call(cdp, function(){ const b = [...document.querySelectorAll("dialog[open] button")].find(b => /As an icon on this page/.test(b.textContent)); if (b) b.click(); }); await sleep(900);      /* a PDF is asked about first (b241) */
   T.eq("(it is there)", await ev(cdp, `document.querySelectorAll("#body .filechip").length`) === 1);
   await undo(); T.eq("Undo takes it off again", await ev(cdp, `document.querySelectorAll("#body .filechip").length`) === 0);
   await redo(); T.eq("Redo brings it back", await ev(cdp, `document.querySelectorAll("#body .filechip").length`) === 1);
