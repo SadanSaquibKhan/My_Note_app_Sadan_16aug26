@@ -385,10 +385,18 @@
     display:flex; align-items:center; justify-content:center;
     letter-spacing:-2px; font-size:12px;
   }
-  #imgBar{
-    z-index:91; max-width:min(96vw, 520px); touch-action:none;
-    overflow-x:auto; overflow-y:hidden;
-  }
+  /* A picture in hand (b240, his change 15): every tool in sight, each with its name; the rest behind More. It was a row of words that ran
+     out of its own box at "Mo", and could not be slid either. */
+  #imgBar{ z-index:91; max-width:calc(100vw - 12px); padding:4px; gap:0; touch-action:none }
+  #imgBar .imgico{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; flex:0 1 62px; width:62px; min-width:0; height:54px; padding:0; font-size:11.5px; line-height:1; white-space:nowrap }
+  #imgBar .imgico::before{ content:""; flex:none; width:21px; height:21px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
+  .picwide{ display:flex; gap:6px; padding:4px 10px 8px } .picwide button{ flex:1 1 0; min-height:40px; border:1px solid var(--m5-line, var(--rule)); border-radius:10px; background:transparent; color:var(--ink); font:inherit; font-size:13.5px } .picwide button.on{ background:var(--m5-on, var(--live-soft)); color:var(--live); border-color:transparent }
+  #undoSpot{ position:fixed; z-index:57; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle, transparent 46%, var(--live) 50%, transparent 66%) }
+  #undoSpot.on{ animation:undospot 1s ease-out } @keyframes undospot{ 0%{ opacity:.55; transform:scale(1.25) } 100%{ opacity:0; transform:scale(.7) } }
+  @media (prefers-reduced-motion:reduce){ #undoSpot.on{ animation:none } }
+  /* While a picture is pulled or carried the page stands still. Chrome keeps the line in sight where it is when something above it changes its
+     height: a picture made smaller drew the page along, away from the finger (b240, his change 14). */
+  body.figbusy #paper, body.figbusy #pracPaper{ overflow-anchor:none }
   .lassobar .ghost{color:#fff; border-color:transparent; background:transparent}
   .lassobar .ghost:hover{background:rgba(255,255,255,.12)}
   .lassobar .danger{color:#ffb4b4}
@@ -2729,7 +2737,7 @@
   body.m5 .lassobar .ghost{ color:var(--ink); background:transparent; border-radius:12px } body.m5 .lassobar .ghost:hover:not(:disabled){ background:var(--m5-soft) } body.m5 .lassobar .ghost:disabled{ opacity:.3 }
   body.m5 .lassobar .ghost.on{ background:var(--m5-on); color:var(--live) } body.m5 .lassobar .danger, body.m5 .lassobar .danger:hover{ color:var(--warn) } body.m5 .lassobar .ghost[hidden]{ display:none }
   body.m5 #lassoBar{ padding:4px; gap:1px; max-width:calc(100vw - 12px) }
-  body.m5 #lassoBar .lassoico{ width:42px; min-width:42px; height:42px; min-height:42px } body.m5 #lassoGrip{ width:22px; min-width:22px; height:42px; opacity:.6 } body.m5 #lassoGrip::before{ width:16px; height:16px }
+  body.m5 #lassoBar .lassoico{ width:42px; min-width:42px; height:42px; min-height:42px } body.m5 #lassoGrip, body.m5 #imgGrip{ width:22px; min-width:22px; height:42px; opacity:.6 } body.m5 #lassoGrip::before, body.m5 #imgGrip::before{ width:16px; height:16px }
   body.m5 #lassoPromote, body.m5 .lassomore .ghost{ display:flex; align-items:center; gap:9px; min-height:42px; padding:0 12px 0 10px; font-size:14px; white-space:nowrap }
   body.m5 #lassoPromote::before, body.m5 .lassomore .ghost::before{ content:""; flex:none; width:20px; height:20px; background:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat }
   body.m5 #lassoPromote{ margin:0 3px; background:var(--m5-soft) }
@@ -2841,6 +2849,8 @@
     --i-square:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E");
     --i-rotate-ccw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E");
     --i-rotate-cw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E");
+    --i-crop:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2v14a2 2 0 0 0 2 2h14'/%3E%3Cpath d='M18 22V8a2 2 0 0 0-2-2H2'/%3E%3C/svg%3E");
+    --i-lock-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 9.9-1'/%3E%3C/svg%3E");
     --i-download:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3'/%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
   }
   #recBtn.on::before, body.m5 .m5top #recBtn.on::before{ animation:none; transform:scale(calc(.75 + var(--lvl, .2) * .75)); transition:transform .2s linear }
@@ -3297,20 +3307,19 @@
       </div>
       <div class="lassobar" id="imgBar" hidden>
         <span id="imgGrip" title="Drag the bar" aria-label="Move the bar">::</span>
-        <span>Picture</span>
-        <button class="ghost" id="imgSmaller">&minus;</button>
-        <button class="ghost" id="imgBigger">+</button>
-        <button class="ghost" id="imgLeft" title="Align left">&#8676;</button>
-        <button class="ghost" id="imgCentre" title="Centre">&#8596;</button>
-        <button class="ghost" id="imgRight" title="Align right">&#8677;</button>
-        <button class="ghost" id="imgAlt" title="Describe the picture">Alt</button>
-        <button class="ghost" id="imgCaption">Caption</button>
-        <button class="ghost" id="imgCrop" title="Crop this picture">Crop</button>
-        <button class="ghost" id="imgUncrop" title="Put back the whole picture">Uncrop</button>
-        <button class="ghost" id="imgMove" title="Move this picture somewhere else in the page">Move</button>
-        <button class="ghost" id="imgLock" title="Lock so it cannot be moved or resized by accident">Lock</button>
-        <button class="ghost danger" id="imgRemove">Remove</button>
-        <button class="ghost" id="imgDone">Done</button>
+        <button class="ghost imgico" id="imgCrop" style="--ico:var(--i-crop)" title="Crop: keep only a part of it">Crop</button>
+        <button class="ghost imgico" id="imgTurn" style="--ico:var(--i-rotate-cw)" title="Turn it a quarter to the right">Turn</button>
+        <button class="ghost imgico" id="imgCopy" style="--ico:var(--i-copy)" title="Copy it. To paste, hold a finger on any page">Copy</button>
+        <button class="ghost imgico" id="imgLock" style="--ico:var(--i-lock)" title="Lock it, so that no hand moves it by accident">Lock</button>
+        <button class="ghost imgico" id="imgCaption" style="--ico:var(--i-type)" title="A line of words under it">Caption</button>
+        <button class="ghost imgico danger" id="imgRemove" style="--ico:var(--i-trash-2)" title="Delete it. Undo brings it back">Delete</button>
+        <button class="ghost imgico" id="imgMoreBtn" style="--ico:var(--i-ellipsis)" title="More for this picture…" aria-haspopup="true">More</button>
+        <!-- behind More, and behind a finger held on the picture -->
+        <span hidden>
+          <button id="imgSmaller">Smaller</button><button id="imgBigger">Larger</button>
+          <button id="imgLeft">Left</button><button id="imgCentre">Middle</button><button id="imgRight">Right</button>
+          <button id="imgAlt">Describe</button><button id="imgUncrop">Whole picture</button><button id="imgMove">Between the lines</button><button id="imgDone">Done</button>
+        </span>
       </div>
       <div class="tagrow" id="noteTags" hidden></div>
       <div class="coverband" id="coverBand" hidden></div>
@@ -11109,28 +11118,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     if (typeof paintNavChips === "function") paintNavChips();
     if (undoJump && state.note && undoJump.noteId === state.note.id){
-      var w = undoJump.which;
-      var want = undoJump.noteId;
+      var w = undoJump.which, want = undoJump.noteId, loc = undoReveal;
       undoJump = null;
+      /* To the spot at once, and nothing may turn the page until the eye is on it. The page was opened where it had been left; coming from the
+         page below that is its foot, so the page below filled the screen and took over again in the next frame: Undo went to the page above for
+         an instant and one was back where one had been, with nothing to be seen (b240, his change 17). */
+      var there = function(){ handover.until = Date.now() + 400; if (loc && loc.atY != null) revealXY(loc.atX, loc.atY, true); };
+      there();
       /* the strokes live in IndexedDB; undoing before they land looks like
          "nothing happened" and you stay put. Wait for this page's ink. */
       var ready = (typeof inkReady !== "undefined" && inkReady) ? inkReady : Promise.resolve();
       ready.then(function(){
-        if (!state.note || state.note.id !== want) return;
+        if (!state.note || state.note.id !== want){ undoReveal = null; return; }
+        there();
         if (w === "redo") globalRedo(); else globalUndo();
-        var loc = undoReveal;
         undoReveal = null;
         /* the page has just been rebuilt: wait two frames so the sheet's
            height is real, then put the eye on the change. A second pass
            catches growForInk stretching the page a moment later. */
-        if (loc && loc.atY != null && typeof revealXY === "function"){
-          requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-              revealXY(loc.atX, loc.atY);
-              setTimeout(function(){ revealXY(loc.atX, loc.atY); }, 80);
-            });
-          });
-        }
+        requestAnimationFrame(function(){ requestAnimationFrame(function(){ if (state.noteId !== want) return; there(); setTimeout(function(){ if (state.noteId === want){ there(); if (loc) spotShow(loc.atX, loc.atY); } }, 80); }); });
       });
     }
     /* a PDF page has no ruled lines under it and no page padding fighting it */
@@ -22859,8 +22865,70 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!host || host.id !== "pracText" || !prac.open || (prac.rec && prac.rec.id === id)) return;
     for (var i = 0; i < prac.pages.length; i++) if (prac.pages[i].id === id){ sheetTakeUp(i); return; }
   }
-  function insertImageFile(file){
+  /* ---- where a new picture goes ----
+     "I added image from this left shortcut bar, but it added on earlier first page" (his change 14). It went in behind the last typed line of
+     the page in hand. On a page of handwriting that is its very top, out of sight; and the page in hand can be the one above the one he looks
+     at. Now it goes to what he is looking at when he asks for it: laid freely, where there is room, and it is in his hand, to be pulled or
+     carried at once. While he types it goes in at the caret, between the lines, as before (b240). */
+  var typedAt = 0;
+  onEditHost("input", function(){ typedAt = Date.now(); });
+  function picLook(){
+    if (!state.note) return null;
+    var host = activeTextHost(), sheet = host && host.id === "pracText", s = window.getSelection(), r = s && s.rangeCount && host.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : null, v = sheet ? $("pracPaper").getBoundingClientRect() : usablePageViewport();
+    var typing = !!r && (document.body.classList.contains("m5type") || (typedAt > (ink.lastPenAt || 0) && Date.now() - typedAt < 600000)) && (!r.height || (r.bottom > v.top && r.top < v.bottom));
+    if (typing) return null;
+    if (!sheet){ var dir = pageUnder((v.top + v.bottom) / 2); if (dir) turnNow(dir); }
+    return { id: sheet ? (prac.rec && prac.rec.id) : state.note.id, nbId: state.nbId, sheet: sheet, y: (sheet ? $("pracPaper") : $("paper")).scrollTop, at: Date.now() };
+  }
+  /* a free place for something so wide and so high, as near as can be to the middle of what is seen */
+  function picRoom(S, host, w, h){
+    var v = S === noteSurface ? usablePageViewport() : S.scroller.getBoundingClientRect(), q = S.scroller.getBoundingClientRect(), box = elPageBox(host, S);
+    var a = S.toPage({ clientX: q.left, clientY: v.top }), b = S.toPage({ clientX: q.right, clientY: v.bottom });
+    var x0 = Math.max(a.x, box.minX) + 6, x1 = Math.min(b.x, box.maxX) - w - 6, y0 = Math.max(a.y, 0) + 10, y1 = Math.min(b.y, box.maxY) - h - 10, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, taken = [], k, i;
+    if (x1 < x0) x0 = x1 = cx = Math.max(box.minX, Math.min(box.maxX - w, cx)); if (y1 < y0) y0 = y1 = cy = Math.max(0, y0);
+    S.strokes.forEach(function(s){ var c = boundsOf(s); if (c && c.maxY > a.y && c.minY < b.y) taken.push(c); });
+    Array.prototype.forEach.call(host.children, function(el){ if (el.classList.contains("pdfpage") || !(el.textContent.trim() || el.matches("figure, table, hr") || el.querySelector("figure, img, table, .filechip, .audioblock"))) return; var c = elPageBox(el, S); if (c.maxY > a.y && c.minY < b.y) taken.push(c); });
+    function free(x, y){ return !taken.some(function(c){ return c.minX < x + w + 6 && c.maxX > x - 6 && c.minY < y + h + 6 && c.maxY > y - 6; }); }
+    for (k = 0; k * 14 <= (y1 - y0) / 2 + 14; k++) for (i = 0; i < 6; i++){
+      var y = cy + (i & 1 ? -1 : 1) * k * 14, x = [cx, x0, x1][i >> 1];
+      if (y >= y0 && y <= y1 && free(x, y)) return { x: x, y: y };
+    }
+    return { x: cx, y: cy, over: true };
+  }
+  /* the page he was on when he asked for the picture, in case another one is open by the time it comes */
+  function picPageBack(to){
+    if (!to || to.sheet || !to.id || (state.note && state.note.id === to.id)) return Promise.resolve();
+    go({ nbId: to.nbId, noteId: to.id });
+    return new Promise(function(done){ var n = 0; (function wait(){ if (($("body").dataset.noteId === to.id && !noteSurface.loading) || ++n > 80){ if (n <= 80) $("paper").scrollTop = to.y; return done(); } setTimeout(wait, 50); })(); });
+  }
+  /* to: what picLook said. Left out, it is asked now; null: at the caret */
+  function insertImageFile(file, to){
     if (!state.note) return Promise.resolve();
+    if (to === undefined) to = picLook();
+    if (!to) return insertAtCaret(file);
+    var got = shrink(file);
+    return picPageBack(to).then(function(){ return got; }).then(function(r){
+      var host = to.sheet ? $("pracText") : $("body"), S = to.sheet ? pracSurface : noteSurface, id = activeNoteId();
+      if (!id || (to.sheet && !prac.open)) return insertAtCaret(file);
+      ink.active = S.name; snapText();
+      return C.createImage(id, r.blob, r.w, r.h).then(function(a){
+        var wide = pcWide(host, S), v = S.scroller.getBoundingClientRect(), z = zoomOf(S) || 1, ar = r.w && r.h ? r.w / r.h : 1;
+        var w = Math.min(wide * .5, Math.max(80, r.w || 400), (v.height / z) * .45 * ar, (v.width / z) * .8); w = Math.max(w, Math.min(60, wide));
+        var p = picRoom(S, host, w, w / ar), fig = document.createElement("figure");
+        fig.className = "imgblock"; fig.setAttribute("contenteditable", "false"); fig.setAttribute("data-img", a.id); fig.setAttribute("data-align", "left"); fig.setAttribute("data-ar", ar.toFixed(4));
+        fig.setAttribute("data-pct", Math.max(4, Math.round(w / wide * 1000) / 10));
+        host.appendChild(fig); pcPut(fig, host, S, p.x, p.y);
+        C.saveAsset(a.id, { pct: Number(fig.getAttribute("data-pct")) });
+        return hydrateImages({ only: [fig] }).then(function(){
+          snapText(imgSpot(fig));
+          var saved = to.sheet ? flushPractice() : (markDirty(), flush());
+          if (fig.isConnected) picTake(fig);
+          return saved;
+        });
+      });
+    }).catch(function(e){ say(e.message || String(e)); });
+  }
+  function insertAtCaret(file){
     var noteId = activeNoteId();
     if (!noteId) return Promise.resolve();
     var host = activeTextHost();
@@ -23077,9 +23145,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        first touch can drag, and the asset is filled in a moment later */
     var a = pickedImage.asset || {};
     $("imgLock").textContent = locked ? "Unlock" : "Lock";
+    $("imgLock").style.setProperty("--ico", "var(--i-" + (locked ? "lock-open" : "lock") + ")");
     $("imgLock").setAttribute("aria-pressed", locked ? "true" : "false");
     $("imgUncrop").disabled = !a.orig;
-    $("imgCrop").disabled = locked;
+    $("imgCrop").disabled = $("imgTurn").disabled = locked;
     $("imgMove").disabled = locked;
     $("imgSmaller").disabled = locked;
     $("imgBigger").disabled = locked;
@@ -23091,14 +23160,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!bar || bar.hidden || !pickedImage || !pickedImage.fig) return;
     var r = pickedImage.fig.getBoundingClientRect();
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
+    var sc = (pickedImage.fig.closest("#pracText") ? $("pracPaper") : $("paper")).getBoundingClientRect();
+    bar.style.visibility = r.bottom < sc.top + 8 || r.top > sc.bottom - 8 ? "hidden" : "";
     bar.style.transform = "none";
     var w = bar.offsetWidth || 280, h = bar.offsetHeight || 44;
     var cx = r.left + r.width / 2;
     var x = cx - w / 2 + (imgBarOff.dx || 0);
-    var y = r.top - h - 10 + (imgBarOff.dy || 0);
-    if (y < 8) y = r.bottom + 10 + (imgBarOff.dy || 0);
+    var y = r.top - h - 18 + (imgBarOff.dy || 0);
+    if (y < sc.top + 4) y = r.bottom + 18 + (imgBarOff.dy || 0);
+    if (y > Math.min(vh, sc.bottom) - h - 8 && !imgBarOff.dy) y = Math.max(sc.top + 8, r.top) + 12;            /* taller than the screen: over its upper part */
     x = Math.max(8, Math.min(x, vw - w - 8));
     y = Math.max(8, Math.min(y, vh - h - 8));
+    if (!imgBarOff.dx) ["favBar", "jumpBar"].forEach(function(k){           /* beside the floating bars, where there is room beside them */
+      var q = $(k) && !$(k).hidden && $(k).getBoundingClientRect(); if (!q || !q.width || q.width > vw / 3 || x > q.right || x + w < q.left || y > q.bottom || y + h < q.top) return;
+      var to = q.left + q.width / 2 < vw / 2 ? q.right + 8 : q.left - w - 8; if (to >= 8 && to + w <= vw - 8) x = to;
+    });
     bar.style.left = x + "px";
     bar.style.top = y + "px";
   }
@@ -23129,8 +23205,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var ir = fig.getBoundingClientRect();
         var w = r.width || 280, h = r.height || 44;
         var natX = ir.left + ir.width / 2 - w / 2;
-        var natY = ir.top - h - 10;
-        if (natY < 8) natY = ir.bottom + 10;
+        var natY = ir.top - h - 18, at0 = (fig.closest("#pracText") ? $("pracPaper") : $("paper")).getBoundingClientRect().top;
+        if (natY < at0 + 4) natY = ir.bottom + 18;
         imgBarOff = { dx: r.left - natX, dy: r.top - natY };
       }
       drag = null;
@@ -23141,11 +23217,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   function imgResize(delta){
     if (!pickedImage) return;
-    if (lockedStop()) return;
-    snapText();
-    var was = Number(pickedImage.fig.getAttribute("data-pct") || 70), pct = Math.max(Math.min(was, delta < 0 && was <= 20 ? 5 : 10), Math.min(100, was <= 20 && delta < 0 ? was - 5 : was + delta));
-    pickedImage.fig.setAttribute("data-pct", pct);
-    pickedImage.fig.style.width = pct + "%";
+    var was = Number(pickedImage.fig.getAttribute("data-pct") || 70);
+    picWide(Math.max(Math.min(was, delta < 0 && was <= 20 ? 5 : 10), Math.min(100, was <= 20 && delta < 0 ? was - 5 : was + delta)));
+  }
+  /* the page stands still while a picture changes its height (see figbusy) */
+  function figStill(on){ clearTimeout(figStill.t); if (on) document.body.classList.add("figbusy"); else figStill.t = setTimeout(function(){ document.body.classList.remove("figbusy"); }, 60); }
+  function picWide(pct){
+    if (!pickedImage || lockedStop()) return;
+    var f = pickedImage.fig, was = Number(f.getAttribute("data-pct") || 70);
+    snapText(); figStill(true);
+    if (f.getAttribute("data-free") === "1"){                      /* about its middle, and inside the page */
+      f.setAttribute("data-x", Math.max(0, Math.min(100 - pct, Number(f.getAttribute("data-x")) + (was - pct) / 2)).toFixed(2)); applyImagePlace(f);
+    }
+    f.setAttribute("data-pct", pct);
+    f.style.width = pct + "%"; figStill(false);
     /* by the figure's own id, not the loaded record: the record may still be
        on its way and the size must save regardless */
     C.saveAsset(pickedImage.fig.getAttribute("data-img"), { pct: pct });
@@ -23156,11 +23241,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("imgRemove").addEventListener("click", function(){
     if (!pickedImage) return;
     if (typeof snapText === "function") snapText();
-    pickedImage.fig.remove();
+    var at = imgSpot(pickedImage.fig);
+    figStill(true); pickedImage.fig.remove(); figStill(false);
     pickedImage = null;
     $("imgBar").hidden = true;
-    if (typeof snapText === "function") snapText();
+    if (typeof snapText === "function") snapText(at);
     markDirty(); flush();
+    hint("Deleted. Undo brings it back.");
   });
   $("imgDone").addEventListener("click", deselectImage);
   /* ---- lock ---- */
@@ -23366,19 +23453,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       cv.toBlob(function(b){
         if (seq !== crop.seq) return;
         if (!b){ say("Could not crop that picture."); return endCrop(); }
-        var patch = { blob: b, w: cw, h: ch };
-        /* the pristine copy is kept exactly once, so Uncrop always returns
-           the picture you started with rather than the last crop */
-        if (!asset.orig) patch.orig = asset.blob;
-        C.saveAsset(asset.id, patch).then(function(){
-          Object.keys(patch).forEach(function(k){ asset[k] = patch[k]; });
-          endCrop();
-          return hydrateImages();
-        }).then(function(){
-          markDirty(); flush();
-          hint("Cropped. Uncrop puts the whole picture back.");
-        }).catch(function(e){ say("Could not save the crop: " + e.message); });
-      }, "image/jpeg", 0.9);
+        var fig = crop.fig || pickedImage.fig, wide = Number(fig.getAttribute("data-pct") || 70), h0 = fig.getBoundingClientRect().height / ((fig.closest("#pracText") ? sheetZoom() : state.zoom) || 1);
+        endCrop();
+        /* What is kept stays as large as it was and where it was: it used to be blown up to the width of the whole picture (b240). */
+        picSet(fig, asset, { blob: b, w: cw, h: ch, orig: asset.orig || asset.blob }, "the crop", function(){
+          var pct = Math.max(4, Math.round(wide * (1 - r.l - r.r) * 100) / 100);
+          fig.setAttribute("data-pct", pct);
+          if (fig.getAttribute("data-free") === "1"){ fig.setAttribute("data-x", (Number(fig.getAttribute("data-x")) + wide * r.l).toFixed(2)); fig.setAttribute("data-y", (Number(fig.getAttribute("data-y")) + h0 * r.t).toFixed(1)); }
+        }).then(function(){ hint("Cropped. Undo takes it back; the whole picture is kept."); }).catch(function(e){ say("Could not save the crop: " + e.message); });
+      }, /png/.test(asset.blob.type) && cw * ch < 1.5e6 ? "image/png" : "image/jpeg", 0.92);
     };
     src.onerror = function(){ URL.revokeObjectURL(url); say("Could not read that picture."); endCrop(); };
     src.src = url;
@@ -23386,17 +23469,73 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("imgCrop").addEventListener("click", openCrop);
   $("imgUncrop").addEventListener("click", function(){
     if (!pickedImage || lockedStop()) return;
-    var asset = pickedImage.asset;
-    if (!asset || !asset.orig){ hint("This picture has not been cropped."); return; }
-    var back = asset.orig;
-    C.saveAsset(asset.id, { blob: back, orig: null }).then(function(){
-      asset.blob = back; asset.orig = null;
-      return hydrateImages();
-    }).then(function(){
-      paintImgBar(); markDirty(); flush();
-      hint("The whole picture is back.");
-    }).catch(function(e){ say("Could not undo the crop: " + e.message); });
+    var asset = pickedImage.asset, fig = pickedImage.fig;
+    if (!asset || !asset.orig){ hint("This is the whole picture."); return; }
+    picSize(asset.orig).then(function(q){
+      return picSet(fig, asset, { blob: asset.orig, w: q.w, h: q.h, orig: null }, "the way back to the whole picture");
+    }).then(function(){ hint("The whole picture is back."); }).catch(function(e){ say("Could not bring the whole picture back: " + e.message); });
   });
+  $("imgTurn").addEventListener("click", function(){ picTurn(1); });
+
+  /* ---- a change of the picture itself ----
+     What a picture shows is kept in its record, not on the page, so Undo knew nothing of a crop: it took back whatever had been done before
+     it. Now a crop, a turn and the way back to the whole picture are one step, with their place on the page (b240, his change 17). The
+     record keeps the picture it was put in as (orig) once, whatever is done to it afterwards. */
+  function picSize(blob){
+    return new Promise(function(done, fail){
+      var im = new Image(), u = URL.createObjectURL(blob);
+      im.onload = function(){ URL.revokeObjectURL(u); done({ w: im.naturalWidth, h: im.naturalHeight, im: im }); };
+      im.onerror = function(){ URL.revokeObjectURL(u); fail(new Error("the picture could not be read")); };
+      im.src = u;
+    });
+  }
+  function picPut(id, v){
+    return C.saveAsset(id, { blob: v.blob, w: v.w, h: v.h, orig: v.orig || null }).then(function(){
+      if (pickedImage && pickedImage.asset && pickedImage.asset.id === id) ["blob", "w", "h", "orig"].forEach(function(k){ pickedImage.asset[k] = v[k] || null; });
+      return hydrateImages({ only: Array.prototype.slice.call(document.querySelectorAll("#body figure.imgblock, #pracText figure.imgblock")).filter(function(f){ return f.getAttribute("data-img") === id; }) });
+    });
+  }
+  /* to: what the picture is from now on; shape(): what changes with it on the page */
+  function picSet(fig, asset, to, label, shape){
+    var id = fig.getAttribute("data-img"), was = { blob: asset.blob, w: asset.w, h: asset.h, orig: asset.orig || null }, sheet = !!fig.closest("#pracText"), at = imgSpot(fig);
+    ink.active = sheet ? "practice" : "note";
+    snapText(); figStill(true);
+    return asOne(function(){
+      var op = { label: label, undo: function(){ return picPut(id, was); }, redo: function(){ return picPut(id, to); } };
+      if (sheet) op.sheet = prac.rec ? prac.rec.id : null; else { op.noteId = state.noteId; op.nbId = state.nbId; op.sectionId = state.sectionId; op.atX = at && at.x; op.atY = at && at.y; }
+      pushBigOp(op);
+      if (shape) shape();
+      return picPut(id, to).then(function(){
+        applyImageAlign(fig); snapText(at);
+        if (sheet) flushPractice(); else { markDirty(); flush(); }
+        figStill(false); if (pickedImage && pickedImage.fig === fig) paintImgBar();
+      });
+    }).catch(function(e){ figStill(false); throw e; });
+  }
+  /* a quarter turn: to the right (1) or to the left (-1). It keeps its size and its middle */
+  function picTurn(dir){
+    if (!pickedImage || lockedStop()) return;
+    var fig = pickedImage.fig, asset = pickedImage.asset;
+    if (!asset || !asset.blob){ hint("Still loading that picture \u2014 try again in a moment."); return; }
+    endCrop();
+    picSize(asset.blob).then(function(q){
+      return new Promise(function(done, fail){
+        var cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.width = q.h; cv.height = q.w;
+        if (!g) return fail(new Error("this device cannot turn pictures"));
+        g.translate(cv.width / 2, cv.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(q.im, -q.w / 2, -q.h / 2);
+        cv.toBlob(function(b){ if (b) done({ blob: b, w: cv.width, h: cv.height, orig: asset.orig || asset.blob }); else fail(new Error("no picture came out")); }, /png/.test(asset.blob.type) ? "image/png" : "image/jpeg", .93);
+      });
+    }).then(function(to){
+      var host = (fig.closest("#pracText") || $("body")).getBoundingClientRect(), z = (fig.closest("#pracText") ? sheetZoom() : state.zoom) || 1, W = host.width / z, pct = Number(fig.getAttribute("data-pct") || 70), ph = pct * to.w / to.h, k = Math.min(1, 100 / ph);
+      return picSet(fig, asset, to, "the turn", function(){
+        var now = Math.max(4, ph * k); fig.setAttribute("data-pct", (Math.round(now * 100) / 100));
+        if (fig.getAttribute("data-free") !== "1") return;
+        var x = Number(fig.getAttribute("data-x")) || 0, y = Number(fig.getAttribute("data-y")) || 0;
+        fig.setAttribute("data-x", Math.max(-2, Math.min(98, x + (pct - now) / 2)).toFixed(2));
+        fig.setAttribute("data-y", Math.max(0, y + (pct / 100 * W * to.w / to.h - now / 100 * W * to.h / to.w) / 2).toFixed(1));
+      });
+    }).catch(function(e){ say("Could not turn that picture: " + (e && e.message || e)); });
+  }
 
   /* ---- move ---- */
   /* Moving is done by picking the picture up and tapping where it should go,
@@ -23409,7 +23548,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     moving = pickedImage.fig;
     moving.classList.add("moving");
     $("imgMove").setAttribute("aria-pressed", "true");
-    hint("Now tap the line in the page where this picture should go.");
+    hint("Now tap the line above which it should stand.");
   }
   function cancelMove(){
     if (moving) moving.classList.remove("moving");
@@ -23426,10 +23565,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var block = e.target;
     while (block && block.parentNode !== $("body")) block = block.parentNode;
     if (!block || block === fig){ cancelMove(); return; }
-    $("body").insertBefore(fig, block);
+    snapText();
+    /* one that was laid freely stands between the lines from now on */
+    ["data-free", "data-x", "data-y"].forEach(function(k){ fig.removeAttribute(k); });
+    ["position", "left", "top", "zIndex"].forEach(function(k){ fig.style[k] = ""; });
+    $("body").insertBefore(fig, block); applyImageAlign(fig);
     cancelMove();
-    markDirty(); flush();
-    hint("Moved.");
+    markDirty(); imgStep(fig); flush();
+    hint("It stands between the lines now.");
   }, true);
 
   /* ---- handling a picture with a finger ----
@@ -23551,35 +23694,89 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       figPull(imgAct.start, imgAct.grip, dx, dy);
     } else {
       /* moved, not reordered: it follows the finger in both directions */
-      var inSheet = imgAct.fig.closest("#pracText");
-      var host = (inSheet || $("body")).getBoundingClientRect();
       if (!imgAct.lifted){
         /* first movement lifts it out of the text flow, at exactly the place
            it is already sitting, so it does not jump as it comes loose */
         var fr = imgAct.fig.getBoundingClientRect();
         imgAct.offX = imgAct.x0 - fr.left;
         imgAct.offY = imgAct.y0 - fr.top;
+        imgAct.high = fr.height;
         imgAct.fig.setAttribute("data-free", "1");
         imgAct.lifted = true;
+        imgAct.raf = requestAnimationFrame(imgEdge);
       }
-      var z = (inSheet ? sheetZoom() : state.zoom) || 1;
-      var nx = ((e.clientX - imgAct.offX - host.left) / Math.max(1, host.width)) * 100;
-      var ny = (e.clientY - imgAct.offY - host.top) / z;
-      nx = Math.max(-2, Math.min(98, nx));
-      ny = Math.max(0, Math.min(ny, host.height / z - 48));             /* never below the foot of the page, where no finger reaches it */
-      imgAct.fig.setAttribute("data-x", nx.toFixed(2));
-      imgAct.fig.setAttribute("data-y", ny.toFixed(1));
-      applyImagePlace(imgAct.fig);
+      imgTo(imgAct, e.clientX, e.clientY);
       imgAct.fig.classList.add("moving");
     }
   });
+  /* ---- carrying a picture, also on to the page before or after (b240, his change 14: "dragging it from one page to next page, it was behaving
+     weirdly") ---- It stopped at the foot of its page, and near the edge the pages turned under the hand. Now it goes on over the join, the
+     page rolls on under a finger held near the edge, no page is turned meanwhile, and where it is let go it belongs to the page its middle
+     lies on (figCross). */
+  function imgTo(act, cx, cy){
+    var sheet = act.fig.closest("#pracText"), host = (sheet || $("body")).getBoundingClientRect(), z = (sheet ? sheetZoom() : state.zoom) || 1, low = 0, high = host.height / z - 48, h = !sheet && cfg.pageFlow !== false && pagesHere();
+    act.cx = cx; act.cy = cy;
+    if (h && h.up) low = (h.up.top - host.top) / z;
+    if (h && h.down) high = (h.down.top + h.down.h - host.top) / z - 48;
+    act.fig.setAttribute("data-x", Math.max(-2, Math.min(98, (cx - act.offX - host.left) / Math.max(1, host.width) * 100)).toFixed(2));
+    act.fig.setAttribute("data-y", Math.max(low, Math.min(high, (cy - act.offY - host.top) / z)).toFixed(1));
+    applyImagePlace(act.fig);
+    act.fig.style.zIndex = "6";
+  }
+  function imgEdge(){
+    var act = imgAct; if (!act || act.grip || !act.lifted) return;
+    var sheet = act.fig.closest("#pracText"), p = sheet ? $("pracPaper") : $("paper"), v = sheet ? p.getBoundingClientRect() : usablePageViewport(), near = Math.min(64, (v.bottom - v.top) / 6);
+    var d = act.cy == null ? 0 : act.cy < v.top + near ? act.cy - v.top - near : act.cy > v.bottom - near ? act.cy - v.bottom + near : 0;
+    if (d){ var was = p.scrollTop; p.scrollTop = was + Math.max(-16, Math.min(16, d * .28)); if (p.scrollTop !== was) imgTo(act, act.cx, act.cy); }
+    act.raf = requestAnimationFrame(imgEdge);
+  }
+  function imgCarried(){ return !!(imgAct && imgAct.moved); }
+  /* Let go over another page: it goes there. A record belongs to one page, so it is made anew there and taken away here; one step for Undo. */
+  function figCross(act){
+    var fig = act.fig; if (cfg.pageFlow === false || fig.closest("#pracText")) return false;
+    var r = fig.getBoundingClientRect(), dir = pageUnder((r.top + r.bottom) / 2), b = dir && nextDoor(dir); if (!b) return false;
+    var S = noteSurface, from = S.owner, piece = picPiece(fig), at = pageToClient(S, piece.box.minX, piece.box.minY), old = act.spot, gone = false;
+    var back = function(e){ console.error("a picture over the join", e); if (!gone){ imgBack(act); hint("The picture could not be put on the other page. It is where it was."); } else hint("The picture could not be put on the other page. Undo brings it back."); };
+    deselectImage();
+    piece.ready.then(function(got){
+      if (!got[0]) throw new Error("its record is missing");
+      if (S.owner !== from || !fig.isConnected) throw new Error("another page was opened meanwhile");
+      return asOne(function(){
+        figStill(true); fig.remove(); snapText(old); markDirty(); figStill(false);
+        if (!turnNow(dir)){ textUndo(); gone = true; throw new Error("that page could not be put in hand"); }
+        gone = true; var q = S.toPage(at);
+        return pcDrop(S, piece, q.x, Math.max(0, q.y)).then(function(){ picFromLasso(); });
+      });
+    }).catch(back);
+    return true;
+  }
+  /* what is put down with the lasso's frame round it (pcDrop) is one picture: it gets the picture's own bar */
+  function picFromLasso(){
+    var f = lasso.pickedEls.length === 1 && !lasso.picked.length && lasso.pickedEls[0].classList.contains("imgblock") ? lasso.pickedEls[0] : null;
+    if (f){ lassoClear(); picTake(f); }
+  }
+  function picTake(fig){
+    selectImage(fig, null);
+    return C.getAsset(fig.getAttribute("data-img")).then(function(a){ if (pickedImage && pickedImage.fig === fig){ pickedImage.asset = a; paintImgBar(); } });
+  }
+  /* this one picture as a piece, the way scissors take one */
+  function picPiece(fig){
+    var S = fig.closest("#pracText") ? pracSurface : noteSurface, b = elPageBox(fig.querySelector("img") || fig, S), p = { S: S, strokes: [], words: [], box: b };
+    if (S.name === "note" && state.note) p.from = state.note;
+    p.ready = Promise.all([pcPicture({ id: fig.getAttribute("data-img"), box: b, cap: fig.getAttribute("data-cap"), alt: fig.getAttribute("data-alt") })]);
+    p.ready.catch(function(){});
+    return p;
+  }
 
   /* a second finger: the page is being zoomed, and the picture stays as it was (b237) */
   function imgYields(){
     clearTimeout(imgHoldTimer); imgPend = null; imgAway = null;
-    var act = imgAct, f = act && act.start, fig = act && act.fig; imgAct = null;
-    if (!act) return;
-    fig.classList.remove("moving"); clearDropMark();
+    var act = imgAct; imgAct = null;
+    if (act){ figStill(false); imgBack(act); placeImgBar(); }
+  }
+  function imgBack(act){
+    var f = act.start, fig = act.fig;
+    fig.classList.remove("moving"); clearDropMark(); $("imgBar").classList.remove("busy");
     if (!act.moved || !f) return;
     fig.setAttribute("data-pct", f.pct); fig.style.width = f.pct + "%";
     if (f.free){ fig.setAttribute("data-x", f.x); fig.setAttribute("data-y", f.y); applyImagePlace(fig); return; }
@@ -23590,7 +23787,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Undo knows what is done to a picture (b228): the page as it was before, and where the picture stands,
      so that Undo shows it. Until now it took back whatever had been typed before that. */
   function imgBefore(act){
-    act.start = figStart(act.fig);
+    act.start = figStart(act.fig); act.spot = imgSpot(act.fig);
+    figStill(true); $("imgBar").classList.add("busy");
     snapText();
   }
   /* A picture's size from the way of one of its corners, for the finger's grips and for the lasso (b237). A picture keeps its shape, so a
@@ -23617,10 +23815,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (oy < 0) f.fig.setAttribute("data-y", Math.max(0, f.y + (f.h - f.fig.getBoundingClientRect().height) / f.z).toFixed(1));
     applyImagePlace(f.fig);
   }
-  function imgStep(fig){
-    if (!fig.closest("#body")) return snapText();
+  /* where on the page a picture stands, for Undo */
+  function imgSpot(fig){
+    if (!fig.closest("#body")) return null;
     var r = fig.getBoundingClientRect(), b = $("body").getBoundingClientRect(), z = state.zoom || 1;
-    snapText({ x: (r.left - b.left) / z, y: (r.top - b.top) / z + Math.min(60, r.height / 2 / z) });
+    return { x: (r.left - b.left) / z, y: (r.top - b.top) / z + Math.min(60, r.height / 2 / z) };
+  }
+  function imgStep(fig){ snapText(imgSpot(fig)); }
+  /* it stays on its page: no part of it so far over the edge that no finger reaches it */
+  function imgHome(fig){
+    var host = $("body").getBoundingClientRect(), z = state.zoom || 1, y = Number(fig.getAttribute("data-y")) || 0;
+    fig.setAttribute("data-y", Math.max(0, Math.min(y, host.height / z - 48)).toFixed(1)); applyImagePlace(fig);
   }
   function imgUp(e){
     if (imgPend && imgPend.id !== e.pointerId) return;
@@ -23645,6 +23850,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     clearDropMark();
     act.fig.classList.remove("moving");
     if (!act.moved) return;                  /* a tap, already handled */
+    figStill(false); $("imgBar").classList.remove("busy"); cancelAnimationFrame(act.raf || 0);
+    if (act.lifted && e.type !== "pointercancel" && figCross(act)) return;
+    if (act.lifted && !act.fig.closest("#pracText")) imgHome(act.fig);
+    placeImgBar(); if (act.lifted) setTimeout(function(){ if (!imgAct) pageHandover(); }, 0);
     if (act.grip){
       var pct = Number(act.fig.getAttribute("data-pct") || 70);
       C.saveAsset(act.fig.getAttribute("data-img"), { pct: pct });
@@ -23685,32 +23894,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var locked = isLocked(fig);
       var items = [
         [locked ? "Unlock" : "Lock", function(){ $("imgLock").click(); }],
-        ["Crop…", function(){ $("imgCrop").click(); }],
-        ["Undo the crop", function(){ $("imgUncrop").click(); }, !a || !a.orig],
-        ["Align left", function(){ alignImage("left"); }],
-        ["Centre", function(){ alignImage("center"); }],
-        ["Align right", function(){ alignImage("right"); }],
-        ["Describe it (alt text)", function(){ $("imgAlt").click(); }],
-        ["Caption…", function(){ $("imgCaption").click(); }],
-        ["Open full screen", function(){
-          var u = (imgKept(fig.getAttribute("data-img")) || {}).url;
-          if (u) openViewer(u);
-        }],
-        ["Remove", function(){ $("imgRemove").click(); }]
+        ["Crop", function(){ $("imgCrop").click(); }, locked],
+        ["Turn", function(){ $("imgTurn").click(); }, locked],
+        ["Copy", function(){ $("imgCopy").click(); }],
+        ["Cut", picCut, locked],
+        ["Caption\u2026", function(){ $("imgCaption").click(); }],
+        ["The whole picture again", function(){ $("imgUncrop").click(); }, locked || !a || !a.orig],
+        ["Look at it large", picLarge],
+        ["Save it as a file\u2026", picSave],
+        ["Delete", function(){ $("imgRemove").click(); }]
       ];
       items.forEach(function(it){
         var b = document.createElement("button");
         b.type = "button"; b.className = "holditem";
         b.textContent = it[0];
         if (it[2]) b.disabled = true;
-        if (it[0] === "Remove") b.classList.add("danger");
+        if (it[0] === "Delete") b.classList.add("danger");
         b.addEventListener("click", function(){ closeImageMenu(); it[1](); });
         m.appendChild(b);
       });
       var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
       m.style.left = Math.min(Math.max(8, x - 20), Math.max(8, vw - 240)) + "px";
       m.style.top = Math.min(Math.max(8, y - 10), Math.max(8, vh - 380)) + "px";
-      m.hidden = false;
+      m.hidden = false; menuUnderFinger();
     });
   }
   function closeImageMenu(){ $("imgMenu").hidden = true; }
@@ -23719,6 +23925,58 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.target.closest && e.target.closest("#imgMenu")) return;
     closeImageMenu();
   }, true);
+
+  /* ---- the rest of the picture's tools (b240) ---- */
+  function picCopy(){
+    if (!pickedImage) return false;
+    pc.clip = picPiece(pickedImage.fig); inkClip = []; elClip = []; C.setMeta("inkClip", []); C.setMeta("elClip", []);
+    return true;
+  }
+  $("imgCopy").addEventListener("click", function(){ if (picCopy()) hint("Copied. To paste it, hold a finger on the place, on any page."); });
+  /* the picture is read before it is taken away: what is cut can always be pasted */
+  function picCut(){
+    if (!pickedImage || lockedStop() || !picCopy()) return;
+    var f = pickedImage.fig; pc.clip.ready.then(function(got){
+      if (!got[0]) throw new Error("its record is missing");
+      if (pickedImage && pickedImage.fig === f){ $("imgRemove").click(); hint("Cut. To paste it, hold a finger on the place, on any page."); }
+    }).catch(dbFail("Could not cut that picture"));
+  }
+  function picTwin(){
+    if (!pickedImage) return;
+    var p = picPiece(pickedImage.fig), S = p.S; deselectImage();
+    pcDrop(S, p, p.box.minX + 26, p.box.minY + 26).then(picFromLasso).catch(dbFail("Could not make a second one"));
+  }
+  function picLarge(){ var u = pickedImage && (imgKept(pickedImage.fig.getAttribute("data-img")) || {}).url; if (u) openViewer(u); }
+  function picSave(){
+    var a = pickedImage && pickedImage.asset; if (!a || !(a.blob instanceof Blob)){ hint("Still loading that picture \u2014 try again in a moment."); return; }
+    var type = a.blob.type || "image/jpeg", name = "Margin picture " + C.stamp().replace(/[^\w-]+/g, "-") + (/png/.test(type) ? ".png" : /webp/.test(type) ? ".webp" : ".jpg"), f = null, can = false;
+    try { f = new File([a.blob], name, { type: type }); can = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) {}
+    if (can && /Android|iPhone|iPad/.test(navigator.userAgent)) return navigator.share({ files: [f] }).catch(function(){});
+    var u = URL.createObjectURL(a.blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 5000);
+  }
+  function picMenu(m){
+    if (!pickedImage) return;
+    var fig = pickedImage.fig, a = pickedImage.asset || {}, locked = isLocked(fig), pct = Number(fig.getAttribute("data-pct") || 70), free = fig.getAttribute("data-free") === "1", side = fig.getAttribute("data-align") || "left";
+    function row(head, list){
+      m.appendChild(m5El("h4", "", head)); var r = m5El("div", "picwide"); m.appendChild(r);
+      list.forEach(function(k){ var b = m5El("button", k[2] ? "on" : "", k[0]); b.type = "button"; b.disabled = locked; b.addEventListener("click", function(){ m5Close(); k[1](); }); r.appendChild(b); });
+    }
+    function item(icon, words, fn, off, cls){ var b = m5El("button", "m5item" + (cls || ""), words); b.type = "button"; b.disabled = !!off; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", function(){ m5Close(); fn(); }); m.appendChild(b); }
+    row("How wide", [[25, "\u00BC"], [50, "\u00BD"], [75, "\u00BE"], [100, "Full"]].map(function(k){ return [k[1], function(){ picWide(k[0]); }, Math.abs(pct - k[0]) < 1.5]; }));
+    if (!free) row("Where on the line", [["left", "Left"], ["center", "Middle"], ["right", "Right"]].map(function(k){ return [k[1], function(){ alignImage(k[0]); }, side === k[0]]; }));
+    item("scissors", "Cut", picCut, locked);
+    item("layers", "A second one beside it", picTwin);
+    item("rotate-ccw", "Turn to the left", function(){ picTurn(-1); }, locked);
+    item("history", "The whole picture again", function(){ $("imgUncrop").click(); }, locked || !a.orig);
+    item("pilcrow", "Between the lines\u2026", startMove, locked || !!fig.closest("#pracText"));
+    item("maximize-2", "Look at it large", picLarge);
+    item("download", "Save it as a file\u2026", picSave);
+  }
+  $("imgMoreBtn").addEventListener("click", function(){
+    if (!pickedImage) return;
+    if (m5.on) return m5Open($("imgMoreBtn"), picMenu);
+    var r = this.getBoundingClientRect(); openImageMenu(pickedImage.fig, r.left, r.bottom + 6);
+  });
 
   $("imgBtn").addEventListener("click", function(){ $("imgFile").click(); });
   $("camBtn").addEventListener("click", function(){ $("camFile").click(); });
@@ -23734,10 +23992,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       this.value = "";
       (function next(){
         if (!files.length) return;
-        insertImageFile(files.shift()).then(next);
+        insertImageFile(files.shift(), picWish).then(next);
       })();
     });
+    /* asked for now: what he is looking at at this moment counts, not what is there when the camera has been put away */
+    $(id).addEventListener("click", function(){ picWish = picLook(); });
   }
+  var picWish;
   wireFilePicker("imgFile");
   wireFilePicker("camFile");
 
@@ -24470,11 +24731,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
     m.style.left = Math.min(Math.max(8, x - 20), vw - 250) + "px";
     m.style.top = Math.min(Math.max(8, y - 10), vh - 340) + "px";
-    m.hidden = false;
+    m.hidden = false; menuUnderFinger();
     holdPoint = { x: x, y: y };
   }
   var holdPoint = null;
-  function closeHoldMenu(){ $("holdMenu").hidden = true; }
+  /* A menu that opens under a finger that is still down: lifting that finger is not a tap on its first line. Whether the browser makes a tap of
+     it depends on how long the tablet itself waits for "touch and hold" (b240; "Paste" came twice). */
+  var underFinger = 0;
+  function menuUnderFinger(){ underFinger = Object.keys(gest.pts).length ? 1 : 0; }
+  ["pointerup", "pointercancel"].forEach(function(k){ window.addEventListener(k, function(e){ if (underFinger === 1 && e.pointerType === "touch"){ underFinger = 2; setTimeout(function(){ if (underFinger === 2) underFinger = 0; }, 90); } }, true); });
+  window.addEventListener("click", function(e){ if (underFinger && e.target.closest && e.target.closest("#holdMenu, #imgMenu")){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  function closeHoldMenu(){ $("holdMenu").hidden = true; underFinger = 0; }
   document.addEventListener("pointerdown", function(e){
     if ($("holdMenu").hidden) return;
     if (e.target.closest && e.target.closest("#holdMenu")) return;
@@ -26293,7 +26560,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       hist.past.push({
         html: hist.last, seq: nextSeq(),
         noteId: where.id, nbId: state.nbId, sheet: where.sheet,
-        atX: pos ? pos.x : null, atY: pos ? pos.y : null
+        atX: pos ? pos.x : null, atY: pos ? pos.y : null, chain: undoChain
       });
       if (hist.past.length > 80) hist.past.shift();
       hist.future = [];
@@ -26331,7 +26598,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var entry = hist.past.pop();
     hist.future.push({
       html: hist.last, seq: entry.seq, undoneAt: nextRedoSeq(),
-      atX: entry.atX, atY: entry.atY
+      atX: entry.atX, atY: entry.atY, chain: entry.chain
     });
     hist.last = histHtml(hist, entry);       /* MG-04: with what arrived from the other device since */
     setBodyHTML(hist.last, where.el);
@@ -26348,7 +26615,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var entry = hist.future.pop();
     hist.past.push({
       html: hist.last, seq: nextSeq(),
-      atX: entry.atX, atY: entry.atY
+      atX: entry.atX, atY: entry.atY, chain: entry.chain
     });
     hist.last = histHtml(hist, entry);       /* MG-04: with what arrived from the other device since */
     setBodyHTML(hist.last, where.el);
@@ -27930,6 +28197,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* a pinch moves a picture of the page, not the page; whatever is measured
        through it is not where anything is */
     if (typeof pinchLive === "object" && pinchLive && pinchLive.on) return;
+    if (imgCarried()) return;            /* a picture is on its way over the page: it would go down with the page that is turned (b240) */
     /* A hovering pen used to freeze the join, so a finger-fling after
        writing never turned the page. Only an actual stroke should wait. */
     if (document.body.classList.contains("drawing")) return;
@@ -29862,7 +30130,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!pickedImage) return;
     var cur = pickedImage.fig.getAttribute("data-cap") || "";
     var v = window.prompt("Caption for this picture", cur);
-    if (v === null) return;
+    if (v === null || v === cur) return;
+    snapText();
     pickedImage.fig.setAttribute("data-cap", v);
     var cap = pickedImage.fig.querySelector("figcaption");
     if (!v){ if (cap) cap.remove(); }
@@ -29870,7 +30139,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (!cap){ cap = document.createElement("figcaption"); pickedImage.fig.appendChild(cap); }
       cap.textContent = v;
     }
-    markDirty(); flush();
+    markDirty(); imgStep(pickedImage.fig); flush();
   }
   $("imgCaption").addEventListener("click", captionImage);
 
@@ -30027,8 +30296,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var undoSeq = 0, redoSeq = 0;
   function nextSeq(){ return ++undoSeq; }
   function nextRedoSeq(){ return ++redoSeq; }
+  /* Several steps that are one act carry the same number: a picture dragged over to the next page leaves one page and comes to another; a crop
+     changes the picture and its shape on the page. Undo and Redo go through all of them (chainOn), wherever they are (b240). */
+  var undoChain = 0, chainSeq = 0;
+  function asOne(fn){
+    var mine = undoChain = ++chainSeq, end = function(){ if (undoChain === mine) undoChain = 0; }, p;
+    try { p = fn(); } catch (e) { end(); throw e; }
+    if (p && p.then){ p.then(end, end); return p; }
+    end(); return p;
+  }
   function tagOp(op){
     op.seq = nextSeq();
+    if (undoChain) op.chain = undoChain;
     op.noteId = state.noteId;
     op.nbId = state.nbId;
     var b = opBounds(op);
@@ -30067,7 +30346,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var host = $("body"), html = host && host.dataset.noteId === id ? serializeHost(host) : hist.last;
       if (html !== hist.last){
         if (hist.last !== null){
-          hist.past.push({ html: hist.last, seq: nextSeq(), noteId: id, nbId: state.nbId, sheet: false, atX: null, atY: null });
+          hist.past.push({ html: hist.last, seq: nextSeq(), noteId: id, nbId: state.nbId, sheet: false, atX: null, atY: null, chain: undoChain });
           if (hist.past.length > 80) hist.past.shift();
           hist.future = [];
         }
@@ -30108,42 +30387,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (since.length){ hist.past = hist.past.concat(since); hist.last = now; }
   }
   function latestAcross(which){
-    var best = { v: -1, noteId: state.noteId, nbId: state.nbId, sectionId: state.sectionId, kind: null };
-    function consider(v, noteId, nbId, kind, sectionId){
-      if (v > best.v) best = { v: v, noteId: noteId, nbId: nbId, sectionId: sectionId, kind: kind };
+    var undo = which === "undo", best = { v: -1, noteId: state.noteId, nbId: state.nbId, sectionId: state.sectionId, kind: null, op: null };
+    function last(list){ return list && list.length ? list[list.length - 1] : null; }
+    function consider(op, noteId, nbId, kind, sectionId){
+      var v = op ? (undo ? op.seq : op.undoneAt) || 0 : -1;
+      if (v > best.v) best = { v: v, noteId: noteId, nbId: nbId, sectionId: sectionId, kind: kind, op: op };
     }
-    if (which === "undo"){
-      consider(inkTop("undo").v, state.noteId, state.nbId, "ink", state.sectionId);
-      /* the page being edited, which inside a sheet is the sheet's own page.
-         Asking the note's history here meant a sheet's undo could never be
-         chosen at all, however recently you had typed in it. */
-      var uw = activeEditHost();
-      var uh = histFor(uw.id);
-      if (uh.past.length) consider(uh.past[uh.past.length - 1].seq || 0, uw.id, state.nbId, "text", state.sectionId);
-      consider(bigTop("undo"), state.noteId, state.nbId, "big", state.sectionId);
-    } else {
-      consider(inkTop("redo").v, state.noteId, state.nbId, "ink", state.sectionId);
-      var rw = activeEditHost();
-      var rh = histFor(rw.id);
-      if (rh.future.length) consider(rh.future[rh.future.length - 1].undoneAt || 0, rw.id, state.nbId, "text", state.sectionId);
-      consider(bigTop("redo"), state.noteId, state.nbId, "big", state.sectionId);
-    }
+    var i = inkTop(which); if (i.S) consider(last(i.S[which]), state.noteId, state.nbId, "ink", state.sectionId);
+    /* the page being edited, which inside a sheet is the sheet's own page.
+       Asking the note's history here meant a sheet's undo could never be
+       chosen at all, however recently you had typed in it. */
+    var w = activeEditHost(), h = histFor(w.id), b = last(undo ? bigOps : bigRedo);
+    consider(last(undo ? h.past : h.future), w.id, state.nbId, "text", state.sectionId);
+    if (b) consider(b, b.noteId || state.noteId, b.nbId || state.nbId, "big", b.noteId ? b.sectionId : state.sectionId);
     Object.keys(pageUndo).forEach(function(id){
       if (id === state.noteId) return;
       var p = pageUndo[id];
-      if (which === "undo"){
-        var iu = p.inkUndo[p.inkUndo.length - 1];
-        if (iu) consider(iu.seq || 0, id, p.nbId, "ink", p.sectionId);
-        var tu = p.textPast[p.textPast.length - 1];
-        if (tu) consider(tu.seq || 0, id, p.nbId, "text", p.sectionId);
-      } else {
-        var ir = p.inkRedo[p.inkRedo.length - 1];
-        if (ir) consider(ir.undoneAt || 0, id, p.nbId, "ink", p.sectionId);
-        var tr = p.textFuture[p.textFuture.length - 1];
-        if (tr) consider(tr.undoneAt || 0, id, p.nbId, "text", p.sectionId);
-      }
+      consider(last(undo ? p.inkUndo : p.inkRedo), id, p.nbId, "ink", p.sectionId);
+      consider(last(undo ? p.textPast : p.textFuture), id, p.nbId, "text", p.sectionId);
     });
     return best;
+  }
+  /* the step just taken back was one of several: on with the others */
+  function chainOn(which, op){
+    if (!op || !op.chain) return;
+    var next = latestAcross(which);
+    if (next.op && next.op.chain === op.chain) setTimeout(which === "undo" ? globalUndo : globalRedo, 0);
   }
   function locFromOp(op){
     if (!op) return null;
@@ -30172,13 +30441,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     return null;
   }
-  function revealXY(x, y){
+  /* now: without gliding there (it comes from another page) */
+  function revealXY(x, y, now){
     if (y == null || !isFinite(y)) return;
     revealBounds({
       minY: y - 24, maxY: y + 24,
       minX: (x != null && isFinite(x)) ? x : 0,
       maxX: (x != null && isFinite(x)) ? x : 0
-    });
+    }, now);
+  }
+  /* a soft ring for a moment, where Undo or Redo has just changed something on a page one was not looking at */
+  function spotShow(x, y){
+    if (y == null || !isFinite(y)) return;
+    var c = pageToClient(noteSurface, x != null && isFinite(x) ? x : 0, y), v = usablePageViewport(), r = $("body").getBoundingClientRect(), e = $("undoSpot");
+    if (!e){ e = document.createElement("div"); e.id = "undoSpot"; e.setAttribute("aria-hidden", "true"); document.body.appendChild(e); }
+    if (c.clientY < v.top || c.clientY > v.bottom) return;
+    e.style.left = Math.max(r.left + 30, Math.min(c.clientX, Math.min(r.right, window.innerWidth) - 30)) + "px"; e.style.top = c.clientY + "px";
+    e.classList.remove("on"); void e.offsetWidth; e.classList.add("on");
   }
   function revealOp(op){
     if (!op) return;
@@ -30214,7 +30493,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var ss = op.ss ? op.ss.map(function(x){ return x.s || x; }) : (op.s ? [op.s] : []);
     return ss.length ? C.inkBounds(ss) : null;
   }
-  function revealBounds(b){
+  function revealBounds(b, now){
     if (!b) return;
     var p = $("paper"), z = state.zoom || 1;
     if (!p) return;
@@ -30223,13 +30502,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var view = usablePageViewport().height;
     /* already looking at this change: do not jump */
     if (top >= p.scrollTop + 40 && bottom <= p.scrollTop + view - 40) return;
-    var want = Math.max(0, (top + bottom) / 2 - view / 2);
-    p.scrollTo({ top: want, behavior: "smooth" });
+    var want = Math.max(0, (top + bottom) / 2 - view / 2), how = now ? "auto" : "smooth";
+    p.scrollTo({ top: want, behavior: how });
     if (b.minX != null && isFinite(b.minX)){
       var left = b.minX * z;
       var vw = p.clientWidth;
       if (left < p.scrollLeft + 20 || left > p.scrollLeft + vw - 20){
-        p.scrollTo({ left: Math.max(0, left - vw / 2), top: want, behavior: "smooth" });
+        p.scrollTo({ left: Math.max(0, left - vw / 2), top: want, behavior: how });
       }
     }
     setTimeout(redrawAll, 260);
@@ -30247,17 +30526,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      one go. Ordered against the ink and text stacks by the same counter, so
      the newest thing is always what undoes first. */
   var bigOps = [], bigRedo = [];
+  /* With noteId, nbId, sectionId, atX and atY it has its place on a page, and Undo goes there first (b240: a crop, a quarter turn). */
   function pushBigOp(op){
     op.seq = nextSeq();
+    if (undoChain) op.chain = undoChain;
     bigOps.push(op);
     bigRedo.length = 0;
     paintGlobalUndo();
-  }
-  function bigTop(which){
-    var list = which === "undo" ? bigOps : bigRedo;
-    if (!list.length) return -1;
-    var op = list[list.length - 1];
-    return which === "undo" ? (op.seq || 0) : (op.undoneAt || 0);
   }
 
   /* Inside a sheet, undo means the sheet: its words or its ink, whichever you
@@ -30270,117 +30545,84 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function sheetUndo(which){
     var where = activeEditHost();
     if (!where.sheet) return false;
-    var hist = histFor(where.id);
-    var inkStack = (which === "undo") ? (pracSurface.undo || []) : (pracSurface.redo || []);
-    var textList = (which === "undo") ? hist.past : hist.future;
-    if (!inkStack.length && !textList.length){
-      hint(which === "undo" ? "Nothing to undo." : "Nothing to redo.");
-      return true;
+    var undo = which === "undo", hist = histFor(where.id), kind = "", op = null, v = -1, big = (undo ? bigOps : bigRedo).slice(-1)[0];
+    [["ink", (pracSurface[which] || []).slice(-1)[0]], ["text", (undo ? hist.past : hist.future).slice(-1)[0]], ["big", big && big.sheet === where.id ? big : null]].forEach(function(k){
+      var at = k[1] ? (undo ? k[1].seq : k[1].undoneAt) || 0 : -1;
+      if (at > v){ v = at; kind = k[0]; op = k[1]; }
+    });
+    if (!op) hint(undo ? "Nothing to undo." : "Nothing to redo.");
+    else if (kind === "big") bigDo(op, which);
+    else {
+      if (kind === "ink"){ if (undo) pracSurface.doUndo(); else pracSurface.doRedo(); }
+      else if (undo) textUndo(); else textRedo();
+      chainOn(which, op);
     }
-    var inkSeq = inkStack.length
-      ? ((which === "undo" ? inkStack[inkStack.length - 1].seq
-                           : inkStack[inkStack.length - 1].undoneAt) || 0)
-      : -1;
-    var txtSeq = textList.length
-      ? ((which === "undo" ? textList[textList.length - 1].seq
-                           : textList[textList.length - 1].undoneAt) || 0)
-      : -1;
-    if (inkSeq >= txtSeq && inkStack.length){
-      if (which === "undo") pracSurface.doUndo(); else pracSurface.doRedo();
-      return true;
-    }
-    if (which === "undo") textUndo(); else textRedo();
     return true;
+  }
+  function bigDo(op, which){
+    var undo = which === "undo";
+    (undo ? bigOps : bigRedo).pop();
+    if (undo){ op.undoneAt = nextRedoSeq(); bigRedo.push(op); } else { op.seq = nextSeq(); bigOps.push(op); }
+    return Promise.resolve(undo ? op.undo() : op.redo()).then(function(){
+      hint((undo ? "Undid: " : "Put back: ") + op.label);
+      if (op.noteId) revealXY(op.atX, op.atY);
+      paintGlobalUndo(); chainOn(which, op);
+    }).catch(dbFail("Could not take that back"));
   }
 
   /* A page that Undo or Redo has asked for is on its way: until it is here a further press would take back something else than what one is
      being shown. (Three seconds at most, in case it never comes.) */
   function jumpPending(){ return !!(undoJump && Date.now() - (undoJump.at || 0) < 3000); }
-  /* Both answer false when there is nothing to go on with: held down, the button stops there. */
-  function globalUndo(){
+  /* The step to be taken back (or done again) stands on another page: there first, and then it happens before one's eyes. */
+  function jumpTo(best, which){
+    var nn = noteById(best.noteId), nm = nn ? (nn.title || C.displayTitle(nn) || "") : "", say1 = which === "undo" ? " to undo\u2026" : " to redo\u2026";
+    undoJump = { noteId: best.noteId, which: which, at: Date.now() };
+    undoReveal = (best.kind === "big" ? locFromOp(best.op) : peekOpLoc(best.noteId, which)) || {};
+    hint(nm ? "Going to the spot on " + nm + say1 : "Going to the spot of that change\u2026");
+    var on = function(n){
+      if (!n || n.deletedAt){                    /* that page is in the bin: what was done on it before is not what one means */
+        undoJump = null; undoReveal = null; delete pageUndo[best.noteId]; dropTextHist(best.noteId);
+        if (best.kind === "big") (which === "undo" ? bigOps : bigRedo).pop();
+        hint("That page has been deleted, so its last changes stay as they are."); paintGlobalUndo(); return;
+      }
+      if (best.sectionId || n.sectionId) state.sectionId = best.sectionId || n.sectionId;
+      go({ nbId: best.nbId || state.nbId, noteId: best.noteId });
+    };
+    C.getNote(best.noteId).then(on, function(){ on({ sectionId: nn && nn.sectionId }); });
+    return false;
+  }
+  /* Undo and Redo are one road walked both ways. Both answer false when there is nothing to go on with: held down, the button stops there. */
+  function globalUndo(){ return undoStep("undo"); }
+  function globalRedo(){ return undoStep("redo"); }
+  function undoStep(which){
+    var undo = which === "undo", none = undo ? "Nothing to undo." : "Nothing to redo.";
     if (jumpPending()) return false;
-    if (sheetUndo("undo")) return;
-    var best = latestAcross("undo");
-    if (best.v < 0){ hint("Nothing to undo."); return false; }
+    if (sheetUndo(which)) return;
+    var best = latestAcross(which);
+    if (best.v < 0){ hint(none); return false; }
     /* Inside a sheet, undo is the sheet's own and stays there. Jumping would
        mean leaving the working page you are looking at to undo something on the
-       notes underneath — and the sheet is not a page in the reading order, so
+       notes underneath and the sheet is not a page in the reading order, so
        going "to" it is not a thing that can happen. */
-    if (!activeEditHost().sheet &&
-        best.noteId && best.noteId !== state.noteId && best.kind !== "big"){
-      undoJump = { noteId: best.noteId, which: "undo", at: Date.now() };
-      undoReveal = peekOpLoc(best.noteId, "undo") || {};
-      var nm = "";
-      var nn = noteById(best.noteId);
-      if (nn) nm = (nn.title || C.displayTitle(nn) || "");
-      hint(nm ? ("Going to the spot on " + nm + " to undo…") : "Going to the spot of that change…");
-      if (best.sectionId) state.sectionId = best.sectionId;
-      else if (nn && nn.sectionId) state.sectionId = nn.sectionId;
-      go({ nbId: best.nbId || state.nbId, noteId: best.noteId });
-      return false;
+    if (!activeEditHost().sheet && best.noteId && best.noteId !== state.noteId && (best.kind !== "big" || best.op.noteId)) return jumpTo(best, which);
+    var op = best.op, h = textHistNow(), list, S;
+    if (best.kind === "big"){
+      list = undo ? bigOps : bigRedo; if (list[list.length - 1] !== op){ hint(none); return false; }
+      bigDo(op, which);
+      return op.noteId ? undefined : false;
     }
-    var i = inkTop("undo");
-    var t = textHistNow().past.length ? (textHistNow().past[textHistNow().past.length - 1].seq || 0) : -1;
-    var g = bigTop("undo");
-    if (i.v < 0 && t < 0 && g < 0){ hint("Nothing to undo."); return false; }
-    if (g >= i.v && g >= t){
-      var op = bigOps.pop();
-      op.undoneAt = nextRedoSeq();
-      bigRedo.push(op);
-      Promise.resolve(op.undo()).then(function(){ hint("Undid: " + op.label); paintGlobalUndo(); });
-      return false;
-    }
-    if (i.v >= t && i.S){
-      var top = i.S.undo[i.S.undo.length - 1];
-      i.S.doUndo();
-      revealOp(top);
+    if (best.kind === "ink"){
+      S = inkTop(which).S; list = S && S[which]; if (!list || list[list.length - 1] !== op){ hint(none); return false; }
+      if (undo) S.doUndo(); else { S.doRedo(); redoPair(op); }
+      revealOp(op);
     } else {
-      textUndo();
-      revealCaret();
+      list = undo ? h.past : h.future; if (list[list.length - 1] !== op){ hint(none); return false; }
+      if (undo) textUndo(); else textRedo();
+      if (op.atY == null) revealCaret();                   /* where it was is known since b228; the caret may be somewhere else by now */
       /* the handwriting that came or went with those words (oneStep) */
-      if (i.S && i.S.undo.length && i.S.undo[i.S.undo.length - 1].pair === t) i.S.doUndo();
+      S = undo && inkTop("undo").S; if (S && S.undo[S.undo.length - 1].pair === op.seq) S.doUndo();
     }
-    paintGlobalUndo();
-  }
-  function globalRedo(){
-    if (jumpPending()) return false;
-    if (sheetUndo("redo")) return;
-    var best = latestAcross("redo");
-    if (best.v < 0){ hint("Nothing to redo."); return false; }
-    if (!activeEditHost().sheet &&
-        best.noteId && best.noteId !== state.noteId && best.kind !== "big"){
-      undoJump = { noteId: best.noteId, which: "redo", at: Date.now() };
-      undoReveal = peekOpLoc(best.noteId, "redo") || {};
-      var nm = "";
-      var nn = noteById(best.noteId);
-      if (nn) nm = (nn.title || C.displayTitle(nn) || "");
-      hint(nm ? ("Going to the spot on " + nm + " to redo…") : "Going to the spot of that change…");
-      if (best.sectionId) state.sectionId = best.sectionId;
-      else if (nn && nn.sectionId) state.sectionId = nn.sectionId;
-      go({ nbId: best.nbId || state.nbId, noteId: best.noteId });
-      return false;
-    }
-    var i = inkTop("redo");
-    var t = textHistNow().future.length ? (textHistNow().future[textHistNow().future.length - 1].undoneAt || 0) : -1;
-    var g = bigTop("redo");
-    if (i.v < 0 && t < 0 && g < 0){ hint("Nothing to redo."); return; }
-    if (g >= i.v && g >= t){
-      var op = bigRedo.pop();
-      op.seq = nextSeq();
-      bigOps.push(op);
-      Promise.resolve(op.redo()).then(function(){ hint("Put back: " + op.label); paintGlobalUndo(); });
-      return;
-    }
-    if (i.v >= t && i.S){
-      var top = i.S.redo[i.S.redo.length - 1];
-      i.S.doRedo();
-      redoPair(top);
-      revealOp(top);
-    } else {
-      textRedo();
-      revealCaret();
-    }
-    paintGlobalUndo();
+    paintGlobalUndo(); chainOn(which, op);
   }
   function anyUndo(){ return latestAcross("undo").v >= 0; }
   function anyRedo(){ return latestAcross("redo").v >= 0; }
@@ -34220,7 +34462,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     p.strokes = JSON.parse(JSON.stringify(lasso.picked));
     lasso.picked.forEach(function(s){ var b = boundsOf(s); if (b) also(b); });
     pcWords(lasso.pickedEls).forEach(function(el){ var b = elPageBox(el, S); also(b); p.words.push({ html: el.outerHTML, box: b }); });
-    lasso.pickedEls.forEach(function(el){ if (el.classList.contains("imgblock")){ var b = elPageBox(el, S); also(b); pics.push({ id: el.getAttribute("data-img"), box: b }); } });
+    lasso.pickedEls.forEach(function(el){ if (el.classList.contains("imgblock")){ var b = elPageBox(el, S); also(b); pics.push({ id: el.getAttribute("data-img"), box: b, cap: el.getAttribute("data-cap"), alt: el.getAttribute("data-alt") }); } });
     lasso.under.forEach(function(el){
       var b = elPageBox(el.querySelector("img") || el, S), c = { minX: Math.max(b.minX, f.minX), minY: Math.max(b.minY, f.minY), maxX: Math.min(b.maxX, f.maxX), maxY: Math.min(b.maxY, f.maxY) }, w = b.maxX - b.minX, h = b.maxY - b.minY;
       if (c.maxX - c.minX < 6 || c.maxY - c.minY < 6) return;
@@ -34235,7 +34477,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function pcPicture(p){
     return C.getAsset(p.id).then(function(a){
       if (!a || !(a.blob instanceof Blob)) return null;
-      if (!p.cut) return { blob: a.blob, w: a.w, h: a.h, box: p.box };
+      if (!p.cut) return { blob: a.blob, w: a.w, h: a.h, orig: a.orig || null, box: p.box, cap: p.cap, alt: p.alt };
       return new Promise(function(done, fail){
         var im = new Image(), url = URL.createObjectURL(a.blob);
         im.onerror = function(){ URL.revokeObjectURL(url); fail(new Error("the picture could not be read")); };
@@ -34258,7 +34500,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var sheet = S.name === "practice", host = sheet ? $("pracText") : $("body"), id = pcPage(S), dx = x - p.box.minX, dy = y - p.box.minY;
     if (!id) return Promise.reject(new Error("no page is open"));
     return p.ready.then(function(pics){
-      return Promise.all(pics.map(function(k){ return k && C.createImage(id, k.blob, k.w, k.h).then(function(a){ return { id: a.id, ar: k.w && k.h ? (k.w / k.h).toFixed(4) : "", box: k.box }; }); }));
+      return Promise.all(pics.map(function(k){ return k && C.createImage(id, k.blob, k.w, k.h).then(function(a){ return k.orig ? C.saveAsset(a.id, { orig: k.orig }).then(function(){ return a; }) : a; }).then(function(a){ return { id: a.id, ar: k.w && k.h ? (k.w / k.h).toFixed(4) : "", box: k.box, cap: k.cap, alt: k.alt }; }); }));
     }).then(function(pics){
       if (pcPage(S) !== id || S.loading) throw new Error("another page was opened meanwhile");
       var added = [], els = [], figs = [], wide = pcWide(host, S);
@@ -34276,6 +34518,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         f.className = "imgblock"; f.setAttribute("contenteditable", "false"); f.setAttribute("data-img", k.id);
         f.setAttribute("data-pct", Math.max(2, Math.round((b.maxX - b.minX) / wide * 1000) / 10));
         if (k.ar) f.setAttribute("data-ar", k.ar);
+        if (k.cap) f.setAttribute("data-cap", k.cap); if (k.alt) f.setAttribute("data-alt", k.alt);
         host.appendChild(f); pcPut(f, host, S, b.minX + dx, b.minY + dy); els.push(f); figs.push(f);
       });
       p.words.forEach(function(w){
@@ -34459,7 +34702,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pcStart(){
     /* the bar of a selection, dressed */
-    [["lassoCut", "scissors"], ["lassoCopy", "copy"], ["lassoDelete", "trash-2"], ["lassoStyle", "palette"], ["lassoMoreBtn", "ellipsis"], ["lassoGrip", "grip-vertical"]].forEach(function(k){ m5Ico($(k[0]), k[1]); $(k[0]).setAttribute("aria-label", $(k[0]).title); });
+    [["lassoCut", "scissors"], ["lassoCopy", "copy"], ["lassoDelete", "trash-2"], ["lassoStyle", "palette"], ["lassoMoreBtn", "ellipsis"], ["lassoGrip", "grip-vertical"], ["imgGrip", "grip-vertical"]].forEach(function(k){ m5Ico($(k[0]), k[1]); $(k[0]).setAttribute("aria-label", $(k[0]).title); });
     [["lassoPaste", "clipboard-paste"], ["lassoToText", "type"], ["lassoToSum", "sticky-note"], ["lassoSmaller", "minimize-2"], ["lassoBigger", "maximize-2"], ["lassoDone", "x"]].forEach(function(k){ $(k[0]).style.setProperty("--ico", "var(--i-" + k[1] + ")"); });
     $("lassoMoreBtn").addEventListener("click", function(){ var m = $("lassoMore"), r = $("lassoBar").getBoundingClientRect(); m.classList.toggle("up", !m.hidden && r.bottom + m.offsetHeight + 12 > window.innerHeight); });
     $("lassoStyle").addEventListener("click", pcPens);
