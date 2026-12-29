@@ -1020,6 +1020,17 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - Two fingers undo, three redo (`tapG`): only on the page, none broader than `TAP_BROAD` (76 CSS pixels), no pen near; a tap that ends in `pointercancel` waits 280 ms for a pen, because that is what Android does with a hand when the pen comes.
 - Test: `undohold-browser.mjs`.
 
+### Pictures in the hand, and Undo that goes there (b240)
+
+- **The page stands still while a picture is pulled** (`figStill`): no scroll anchoring (`body.figbusy`), and `#body` keeps the height it has until the page is laid out again. A picture between the lines had made its page longer than a sheet; pulled smaller, it drew the next page up.
+- **Where a new one goes** (`picLook`, asked when the file window opens, not when the file comes): to the page he looks at, at a free place in sight (`picRoom`), laid freely, in his hand. Only while he types it goes in at the caret. A second page may have come meanwhile: `picPageBack`. Anything else that is put on a page from outside asks `picLook` too.
+- **Over the join** (`imgTo`, `imgEdge`, `figCross`): dropped with its middle on the other page it becomes that page's own; near the edge the page rolls. Two or more steps that are one act go through `asOne(fn)`: they carry the same `chain`, and Undo takes them together (`chainOn`). The lasso does it too.
+- `picSet` is the only way a picture's bytes change (crop, turn, the whole picture again): the untouched picture stays in `orig`, one step for Undo with its place.
+- **A step knows its place** (`noteId`, `nbId`, `sectionId`, `atX`, `atY`, for big steps as well). `undoStep` goes there first (`jumpTo`), and `paintDoc` holds the page-turning off (`handover.until`) until the eye is on it; `spotShow` draws the ring. A step without a place only shows the caret.
+- `imgBar`: seven buttons, everything else under More; the old buttons are still there, hidden, because the shortcuts and the tests press them. Lifting the finger that opened a hold menu is not a tap on it (`menuUnderFinger`).
+- **One name, one thing.** Nearly everything lives in one function; a second `var x` or `function x` silently takes the first one's place. `tests/names.mjs` finds it. That is how the lists came to be read after every word from b226 to b239 (`handsBusy`, now `followBusy` for the player).
+- Tests: `picmove-browser.mjs`, `quiet-browser.mjs`, `names.mjs`.
+
 ### Settings: a short first page (b215)
 
 The block after MG-05's (`Settings: a short first page`), style and script. Learnt from Samsung Notes and StarNote: Settings is
