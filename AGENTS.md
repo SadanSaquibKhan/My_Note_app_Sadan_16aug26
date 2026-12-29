@@ -17,6 +17,9 @@ history. **After you ship a build, add one line to its Build log** and update
 its "Where things stand" note. This file (`AGENTS.md`) holds the deep, durable
 invariants; `HANDOFF.md` holds the live state and who-did-what.
 
+**You need not read this file through** (30,000 tokens, and they are dear to the user). Read down to "Architecture, by the numbers", then the sections of the
+part you work on: `grep -n "^### " AGENTS.md`. **Before you change a function: `grep -n "<its name>" AGENTS.md`** — the rules name the functions they are about.
+
 ## What this is
 
 **Margin** — a single-file, offline-first note-taking PWA built for a
@@ -59,9 +62,17 @@ one batch, not a permanent override of normal judgment about risky actions.
 
 **How much usage Margin may take (27 Dec 2026).** His words: "consuming roughly say 50-60% usage of the 5 hour,
 then that work I can do … But work more than that, I will not do it in this account." So: **one Margin chat at
-a time**, no helpers unless one clearly saves more than it reads (13 to 15 started together hit the limit in about
-five minutes), a push after every step, and stop at a finished point instead of starting the next big thing. What is
+a time**, a push after every step, and stop at a finished point instead of starting the next big thing. What is
 left waits for his other account or for spare usage; because it is pushed, either account can go on.
+
+**Helpers (29 Dec 2026, 19:43).** "Similar work, tokens consumption should not increase too much compared to doing
+without parallel agents. That is most important." So: usually none. One, seldom two, when the job is large, stands on its
+own and reports little: a lighter model (Sonnet) for lists and bulk reading, the strong one for a hard part. Never two on
+one file; a helper gets the few lines it needs, not the whole story. (13 to 15 started together hit his limit in five minutes.)
+
+**Never stuck (29 Dec 2026, 19:43).** He is often away for hours. A website, a sign-in or a permission that does not come
+is asked for once; then it goes on a list "Waits for him" and the work goes on with the next thing that needs nobody. Not
+waiting, not trying again and again: that costs him tokens while nothing happens. And never around a "no" or a block.
 
 ## How to verify a change without a device
 
@@ -532,6 +543,11 @@ At double density take pictures with `clip: {…, scale: 1 / DPR}`, or places on
   In "Type" one tap does it (`blankPage`, `canTapType`). The finger's two taps at the foot no longer lengthen the page; the pen's still do (`tapGrow`).
 - **The last page pulled up past its end brings a new one** (block `pull…`, `#pullNew`; `pan.fromEnd`: only a pull that began at the end). `pullTake()` makes the
   page and slides it in; the button at the end of the last page uses the same. A throw that ends there makes none.
+  **Where the page gets shorter at its end, move the view first and shorten then** (`pullShow`, b244). If the browser has to cut the scroll short itself, it keeps the old
+  place as its anchor and jumps there as soon as there is room again: 70 points under the nib, when he pulled there and at once wrote under the page.
+- **The page he took stays in hand until HE moves the view** (`handKept`, `handover.mine`, b244): the pen or two taps take the next page while the one above still fills most of the screen, and
+  then the view moves by itself (with the typing line, a little near the foot, for Undo). `pageHandover` turns the page only for a finger, a throw, the wheel, the scroll bar, the page chips and the
+  pull at the end while he types, or while the view stands about where he took the page. A new way to move the view by hand has to be added to `movedByHand`, or it turns no page while he types.
 - `chipTrack()` keeps the page chips clear of the lower corner, where "+ page" stands.
 - **Names of buttons** (`hintOver`, `hintNow`, `hintShort`, `HINT_SHORT`): the name and nothing else, never more than thirty letters. Any sign of the pen above a
   button starts the wait (380 ms, mouse 600); "gone" counts only if nothing follows within 260 ms, and when the time is up it is asked what is under the nib then:
@@ -822,6 +838,22 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 - Tests: `syncfaults.mjs`, `syncsim.mjs` (random worlds; run 300 after any change of the engine, with `WORKER=` the old server too), `merge3`, `server2`, `backupall`,
   `soundstays`; in the browser `twodevices`, `syncfiles`, `badmoments`, `update` (needs `MARGIN_OLDDIR`), `backup-browser`.
 
+### The tray: recordings and files without a file store (b244)
+
+His change 19. The free database at Cloudflare (500 MB) holds the notes; 35 hours of sound would fill it. So sound only passes through.
+- **Who misses what.** A record (`assets`) names its bytes (`_f`, a SHA-256); `files.want` says that they are not here. `misses` lists recordings and files (pictures travel as rows), `round` tells the
+  server which halves of a megabyte are missing (`POST /tray`), `take` fetches what lies there, `give` puts down what others miss, `whole` joins the pieces, **compares the SHA-256 and only then** puts them
+  into the record. Pieces that have arrived wait in the sync's own store `parts` (`t/<name>/<i>`), so a cut connection or a closed app costs one piece.
+- **Put ready for the one who will come** (`offers`): tablet and laptop are hardly ever open together. What was made here in the last two days is announced once for every device seen in the last ten
+  (`files.ahead`), and put down. It lives four days there and may fill three quarters of the tray. The other device takes it over as its own question, or says no (`noMore`): it has it, or he wants
+  recordings only by a tap. What came from another device is never offered again (`ahead = 1`).
+- **The server deletes only pieces of the tray, and only those nobody asks for any more.** No other row. `TRAY_MB` 100; near 440 MB of database the notes come first (`trayLeft`).
+- **Quiet when there is nothing to do.** `/changes` says how many ask just now and how many pieces lie here for this device; when that changes, the next look comes at once, otherwise ever more rarely
+  (`pace`). 4,000 pieces a day at most: the free plan has 100,000 requests a day, and the notes need some of them. Larger than 5 MB only on Wi-Fi. Room on the device is looked at first (`o.free`).
+- Which ones come by themselves: `soundFrom` (new: those of the last 30 days before b244 and all later ones; all; only by a tap, `bringBytes` → `wantNow`). With a file store (R2) all this is off (`st.tray`).
+- Old builds and an old server pass over it: without `tray` in `/hello` nothing changes.
+- Tests: `tray-browser.mjs` (two devices, the real server program), `server2.mjs`, and before a release of the server `realserver.mjs` (Cloudflare's own engine). Names in `sync-client.js` are taken quickly: `names.mjs` looks there too.
+
 ### From Claude, for a page he has (b224)
 
 The link can put something at the foot of a page that exists (`add_page` with `to_page`). **Neither the link nor the server ever changes a page.**
@@ -1027,7 +1059,7 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - **Where a new one goes** (`picLook`, asked when the file window opens, not when the file comes): to the page he looks at, at a free place in sight (`picRoom`), laid freely, in his hand. Only while he types it goes in at the caret. A second page may have come meanwhile: `picPageBack`. Anything else that is put on a page from outside asks `picLook` too.
 - **Over the join** (`imgTo`, `imgEdge`, `figCross`): dropped with its middle on the other page it becomes that page's own; near the edge the page rolls. Two or more steps that are one act go through `asOne(fn)`: they carry the same `chain`, and Undo takes them together (`chainOn`). The lasso does it too.
 - `picSet` is the only way a picture's bytes change (crop, turn, the whole picture again): the untouched picture stays in `orig`, one step for Undo with its place.
-- **A step knows its place** (`noteId`, `nbId`, `sectionId`, `atX`, `atY`, for big steps as well). `undoStep` goes there first (`jumpTo`), and `paintDoc` holds the page-turning off (`handover.until`) until the eye is on it; `spotShow` draws the ring. A step without a place only shows the caret.
+- **A step knows its place** (`noteId`, `nbId`, `sectionId`, `atX`, `atY`, for big steps as well). `undoStep` goes there first (`jumpTo`), and `paintDoc` holds the page-turning off (`handover.until`) until the eye is on it; `spotShow` draws the ring. So does `revealBounds` while it scrolls within a page (b244): the neighbour that fills more of the screen took over at the first step, and the scroll ended there. A step without a place only shows the caret.
 - `imgBar`: seven buttons, everything else under More; the old buttons are still there, hidden, because the shortcuts and the tests press them. Lifting the finger that opened a hold menu is not a tap on it (`menuUnderFinger`).
 - **One name, one thing.** Nearly everything lives in one function; a second `var x` or `function x` silently takes the first one's place. `tests/names.mjs` finds it. That is how the lists came to be read after every word from b226 to b239 (`handsBusy`, now `followBusy` for the player).
 - Tests: `picmove-browser.mjs`, `quiet-browser.mjs`, `names.mjs`.
@@ -1410,7 +1442,7 @@ built from scratch.**
   backoff; `sync-client.js` is loaded by the app (commit it with
   `index.html` + `sw.js` when it changes); erases write `removed`; opening a
   note never waits on the network. Pictures copy as small `imgdata` chunks
-  (b148). Since b225 see "Sync that joins"; sound travels when the server has its file store.
+  (b148). Since b225 see "Sync that joins"; sound travels over the tray (b244), or through a file store if there is one.
   Device-local meta (`openNotebooks`, `lastHash`, `place:*`, `sync*`) must
   not LWW across devices. `pruneOpenNbs` must not run until notebooks have
   loaded, or a Chrome reload wipes the open tabs. Home (`go({})`) does not
