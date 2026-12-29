@@ -119,6 +119,7 @@ async function fetchRows(DB, keys) {
 }
 const cut = (k) => { const i = String(k).indexOf("/"); return [String(k).slice(0, i), String(k).slice(i + 1)]; };
 
+/* ---- the door: may this one come in? ---- */
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -127,6 +128,14 @@ export default {
     if (req.headers.get("x-margin-key") !== env.SYNC_KEY)
       return json({ error: "unauthorized" }, 401);
 
+    return answer(req, env);
+  },
+};
+
+/* ---- behind the door: every answer, over the table it is given (env.DB) ----
+   It asks nobody who they are, so only the door may call it. (Its lines keep the
+   place they had inside `fetch`, so that changes made elsewhere still merge.) */
+async function answer(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
     const now = Date.now();
@@ -255,8 +264,7 @@ export default {
     } catch (e) {
       return json({ error: String((e && e.message) || e) }, 500);
     }
-  },
-};
+}
 
 /* ---------------- speech, written down (b231) ----------------
      POST /words   {"lang":"en","before":"the words so far","vad":true}   one line
