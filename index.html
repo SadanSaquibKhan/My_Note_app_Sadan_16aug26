@@ -914,9 +914,8 @@
   .favbar .favnib{display:block; width:22px; height:5px; border-radius:3px; margin:0 auto}
   .favbar button[aria-pressed="true"] .favnib{box-shadow:0 0 0 2px var(--panel)}
 
-  /* Shown beside the fingers while pinching, and for a moment after, so
-     getting back to 100% or out to the whole page does not mean reaching for
-     the toolbar with the other hand. */
+  /* Shown for a moment after a pinch, at the top of the page (b237), so that
+     getting back to 100% or out to the whole page is one tap. */
   .zoompop{
     position:fixed; z-index:79; display:flex; align-items:center; gap:6px;
     background:var(--panel); border:1px solid var(--ink); border-radius:999px;
@@ -935,6 +934,8 @@
     font-family:var(--mono); font-size:11px; letter-spacing:.08em;
   }
   .zoompop button:hover{border-color:var(--live); color:var(--live)}
+  body.m5 .zoompop{ border-color:var(--m5-line); padding:5px 6px 5px 14px } body.m5 .zoompop .zoomnow{ font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; color:var(--ink); min-width:48px }
+  body.m5 .zoompop button{ min-height:40px; padding:0 14px; border:0; background:var(--m5-soft); font-family:inherit; font-size:14px; letter-spacing:0 }
 
   /* what the pen is hovering over, explained */
   .pentip{
@@ -1081,15 +1082,18 @@
 
   /* corner grips on the selected picture. Big enough for a fingertip, which
      is why they overhang the corner rather than sitting inside it. */
+  /* They lie in the zoomed page: divided by the zoom they are as large on the screen at every zoom. At 55 % they were 12 px, and no finger met one (b237).
+     Around each there is more to touch than is seen. */
   #body figure.imgblock .imggrip, #pracText figure.imgblock .imggrip{
-    position:absolute; width:22px; height:22px; border-radius:50%;
-    background:var(--live); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35);
+    --g:calc(24px / var(--z, 1)); position:absolute; width:var(--g); height:var(--g); border-radius:50%;
+    background:var(--live); border:calc(2px / var(--z, 1)) solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35);
     touch-action:none; z-index:2;
   }
-  #body figure.imgblock .imggrip-nw, #pracText figure.imgblock .imggrip-nw{left:-11px; top:-11px; cursor:nwse-resize}
-  #body figure.imgblock .imggrip-ne, #pracText figure.imgblock .imggrip-ne{right:-11px; top:-11px; cursor:nesw-resize}
-  #body figure.imgblock .imggrip-sw, #pracText figure.imgblock .imggrip-sw{left:-11px; bottom:-11px; cursor:nesw-resize}
-  #body figure.imgblock .imggrip-se, #pracText figure.imgblock .imggrip-se{right:-11px; bottom:-11px; cursor:nwse-resize}
+  .imggrip::after, .crophandle::after{content:""; position:absolute; inset:calc(-10px / var(--z, 1)); border-radius:50%}
+  #body figure.imgblock .imggrip-nw, #pracText figure.imgblock .imggrip-nw{left:calc(var(--g) / -2); top:calc(var(--g) / -2); cursor:nwse-resize}
+  #body figure.imgblock .imggrip-ne, #pracText figure.imgblock .imggrip-ne{right:calc(var(--g) / -2); top:calc(var(--g) / -2); cursor:nesw-resize}
+  #body figure.imgblock .imggrip-sw, #pracText figure.imgblock .imggrip-sw{left:calc(var(--g) / -2); bottom:calc(var(--g) / -2); cursor:nesw-resize}
+  #body figure.imgblock .imggrip-se, #pracText figure.imgblock .imggrip-se{right:calc(var(--g) / -2); bottom:calc(var(--g) / -2); cursor:nwse-resize}
   /* The whole picture, not just its grips, must swallow the gesture: dragging
      a corner was resizing the picture AND scrolling the page at the same time
      because the scroller still saw the drag. */
@@ -1151,8 +1155,8 @@
   .cropwrap{position:absolute; inset:0; z-index:3; touch-action:none}
   .cropshade{position:absolute; inset:0; background:rgba(0,0,0,.55); pointer-events:none}
   .crophandle{
-    position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px;
-    border-radius:50%; background:var(--live); border:2px solid #fff;
+    --g:calc(26px / var(--z, 1)); position:absolute; width:var(--g); height:var(--g); margin:calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
+    border-radius:50%; background:var(--live); border:calc(2px / var(--z, 1)) solid #fff;
     box-shadow:0 1px 4px rgba(0,0,0,.4); touch-action:none;
   }
   .crophandle.ch-n, .crophandle.ch-s{cursor:ns-resize}
@@ -3607,6 +3611,7 @@
             <option value="partial">Still select it</option>
             <option value="full">Only if it is completely inside</option>
           </select>
+          <label class="check" data-adv="1"><input type="checkbox" id="setLassoKeep"> Lasso: writing keeps its shape when I pull a corner</label>
         </div>
       </details>
 
@@ -15124,7 +15129,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     sc.addEventListener("pointerdown", function(e){
       /* catch a coasting page: without this the pen could lay a stroke while
          the paper was still sliding underneath it. And one that creeps up after writing at the foot: under a finger it slid on (b232) */
-      stopGlide(); creepStop();
+      stopGlide(); creepStop(); zoomPopAway();
       if (e.target && e.target.closest && e.target.closest("span.pracpin")) return;
       if (isPenType(e)){ penDetected(e); applyPenButton(e); armPenHold(S, e); }
       else { handOverToTyping(e); armHold(e, S); }
@@ -15493,17 +15498,33 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }, 170);
   }
 
+
+  /* A second finger means zooming or scrolling. What the first one had begun goes back to what it was (b237): a finger that came down on
+     something caught moved it a little, and after the zoom it leapt, because its place had been remembered at the old size. */
+  function fingerYields(S){
+    var d = S.drawing, was = lasso.undoBefore;
+    if (!d || d.by !== "touch" || d.erasing) return;
+    S.drawing = null; S.liveOff(); clearTimeout(d.restT); clearTimeout(d.aheadT); document.body.classList.remove("drawing");
+    if (d.stroke) S.strokes = S.strokes.filter(function(x){ return x !== d.stroke; });
+    if (d.moving || d.scaling){
+      lasso.undoBefore = null; lasso.scaleOrig = null; lassoBarBusy(false);
+      if (was){
+        var old = {}; was.strokes.forEach(function(x){ old[x.id] = x; });
+        S.strokes = S.strokes.map(function(x){ return old[x.id] || x; });
+        lassoReplayEls(was); dropBounds(S.strokes);
+      }
+    }
+    S.redraw();
+  }
   function touchGesture(S, e, phase){
     if (e.pointerType !== "touch") return false;
-    if (phase === "down" && e.target && e.target.closest){
-      var g = e.target.closest("figure.imgblock");
-      if (g && g.classList.contains("on")) return false;
-    }
-    var blocking = ink.lock || ink.penNear || ink.mode === "write";
+    var held = phase === "down" && e.target && e.target.closest && e.target.closest("figure.imgblock.on, .cropwrap");      /* one finger there is for the picture; it counts as a finger all the same (b237): two zoom, also on a picture that is selected */
+    var blocking = !held && (ink.lock || ink.penNear || ink.mode === "write");
     /* Two fingers are always a pinch/pan, even when one finger is still
        scrolling the page natively. */
     if (phase === "down") gest.pts[e.pointerId] = { x:e.clientX, y:e.clientY };
     var many = Object.keys(gest.pts).length >= 2;
+    if (phase === "down" && many){ fingerYields(S); imgYields(); }
     if (!blocking && !many){
       if (phase === "up"){ delete gest.pts[e.pointerId]; gest.base = null; }
       return false;
@@ -16355,11 +16376,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        two disagreed on every screen where the page across is not 794 pixels */
     $("zoomPopNow").textContent = zoomPct(state.zoom || 1) + "%";
     el.hidden = false;
-    var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
-    var w = el.offsetWidth || 190, h = el.offsetHeight || 46;
-    el.style.left = Math.max(8, Math.min(x - w / 2, vw - w - 8)) + "px";
-    /* above the fingers, so a hand does not cover it */
-    el.style.top = Math.max(8, Math.min(y - h - 28, vh - h - 8)) + "px";
+    /* At the top of the page, in the middle (b237). It stood where the fingers had just been: whoever zoomed twice in a row at the same spot put a
+       finger on it, and the second time nothing zoomed, or what was caught went along with the finger that was left. */
+    var r = $("paper").getBoundingClientRect(), w = el.offsetWidth || 190;
+    el.style.left = Math.max(8, Math.min(r.left + (r.width - w) / 2, (window.innerWidth || 1024) - w - 8)) + "px";
+    el.style.top = Math.max(8, r.top + 10) + "px";
     el.classList.add("on");
     clearTimeout(zoomPopTimer);
     zoomPopTimer = setTimeout(hideZoomPop, 2200);
@@ -16370,6 +16391,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     el.classList.remove("on");
     setTimeout(function(){ if (!el.classList.contains("on")) el.hidden = true; }, 200);
   }
+  /* a finger or the pen on the paper: it goes at once */
+  function zoomPopAway(){ var el = $("zoomPop"); if (!el || el.hidden) return; clearTimeout(zoomPopTimer); el.classList.remove("on"); el.hidden = true; }
   function keepZoomPop(){
     clearTimeout(zoomPopTimer);
     zoomPopTimer = setTimeout(hideZoomPop, 2200);
@@ -18373,6 +18396,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     lockSec: false,
     lockList: false,
     lassoContain: "partial", /* partial: a piece inside is enough; full: wholly inside */
+    lassoKeep: false,        /* handwriting pulled by a corner: false = the corner is where the nib is, true = the letters keep their shape (b237) */
     jumpBar: true,     /* the floating shortcuts bar (home / open / places) */
     chromeTabs: true,  /* Chrome-like notebook tabs across the top */
     recentFold: false, /* hide the recently-opened list */
@@ -18640,6 +18664,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setHover").checked = cfg.hoverDot;
     $("setAutoScroll").checked = cfg.autoScroll;
     if ($("setTapGrow")) $("setTapGrow").checked = cfg.tapGrow !== false;
+    if ($("setLassoKeep")) $("setLassoKeep").checked = !!cfg.lassoKeep;
     $("setWake").checked = cfg.wakeLock;
     if ($("setRecKbps")) $("setRecKbps").value = String(cfg.recKbps == null ? 32 : cfg.recKbps);
     $("setRecFar").value = cfg.recFar === false ? "near" : "far"; $("setTapHear").checked = cfg.tapHear !== false;
@@ -18995,6 +19020,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     bindCheck("setAutoScroll", "autoScroll");
     if ($("setTapGrow")) bindCheck("setTapGrow", "tapGrow");
+    if ($("setLassoKeep")) bindCheck("setLassoKeep", "lassoKeep");
     bindCheck("setPinch", "pinchZoom");
     bindCheck("setPageFlow", "pageFlow");
     bindCheck("setHints", "hints");
@@ -20862,7 +20888,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     var nx = Number(fig.getAttribute("data-x")) + (dx / hw) * 100;
     var ny = Number(fig.getAttribute("data-y")) + dy;
-    fig.setAttribute("data-x", nx.toFixed(2));
+    fig.setAttribute("data-x", nx.toFixed(4));          /* two places after the point were too few: over 150 steps the picture stayed 4 px behind the pen (b237) */
     fig.setAttribute("data-y", ny.toFixed(2));          /* rounded at every step of the pen it ran ahead, or did not move at all */
     applyImagePlace(fig);
   }
@@ -20908,7 +20934,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      The box took the LARGER of the two growths, across and down. Over a flat piece of writing the corner so ran 200 px ahead of a pen that had
      gone 120, and a straight line, which has no height, leapt to eight times its size at the first touch.
      Handwriting goes wherever the nib goes, wide or high. Within 7 px of the line from corner to corner it keeps its shape, and that line is shown.
-     A picture and typed words cannot be pulled out of shape: with one of them in the box the corner is the place on that line nearest to the nib. */
+     A picture and typed words cannot be pulled out of shape: with one of them in the box (or for all writing, if he wants it so: cfg.lassoKeep) the
+     corner is the place on that line nearest to the nib. */
   function lassoBeginScale(S, handle, p){
     hideLassoStyle();
     if (!lasso.undoBefore) lasso.undoBefore = lassoCapture();
@@ -20918,7 +20945,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       handle: handle, from: p, far: 0,
       /* the nib rarely lands on the very corner: what is missing melts away on the first 40 px, so that nothing jumps */
       off: { x: (handle.charAt(1) === "e" ? b.maxX : b.minX) - p.x, y: (handle.charAt(0) === "s" ? b.maxY : b.minY) - p.y },
-      keep: !!els.length, words: words.length && words.length === els.length && !lasso.picked.length,
+      keep: !!els.length || !!cfg.lassoKeep, words: words.length && words.length === els.length && !lasso.picked.length,
       fig: alone && isPic(alone) && alone.getAttribute("data-free") !== "1" ? figStart(alone, S) : null,
       b: { minX:b.minX, minY:b.minY, maxX:b.maxX, maxY:b.maxY },
       drawn: lasso.drawn ? lasso.drawn.slice() : null,
@@ -23361,6 +23388,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!fig) return;
     if (fig.getAttribute("data-pdfpage") === "1") return;
     if (e.pointerType === "pen") return;   /* the paper handler writes on the picture */
+    if (e.pointerType === "touch" && Object.keys(gest.pts).length > 1) return;      /* the second of two fingers: that is zooming */
 
     /* Finger on an unselected picture: do not capture. Wait to see whether
        this is a scroll (mostly vertical) or a tap. */
@@ -23456,12 +23484,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       nx = Math.max(-2, Math.min(98, nx));
       ny = Math.max(0, Math.min(ny, host.height / z - 48));             /* never below the foot of the page, where no finger reaches it */
       imgAct.fig.setAttribute("data-x", nx.toFixed(2));
-      imgAct.fig.setAttribute("data-y", Math.round(ny));
+      imgAct.fig.setAttribute("data-y", ny.toFixed(1));
       applyImagePlace(imgAct.fig);
       imgAct.fig.classList.add("moving");
     }
   });
 
+  /* a second finger: the page is being zoomed, and the picture stays as it was (b237) */
+  function imgYields(){
+    clearTimeout(imgHoldTimer); imgPend = null; imgAway = null;
+    var act = imgAct, f = act && act.start, fig = act && act.fig; imgAct = null;
+    if (!act) return;
+    fig.classList.remove("moving"); clearDropMark();
+    if (!act.moved || !f) return;
+    fig.setAttribute("data-pct", f.pct); fig.style.width = f.pct + "%";
+    if (f.free){ fig.setAttribute("data-x", f.x); fig.setAttribute("data-y", f.y); applyImagePlace(fig); return; }
+    ["data-free", "data-x", "data-y"].forEach(function(k){ fig.removeAttribute(k); });
+    ["position", "left", "top", "zIndex"].forEach(function(k){ fig.style[k] = ""; });
+    applyImageAlign(fig);
+  }
   /* Undo knows what is done to a picture (b228): the page as it was before, and where the picture stands,
      so that Undo shows it. Until now it took back whatever had been typed before that. */
   function imgBefore(act){
@@ -23537,11 +23578,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   document.addEventListener("pointercancel", imgUp);
 
   /* tapping the page, away from any picture, puts it down again */
+  var imgAway = null;
   onEditHost("pointerdown", function(e){
     if (!pickedImage) return;
     if (figOf(e.target)) return;
+    /* a finger that scrolls or zooms leaves it selected (b237): it is put down by a tap, seen when the finger lifts */
+    if (e.pointerType === "touch"){ imgAway = Object.keys(gest.pts).length > 1 ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
     deselectImage();
   });
+  document.addEventListener("pointerup", function(e){
+    var a = imgAway; if (!a || a.id !== e.pointerId) return;
+    imgAway = null;
+    if (pickedImage && Math.abs(e.clientX - a.x) + Math.abs(e.clientY - a.y) < 12) deselectImage();
+  }, true);
 
   /* ---- the long-press menu for a picture ---- */
   function openImageMenu(fig, x, y){
@@ -32760,6 +32809,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       m.appendChild(two);
       m.appendChild(m5Switch("Also take what is only half inside", cfg.lassoContain !== "full", function(on){
         cfg.lassoContain = on ? "partial" : "full"; saveCfg(); if ($("setLassoContain")) $("setLassoContain").value = cfg.lassoContain; }));
+      m.appendChild(m5Switch("Writing always keeps its shape when I pull a corner", !!cfg.lassoKeep, function(on){
+        cfg.lassoKeep = on; saveCfg(); if ($("setLassoKeep")) $("setLassoKeep").checked = on; }));
     } else if (tool === "eraser"){
       m.textContent = "";
       var part = ink.eraseMode === "area", way = m5El("div", "m5seg m5kinds m5two2");
@@ -33302,7 +33353,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setInkPin", "Keep handwriting fixed to the paper", "Switch it on once, on the tablet. Then writing never slides sideways when the lists fold or the tablet turns."],
       ["put", "inkPinRow", "If older handwriting stands to one side, move all of it:"],
       "more",
-      ["ch", "setLassoContain", "Lasso: something only half inside", "", [["partial", "Take it"], ["full", "Leave it"]], "seg"]
+      ["ch", "setLassoContain", "Lasso: something only half inside", "", [["partial", "Take it"], ["full", "Leave it"]], "seg"],
+      ["sw", "setLassoKeep", "Lasso: writing keeps its shape when I pull a corner", "Off, the corner stays exactly under the nib, and near the dotted line the writing keeps its shape by itself."]
     ] },
     lists: { name: "Side lists", up: "writing", now: function(){ return !cfg.collapseOnWrite ? "Stay open while I write" : (cfg.lockList || cfg.lockSec || cfg.lockRail) ? "Some stay open while I write" : "Fold away when I write"; }, rows: [
       "",
