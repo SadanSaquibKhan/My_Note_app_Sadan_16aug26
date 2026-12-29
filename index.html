@@ -28247,6 +28247,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function openingNow(){
     return !!(opening.id && opening.id === state.noteId && Date.now() < opening.until);
   }
+  /* ---- the page he took stays in hand until HE moves the view (b244) ----
+     The pen, or two taps, can take the next page in hand while the page above still fills most of the screen. The view then also moves by itself: with
+     the typing line, a little when one writes near the foot. The first such movement gave the hand back to the page above, and of fourteen lines typed
+     on the lower page eleven landed on the upper one. So only a finger, a throw, the wheel, the page chips or the pull at the end may turn the page while
+     one types, or for as long as the view stands about where it stood when he took the page. */
+  function movedByHand(){
+    return !!((pan && pan.on) || (glide && glide.raf) || chipDrag || chipRun.on || pull.raf || (pinchLive && pinchLive.on) || state.barHeld || Date.now() - (state.wheelAt || 0) < 700);
+  }
+  function handKept(p, high){
+    var m = handover.mine;
+    if (m && (m.id !== state.noteId || Math.abs(p.scrollTop - m.at) > high * 0.35)) m = handover.mine = null;
+    if (movedByHand()){ handover.mine = null; return false; }
+    var a = document.activeElement;
+    return !!m || (ink.mode === "type" && !!a && a.id === "body" && a.isContentEditable);
+  }
+  $("paper").addEventListener("wheel", function(){ state.wheelAt = Date.now(); }, { passive: true, capture: true });
+  /* the scroll bar of the laptop, under the mouse */
+  $("paper").addEventListener("pointerdown", function(e){ if (e.pointerType === "mouse" && e.target === this && e.offsetX >= this.clientWidth) state.barHeld = true; }, { passive: true, capture: true });
+  ["pointerup", "pointercancel", "blur"].forEach(function(n){ window.addEventListener(n, function(){ if (state.barHeld) setTimeout(function(){ state.barHeld = false; }, 200); }, true); });
   function pageHandover(){
     if (handover.busy || !cfg.pageFlow || !state.note || state.view !== "note") return;
     if (openingNow()) return;      /* just opened, not yet put in its place */
@@ -28268,6 +28287,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var p = $("paper");
     if (!p) return;
     var pr = usablePageViewport();
+    if (handKept(p, pr.height)) return;
 
     /* Two different lines, not one.
        With a single midpoint, swapping forward left the page you just came
@@ -29024,7 +29044,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function turnToBandUnder(e){
     var dir = e ? pageUnder(e.clientY) : 0;
     if (!dir) return 0;
-    return turnNow(dir) ? 1 : -1;
+    if (!turnNow(dir)) return -1;
+    handover.mine = { id: state.noteId, at: $("paper").scrollTop };
+    return 1;
   }
   var lightForce = false;    /* true only while the pen is turning a page that must be mounted now */
   /* ---- handwriting goes over to the page it lies on (b232) ----
