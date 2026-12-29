@@ -34815,7 +34815,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var x = btn("", "x", "", function(){ shPick(false); }, "bare"); x.title = "Done"; x.setAttribute("aria-label", "Done"); document.body.appendChild(bar);
     sh.said = m5El("div"); sh.said.id = "shSaid"; sh.said.hidden = true; sh.said.setAttribute("role", "status"); document.body.appendChild(sh.said);
     /* Home */
-    var board = $("homeBoard"), fav = sh.favs = m5El("div"), h = m5El("h2", "", ""), st = m5El("span", "favstar"); fav.id = "homeFavs"; fav.hidden = true; st.setAttribute("aria-hidden", "true"); h.appendChild(st); h.appendChild(document.createTextNode("Favourites")); fav.appendChild(h); fav.appendChild(m5El("div", "shfavs")); board.insertBefore(fav, $("lhGo"));
+    var board = $("homeBoard"), fav = sh.favs = m5El("div"), h = m5El("h2", "", ""), st = m5El("span", "favstar"); fav.id = "homeFavs"; fav.hidden = true; st.setAttribute("aria-hidden", "true"); h.appendChild(st); h.appendChild(document.createTextNode("Favourites")); fav.appendChild(h); fav.appendChild(m5El("div", "shfavs")); board.insertBefore(fav, lh.go);
     var ev1 = sh.every = m5El("button", "ghost", ""); ev1.type = "button"; ev1.id = "homeEvery"; $("homeAddNb").parentNode.insertBefore(ev1, $("homeAddNb"));
     ev1.addEventListener("click", function(){ cfg.homeAll = cfg.homeAll !== true; saveCfg(); paintHomeBoard(); });
     /* a tap takes, a long one (the right button of a mouse) begins; the little arrow of a folder goes on folding */
