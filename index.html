@@ -30706,6 +30706,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var pull = { h: 0, over: 0, at: 0, raf: 0 };
   function pullMay(){ return cfg.pageFlow !== false && state.view === "note" && !!state.nbId && !ink.reading && !neighbourPage(1) && !!pageById($("body").dataset.noteId); }
   function pullReady(){ return pull.h > 0 && pull.over >= (pan.fromEnd ? 100 : 190) && nowMs() - pull.at > 160; }
+  /* a throw is no pull: the finger still flies when it lifts, and the whole of it took less than half a second */
+  function pullThrown(){ return nowMs() - (pan.t || 0) < 60 && Math.abs(pan.vy || 0) > 0.9 && nowMs() - pull.at < 500; }
   function pullShow(h){
     var g = $("pullNew"), was = pull.h;
     pull.h = h; g.hidden = !(h > 0); g.style.height = (h / (state.zoom || 1)) + "px";
@@ -30743,7 +30745,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function fingerPanUp(e){
     if (!pan.on || e.pointerId !== pan.id) return false;
     pan.on = false; pan.id = null;
-    if (pull.h > 0){ if (pullReady() && e.type !== "pointercancel") pullTake(); else pullBack(); return true; }
+    if (pull.h > 0){ if (pullReady() && !pullThrown() && e.type !== "pointercancel") pullTake(); else pullBack(); return true; }
     /* Lifting mid-swap must NOT start a glide now: finishHandover is about to
        re-anchor the page and a glide started here fights it for scrollTop — the
        shiver/jump you see when you let go right at a join. Hand the throw to the

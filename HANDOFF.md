@@ -34,14 +34,20 @@ message:
 That's it. Everything it needs to catch up is in those two files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- Current build: **b231 — live since 29 Dec 2026, 05:06** (chat MG-01; the other half of his change 4: "it stops catching my words, the last words, and I had to tap … not as flawless as Claude's mic … what model is it using").
+- Current build: **b232 — live since 29 Dec 2026, 10:03** (chat MG-01; his change 5: "scrolling, zooming out, zooming in … should be flawless", and his message of 07:42: "you can intelligently decide what to do … keep doing work without needing my inputs").
+  **What is written is always seen, once, where it was written.** Six causes found by a test that does things at random and compares the screen with what is stored after every step: on the first page all handwriting stood twice after every return to it;
+  handwriting over a dragged picture, and handwriting lying over the edge of its page, was gone when the other page took over, and could not be erased or caught there; grey edges at every zooming out; turning the tablet moved all handwriting by a quarter of a page;
+  the page crept on under a finger. **Small triangles, squares, rectangles, rhombi, stars and arrows** come clean when held, from the size of a letter on.
+  *Not seen on the tablet: the real hand.* *Stored data: no new kind of record, no migration. A stroke dragged over to the next page is stored there under a new id and marked erased on the old one, as after cut and paste; b231 shows all of it. The setting "Keep handwriting
+  fixed to the paper" is switched on once by the tablet itself.* **The way back to b231:** `git checkout 11204a6 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push.
+- The build before it: **b231 — live since 29 Dec 2026, 05:06** (chat MG-01; the other half of his change 4: "it stops catching my words, the last words, and I had to tap … not as flawless as Claude's mic … what model is it using").
   **What he says into the speech bubble arrives whole.** Chrome's recogniser ends at every pause and is deaf until it has begun again; so the sound is taken without a break now, parted in the pauses, and written down by Whisper on his own
   Cloudflare account, beside the sync server (`POST /words`, `sync-server/worker.js`, binding `AI`). Free up to about three and a half hours a day, no Claude tokens, neither sound nor words are kept there. Without the net the last words wait and
   are written down later; if the server cannot do it, Chrome does it as before. Tried with a made-up voice and the same model on this machine: 0 of 99 words wrong (`tests/realvoice.mjs`).
   *Not seen yet:* Whisper answering on Cloudflare itself. The server is online since 05:07 and refuses whoever has no password; the rest shows only on a device that has it. If it does not answer, Chrome takes over and the window says so.
   *Stored data: untouched, no migration (one mark of this device, `margin-words`).* **The way back to b230:** `git checkout defcb68 -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those two files, push. The server can stay; its own way
   back: `git checkout 5f03bd9 -- sync-server`, commit, push.
-- The build before it: **b230 — live since 29 Dec 2026, 04:08** (chat MG-01; his message of 28 Dec, 19:48: "try to make this eraser flawless … use your intelligence to decide, and keep working on without
+- **b230 — live since 29 Dec 2026, 04:08** (chat MG-01; his message of 28 Dec, 19:48: "try to make this eraser flawless … use your intelligence to decide, and keep working on without
   needing my inputs", and his changes 2, 3 and half of 4 from the icon). **1. The side button of the pen is an eraser as in Samsung Notes: held, it rubs out; let go, the pen writes.** Until now it was a guess what Chrome does with that
   button; now its source was read: with the button down Chrome gives the page no pen at all, it selects text with it, also text far away (his "that text gets selected"). The app now reads the pen's place from that very selection, on a sheet
   of tiny letters nobody sees. Press it before the nib touches; pressed later, no web page can know it. Resting the nib is judged by room, not by a perfectly still hand, and rubs out nothing until it moves.
@@ -499,7 +505,7 @@ only thing they share, so the repo is the memory.**
 - **MG-04 is merged (b225) and closed.** Its branch is not to be merged again. Still open for sync: the file store (R2) at Cloudflare, without which sound stays on the
   device that made it. **MG-03 is done too (b226):** `claude/mg03-recording` held only its plan and is not to be merged. Of the leftovers of MG-06 (b228: pictures, places, links to a spot, full screen) there remain: the whole notebook as one PDF (P067, he called it "future") and a hunt for faults in Undo. The keyboard
   that opened by itself in a sheet (P054) is gone since b212; `keyboard-browser.mjs` watches it. He starts none of the other chats.
-- **`claude/mg01-chip` (b229), `claude/mg01-b230` and `claude/mg01-b231` are merged and closed.** Not to be merged again.
+- **`claude/mg01-chip` (b229), `claude/mg01-b230`, `claude/mg01-b231` and `claude/mg01-b232` are merged and closed.** `claude/mg01-b233` to `-b235` hold his changes 6 to 11 and follow one after the other (MG-01, same day). Not to be merged again.
 - `claude/mg05-interface` @ `edb8c7b` (MG-05) — part A is in b214. Its folder `parallel/MG-05/` (sources, photo tools,
   reports) stays in the repo until parts B to E are done, then it goes.
 - `claude/mg06-leftovers` @ `c12b535` (MG-06, paused) — app unchanged so far; seven outdated tests repaired.
@@ -666,6 +672,10 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b232** `9ee112b` - **what is written is always seen, once, where it was written; small shapes with corners** (chat MG-01, 29 Dec 2026; change 5). See "What is written is always seen" in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No migration, no new
+  kind of record. New is when a stroke changes its page: dragged over the join, erased or caught where it lies on the neighbour, or written under the end of the last page (then the page is made). It gets a new id there and is marked erased on the old page; the new page is saved first. The record `inkPin` is
+  written once by the tablet if nobody ever set it. Older builds show all of it. *The same tests before (b231) and after:* `turnlook` 6 of 10 / 10 of 10; `crossing` 10 passed, 15 failed, did not reach its end / 26 of 26; `pinned` 3 of 7 / 7 of 7; random runs with seeds 1 to 6: 4 of 6 fail / none
+  (seeds 1 to 14, 21 to 24, 31 to 35 pass, upright and on its side); small shapes 56 of 56 (before: triangles and squares under about 40 px stayed as drawn). Frames over 50 ms in a pinch: 2 to 6 / 3 to 4. 43 suites, 1,325 checks at the size of the tablet (876 x 1351, density 2), none failed in the end (two suites had measured their own pictures wrongly at that density and were repaired; one stumbled once over a file handle and passed when run again).
 - **b231** `11204a6` - **speaking into the speech bubble loses no word** (chat MG-01, 29 Dec 2026; the other half of change 4). See "What he wants changed: one icon", Speaking, in `AGENTS.md`. *Does this touch stored data? Is there a migration?* No; nothing of it is
   stored but the words themselves, as before. The sync server gets one address more (`/words`) and says in `/hello` whether it can do it; tables and sync are untouched (`server2` 40, on Cloudflare's own engine 21, none failed). *Before and after with the same
   speech*, 28 "words" with pauses, Chrome's part acted: 24 or 25 arrived / all 28; 84 words without a pause: all, none cut in two; without the net, with a stumbling server, saved in the middle of a sentence: all. 39 suites, 1236 checks upright, 3 suites, 118 checks on its side, none
