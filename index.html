@@ -13428,9 +13428,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     return pageWKept;
   }
+  /* the width of the writing area. In a pinch the scroller itself is for a moment larger than that (pinchRoom) */
+  function paperWide(sc){ return typeof pinchLive === "object" && pinchLive && pinchLive.room && pinchLive.sc === sc ? pinchLive.W : sc.clientWidth; }
   function sheetInsetAtOne(scroller){
     if (!scroller) return 0;
-    var wide = scroller.clientWidth;
+    var wide = paperWide(scroller);
     var w = pageW();
     return Math.max(0, (wide - Math.min(w, wide)) / 2);
   }
@@ -15025,8 +15027,43 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     P.m0x = P.mx; P.m0y = P.my;
     P.st0 = sc.scrollTop; P.sl0 = sc.scrollLeft;
     P.pad0 = (typeof prevPad === "function") ? prevPad() : 0;
-    P.here0 = sheetLeftIn(sc); P.sh0 = sc.scrollHeight;
+    P.here0 = sheetLeftIn(sc); P.sh0 = sc.scrollHeight; P.sw0 = sc.scrollWidth;
     P.plan = null;
+    /* closing the fingers, or moving them so far that an edge came into sight: what lies around the window is needed too */
+    if (P.d < P.dRef || P.edge) pinchRoom(true);
+  }
+  /* ---- the room around the picture (b232) ----
+     Closing the fingers shrinks the picture of the page, and the picture was exactly as large as the window: at every zooming out a grey
+     frame grew around it, up to an eighth of the screen, until the page was laid out again and filled the screen with a jerk; then the next
+     one grew ("zooming out … should be flawless"). Now the scroller is made larger for as long as the fingers are down, by a good third
+     on every side where the page goes on; what is outside the window is cut off by the pane around it. Its scroll goes along, so nothing
+     on the screen moves. Everything that is reckoned in a pinch counts from the window, as before (P.W, P.H, P.st0 …). */
+  var PINCH_ROOM = 0.36;
+  function pinchRoom(on){
+    var P = pinchLive, sc = P.sc, st = sc.style;
+    if (!on){
+      if (!P.room) return;
+      P.room = null;
+      st.position = st.left = st.top = st.width = st.height = st.flex = "";
+      return;
+    }
+    var k = PINCH_ROOM, o = {
+      t: Math.floor(Math.min(P.st0, P.H * k)), b: Math.floor(Math.max(0, Math.min(P.sh0 - P.H - P.st0, P.H * k))),
+      l: Math.floor(Math.min(P.sl0, P.W * k)), r: Math.floor(Math.max(0, Math.min(P.sw0 - P.W - P.sl0, P.W * k))) };
+    if (!(o.t + o.b + o.l + o.r)) return;
+    var host = sc.parentNode.getBoundingClientRect(), w = sc.offsetWidth, h = sc.offsetHeight;
+    P.room = o;
+    st.flex = "none"; st.position = "absolute";
+    st.left = (P.left - host.left - o.l) + "px"; st.top = (P.top - host.top - o.t) + "px";
+    st.width = (w + o.l + o.r) + "px"; st.height = (h + o.t + o.b) + "px";
+    sc.scrollTop = P.st0 - o.t; sc.scrollLeft = P.sl0 - o.l;
+    P.S.redraw();
+  }
+  /* does the picture leave a strip of the window bare although the page goes on there? */
+  function pinchBare(pl){
+    var P = pinchLive, o = P.room || { t: 0, b: 0, l: 0, r: 0 };
+    return (pl.ty - pl.s * o.t > 1 && o.t < P.st0 - 1) || (pl.ty + pl.s * (P.H + o.b) < P.H - 1 && o.b < P.sh0 - P.H - P.st0 - 1) ||
+           (pl.tx - pl.s * o.l > 1 && o.l < P.sl0 - 1) || (pl.tx + pl.s * (P.W + o.r) < P.W - 1 && o.r < P.sw0 - P.W - P.sl0 - 1);
   }
   /* The zoom and scroll the page WILL have for these fingers, and the transform
      that shows exactly that from the layout it has now. Everything in the
@@ -15073,16 +15110,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var pl = P.plan = pinchPlan(P.mx, P.my, P.d / (P.d0 || 1));
     var t = "translate(" + pl.tx.toFixed(2) + "px," + pl.ty.toFixed(2) + "px) scale(" + pl.s.toFixed(5) + ")";
     P.frozen = true;
-    P.sc.style.transformOrigin = "0 0"; P.S.canvas.style.transformOrigin = "0 0";
+    var from = P.room ? P.room.l + "px " + P.room.t + "px" : "0 0";      /* the corner of the window */
+    P.sc.style.transformOrigin = from; P.S.canvas.style.transformOrigin = from;
     P.sc.style.transform = t; P.S.canvas.style.transform = t;
     $("zoomLabel").textContent = zoomPct(pl.z) + "%";
     if ($("zoomPopNow")) $("zoomPopNow").textContent = zoomPct(pl.z) + "%";
-    /* before the picture has been stretched far enough to look soft, or pulled
-       far enough to show its edge */
-    if (nowMs() - P.last > 130 &&
-        (pl.s < 0.88 || pl.s > 1.4 || Math.abs(pl.ty) > P.H * 0.28 || Math.abs(pl.tx) > P.W * 0.28)){
-      pinchCommit(true);
-    }
+    /* laid out anew before the picture has been stretched far enough to look soft, and as soon as it no longer fills the window */
+    P.edge = pinchBare(pl);
+    if (nowMs() - P.last > (P.edge ? 30 : 130) && (P.edge || pl.s < 0.55 || pl.s > 1.4)) pinchCommit(true);
   }
   function pinchCommit(more, snap){
     var P = pinchLive, sc = P.sc;
@@ -15092,6 +15127,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var ux = (P.sl0 + P.m0x - P.here0) / P.z0;
     sc.style.transform = ""; P.S.canvas.style.transform = "";
     P.frozen = false;
+    pinchRoom(false);
     if (Math.abs(pl.z - P.z0) > 0.0004){
       state.zoom = pl.z; state.zr = pl.z / (baseScale() || 1);
       sc.style.setProperty("--z", pl.z);
@@ -15104,10 +15140,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var here = sheetLeftIn(sc);            /* its left edge in the content, whatever the scroll */
       sc.scrollLeft = Math.max(0, Math.min(room, Math.round(here + ux * pl.z - P.mx)));
     } else if (sc.scrollLeft){ sc.scrollLeft = 0; }
-    P.S.redraw();
     paintZoomLabel();
-    P.last = nowMs();
     if (more) pinchBase();
+    if (!P.room) P.S.redraw();
+    P.last = nowMs();
   }
   function pinchEnd(){
     var P = pinchLive;
@@ -15721,7 +15757,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        equal to the current zoom, the label read 100% at every level, and each
        press changed the number underneath while nothing on screen moved. */
     var w = pageW();
-    var avail = paper.clientWidth;
+    var avail = paperWide(paper);
     if (!(avail > 0) || !(w > 0)) return 1;
     return avail / w;
   }
@@ -27584,6 +27620,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (scrollTick) return;
     scrollTick = requestAnimationFrame(function(){
       scrollTick = 0;
+      if (pinchLive.on) return;              /* the scroller is larger than the window while two fingers are down */
       showPageTag();
       paintEndKit();
       if (typeof placeImgBar === "function") placeImgBar();
