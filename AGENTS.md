@@ -946,9 +946,9 @@ His changes 3 and 4 (28 Dec 2026): the shortcuts bar lay over the notebooks, and
 
 ### The pens of one's own (b216)
 
-`presets` (meta "presets", settings, never a note): 0 to 16 pens `{tool, colour, width, even}`. Learnt from StarNote's pen box: one
+`presets` (meta "presets", settings, never a note): 0 to 16 pens `{tool, colour, width, even, ...}` (all fields: next section). Learnt from StarNote's pen box: one
 tap takes a pen up (`m5Take`), a second tap or holding it opens that pen's settings (`m5PenSet`), and what is changed there is
-changed on that pen. Opened from the tool's button the same window changes the pen in hand and offers "Keep this pen in the row".
+changed on that pen. Opened from the tool's button the same window changes the pen in hand and offers "Keep it among my pens".
 - **`even` = ballpoint: one thickness, however hard it is pressed.** Nothing new is stored: every point is given the press that
   draws exactly the chosen thickness (`samePress()`), so an old build and another device draw the same line.
 - **Millimetres** (`m5Mm`, `m5Wide`): a page is A4, 794 units = 210 mm. A pen that feels the press draws about a third of `width`
@@ -961,6 +961,30 @@ changed on that pen. Opened from the tool's button the same window changes the p
   worked and "double tap near the foot adds half a page" could not be switched off. Both read their switch now; the double tap is
   off until it is asked for (config revision 3), because a small colon is two quick dots.
 - Test: `pens-browser.mjs` (b215 passes 3 of its first 13).
+
+### Kinds of pen, kinds of line, tape, the pointer (b235, b236)
+
+His changes 7 and 11 (29 Dec 2026, eight pictures of Samsung Notes): "all those pens, all those options … leave no stone unturned".
+
+- **A stroke may carry three more fields**, each only when it is not the usual: `nib` ("cal", "brush"; on a highlighter "round", "tape"), `dash` ("taper", "dash", "dot"),
+  `see` (opacity, 0.1 to 1). x, y and press are stored as ever; the look is worked out while drawing (`oddPath`, from `Pen.middle`, `taper`, `broad`, `dashes`,
+  `dots`). A build before b235 passes over the fields and draws an ordinary line at the same place. Whatever makes a stroke out of a stroke must copy **every** key.
+- **A pen is** tool, colour, width and `PEN_BITS` (`even, nib, dash, see, line, fit`). Move them only with `takeBits`, compare with `sameBits`, hand them to a stroke with `dress`:
+  a field forgotten in one place is a pen that changes when it is taken up again. `M5_KINDS` is the one list of kinds (name, range and step in mm).
+- `line` = straight lines only (`straightNow()`, with the ruler); a line all but level or upright becomes so (`straightOf`). `fit` = a highlighter as tall as the words
+  (`fitWords`, `wordsUnder`): a level line over typed words or handwriting is laid straight on them.
+- A brush stores the whole swing of the press (`strokePressure`); every other pen the narrowed one.
+- **One set of pens, on both bars.** `presets` fills the row (`m5Favs`) and the favourites bar (entry `pens`; `favFace`, `m5PenSide`: lying, tip to the page). `m5Faces(i)`
+  repaints pen i in both; `buildPresets` makes both anew. The seven fixed pens the bar had are only known to be carried over (`favPensOver`, once both the settings and the pens are read).
+- **What the bar carries** is chosen beside it (`favChoose`, `buildFavPick`: tap = on or off, drag = order); the same tiles stand in Settings.
+- **Colours**: `m5Palette` is the one colour window (pages one swipes; the first is his: the six that turn with dark paper, and the last seven used). The colours in the row are
+  `cfg.rowColours` (`rowColours()`; a second tap or holding one changes it).
+- **Tape** (`nib: "tape"`, tool "marker"): opaque until it is tapped. Which strips are lifted is only in memory (`tapeOpen`). In a PDF, a picture or a page for Claude it is always
+  see-through (`tapeLook`: drawn with `once` and an id), or what is under it would be lost to the reader. The finger's tap is read in `tapeTaps`, the pen's in `S.end`.
+- **The pointer** (`ink.tool === "laser"`): not a drawing tool, not in `toolMem`; it draws on a canvas of its own and stores nothing. Any pen ends it (`penAgain`).
+- The eraser: `cfg.eraseFelt` = false, true (highlighter only) or "tape"; `eraseTakes(s)` decides, for whole strokes and for parts.
+- **Save as a PDF** (P067): `tcOpen({ pdf: true, book })` is the plain way of "Pages for Claude", with a door of its own; working pages stand behind their page.
+- Tests: `penkinds-browser.mjs`, `tape-browser.mjs`, and `undoall-browser.mjs`: things done at random, then Undo to the very beginning and Redo to the very end (`SEED=1,2 STEPS=16`).
 
 ### Settings: a short first page (b215)
 
