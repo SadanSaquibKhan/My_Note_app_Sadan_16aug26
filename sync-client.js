@@ -996,7 +996,7 @@
         var s1 = sig(a, a.blob), s2 = sig(a, a.orig);
         if (f.is && f.s1 === s1 && f.s2 === s2) return f.is;
         return Promise.all([nameOf(a.blob), hasBytes(a.orig) ? nameOf(a.orig) : null]).then(function (n) {
-          f.is = { blob: n[0], orig: n[1] }; f.s1 = s1; f.s2 = s2;
+          f.is = { blob: n[0], orig: n[1] }; f.s1 = s1; f.s2 = s2; f.kind = a.kind; if (byItself(a)) { toOffer = true; quietTill = 0; }
           return sput("files", [f]).then(function () { return f.is; });
         });
       });
@@ -1088,6 +1088,7 @@
       var b = readBody(row), v = b.v || {}, id = String(row.id).slice(SEEN.length);
       if (id === me) return;
       var p = K.peers || {}; if (p[id] && num(p[id].t) >= num(v.t)) return;
+      if (!p[id]) toOffer = true;
       p[id] = { n: v.n || "other device", u: num(v.u), t: num(v.t) };
       return setkv("peers", p).then(function () { st.peers = p; changed(); });
     }
@@ -1348,7 +1349,10 @@
     function pull2(info) {
       if (K.seq == null) { info.whole = true; return compare(info).then(function () { info.whole = false; }); }
       return ask("/changes?after=" + num(K.seq) + "&" + dev()).then(function (a) {
-        if (st.tray && num(a.asks)) quietTill = Math.min(quietTill, trayAt + 9000);          /* another device misses a recording or a file */
+        if (st.tray) {                                                       /* another device misses a recording just now, or something lies ready for this one */
+          var sign = num(a.asks) + "/" + num(a.here); if (sign === "0/0") trayDry = 0; else if (sign !== traySign) { trayDry = 0; quietTill = 0; } else quietTill = Math.min(quietTill, trayAt + pace());
+          traySign = sign;
+        }
         return apply(a.rows, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
       });
     }
@@ -1611,7 +1615,7 @@
         }).then(function () { return settled(id, w); }).then(function () { return true; });
       }).catch(function (e) { if (e && e.status === 404) return sget("files", id).then(function (f) { f = f || { k: id }; f.miss = now(); f.misses = num(f.misses) + 1; return sput("files", [f]); }).then(function () { return false; }); throw e; });
     }
-    function settled(id, w) { return sget("files", id).then(function (f) { if (f) { f.want = null; f.miss = 0; f.misses = 0; f.is = w; f.up2 = f.up2 || {}; if (w.blob) f.up2[w.blob.h] = 1; if (w.orig) f.up2[w.orig.h] = 1; return sput("files", [f]); } }); }
+    function settled(id, w) { return sget("files", id).then(function (f) { if (f) { f.want = null; f.miss = 0; f.misses = 0; f.is = w; f.ahead = 1; f.up2 = f.up2 || {}; if (w.blob) f.up2[w.blob.h] = 1; if (w.orig) f.up2[w.orig.h] = 1; return sput("files", [f]); } }); }
     function bring(is, a, told) {
       var n = Math.max(1, Math.ceil(is.n / PIECE)), pre = "f/" + is.h + "/", got = {};
       return sall("parts", pre).then(function (l) {
@@ -1633,14 +1637,18 @@
        only that part, and then it deletes it from the server to save space". So each device tells the server which recordings and files it misses, and
        which half megabytes of them; a device that has them puts some down; the first one takes them and asks for the rest; what nobody asks for any
        more is gone from the server. All that is small (when it was said, where he was writing then, its name) is an ordinary record, which both sides
-       and the server have all the time. Nothing is taken away from the device that made the recording. */
-    var HALF = PIECE / 2, quietTill = 0, trayAt = 0, urgent = {}, lacks = null, lacksAt = 0, own = null, ownAt = 0, named = false, dayGiven = { d: 0, n: 0 };
+       and the server have all the time. Nothing is taken away from the device that made the recording.
+       He records on the tablet, shuts it, and opens the laptop: so what has just been made is put ready at once, for every device that was there in the
+       last ten days (offers). That device takes it, or says no. */
+    var HALF = PIECE / 2, quietTill = 0, trayAt = 0, trayDry = 0, traySign = "", urgent = {}, lacks = null, lacksAt = 0, own = null, ownAt = 0, named = false, dayGiven = { d: 0, n: 0 };
+    var toOffer = true, sooner = {}, noMore = {}, saidNo = {};
     var A_DAY = 86400000, MOST_A_DAY = 4000;                /* two gigabytes: the free plan has 100,000 requests a day, and the notes need some of them */
     function listOf(t) { var l = []; String(t || "").replace(/(\d+)(?:-(\d+))?/g, function (m, a, b) { for (var i = +a, z = b == null ? +a : +b; i <= z && l.length < 40000; i++) l.push(i); }); return l; }
     function spanned(l) { var t = [], i, a; for (i = 0; i < l.length; i++) { a = l[i]; while (l[i + 1] === l[i] + 1) i++; t.push(l[i] > a ? a + "-" + l[i] : String(a)); } return t.join(","); }
     function skeys(n, from) { return tx([n], "readonly", function (t, out) { var g = t.objectStore(n).getAllKeys(o.range(from, from + "\uffff")); g.onsuccess = function () { out.v = g.result || []; }; }); }
     function byItself(a) { return a.kind === "audio" || a.kind === "file"; }             /* pictures travel as rows of the table */
     function paid(n) { return n > 5 * PIECE && !!(o.metered && o.metered()); }
+    function pace() { return Math.min(120000, 9000 * Math.pow(1.6, trayDry)); }          /* the longer nothing has come, the rarer the look */
 
     /* what is missing here, the ones asked for by hand first, then the newest */
     function misses() {
@@ -1671,6 +1679,28 @@
         return each(ids, function (id) { return C.getAsset(id).then(function (a) { return facts(a).then(function () { return sget("entries", "assets/" + id); }).then(function (E) { if (E && !marks["assets/" + id] && (!E.b || E.b._f === undefined)) return mark("assets", [a]); }); }); });
       }).then(function () { own = null; });
     }
+    /* what was made here in the last two days and is not yet ready for the devices that will come */
+    function offers() {
+      if (!toOffer) return Promise.resolve({ list: [], later: false });
+      var t = serverNow(), to = Object.keys(K.peers || {}).filter(function (id) { return t - num(K.peers[id].t) < 10 * A_DAY; }), out = [], later = false;
+      if (!to.length) return Promise.resolve({ list: [], later: false });
+      return sall("files").then(function (l) {
+        return each(l, function (f) {
+          if (!f.is || !f.is.blob || f.want || f.ahead === 1 || (f.kind && !byItself(f))) return;
+          var ids = to.filter(function (id) { return !(f.ahead && f.ahead[id]); }); if (!ids.length) return;
+          if (out.length >= 4) { later = true; return; }
+          return C.getAsset(f.k).then(function (a) {
+            if (a && !a.deletedAt && byItself(a) && now() - num(a.createdAt) < 2 * A_DAY) {
+              if (!hasBytes(a.blob) || a.blob.size !== num(f.is.blob.n)) return;
+              if (paid(a.blob.size)) { st.waitWifi = later = true; return; }
+              out.push({ id: f.k, h: f.is.blob.h, n: num(f.is.blob.n), to: ids }); return;
+            }
+            return noted(f.k, function (g) { g.ahead = 1; if (a) g.kind = a.kind; });      /* a picture, an old one, one thrown away: not looked at again */
+          });
+        });
+      }).then(function () { return { list: out, later: later }; });
+    }
+    function noted(k, f) { return sget("files", k).then(function (g) { if (!g) return; f(g); return sput("files", [g]); }); }
     function traying() {
       if (moving) return moving;
       if (now() < quietTill || !o.crypto) return Promise.resolve();
@@ -1684,28 +1714,44 @@
       if (stopped) return;
       return round().then(function (r) {
         if (stopped) return;
-        if (r.moved) return rounds(0);
+        if (r.moved) { trayDry = 0; return rounds(0); }
         if (r.open && idle < 6) return new Promise(function (res) { setTimeout(res, o.trayWait || 2500); }).then(function () { return rounds(idle + 1); });
-        trayAt = now(); quietTill = trayAt + (r.open ? 9000 : 300000);                /* nothing to do: the answer to the ordinary question says when there is */
+        trayDry = r.open ? trayDry + 1 : 0; trayAt = now(); quietTill = trayAt + (r.open ? pace() : 300000);      /* nothing to do: the answer to the ordinary question says when there is */
       });
     }
     function round() {
-      st.waitWifi = false;
-      return misses().then(function (l) {
-        var W = l.filter(function (w) { if (!urgent[w.id] && paid(w.n)) { st.waitWifi = true; return false; } return true; }).slice(0, 3);
+      var ready, off; st.waitWifi = false;
+      return offers().then(function (x) { off = x; return misses(); }).then(function (l) {
+        ready = l;
+        var W = l.filter(function (w) { if (!urgent[w.id] && paid(w.n)) { st.waitWifi = true; return false; } return true; })
+          .sort(function (x, y) { return (sooner[y.h] && !urgent[x.id] ? 1 : 0) - (sooner[x.h] && !urgent[y.id] ? 1 : 0) || y.at - x.at; }).slice(0, 3);      /* asked for by hand, then what lies ready, then the newest */
         return each(W, function (w) {
           var pre = "t/" + w.h + "/"; w.of = Math.max(1, Math.ceil(w.n / HALF));
           return skeys("parts", pre).then(function (ks) { var got = {}; ks.forEach(function (k) { got[+k.slice(pre.length)] = 1; }); w.need = []; for (var i = 0; i < w.of; i++) if (!got[i]) w.need.push(i); });
         }).then(function () { return W; });
       }).then(function (W) {
-        var by = {}, moved = 0; W.forEach(function (w) { by[w.h] = w; });
-        return ask("/tray", { method: "POST", body: { device: me, want: W.filter(function (w) { return w.need.length; }).map(function (w) { return { h: w.h, n: w.n, need: spanned(w.need) }; }) } }).then(function (a) {
-          return each((a.here || []).filter(function (x) { return by[x[0]]; }), function (x) { return stopped ? null : take(by[x[0]], x[1]).then(function (ok) { if (ok) moved++; }); })
+        var by = {}, moved = 0, no = Object.keys(noMore); W.forEach(function (w) { by[w.h] = w; });
+        return ask("/tray", { method: "POST", body: { device: me, want: W.filter(function (w) { return w.need.length; }).map(function (w) { return { h: w.h, n: w.n, need: spanned(w.need) }; }), ahead: off.list.map(function (x) { return { h: x.h, n: x.n, to: x.to }; }), no: no } }).then(function (a) {
+          no.forEach(function (h) { delete noMore[h]; }); toOffer = off.later;
+          return each(off.list, function (x) { return noted(x.id, function (g) { g.ahead = g.ahead || {}; x.to.forEach(function (d) { g.ahead[d] = now(); }); }); })
+            .then(function () { return heardOf((a.ready || []).filter(function (h) { return !sooner[h] && !(saidNo[h] > 2); })); }).then(function (mine) {
+              /* put ready for this device: one it misses comes first now; one it has, or does not want by itself, may go; one it has not heard of yet stays */
+              Object.keys(mine).forEach(function (h) {
+                if (ready.some(function (w) { return w.h === h; })) sooner[h] = 1; else { noMore[h] = 1; saidNo[h] = num(saidNo[h]) + 1; }
+                moved++;
+              });
+            })
+            .then(function () { return each((a.here || []).filter(function (x) { return by[x[0]]; }), function (x) { return stopped ? null : take(by[x[0]], x[1]).then(function (ok) { if (ok) moved++; }); }); })
             .then(function () { return each(W.filter(function (w) { return !w.need.length; }), function (w) { moved++; return whole(w); }); })
-            .then(function () { return give(a.asks || [], num(a.room)); })
+            .then(function () { return give(a.asks || [], num(a.room), num(a.early)); })
             .then(function (g) { return { moved: moved + g.sent, open: g.more || W.some(function (w) { return w.need.length; }) }; });
         });
       });
+    }
+    /* those of these names that this device has heard of */
+    function heardOf(hs) {
+      var out = {}; if (!hs.length) return Promise.resolve(out);
+      return sall("files").then(function (l) { l.forEach(function (f) { [f.is, f.want].forEach(function (x) { if (x && x.blob && hs.indexOf(x.blob.h) >= 0) out[x.blob.h] = 1; }); }); return out; });
     }
     function take(w, i) {
       var at = w.need.indexOf(i); if (at < 0) return Promise.resolve(false);
@@ -1731,10 +1777,10 @@
         });
       });
     }
-    /* the others miss something that is here: put down as many pieces as there is room for */
-    function give(asks, room) {
+    /* the others miss something that is here: put down as many pieces as there is room for. First for those who ask, then for those who will. */
+    function give(asks, room, early) {
       var sent = 0, more = false, day = Math.floor(now() / A_DAY); if (dayGiven.d !== day) dayGiven = { d: day, n: 0 };
-      asks = asks.filter(function (a) { return serverNow() - num(a.seen) < 2 * A_DAY; }).sort(function (x, y) { return num(x.n) - num(y.n); });          /* a device that has not been there for two days is not waited for */
+      asks = asks.filter(function (a) { return serverNow() - num(a.seen) < 7 * A_DAY; }).sort(function (x, y) { return num(x.early) - num(y.early) || num(x.n) - num(y.n); });      /* a device that has not been there for a week is not waited for */
       if (!asks.length) return Promise.resolve({ sent: 0, more: false });
       return mine().then(function (ids) {
         if (now() - ownAt < 2000 || !asks.some(function (q) { return !ids[q.h]; })) return ids;
@@ -1742,14 +1788,15 @@
       }).then(function (ids) {
         return each(asks, function (q) {
           var id = ids[q.h], has = {}; if (!id || stopped) return; listOf(q.has).forEach(function (i) { has[i] = 1; });
-          var todo = listOf(q.need).filter(function (i) { return !has[i]; }); more = true; if (!todo.length) return;
-          if (paid(num(q.n))) { st.waitWifi = true; more = false; return; }
+          if (paid(num(q.n))) { st.waitWifi = true; return; }
+          if (!q.early && serverNow() - num(q.seen) < 660000) more = true;                    /* it is waiting just now */
+          var todo = listOf(q.need).filter(function (i) { return !has[i]; }); if (!todo.length) return;
           return C.getAsset(id).then(function (a) {
             var b = a && a.blob; if (!hasBytes(b) || b.size !== num(q.n)) return;
             return each(todo, function (i) {
-              var s = b.slice(i * HALF, (i + 1) * HALF); if (stopped || room < s.size * 1.35 || dayGiven.n >= MOST_A_DAY) return;
-              return C.blobToData(s).then(function (d) { d = d.slice(d.indexOf(",") + 1); return o.fetch("/tray/" + q.h + "/" + i, { method: "PUT", text: d }).then(function () { room -= d.length; sent++; dayGiven.n++; st.moving = { way: "up", id: id, name: a.name || (a.kind === "audio" ? "recording" : "file"), at: Math.floor(i / 2), of: Math.ceil(num(q.n) / PIECE) }; changed(); }); })
-                .catch(function (e) { if (e && e.status === 507) { room = 0; return; } if (e && e.status === 410) return; throw e; });
+              var s = b.slice(i * HALF, (i + 1) * HALF); if (stopped || (q.early ? Math.min(room, early) : room) < s.size * 1.35 || dayGiven.n >= MOST_A_DAY) return;
+              return C.blobToData(s).then(function (d) { d = d.slice(d.indexOf(",") + 1); return o.fetch("/tray/" + q.h + "/" + i, { method: "PUT", text: d }).then(function () { room -= d.length; early -= d.length; sent++; dayGiven.n++; st.moving = { way: "up", id: id, name: a.name || (a.kind === "audio" ? "recording" : "file"), at: Math.floor(i / 2), of: Math.ceil(num(q.n) / PIECE) }; changed(); }); })
+                .catch(function (e) { if (e && e.status === 507) { if (q.early) early = 0; else room = 0; return; } if (e && e.status === 410) return; throw e; });
             });
           });
         });
@@ -1758,9 +1805,9 @@
 
     return {
       state: st, sync: sync, mark: mark, bury: bury, files: files, fetchBytes: fetchBytes, wantOf: wantOf,
-      resend: function () { soon = 0; lacks = null; quietTill = 0; },
+      resend: function () { soon = 0; lacks = null; quietTill = 0; trayDry = 0; sooner = {}; saidNo = {}; },
       /* this one is wanted now, before all others, and also over mobile data */
-      wantNow: function (id) { urgent[id] = 1; lacks = null; quietTill = 0; return wantOf(id).then(function (w) { if (!w || !w.blob) return false; traying(); return true; }); },
+      wantNow: function (id) { urgent[id] = 1; lacks = null; quietTill = 0; trayDry = 0; return wantOf(id).then(function (w) { if (!w || !w.blob) return false; traying(); return true; }); },
       start: function () { st.on = true; stopped = false; helloAt = 0; return sdb().then(loadMarks).then(function () { return sall("kv"); }).then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = num(K.sent); if (K.server) { st.files = !!K.server.files; st.tray = !!K.server.tray; } changed(); }).catch(function (e) { st.err = e && e.message || String(e); changed(); }); },
       stop: function () { st.on = false; stopped = true; changed(); },
       /* a new address or password: nothing is known of what is on that server */

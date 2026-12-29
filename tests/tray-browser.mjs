@@ -5,6 +5,7 @@
    page … those connections should always be there on the server." What is tried here: that the bytes that arrive are the bytes that left; that never more than a
    tray full lies on the server, and nothing at the end; that a cut connection costs one piece; that everything small is there at once; that a laptop that is shut
    for hours, or for ever, does no harm; and what older recordings do. b243 leaves every recording on the device that made it.
+   The case of every day: he records on the tablet, shuts it, and opens the laptop an hour later. The two are never open together, and the sound is there.
    Run: node tests/browser-run.mjs tray */
 import path from "node:path"; import { fileURLToPath } from "node:url";
 import { startSyncServer } from "./_syncserver.mjs"; import { openDevice } from "./_twodev.mjs"; import { kit, sleep } from "./_browser.mjs";
@@ -14,7 +15,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); for (;;) { const 
 const print = (dev, id) => dev.call(async function (id) { const a = await MarginCore.getAsset(id); if (!a || !a.blob) return null; const h = await crypto.subtle.digest("SHA-256", await a.blob.arrayBuffer()); return a.blob.size + ":" + Array.from(new Uint8Array(h)).slice(0, 8).join(",") + ":" + a.blob.type; }, id);
 const tray = () => srv.db.prepare("SELECT COUNT(*) AS k, COALESCE(SUM(LENGTH(d)),0) AS n FROM tray").get(), asks = () => srv.db.prepare("SELECT COUNT(*) AS k FROM asks").get().k;
 const rec = (dev, note, n, seed, more) => dev.call(async function (note, n, seed, more) { const a = new Uint8Array(n); let x = seed; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; a[i] = x >> 16; } const t = Date.now(), r = await MarginCore.createAudio(note, new Blob([a], { type: "audio/webm;codecs=opus" }), t, 1300, [{ noteId: note, at: 0 }], Object.assign({ pauses: [{ at: t + 5000, ms: 500 }] }, more || {})); await MarginCore.saveAsset(r.id, { name: "Lecture " + seed }); return r.id; }, note, n, seed, more || null);
-const say = async d => (await d.call(() => document.getElementById("soundStat").textContent)).replace(/^.*always on both\./, "").trim();
+const say = async d => (await d.call(() => document.getElementById("soundStat").textContent)).replace(/^.*the same way\./, "").trim();
 const pump = async (A, B, done, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { await A.sync(); await B.sync(); if (await done()) return true; await sleep(250); } return false; };
 let A, B;
 try {
@@ -43,10 +44,23 @@ try {
   T.eq("it goes on where it stopped: the same bytes, no piece sent twice, one fetched again at most", two && (await print(B, r2)) === (await print(A, r2)) && puts() - p0 <= 11 && gets() - g0 <= 12, [puts() - p0, gets() - g0]);
 
   T.head("the laptop is shut, the tablet goes on:");
-  await B.offline(true); const r3 = await rec(A, P.n, 1500000, 13); for (let i = 0; i < 3; i++) { await A.sync(); await sleep(200); } T.eq("nothing is put on the server that nobody has asked for", tray().k === 0, tray());
-  await B.offline(false); T.eq("it is opened again, and the sound comes", await pump(A, B, async () => (await print(B, r3)) !== null, 60000) && (await print(B, r3)) === (await print(A, r3)));
+  const looks = () => srv.stats.log.filter(e => e.method === "POST" && e.path === "/tray").length;
+  await B.offline(true); const r3 = await rec(A, P.n, 1500000, 13); T.eq("what was just recorded is put ready for it at once", await until(async () => { await A.sync(); return tray().k === 3; }, 20000), [tray(), srv.db.prepare("SELECT device, need, giver FROM asks").all()]);
+  await sleep(600); const l0 = looks(); for (let i = 0; i < 14; i++) { await A.sync(); await sleep(150); } T.eq("then the tablet is quiet: it does not ask again and again whether somebody has come", looks() - l0 <= 1 && tray().k === 3, looks() - l0);
+  const mine = await print(A, r3); await A.offline(true); await B.offline(false); const alone = await until(async () => { await B.sync(); return (await print(B, r3)) !== null; }, 30000);
+  T.eq("the tablet is shut, the laptop is opened: the sound is there, though the two were never open together", alone && (await print(B, r3)) === mine, [await print(B, r3), await say(B)]);
+  T.eq("and the server has let go of it", await until(async () => { await B.sync(); return tray().k === 0 && asks() === 0; }, 9000), [tray(), asks()]); await A.offline(false); await A.sync();
+  T.eq("what came from the tablet is not sent back to it", (await until(async () => { await B.sync(); await A.sync(); return tray().k > 0 || asks() > 0; }, 2500)) === false, [tray(), asks()]);
+
+  T.head("only when he taps it:");
+  await B.call(function () { const s = document.getElementById("setSoundSync"); s.value = "off"; s.dispatchEvent(new Event("change", { bubbles: true })); }); await B.offline(true); const r6 = await rec(A, P.n, 1100000, 23);
+  await until(async () => { await A.sync(); return tray().k === 3; }, 20000); const lay = tray().k; await B.offline(false); T.eq("the laptop does not want it by itself: it says so, and the pieces go", lay === 3 && await until(async () => { await B.sync(); return tray().k === 0; }, 15000) && (await print(B, r6)) === null, [lay, tray(), srv.db.prepare("SELECT device, need, giver FROM asks").all()]);
+  await sleep(300); const l1 = looks(); for (let i = 0; i < 10; i++) { await B.sync(); await A.sync(); await sleep(120); } T.eq("and both are quiet", looks() - l1 <= 2 && tray().k === 0, looks() - l1);
+  await B.call(function () { const s = document.getElementById("setSoundSync"); s.value = "new"; s.dispatchEvent(new Event("change", { bubbles: true })); }); T.eq("set back, it comes after all", await pump(A, B, async () => (await print(B, r6)) !== null, 60000) && (await print(B, r6)) === (await print(A, r6)));
+
+  T.head("a device that never comes back:");
   srv.db.prepare("INSERT INTO asks (h,device,n,need,at) VALUES (?,?,?,?,?)").run("ab".repeat(32), "gone-laptop", 9e6, "0-17", Date.now() - 15 * 864e5); srv.db.prepare("INSERT INTO tray (h,i,n,at,d) VALUES (?,?,?,?,?)").run("ab".repeat(32), 3, 10, Date.now() - 15 * 864e5, "AAAAAAAAAA");
-  await until(async () => { await A.sync(); return tray().k === 0; }, 60000); T.eq("a device that has not come back for two weeks is forgotten, and its pieces go", tray().k === 0 && !srv.db.prepare("SELECT 1 FROM asks WHERE device = 'gone-laptop'").all().length, [tray(), asks()]);
+  await A.call(function () { document.getElementById("setSoundSync").dispatchEvent(new Event("change", { bubbles: true })); }); await until(async () => { await A.sync(); return tray().k === 0; }, 20000); T.eq("a device that has not come back for two weeks is forgotten, and its pieces go", tray().k === 0 && !srv.db.prepare("SELECT 1 FROM asks WHERE device = 'gone-laptop'").all().length, [tray(), asks()]);
 
   T.head("the other way round, and an old one:");
   const r4 = await rec(B, P.n, 900000, 17); T.eq("made on the laptop, it comes to the tablet", await pump(B, A, async () => (await print(A, r4)) !== null, 60000) && (await print(A, r4)) === (await print(B, r4)));

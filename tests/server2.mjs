@@ -64,7 +64,7 @@ console.log("\nthe tray (b244): recordings passed on in pieces, none of them kep
 const H = "d".repeat(64), G = "e".repeat(64), tray = (device, want = []) => ask(srv, "/tray", { body: { device, want } }), put = (h, i, t) => ask(srv, `/tray/${h}/${i}`, { method: "PUT", text: t }), lie = () => srv.db.prepare("SELECT h, i FROM tray ORDER BY h, i").all().map(r => r.h[0] + r.i).join(" ");
 eq("hello says that there is one", (await ask(srv, "/hello")).j.tray === true);
 eq("nobody asks: nothing is taken", (await put(H, 0, "AAAA")).s === 410 && lie() === "");
-await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); let y = await tray("tab"); eq("the other device hears what is missed, and how much room there is", y.j.asks.length === 1 && y.j.asks[0].h === H && y.j.asks[0].need === "0-3" && y.j.asks[0].has === "" && y.j.room === 40 * 1048576, y.j);
+await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); let y = await tray("tab"); eq("the other device hears what is missed, and how much room there is", y.j.asks.length === 1 && y.j.asks[0].h === H && y.j.asks[0].need === "0-3" && y.j.asks[0].has === "" && y.j.room === 100 * 1048576 && y.j.early === 75 * 1048576 && y.j.asks[0].early === 0, y.j);
 eq("the ordinary question says it too, but not to the one who asks", (await ask(srv, "/changes?after=99999999&device=tab")).j.asks === 1 && (await ask(srv, "/changes?after=99999999&device=lap")).j.asks === 0);
 eq("a piece that is asked for is taken, another one is not", (await put(H, 0, "QUFB")).s === 200 && (await put(H, 2, "QkJC")).s === 200 && (await put(H, 9, "QkJC")).s === 410 && lie() === "d0 d2");
 y = await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); eq("the first one is told what lies ready", JSON.stringify(y.j.here) === JSON.stringify([[H, 0], [H, 2]]) && y.j.asks.length === 0, y.j);
@@ -74,6 +74,18 @@ await tray("third", []); eq("and then that goes too", lie() === "", lie());
 srv.env.TRAY_MB = 1; await tray("lap", [{ h: G, n: 9e6, need: "0-17" }]); const one = "A".repeat(600000); eq("no more than the tray holds", (await put(G, 0, one)).s === 200 && (await put(G, 1, one)).s === 507 && lie() === "e0"); delete srv.env.TRAY_MB;
 eq("a piece larger than half a megabyte is refused, a strange name too", (await put(G, 2, "A".repeat(800000))).s === 413 && (await ask(srv, "/tray/xyz/1")).s === 400);
 srv.db.prepare("UPDATE asks SET at = ?").run(Date.now() - 15 * 864e5); await tray("tab"); eq("who has not asked for two weeks is forgotten, and the pieces go", lie() === "" && srv.db.prepare("SELECT COUNT(*) AS n FROM asks").get().n === 0);
+/* put ready for a device that has not asked yet */
+const F = "f".repeat(64), tr = (device, o) => ask(srv, "/tray", { body: { device, want: [], ...o } }); delete srv.env.TRAY_MB;
+y = await tr("tab", { ahead: [{ h: F, n: 1100000, to: ["lap", "tab", ""] }] }); eq("a new recording is announced for the laptop, not for the one who made it", y.j.asks.length === 1 && y.j.asks[0].need === "0-2" && y.j.asks[0].early === 1 && srv.db.prepare("SELECT device FROM asks").all().map(r => r.device).join() === "lap", y.j);
+eq("the pieces are taken, though nobody has asked", (await put(F, 0, "QUFB")).s === 200 && (await put(F, 1, "QUFB")).s === 200 && lie() === "f0 f1");
+eq("nobody is in a hurry: the ordinary question does not wake the tablet, but it tells the laptop", (await ask(srv, "/changes?after=99999999&device=tab")).j.asks === 0 && (await ask(srv, "/changes?after=99999999&device=lap")).j.here === 2);
+await tr("tab", { ahead: [{ h: F, n: 1100000, to: ["lap"] }] }); y = await tr("lap"); eq("the laptop comes: it is told what is ready, and nothing goes while it has not answered", JSON.stringify(y.j.ready) === JSON.stringify([F]) && lie() === "f0 f1", y.j);
+y = await tray("lap", [{ h: F, n: 1100000, need: "0-2" }]); eq("it wants it: from now on it is its own question", y.j.here.length === 2 && y.j.ready.length === 0 && srv.db.prepare("SELECT giver FROM asks").get().giver === "", y.j);
+await tr("tab", { ahead: [{ h: F, n: 1100000, to: ["lap"] }] }); eq("announced once more: the question stays the laptop's", srv.db.prepare("SELECT giver FROM asks").get().giver === ""); await tr("lap"); eq("all of it has arrived: gone", lie() === "");
+await tr("tab", { ahead: [{ h: F, n: 400000, to: ["lap", "old"] }] }); await put(F, 0, "QUFB"); await tr("lap", { no: [F] }); eq("the laptop says no; another device may still want it", lie() === "f0" && srv.db.prepare("SELECT device FROM asks").all().map(r => r.device).join() === "old");
+srv.db.prepare("UPDATE asks SET at = ?").run(Date.now() - 5 * 864e5); await tr("tab"); eq("after four days it is not kept ready any longer", lie() === "" && srv.db.prepare("SELECT COUNT(*) AS n FROM asks").get().n === 0);
+srv.env.TRAY_MB = 1; await tr("tab", { ahead: [{ h: F, n: 3e6, to: ["lap"] }] }); await tray("third", [{ h: G, n: 9e6, need: "0-17" }]); eq("what is only put ready fills three quarters of the tray, the rest is for those who ask", (await put(F, 0, "A".repeat(500000))).s === 200 && (await put(F, 1, "A".repeat(400000))).s === 507 && (await put(G, 0, "A".repeat(500000))).s === 200, lie());
+delete srv.env.TRAY_MB; await tr("lap", { no: [F] }); await tr("third"); eq("empty again", lie() === "" && srv.db.prepare("SELECT COUNT(*) AS n FROM asks").get().n === 0, lie());
 eq("without the password nobody gets near it", (await ask(srv, "/tray", { body: { device: "x", want: [] }, key: "wrong" })).s === 401);
 eq("all this time no note was touched", srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n > 6);
 

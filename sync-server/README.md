@@ -11,7 +11,8 @@ the way `margin-claude` is. The password stays where it is, in the dashboard (`k
   in pieces of one megabyte named after their contents. Without it (that is how it is
   today) recordings and files pass over **the tray** (b244): a device names what it misses,
   the other one puts pieces of half a megabyte down, and what has arrived is taken away.
-  Never more than `TRAY_MB` (a plain variable, optional, default 40) lie there.
+  Never more than `TRAY_MB` (a plain variable, optional, default 100) lie there, and less when the
+  database comes near its 500 MB: the notes come first.
 - **Workers AI** (binding `AI`, in `wrangler.toml`): the speech model. Without it `/words` answers 501 and the app
   lets Chrome write down what is said. Neither sound nor words are stored.
 - **`SYNC_KEY`** (a secret): the password every request carries. Never in this repo.

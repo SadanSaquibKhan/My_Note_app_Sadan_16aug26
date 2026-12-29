@@ -85,7 +85,7 @@ async function upgrade(DB) {
     DB.prepare("CREATE TABLE IF NOT EXISTS files (h TEXT PRIMARY KEY, n INTEGER NOT NULL, t TEXT, pieces INTEGER NOT NULL, at INTEGER NOT NULL)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS info (k TEXT PRIMARY KEY, v INTEGER NOT NULL)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS tray (h TEXT NOT NULL, i INTEGER NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, d TEXT NOT NULL, PRIMARY KEY (h, i))"),
-    DB.prepare("CREATE TABLE IF NOT EXISTS asks (h TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, need TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (h, device))"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS asks (h TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, need TEXT NOT NULL, at INTEGER NOT NULL, giver TEXT NOT NULL DEFAULT '', PRIMARY KEY (h, device))"),
     DB.prepare("UPDATE records SET seq = (SELECT COALESCE(MAX(seq),0) FROM records) + rowid WHERE seq IS NULL"),
   ]);
   /* If this Worker is ever set back to its old code, that code writes rows without
@@ -191,10 +191,10 @@ export default {
       if (path === "/changes" && req.method === "GET") {
         const after = arg("after"), device = url.searchParams.get("device") || "";
         // first only the sizes, so that an answer never grows beyond what the Worker can carry
-        // and, in the same breath: does another device ask for a recording or a file? (the tray)
+        // and, in the same breath, the tray: does another device ask for a recording just now, and does something lie there for this one?
         const [{ results: list }, { results: wish }] = await env.DB.batch([
           env.DB.prepare("SELECT seq, device, LENGTH(body) AS n FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 500").bind(after),
-          env.DB.prepare("SELECT COUNT(*) AS k FROM asks WHERE device <> ? AND at > ?").bind(device, now - 2 * DAY),
+          env.DB.prepare("SELECT (SELECT COUNT(*) FROM asks WHERE device <> ? AND giver = '' AND at > ?) AS k, (SELECT COUNT(*) FROM tray WHERE h IN (SELECT h FROM asks WHERE device = ?)) AS here").bind(device, now - 660000, device),
         ]);
         let next = after, sum = 0, any = false, full = false;
         for (const r of list || []) {
@@ -206,7 +206,7 @@ export default {
         const rows = any
           ? (await env.DB.prepare(`SELECT ${COLS} FROM records WHERE seq > ? AND seq <= ? AND (device IS NULL OR device <> ?) ORDER BY seq ASC`).bind(after, next, device).all()).results
           : [];
-        return framed({ now, next, more: full || (list || []).length === 500, asks: (wish && wish[0] && wish[0].k) || 0 }, rows || []);
+        return framed({ now, next, more: full || (list || []).length === 500, asks: (wish && wish[0] && wish[0].k) || 0, here: (wish && wish[0] && wish[0].here) || 0 }, rows || []);
       }
 
       if (path === "/index" && req.method === "GET") {
@@ -295,18 +295,25 @@ async function words(req, env) {
 
 /* ---------------- the tray (b244) ----------------
    For recordings and files when no file store is connected. There is little room
-   here (the free plan gives this database 500 MB), so none of them stays: a device
-   says which file it misses and which pieces of it; a device that has the file puts
-   some of them down; the first one collects them and then asks for fewer; what
-   nobody asks for any more is taken away. So hours of sound pass through forty
-   megabytes. The file itself stays on the device that made it.
-     POST /tray  { device, want: [ {h, n, need: "0-4,7"} ] }     all that this device misses now
-          ->     { here: [[h, i]], asks: [ {h, n, need, has, seen} ], room }
-                 here: what lies ready for it. asks: what the others miss.
+   here (the free plan gives this database 500 MB, and the notes need it), so none
+   of them stays: a device says which file it misses and which pieces of it; a
+   device that has the file puts some of them down; the first one collects them and
+   then asks for fewer; what nobody asks for any more is taken away. The file itself
+   stays on the device that made it.
+   A new recording is put ready at once, for the devices that will come (`ahead`): he
+   records on the tablet, shuts it, and opens the laptop. That is an ask too, only
+   that the giver has written it down (`giver`). It lives four days, and may fill
+   three quarters of the tray; the other device takes it over, or says no.
+     POST /tray  { device, want: [ {h, n, need: "0-4,7"} ],      what this device misses now
+                   ahead: [ {h, n, to: [device]} ], no: [h] }
+          ->     { here: [[h, i]], ready: [h], asks: [ {h, n, need, has, seen, early} ], room, early }
+                 here: pieces that lie ready for it. ready: put ready for it, and it has not
+                 asked yet. asks: what the others miss. room, early: how much may be put
+                 down for those who ask, and for those who will.
      PUT  /tray/<h>/<i>   one piece of half a megabyte, as base64.
                           507: no room just now. 410: nobody asks for it any more.
      GET  /tray/<h>/<i>   the same text again */
-const TRAY_PIECE = 524288, DAY = 86400000;
+const TRAY_PIECE = 524288, DAY = 86400000, MB = 1048576;
 const spans = (t) => {
   const out = new Set();
   for (const m of String(t || "").matchAll(/(\d{1,5})(?:-(\d{1,5}))?/g)) for (let i = +m[1], z = Math.min(m[2] == null ? i : +m[2], i + 20000); i <= z; i++) out.add(i);
@@ -317,31 +324,43 @@ const spanned = (set) => {
   for (let i = 0; i < l.length; i++) { const a = l[i]; while (l[i + 1] === l[i] + 1) i++; out.push(l[i] > a ? a + "-" + l[i] : String(a)); }
   return out.join(",");
 };
+/* How many bytes more may lie here. `size` is what the whole database weighs: near the end of the free 500 MB the notes come first,
+   and sound goes through in small steps only. */
+const trayLeft = (most, used, size) => Math.max(0, Math.min(most - used, Math.max(440 * MB - size, 12 * MB - used)));
 async function tray(req, env, rest, now) {
-  const DB = env.DB, most = (Number(env.TRAY_MB) || 40) * 1048576, rows = async (q) => (await q.all()).results || [];
+  const DB = env.DB, most = (Number(env.TRAY_MB) || 100) * MB, soon = Math.floor(most * 0.75);
+  const rows = async (q) => (await q.all()).results || [], sizeOf = (r) => Number(r && r.meta && r.meta.size_after) || 0, name = (h) => /^[0-9a-f]{64}$/.test(h);
   if (!rest) {
     if (req.method !== "POST") return json({ error: "not found" }, 404);
-    const in_ = await req.json(), me = String(in_.device || "").slice(0, 80), want = new Map();
+    const in_ = await req.json(), me = String(in_.device || "").slice(0, 80), want = new Map(), list = (l, n) => (Array.isArray(l) ? l : []).slice(0, n);
     if (!me) return json({ error: "which device?" }, 400);
-    for (const w of (Array.isArray(in_.want) ? in_.want : []).slice(0, 8)) if (w && /^[0-9a-f]{64}$/.test(w.h) && Number(w.n) > 0 && spans(w.need).size) want.set(w.h, { n: Number(w.n), need: spanned(spans(w.need)) });
-    let asks = await rows(DB.prepare("SELECT h,device,n,need,at FROM asks"));
-    const todo = [];
+    for (const w of list(in_.want, 8)) if (w && name(w.h) && Number(w.n) > 0 && spans(w.need).size) want.set(w.h, { n: Number(w.n), need: spanned(spans(w.need)) });
+    const no = new Set(list(in_.no, 40)), old = (a) => a.at < now - (a.giver ? 4 : 14) * DAY, ALL = "SELECT h,device,n,need,at,giver FROM asks";
+    let asks = await rows(DB.prepare(ALL));
+    const todo = [], PUTDOWN = "INSERT INTO asks (h,device,n,need,at,giver) VALUES (?,?,?,?,?,?) ON CONFLICT(h,device) DO ";
+    if (asks.some(old)) todo.push(DB.prepare("DELETE FROM asks WHERE at < ? OR (giver <> '' AND at < ?)").bind(now - 14 * DAY, now - 4 * DAY));
+    asks = asks.filter((a) => !old(a));
     /* written down only when something is different: a device asks every few seconds while a file is on its way */
-    for (const a of asks) if (a.at < now - 14 * DAY || (a.device === me && !want.has(a.h))) todo.push(DB.prepare("DELETE FROM asks WHERE h = ? AND device = ?").bind(a.h, a.device));
-    for (const [h, w] of want) { const a = asks.find((x) => x.h === h && x.device === me); if (!a || a.need !== w.need || a.at < now - 600000) todo.push(DB.prepare("INSERT INTO asks (h,device,n,need,at) VALUES (?,?,?,?,?) ON CONFLICT(h,device) DO UPDATE SET n=excluded.n, need=excluded.need, at=excluded.at").bind(h, me, w.n, w.need, now)); }
-    if (todo.length) { await DB.batch(todo); asks = await rows(DB.prepare("SELECT h,device,n,need,at FROM asks")); }
-    const need = new Map(), has = new Map(), gone = [];
+    const done = asks.filter((a) => a.device === me && !want.has(a.h) && (!a.giver || no.has(a.h))).map((a) => a.h).slice(0, 80);
+    if (done.length) todo.push(DB.prepare("DELETE FROM asks WHERE device = ? AND h IN (" + done.map(() => "?").join(",") + ")").bind(me, ...done));
+    for (const [h, w] of want) { const a = asks.find((x) => x.h === h && x.device === me); if (!a || a.giver || a.need !== w.need || a.at < now - 600000) todo.push(DB.prepare(PUTDOWN + "UPDATE SET n=excluded.n, need=excluded.need, at=excluded.at, giver=''").bind(h, me, w.n, w.need, now, "")); }
+    for (const f of list(in_.ahead, 4)) if (f && name(f.h) && Number(f.n) > 0) for (const d of list(f.to, 4)) {
+      const id = String(d || "").slice(0, 80); if (!id || id === me || asks.some((a) => a.h === f.h && a.device === id)) continue;
+      todo.push(DB.prepare(PUTDOWN + "NOTHING").bind(f.h, id, Number(f.n), spanned(spans("0-" + (Math.ceil(Number(f.n) / TRAY_PIECE) - 1))), now, me));
+    }
+    if (todo.length) { await DB.batch(todo); asks = await rows(DB.prepare(ALL)); }
+    const need = new Map(), has = new Map(), gone = new Map(), lie = await DB.prepare("SELECT h,i,n FROM tray").all();
     for (const a of asks) { const s = need.get(a.h) || new Set(); for (const i of spans(a.need)) s.add(i); need.set(a.h, s); }
     let used = 0;
-    for (const p of await rows(DB.prepare("SELECT h,i,n,at FROM tray"))) {
-      if (!need.has(p.h) || !need.get(p.h).has(p.i)) { gone.push(DB.prepare("DELETE FROM tray WHERE h = ? AND i = ?").bind(p.h, p.i)); continue; }
-      used += p.n; if (!has.has(p.h)) has.set(p.h, new Set()); has.get(p.h).add(p.i);
+    for (const p of lie.results || []) {
+      const keep = need.has(p.h) && need.get(p.h).has(p.i), m = keep ? has : gone;
+      if (!m.has(p.h)) m.set(p.h, new Set()); m.get(p.h).add(p.i); if (keep) used += p.n;
     }
-    if (gone.length) await DB.batch(gone);
-    const here = [], others = [];
+    if (gone.size) await DB.batch([...gone].slice(0, 20).map(([h, s]) => DB.prepare("DELETE FROM tray WHERE h = ? AND i IN (" + [...s].map(Number).join(",") + ")").bind(h)));
+    const here = [], others = [], ready = [];
     for (const [h, w] of want) for (const i of spans(w.need)) if (has.has(h) && has.get(h).has(i)) here.push([h, i]);
-    for (const a of asks) if (a.device !== me) others.push({ h: a.h, n: a.n, need: a.need, has: spanned(has.get(a.h) || new Set()), seen: a.at });
-    return json({ now, here, asks: others, room: Math.max(0, most - used) });
+    for (const a of asks) if (a.device !== me) others.push({ h: a.h, n: a.n, need: a.need, has: spanned(has.get(a.h) || new Set()), seen: a.at, early: a.giver ? 1 : 0 }); else if (!want.has(a.h)) ready.push(a.h);
+    return json({ now, here, ready, asks: others, room: trayLeft(most, used, sizeOf(lie)), early: trayLeft(soon, used, sizeOf(lie)) });
   }
   const m = /^([0-9a-f]{64})\/(\d{1,5})$/.exec(rest);
   if (!m) return json({ error: "not a piece" }, 400);
@@ -353,9 +372,10 @@ async function tray(req, env, rest, now) {
   if (req.method === "PUT") {
     const d = await req.text();
     if (!d || d.length > TRAY_PIECE * 1.34 + 8) return json({ error: "a piece is at most half a megabyte" }, 413);
-    const [a, u] = await DB.batch([DB.prepare("SELECT need FROM asks WHERE h = ?").bind(h), DB.prepare("SELECT COALESCE(SUM(n),0) AS u FROM tray")]);
-    if (!(a.results || []).some((x) => spans(x.need).has(i))) return json({ error: "nobody asks for this piece any more" }, 410);
-    if (Number(u.results[0].u) + d.length > most) return json({ error: "the tray is full just now" }, 507);
+    const [a, u] = await DB.batch([DB.prepare("SELECT need, giver FROM asks WHERE h = ?").bind(h), DB.prepare("SELECT COALESCE(SUM(n),0) AS u FROM tray")]);
+    const who = (a.results || []).filter((x) => spans(x.need).has(i));
+    if (!who.length) return json({ error: "nobody asks for this piece any more" }, 410);
+    if (d.length > trayLeft(who.some((x) => !x.giver) ? most : soon, Number(u.results[0].u), sizeOf(u))) return json({ error: "the tray is full just now" }, 507);
     await DB.prepare("INSERT INTO tray (h,i,n,at,d) VALUES (?,?,?,?,?) ON CONFLICT(h,i) DO UPDATE SET n=excluded.n, at=excluded.at, d=excluded.d").bind(h, i, d.length, now, d).run();
     return json({ ok: true, now });
   }
