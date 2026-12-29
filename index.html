@@ -12210,6 +12210,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* With a stylus you aim at the page, not at the text box. Tapping any
      blank part of the sheet drops the caret at the end of the note. */
   $("paper").addEventListener("mousedown", function(e){
+    /* the mouse press Chrome makes out of a tap that has been dealt with: it would put the caret at the nearest word after all */
+    if (Date.now() - lastTapType < 320 && blankPage(e.target)){ e.preventDefault(); return; }
     if (!canTapType(e)) return;
     e.preventDefault();
     lastTapType = Date.now();
@@ -12218,6 +12220,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("paper").addEventListener("pointerup", function(e){
     if (hearTap(e)) return;                            /* a word with a recording behind it */
     if (e.pointerType === "pen") return;
+    if (e.pointerType === "touch" && (backToType.moved || Date.now() - backToType.downAt > 320)) return;      /* a scroll, or a held finger */
     if (!canTapType(e)) return;
     lastTapType = Date.now();
     typeAt(e.clientX, e.clientY);
@@ -17084,12 +17087,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     setMode("type");
     setTypingEnabled(true);
     ink.active = "practice";
-    var host = $("pracText"), r = null;
-    if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(e.clientX, e.clientY);
-    if (!r || !host.contains(r.startContainer)){ r = document.createRange(); r.selectNodeContents(host); r.collapse(false); }
+    var host = $("pracText"), r = caretAtPoint(e.clientX, e.clientY, host);
     var sel = window.getSelection();
     if (sel){ sel.removeAllRanges(); sel.addRange(r); }
-    host.focus();
+    host.focus({ preventScroll: true });
     hint("Typing on the sheet. The Write button puts the pen back.");
   });
 
@@ -21904,30 +21905,90 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var hit = document.elementFromPoint && document.elementFromPoint(clientX, clientY);
     if (hit && hit.closest && (hit.closest("figure.imgblock") || hit.closest("span.pracpin")))
       return;
-    setTypingEnabled(true);
-    var guard = 0;
-    while (b.getBoundingClientRect().bottom < clientY - 4 && guard++ < 500){
-      var p = document.createElement("p");
-      p.appendChild(document.createElement("br"));
-      b.appendChild(p);
-    }
-    var range = null;
-    if (document.caretRangeFromPoint){
-      range = document.caretRangeFromPoint(clientX, clientY);
-    } else if (document.caretPositionFromPoint){
-      var cp = document.caretPositionFromPoint(clientX, clientY);
-      if (cp){ range = document.createRange(); range.setStart(cp.offsetNode, cp.offset); range.collapse(true); }
-    }
-    if (!range || !b.contains(range.startContainer)){
-      range = document.createRange();
-      range.selectNodeContents(b);
-      range.collapse(false);
-    }
-    var sel = window.getSelection();
+    var range = caretAtPoint(clientX, clientY, b), sel = window.getSelection();
     if (sel){ sel.removeAllRanges(); sel.addRange(range); }
-    b.focus();
-    if (guard > 0){ markDirty(); }
+    b.focus({ preventScroll: true });
   }
+
+  /* ---- words stand where they were tapped (b233) ----
+     His tenth change, 29 Dec 2026: "double tap with the finger, then I should be able to type at that very place", and the cursor stood at
+     the top of a page with handwriting only: the browser offers the nearest text, and there was none but the empty first line. (Until now
+     empty lines were to be put in down to the finger, but the page's own box already ends below any finger, so none ever were.)
+     A blank place gets a paragraph of its own: data-top is the height on the page it belongs to, on the lines of the paper, and its margins
+     bring it there. What is typed above it later pushes it down only when there is no room left (keepTops), so words beside a drawing stay
+     beside it. For an older build, a copy or a print it is an ordinary paragraph with margins. */
+  function leadOf(){ return Number(cfg.lineHeight) || 28; }
+  function flowKids(host){
+    return Array.prototype.filter.call(host.children, function(k){ return !(k.classList.contains("imgblock") && k.getAttribute("data-free") === "1") && !k.classList.contains("dropline") && getComputedStyle(k).position !== "absolute"; });
+  }
+  function onWords(x, y, host){
+    var r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null, n = r && r.startContainer;
+    if (!n || !host.contains(n) || n === host) return false;
+    var el = n.nodeType === 1 ? n : n.parentNode, box = el.closest && el.closest("td, th, pre, summary, .callout, details, span.math, .filechip");
+    if (box && host.contains(box)){ var q = box.getBoundingClientRect(); if (x >= q.left - 6 && x <= q.right + 6 && y >= q.top - 3 && y <= q.bottom + 3) return true; }
+    var line = document.createRange(), hit = false; line.selectNodeContents(el);
+    if (!(el.textContent || "").trim()) return false;
+    Array.prototype.forEach.call(line.getClientRects(), function(q){ if (q.width > 1 && y >= q.top - 5 && y <= q.bottom + 5 && x >= q.left - 26 && x <= q.right + 60) hit = true; });
+    return hit;
+  }
+  /* a range at this point of the glass: null where the browser's own answer is the right one */
+  function placeAt(x, y, host){
+    var left = typedAt.fresh; typedAt.fresh = null;                    /* tapped, and now somewhere else without a word */
+    if (left && left.isConnected && !(left.textContent || "").trim() && left.parentNode.children.length > 1){ var was = left.parentNode; left.remove(); keepTops(was); }
+    if (onWords(x, y, host)) return null;
+    var S = host.id === "pracText" ? pracSurface : noteSurface, z = zoomOf(S) || 1, h = host.getBoundingClientRect(), lead = leadOf(), first = parseFloat(getComputedStyle(host).paddingTop) || 0;
+    if (!(h.width > 0) || x < h.left - 60 || x > h.right + 60) return null;
+    var Y = (y - h.top) / z, X = (x - h.left) / z, wide = h.width / z, kids = flowKids(host), before = null, over = null, i;
+    var top = first + Math.max(0, Math.floor((Y - first) / lead)) * lead, p = null;
+    for (i = 0; i < kids.length; i++){ var q = kids[i].getBoundingClientRect(); if (q.top > y){ before = kids[i]; break; } over = kids[i]; }
+    /* an empty line that is there already is taken: the first one of a page that nobody has typed on */
+    function bare(k){ return k && k.tagName === "P" && !(k.textContent || "").trim() && !k.querySelector("img, figure, span, input, .filechip"); }
+    if (bare(over) && (!before || bare(before)) && (over === kids[0] && kids.length === 1 || over.hasAttribute("data-top"))) p = over;
+    else if (over && !bare(over) && y <= over.getBoundingClientRect().bottom) return null;       /* beside a short line of words: its end */
+    if (!p){ p = document.createElement("p"); p.appendChild(document.createElement("br")); host.insertBefore(p, before); }
+    p.setAttribute("data-top", Math.round(top * 10) / 10);
+    p.style.marginLeft = X > 46 ? Math.round(Math.min(X - 4, wide - 170)) + "px" : "";
+    typedAt.el = p; typedAt.host = host; typedAt.fresh = p;
+    keepTops(host);
+    var r = document.createRange(); r.setStart(p, 0); r.collapse(true);
+    return r;
+  }
+  var typedAt = { el: null, host: null, fresh: null };
+  /* every block that has a height of its own is at that height, as far as what stands above it leaves room */
+  function keepTops(host){
+    var list = host.querySelectorAll(":scope > [data-top]"); if (!list.length) return;
+    var S = host.id === "pracText" ? pracSurface : noteSurface, z = zoomOf(S) || 1, h = host.getBoundingClientRect(), first = parseFloat(getComputedStyle(host).paddingTop) || 0, prev = null;
+    flowKids(host).forEach(function(k){
+      var t = k.getAttribute("data-top");
+      if (t != null && prev && prev.getAttribute("data-top") === t){ k.removeAttribute("data-top"); k.style.marginTop = ""; t = null; }      /* Enter makes a second one with the same height: it simply follows */
+      if (t != null){
+        var foot = prev ? (prev.getBoundingClientRect().bottom - h.top) / z : first, gap = Number(t) - foot, least = prev ? parseFloat(getComputedStyle(prev).marginBottom) || 0 : 0;
+        var want = gap > least + .5 ? (Math.round(gap * 10) / 10) + "px" : "";
+        if (k.style.marginTop !== want) k.style.marginTop = want;
+      }
+      if (prev && /20vh/.test(prev.style.marginBottom)) prev.style.marginBottom = "";
+      prev = k;
+    });
+    /* A page keeps a fifth of the screen free under its last word. Words put near the foot would make the page longer by that, and push the
+       next page down: here the free room is only what is left of the sheet. (In vh like the room itself, so that it holds on every screen.) */
+    if (!prev) return;
+    var id = S === pracSurface ? (prac.rec && prac.rec.id) : state.noteId, b = (prev.getBoundingClientRect().bottom - h.top) / z, room = pageHeightOf(id) - b, free = window.innerHeight / 5;
+    var foot = room < free + leadOf() && b > pageHeightOf(id) / 2 ? "min(" + leadOf() + "px, calc(" + Math.round(Math.max(room, leadOf())) + "px - 20vh))" : "";
+    if (prev.style.marginBottom !== foot && (foot || /20vh/.test(prev.style.marginBottom))) prev.style.marginBottom = foot;
+  }
+  onEditHost("input", function(){
+    /* "- " and "# " make another element out of the paragraph: that one stands there now */
+    var a = typedAt.el, sel = window.getSelection(), n = sel && sel.anchorNode;
+    if (a && !a.isConnected && n && this.contains(n)){
+      while (n && n.parentNode !== this) n = n.parentNode;
+      if (n && n.nodeType === 1 && !n.hasAttribute("data-top")){ n.setAttribute("data-top", a.getAttribute("data-top")); n.style.marginLeft = a.style.marginLeft; }
+      typedAt.el = n && n.nodeType === 1 ? n : null;
+    }
+    typedAt.fresh = null;
+    keepTops(this);
+  });
+  /* a place that was tapped and left without a word leaves nothing behind */
+  onEditHost("focusout", function(){ var f = typedAt.fresh; setTimeout(function(){ if (f && typedAt.fresh === f){ typedAt.fresh = null; if (f.isConnected && !(f.textContent || "").trim() && document.activeElement !== typedAt.host){ if (f.parentNode.children.length > 1) f.remove(); else { f.removeAttribute("data-top"); f.removeAttribute("style"); } } } }, 0); });
 
   /* a finger or mouse means "I want to type" — end the pen's hold at once */
   function handOverToTyping(e){
@@ -23260,8 +23321,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
   }
 
+  function blankPage(t){ return !!t && (t === $("paper") || t === $("body") || !!(t.classList && t.classList.contains("sheet"))); }
   function canTapType(e){
-    if (cfg.tapToType === false) return false;
+    if (cfg.tapToType === false && ink.mode !== "type") return false;       /* while typing, one tap is enough to go on somewhere else */
     if (ink.mode === "write") return false;
     if (ink.penNear) return false;
     if (Date.now() - (ink.lastPenAt || 0) < 400) return false;
@@ -23272,9 +23334,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var t = e.target;
     if (!t) return false;
     /* only blank page: a tap on real content is the browser's job */
-    var isBlank = (t === $("paper")) || (t === $("body")) ||
-                  (t.classList && t.classList.contains("sheet"));
-    return isBlank;
+    return blankPage(t);
   }
 
   /* ---- long press ----
@@ -23388,13 +23448,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                (t - backToType.last) < 420;
     if (near){
       backToType.last = 0;
-      var py = (typeof clientToPageY === "function") ? clientToPageY(e.clientY) : null;
-      if (cfg.tapGrow !== false && typeof nearPageFoot === "function" && nearPageFoot(py)){
-        addPageHalf();
-        return;
-      }
+      /* (near the foot as well: until b233 a finger made the page longer there. The pen still does, and pulling the page up past its end
+         brings a new one.) */
       if (cfg.dblType === false) return;
       if (ink.penNear) return;        /* the pen is still in play; leave it be */
+      if (turnToBandUnder(e) < 0) return;      /* the page he tapped is the one he types on, also when it is only half in sight */
       setMode("type");
       setTypingEnabled(true);
       var p = caretAtPoint(e.clientX, e.clientY);
@@ -23402,7 +23460,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var sel = window.getSelection();
         if (sel){ sel.removeAllRanges(); sel.addRange(p); }
       }
-      $("body").focus();
+      $("body").focus({ preventScroll: true });
       hint("Typing. The Write button puts the pen back.");
       return;
     }
@@ -23751,7 +23809,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function caretAtPoint(x, y, host){
     host = host || $("body");
     setTypingEnabled(true);
-    var r = null;
+    var r = placeAt(x, y, host);
+    if (r) return r;
     if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
     else if (document.caretPositionFromPoint){
       var cp = document.caretPositionFromPoint(x, y);
