@@ -59,7 +59,7 @@ r=await call(mf,"GET","/files/"+"a".repeat(64)+"?n=5"); c("no file store connect
   r=await call(mf,"GET","/hello"); c("the tray: hello says that there is one, and how much the database weighs",r.j.tray===true&&r.j.size>1000000,r.j.size);
   r=await post("tab",{ahead:[{h:name,n:5*524288,to:["lap"]}]}); c("the tray: put ready for the laptop",r.st===200&&r.j.asks.length===1&&r.j.asks[0].need==="0-4"&&r.j.early>70e6,r.s.slice(0,200));
   const w=[]; for(let i=0;i<5;i++) w.push(await put(i,text)); c("the tray: five pieces of 700,000 letters are taken",w.every(x=>x.st===200),w.map(x=>x.t+" ms").join(", "));
-  r=await call(mf,"GET","/changes?after=99999999&device=lap",null,true); const g=un(r.s); c("the tray: the laptop's ordinary question tells it",g.here===5&&g.asks===0,JSON.stringify({here:g.here,asks:g.asks}));
+  r=await call(mf,"GET","/changes?after=99999999&device=lap",null,true); const g=un(r.s); c("the tray: the laptop's ordinary question tells it",g.here===1&&g.asks===0,JSON.stringify({here:g.here,asks:g.asks}));
   r=await post("lap",{want:[{h:name,n:5*524288,need:"0-4"}]}); c("the tray: it takes the question over and hears what is there",r.j.here.length===5&&r.j.ready.length===0);
   const t0=Date.now(), b=await mf.dispatchFetch("http://s/tray/"+name+"/3",{headers:{"x-margin-key":"k"}}), bt=await b.text(); c("the tray: a piece comes back whole",bt===text,(Date.now()-t0)+" ms");
   const before=(await call(mf,"GET","/hello")).j.size; await post("lap",{want:[{h:name,n:5*524288,need:"4"}]}); let l=(await db.prepare("SELECT i FROM tray ORDER BY i").all()).results.map(x=>x.i); c("the tray: what has arrived goes",l.join()==="4",l.join());

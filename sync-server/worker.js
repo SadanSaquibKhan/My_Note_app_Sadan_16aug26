@@ -194,7 +194,7 @@ export default {
         // and, in the same breath, the tray: does another device ask for a recording just now, and does something lie there for this one?
         const [{ results: list }, { results: wish }] = await env.DB.batch([
           env.DB.prepare("SELECT seq, device, LENGTH(body) AS n FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 500").bind(after),
-          env.DB.prepare("SELECT (SELECT COUNT(*) FROM asks WHERE device <> ? AND giver = '' AND at > ?) AS k, (SELECT COUNT(*) FROM tray WHERE h IN (SELECT h FROM asks WHERE device = ?)) AS here").bind(device, now - 660000, device),
+          env.DB.prepare("SELECT (SELECT COUNT(*) FROM asks WHERE device <> ? AND giver = '' AND at > ?) AS k, EXISTS (SELECT 1 FROM tray WHERE h IN (SELECT h FROM asks WHERE device = ?)) AS here").bind(device, now - 660000, device),
         ]);
         let next = after, sum = 0, any = false, full = false;
         for (const r of list || []) {
