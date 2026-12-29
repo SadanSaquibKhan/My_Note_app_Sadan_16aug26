@@ -2771,6 +2771,8 @@
   .ffwarn{ margin:0 10px 10px; padding:9px 12px; border-radius:var(--m5-r); background:var(--m5-soft); font-size:13.5px; line-height:1.4 }
   .ffstrip{ display:flex; gap:12px; overflow-x:auto; overscroll-behavior-x:contain; padding:3px 10px 14px }
   .ffmini{ --z:.18; flex:none; width:143px; height:202px; overflow:hidden; border-radius:7px; background:var(--field); box-shadow:0 0 0 1px var(--rule); pointer-events:none }
+  .pdfstrip{ min-height:202px } .pdfstrip canvas{ flex:none; height:202px; width:auto; border-radius:7px; box-shadow:0 0 0 1px var(--rule) }
+  .ffwhich{ display:flex; align-items:center; gap:10px; margin:0 10px 10px; font-size:14px; color:var(--ink-2) } .ffwhich input{ flex:1 1 0; min-width:0; max-width:220px; height:40px; padding:0 12px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:inherit; font:inherit }
   .ffmini .peekpage{ margin:0; box-shadow:none } .ffmore{ flex:none; align-self:center; padding:0 12px; font-size:15px; color:var(--ink-2) }
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   /* home: the buttons stand beside the word, as with the folders, and not under the floating bar at the edge */
@@ -5257,7 +5259,7 @@ var MarginCore = (function(){
 
   function matchNote(note, q){
     if (!q) return true;
-    var hay = ((note.title||"") + " " + plainText(note.html) + " " +
+    var hay = ((note.title||"") + " " + plainText(note.html) + " " + (note.words || "") + " " +        /* words: what the page of a PDF says (b241) */
                ((note.tags||[]).join(" "))).toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean)
             .every(function(w){ return hay.indexOf(w) !== -1; });
@@ -6221,7 +6223,7 @@ var MarginCore = (function(){
             hits.push({ note:n, parent: about,
                         where: drawer === "summary" ? "summary" : "note",
                         notebook:nbName[n.notebookId] || "",
-                        snippet: snippet(n.html, q) });
+                        snippet: snippet(n.html + " " + (n.words || ""), q) });
           }
         });
         if (opts.includePractice){
@@ -12156,7 +12158,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   function addPageInSection(sectionId){
     if (!state.nbId) return;
-    var nbId = state.nbId;
+    var nbId = state.nbId, was = state.noteId;
     var joins = chunkForNewPage(sectionId);
     /* read before the page is made, or the page being made is the most recent
        thing in the section and the gap is always nothing */
@@ -12166,6 +12168,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).then(function(title){
       return C.createNote(nbId, title, sectionId || null, { chunkId: joins });
     }).then(function(n){
+      pagesStep({ label: "a new page", nbId: nbId, ids: [n.id], back: was });
       go({nbId:nbId, noteId:n.id});
       setTimeout(function(){ $("noteTitle").focus(); $("noteTitle").select(); }, 60);
       /* Asked whether or not the page joined a chunk on the way in. Coming back
@@ -12224,8 +12227,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.nbId || !state.noteId) return;
     var nbId = state.nbId, afterId = state.noteId;
     flush().then(function(){
-      return C.insertPageAfter(nbId, afterId);
-    }).then(function(n){
+      return C.insertPagesAfter(nbId, afterId, [""]);
+    }).then(function(r){
+      var n = r.pages[0];
+      pagesStep({ label: "a new page", nbId: nbId, ids: [n.id], moved: r.moved, back: afterId });
       return refreshLists().then(function(){
         go({nbId:nbId, noteId:n.id});
         hint("Inserted " + (n.title || "a page") + ". The pages after it moved up one.");
@@ -12239,9 +12244,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!state.note) return;
     if (!confirm("Move \u201C" + C.displayTitle(state.note) +
                  "\u201D to Recently deleted? You can restore it for " + C.TRASH_DAYS + " days.")) return;
-    var nbId = state.nbId;
-    state.dirty = false;
-    C.deleteNote(state.note.id).then(function(){ go({nbId:nbId}, true); });
+    var nbId = state.nbId, id = state.note.id, name = C.displayTitle(state.note);
+    flush().then(function(){ state.dirty = false; return C.deleteNote(id); }).then(function(){
+      pagesStep({ label: "\u201c" + name + "\u201d thrown away", nbId: nbId, ids: [id], gone: true });
+      go({nbId:nbId}, true); hint("In Recently deleted. Undo brings it back.");
+    }).catch(dbFail("Could not delete that page"));
   });
 
   $("moveNoteBtn").addEventListener("click", function(){
@@ -22673,123 +22680,71 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return pdfLoading;
   }
 
-  var PDF_WIDTH = 1500;        /* rendered pixels across; legible when zoomed */
+  /* His change 16, 29 Dec 2026: "there should be two options: one … will appear like an icon and I can open it and go back to my notebook … and the
+     second is like in Samsung Notes … seven pages of PDF … add as seven separate pages of my notebook … the same size as the PDF pages". Both were
+     there, but the paper clip only ever hung the file on the page, and the pages came from another button and landed at the front of the notebook.
+     Since b241 there is one window (ffAsk) whichever way a PDF comes in, and its pages go right behind the page he is looking at.
+     What the PDF says is kept with each page as `words`, a field of the page's record that only such pages have: the search finds it. */
+  var PDF_WIDTH = 2000;        /* drawn so many points across: sharp on his tablet up to 114 % and still fair at twice that. As WebP no larger than 1500 were as JPEG */
   var PDF_MAX_PAGES = 200;
 
+  function pdfDraw(page, wide){
+    var base = page.getViewport({ scale: 1 }), k = Math.min(8, Math.max(.05, wide / base.width));
+    k = Math.min(k, Math.sqrt(14e6 / (base.width * base.height)));            /* a very long page: no more than a tablet can hold */
+    var vp = page.getViewport({ scale: k }), cv = document.createElement("canvas"), ctx;
+    cv.width = Math.max(1, Math.round(vp.width)); cv.height = Math.max(1, Math.round(vp.height)); ctx = cv.getContext("2d");
+    if (!ctx) return Promise.reject(new Error("this device cannot draw PDF pages"));
+    /* white behind it: PDFs are transparent, and a dark theme would otherwise show black text on a black page */
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){ return cv; });
+  }
   function pdfPageToBlob(page){
-    /* scale chosen from the page's own size so a big drawing and a small
-       letter both come out at a readable width */
-    var base = page.getViewport({ scale: 1 });
-    var scale = Math.min(4, Math.max(0.5, PDF_WIDTH / base.width));
-    var vp = page.getViewport({ scale: scale });
-    var cv = document.createElement("canvas");
-    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-    var ctx = cv.getContext("2d");
-    if (!ctx) return Promise.reject(new Error("This device cannot render PDF pages."));
-    /* white behind it: PDFs are transparent, and a dark theme would other-
-       wise show black text on a black page */
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
-      return new Promise(function(res){
-        cv.toBlob(function(b){ res({ blob: b, w: cv.width, h: cv.height }); }, "image/jpeg", 0.82);
+    return pdfDraw(page, PDF_WIDTH).then(function(cv){
+      var as = function(type, q){ return new Promise(function(res){ cv.toBlob(res, type, q); }); };
+      return as("image/webp", .82).then(function(b){ return b && b.type === "image/webp" ? b : as("image/jpeg", .85); }).then(function(b){
+        var r = { blob: b, w: cv.width, h: cv.height }; cv.width = cv.height = 0; return r;
       });
     });
   }
-
-  function importPdfAsPages(file){
-    if (!state.nbId){ say("Open a notebook first."); return Promise.resolve(); }
-    var nbId = state.nbId;
-    var stem = (file.name || "PDF").replace(/\.pdf$/i, "").slice(0, 40);
-    say("Reading " + stem + "…");
-    return loadPdfJs().then(function(pdfjsLib){
-      return file.arrayBuffer();
-    }).then(function(buf){
-      return window.pdfjsLib.getDocument({ data: buf }).promise;
-    }).then(function(doc){
-      var total = Math.min(doc.numPages, PDF_MAX_PAGES);
-      if (doc.numPages > PDF_MAX_PAGES){
-        say("This PDF has " + doc.numPages + " pages; bringing in the first " +
-            PDF_MAX_PAGES + ".");
-      }
-      var firstId = null;
-      var madeIds = [];      /* so the whole import can be undone in one go */
-      /* Carry on the notebook's own numbering rather than starting a series
-         of its own, so the PDF lands as the pages that come next: if the
-         notebook ends at p5 the PDF becomes p6, p7, p8 … in order. */
-      return C.suggestPageTitle(nbId).then(function(firstName){
-        var seed = C.splitSeries(firstName) || { stem: "p", num: 1, pad: 1 };
-        /* strictly one page at a time. Rendering them in parallel puts every
-           page's bitmap in memory at once, which a tablet will not survive on
-           a long document. */
-        var chain = Promise.resolve();
-        for (var i = 1; i <= total; i++){
-          (function(n){
-            chain = chain.then(function(){
-              $("noticeText").textContent = "Bringing in page " + n + " of " + total + "…";
-              $("notice").hidden = false;
-              return doc.getPage(n).then(pdfPageToBlob).then(function(r){
-                if (!r.blob) throw new Error("Page " + n + " would not render.");
-                var title = C.seriesName(seed.stem, seed.num + (n - 1), seed.pad);
-                return C.createNote(nbId, title).then(function(note){
-                  if (!firstId) firstId = note.id;
-                  madeIds.push(note.id);
-                  return C.createImage(note.id, r.blob, r.w, r.h).then(function(asset){
-                    /* data-pdfpage makes the page take the shape of the sheet
-                       it came from, and marks it as one to be left alone:
-                       locked, no resizing, and no full-screen viewer on a tap
-                       — you are here to write on it, not to look at it. */
-                    var ratio = (r.h && r.w) ? (r.h / r.w) : 1.414;
-                    var html = '<figure class="imgblock pdfpage" contenteditable="false" ' +
-                               'data-img="' + asset.id + '" data-pct="100" data-lock="1" ' +
-                               'data-pdfpage="1" data-ratio="' + ratio.toFixed(4) + '"></figure>' +
-                               "<p><br></p>";
-                    return C.saveNote(note.id, { html: html });
-                  });
-                });
-              });
-            });
-          })(i);
-        }
-        return chain.then(function(){
-          return { firstId: firstId, total: total, stem: stem, ids: madeIds.slice() };
+  function pdfWords(page){
+    return page.getTextContent().then(function(t){ return t.items.map(function(i){ return (i.str || "") + (i.hasEOL ? " " : ""); }).join("").replace(/\s+/g, " ").trim().slice(0, 8000); }).catch(function(){ return ""; });
+  }
+  /* { file, name, doc, n, w, h }, or without doc and with the reason why */
+  function pdfOpen(file){
+    var name = file.name || "PDF.pdf";
+    return loadPdfJs().then(function(){ return file.arrayBuffer(); }).then(function(b){ return window.pdfjsLib.getDocument({ data: b }).promise; }).then(function(doc){
+      return doc.getPage(1).then(function(p){ var v = p.getViewport({ scale: 1 }); return { file: file, name: name, doc: doc, n: doc.numPages, w: v.width, h: v.height }; });
+    }).catch(function(e){
+      return { file: file, name: name, doc: null, n: 0, why: /password/i.test((e && e.name) + " " + (e && e.message)) ? "It is locked with a password, so its pages cannot be shown." : "Its pages cannot be read: " + (e && e.message ? e.message : e) + "." };
+    });
+  }
+  /* "2-5, 9" or "7-": which pages. Nothing sensible said: all */
+  function pdfWhich(said, n){
+    var got = [], i;
+    String(said || "").replace(/(\d+)\s*(?:([-\u2013])\s*(\d+)?)?/g, function(m, a, dash, b){ a = +a; b = b ? +b : dash ? n : a; for (i = Math.max(1, Math.min(a, b)); i <= Math.min(n, Math.max(a, b)); i++) if (got.indexOf(i) < 0) got.push(i); });
+    if (!got.length) for (i = 1; i <= n; i++) got.push(i);
+    return got.sort(function(a, b){ return a - b; }).slice(0, PDF_MAX_PAGES);
+  }
+  function pdfPut(list, to){
+    var jobs = [], names = [], q = to.name ? C.splitSecPage(to.name) : null;
+    list.forEach(function(p){ var stem = ffStem(p.name).slice(0, 40); (p.pages || pdfWhich("", p.n)).forEach(function(k, i){ jobs.push({ doc: p.doc, k: k }); names.push(!i ? stem : q || to.end || to.first ? "" : stem + " (" + (i + 1) + ")"); }); });
+    if (!jobs.length) return Promise.resolve([]);
+    /* one page after the other: all of them at once would hold every picture in memory, which a tablet does not survive with a long file */
+    return pagesPut(names, to, function(i, id){
+      ffNote("Page " + (i + 1) + " of " + jobs.length + "\u2026");
+      return jobs[i].doc.getPage(jobs[i].k).then(function(page){
+        return Promise.all([pdfPageToBlob(page), pdfWords(page)]).then(function(r){
+          var pic = r[0], words = r[1]; page.cleanup();
+          if (!pic.blob) throw new Error("page " + jobs[i].k + " could not be drawn");
+          return C.createImage(id, pic.blob, pic.w, pic.h).then(function(a){
+            /* data-pdfpage gives the page the shape of the sheet it came from and marks it as one to be left alone: locked, no grips, no large view
+               on a tap. One is here to write on it. */
+            var html = '<figure class="imgblock pdfpage" contenteditable="false" data-img="' + a.id + '" data-pct="100" data-lock="1" data-pdfpage="1" data-ratio="' + (pic.h / pic.w).toFixed(4) + '"></figure><p><br></p>';
+            return words ? { html: html, words: words } : { html: html };
+          });
         });
       });
-    }).then(function(r){
-      $("notice").hidden = true;
-      /* the whole import is one undoable act: the pages are tombstoned
-         together, exactly as deleting them by hand would, and come back
-         together on redo */
-      pushBigOp({
-        label: r.total + " page" + (r.total === 1 ? "" : "s") + " from " + r.stem,
-        undo: function(){
-          return r.ids.reduce(function(ch, id){
-            return ch.then(function(){ return C.deleteNote(id); });
-          }, Promise.resolve()).then(function(){
-            return refreshLists().then(function(){ go({ nbId: nbId }); });
-          });
-        },
-        redo: function(){
-          return r.ids.reduce(function(ch, id){
-            return ch.then(function(){ return C.restoreNote(id); });
-          }, Promise.resolve()).then(function(){
-            return refreshLists().then(function(){
-              if (r.firstId) go({ nbId: nbId, noteId: r.firstId });
-            });
-          });
-        }
-      });
-      return refreshLists().then(function(){
-        if (r.firstId) go({ nbId: nbId, noteId: r.firstId });
-        say(r.total + " page" + (r.total === 1 ? "" : "s") + " of " + r.stem +
-            " added. Write on them like any other page — the picture is locked " +
-            "so it cannot be dragged out of place. Undo takes the whole import " +
-            "back out again.");
-      });
-    }).catch(function(e){
-      $("notice").hidden = true;
-      say("Could not bring in that PDF: " + (e && e.message ? e.message : e));
-    });
+    }, (jobs.length === 1 ? "a page" : jobs.length + " pages") + " from " + (list.length === 1 ? ffStem(list[0].name) : list.length + " PDFs"));
   }
 
   /* ---- images ---- */
@@ -23990,9 +23945,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("camBtn").addEventListener("click", function(){ $("camFile").click(); });
   $("pdfPagesBtn").addEventListener("click", function(){ $("pdfFile").click(); });
   $("pdfFile").addEventListener("change", function(){
-    var f = (this.files || [])[0];
-    this.value = "";
-    if (f) importPdfAsPages(f);
+    var l = Array.prototype.slice.call(this.files || []); this.value = "";
+    if (!l.length) return;
+    if (ff.on) return ffOpen(l);
+    if (state.nbId) pdfOpen(l[0]).then(function(p){ if (!p.doc) throw new Error(p.why); return pdfPut([p], state.note ? { nbId: state.nbId, after: state.noteId, name: state.note.title } : { nbId: state.nbId, end: true }); }).catch(function(e){ say(String(e && e.message || e)); });
   });
   function wireFilePicker(id){
     $(id).addEventListener("change", function(){
@@ -25474,36 +25430,47 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
 
   /* ---- attachments ---- */
-  function attachFile(file){
+  /* to: what picLook said (left out, it is asked now; null: at the caret). As with a picture: on a page of handwriting the end of the typed words is
+     its very top, out of sight, so the icon stands where he is looking (b241). */
+  function attachFile(file, to){
     if (!state.note) return Promise.resolve();
-    if (file.type && file.type.indexOf("image/") === 0) return insertImageFile(file);
-    /* same rule as a picture: it belongs to the page it was attached to */
-    var owner = activeNoteId();
-    if (!owner) return Promise.resolve();
-    /* The file already belonged to the page you were on — the chip did not.
-       It was written into the note whichever page you were actually typing on,
-       so attaching something in a working sheet left the sheet owning a file
-       that only the note had a way of opening: delete the sheet and the file
-       went with it while the chip stayed behind, pointing at nothing. */
-    var host = activeTextHost();
-    if (host.id !== "pracText") snapText();
-    return C.createFile(owner, file, file.name, file.type).then(function(a){
-      backOnPage(host, owner);
-      var chip = document.createElement("span");
-      chip.className = "filechip";
-      chip.setAttribute("contenteditable", "false");
-      chip.setAttribute("data-file", a.id);
-      chip.textContent = a.name;
-      var r = window.getSelection();
-      if (r && r.rangeCount && host.contains(r.anchorNode)){
-        var rr = r.getRangeAt(0); rr.collapse(false); rr.insertNode(chip);
-      } else host.appendChild(chip);
-      return hydrateFiles().then(function(){
-        if (host.id === "pracText") return flushPractice();
-        markDirty(); snapText();
-        return flush();
+    if (file.type && file.type.indexOf("image/") === 0) return insertImageFile(file, to);
+    if (to === undefined) to = picLook();
+    return picPageBack(to).then(function(){
+      /* same rule as a picture: it belongs to the page it was attached to */
+      var owner = activeNoteId();
+      if (!owner) return;
+      /* The file already belonged to the page you were on — the chip did not.
+         It was written into the note whichever page you were actually typing on,
+         so attaching something in a working sheet left the sheet owning a file
+         that only the note had a way of opening: delete the sheet and the file
+         went with it while the chip stayed behind, pointing at nothing. */
+      var host = activeTextHost();
+      if (host.id !== "pracText") snapText();
+      return C.createFile(owner, file, file.name, file.type).then(function(a){
+        backOnPage(host, owner);
+        var chip = document.createElement("span"), at = null;
+        chip.className = "filechip";
+        chip.setAttribute("contenteditable", "false");
+        chip.setAttribute("data-file", a.id);
+        chip.textContent = a.name;
+        if (to){
+          var S = host.id === "pracText" ? pracSurface : noteSurface, q = picRoom(S, host, 250, 44), c = pageToClient(S, q.x, q.y + 12), r = placeAt(c.clientX, c.clientY, host);
+          if (r){ r.insertNode(chip); typedAt.fresh = null; keepTops(host); at = { x: q.x, y: q.y }; }
+        }
+        if (!chip.parentNode){
+          var sel = window.getSelection();
+          if (!to && sel && sel.rangeCount && host.contains(sel.anchorNode)){
+            var rr = sel.getRangeAt(0); rr.collapse(false); rr.insertNode(chip);
+          } else host.appendChild(chip);
+        }
+        return hydrateFiles().then(function(){
+          if (host.id === "pracText") return flushPractice();
+          markDirty(); snapText(at);
+          return flush();
+        });
       });
-    });
+    }).catch(function(e){ say("Could not attach " + file.name + ": " + whyNot(e)); });
   }
   var fileUrls = {};
   function hydrateFiles(){
@@ -25539,6 +25506,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("anyFile").addEventListener("change", function(){
     var files = Array.prototype.slice.call(this.files || []);
     this.value = "";
+    if (typeof ffTakes === "function" && ffTakes(files)){ ffOpen(files); return; }          /* a PDF, a Word file …: as pages or as an icon? */
     (function next(){ if (!files.length) return; attachFile(files.shift()).then(next); })();
   });
 
@@ -30547,6 +30515,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     paintGlobalUndo();
   }
 
+  /* ---- pages that come and go, one step for Undo (b241) ----
+     "Everything should be undoable" (his change 17): a page put in by hand, the pages of a PDF or of a file, a page thrown away (gone). What goes,
+     goes to Recently deleted; page numbers that had moved move back, unless they were changed since. fresh: a section that was made for them;
+     book: so was the whole notebook. */
+  function pagesStep(o){
+    var each = function(list, fn){ return list.reduce(function(ch, x){ return ch.then(function(){ return fn(x); }); }, Promise.resolve()); }, moved = o.moved || [];
+    function names(a, b){ return each(a === "to" ? moved.slice().reverse() : moved, function(m){ return C.getNote(m.id).then(function(n){ return n && n.title === m[a] ? C.saveNote(m.id, { title: m[b] }) : null; }); }); }
+    function out(){
+      return flush().then(function(){
+        if (o.ids.indexOf(state.noteId) >= 0) state.dirty = false;
+        if (o.book) return C.deleteNotebook(o.nbId);
+        return each(o.ids, function(id){ return C.deleteNote(id); })
+          .then(function(){ return o.fresh ? C.notesIn(o.nbId).then(function(l){ return l.some(function(n){ return n.sectionId === o.fresh.id; }) ? null : C.deleteSection(o.fresh.id); }) : null; })
+          .then(function(){ return names("to", "from"); });
+      }).then(function(){ return refreshLists(); }).then(function(){ if (o.book) go({}, true); else if (o.ids.indexOf(state.noteId) >= 0 || o.back) go(o.back ? { nbId: o.nbId, noteId: o.back } : { nbId: o.nbId }, true); });
+    }
+    function back(){
+      return flush().then(function(){
+        if (o.book) return C.restoreNotebook(o.nbId);
+        return names("from", "to").then(function(){ return o.fresh ? C.updateSection(o.fresh.id, { deletedAt: null }) : null; }).then(function(){ return each(o.ids, function(id){ return C.restoreNote(id); }); });
+      }).then(function(){ return refreshLists(); }).then(function(){ go({ nbId: o.nbId, noteId: o.ids[0] }); });
+    }
+    pushBigOp({ label: o.label, undo: o.gone ? back : out, redo: o.gone ? out : back });
+  }
+
   /* Inside a sheet, undo means the sheet: its words or its ink, whichever you
      did last, and nothing else. The general chooser also weighs document-level
      things like making a notebook, and those outrank a couple of typed lines by
@@ -31406,7 +31399,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pullBack(){ var h = pull.h; pullRun(170, function(k){ pull.back = true; pullShow(h * (1 - k)); }, function(){ pull.back = false; pullShow(0); }); }
   function pullTake(){
+    var from = state.noteId, nb = state.nbId;
     pageAtEnd().then(function(n){
+      pagesStep({ label: "a new page", nbId: nb, ids: [n.id], back: from });
       var p = $("paper"), v = usablePageViewport();
       pullShow(0);                            /* in the same moment the page itself stands in its place */
       var by = $("nextPeekPage").getBoundingClientRect().top - (v.top + v.height * 0.3);
@@ -35320,11 +35315,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     out.push({ e: make(a, one.length), h: h + 28 }); return out;
   }
 
-  /* ---- pages into a notebook. to: { nbId, after } or { nbId, sec } (sec: null = the section "From Claude", made if it is missing) ---- */
+  /* ---- pages into a notebook. to: { nbId, after }: behind that page; { nbId, sec }: at the end of that section; { nbId, end: true }: behind the
+     last page; { nbId, first }: a notebook made for them, whose first page is empty yet; { nbId }: the section "From Claude", made if it is missing.
+     fill(i, id): what stands on the i-th, as { html } ---- */
   function ffPut(pages, to){
-    var names = pages.map(function(p){ return p.title; }), made = [], moved = [], fresh = null, nbId = to.nbId;
+    return pagesPut(pages.map(function(p){ return p.title; }), to, function(i, id){
+      if (pages.length > 3) ffNote("Page " + (i + 1) + " of " + pages.length + "\u2026");
+      return ffFill(pages[i], id).then(function(html){ return { html: ffFrom(pages[i]) + html }; });
+    }, pages.length + (pages.length === 1 ? " page" : " pages") + " from a file");
+  }
+  function pagesPut(names, to, fill, label){
+    var made = [], moved = [], fresh = null, nbId = to.nbId, back = to.after || (state.nbId === nbId ? state.noteId : null);
+    function behind(id, l){ return C.insertPagesAfter(nbId, id, l).then(function(r){ made = made.concat(r.pages); moved = r.moved; }); }
     return flush().then(function(){
-      if (to.after) return C.insertPagesAfter(nbId, to.after, names).then(function(r){ made = r.pages; moved = r.moved; });
+      if (to.after) return behind(to.after, names);
+      if (to.first) return C.getNote(to.first).then(function(n){
+        made.push(n); var t = C.splitSecPage(n.title);
+        return names[0] && t ? C.saveNote(n.id, { title: C.secPageName(t.s, t.p, " " + names[0]) }) : null;
+      }).then(function(){ return names.length > 1 ? behind(to.first, names.slice(1)) : null; });
+      if (to.end) return Promise.all([C.notesIn(nbId), C.sectionsIn(nbId)]).then(function(r){
+        var l = C.sortPages(C.ordinaryPages(r[0], r[1])), last = l[l.length - 1];
+        return last ? behind(last.id, names) : C.createNote(nbId, names[0] || "Page 1").then(function(n){ made.push(n); return names.length > 1 ? behind(n.id, names.slice(1)) : null; });
+      });
       return C.sectionsIn(nbId).then(function(secs){
         var s = secs.filter(function(x){ return to.sec ? x.id === to.sec : !x.kind && String(x.name || "").trim().toLowerCase() === "from claude"; })[0];
         return s || C.createSection(nbId, "From Claude", "blue").then(function(x){ fresh = x; return x; });
@@ -35335,19 +35347,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         });
       });
     }).then(function(){
-      return pages.reduce(function(ch, p, i){
-        return ch.then(function(){ if (pages.length > 3) ffNote("Page " + (i + 1) + " of " + pages.length + "\u2026"); return ffFill(p, made[i].id); }).then(function(html){ return C.saveNote(made[i].id, { html: ffFrom(p) + html }); });
-      }, Promise.resolve());
+      return made.reduce(function(ch, n, i){ return ch.then(function(){ return fill(i, n.id); }).then(function(put){ return C.saveNote(n.id, put); }); }, Promise.resolve());
     }).then(function(){
       ffNote("");
-      var ids = made.map(function(n){ return n.id; }), each = function(list, fn){ return list.reduce(function(ch, x){ return ch.then(function(){ return fn(x); }); }, Promise.resolve()); };
-      /* the titles that moved up go back too, unless they were changed since */
-      var titles = function(a, b){ return each(a === "to" ? moved.slice().reverse() : moved, function(m){ return C.getNote(m.id).then(function(n){ return n && n.title === m[a] ? C.saveNote(m.id, { title: m[b] }) : null; }); }); };
-      pushBigOp({ label: ids.length + (ids.length === 1 ? " page" : " pages") + " from a file",
-        undo: function(){ return each(ids, function(id){ return C.deleteNote(id); }).then(function(){ return fresh ? C.notesIn(nbId).then(function(l){ return l.some(function(n){ return n.sectionId === fresh.id; }) ? null : C.deleteSection(fresh.id); }) : null; }).then(function(){ return titles("to", "from"); }).then(function(){ return refreshLists(); }).then(function(){ go(to.after ? { nbId: nbId, noteId: to.after } : { nbId: nbId }); }); },
-        redo: function(){ return titles("from", "to").then(function(){ return fresh ? C.updateSection(fresh.id, { deletedAt: null }) : null; }).then(function(){ return each(ids, function(id){ return C.restoreNote(id); }); }).then(function(){ return refreshLists(); }).then(function(){ go({ nbId: nbId, noteId: ids[0] }); }); } });
+      var ids = made.map(function(n){ return n.id; });
+      pagesStep({ label: label, nbId: nbId, ids: ids, moved: moved, fresh: fresh, back: back, book: !!to.first });
       state.nbId = nbId;
-      return refreshLists().then(function(){ go({ nbId: nbId, noteId: ids[0] }); hint((ids.length === 1 ? "One page is there" : ids.length + " pages are there") + (to.after ? ", right after the one you had open" : fresh || !to.sec ? ", in the section \u201cFrom Claude\u201d" : "") + ". Undo takes " + (ids.length === 1 ? "it" : "them") + " out again."); return made; });
+      return refreshLists().then(function(){ go({ nbId: nbId, noteId: ids[0] }); hint((ids.length === 1 ? "One page is there" : ids.length + " pages are there") + (to.after ? ", right after the one you had open" : fresh || !(to.sec || to.end || to.first) ? ", in the section \u201cFrom Claude\u201d" : "") + ". Undo takes " + (ids.length === 1 ? "it" : "them") + " out again."); return made; });
     }).catch(function(e){
       ffNote("");
       /* half of it is worse than nothing: what was made goes to Recently deleted, the numbers go back */
@@ -35388,52 +35394,78 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ffNote(s){ if (s){ $("noticeText").textContent = s; $("notice").hidden = false; } else $("notice").hidden = true; }
   function ffOpen(files){
     files = Array.prototype.slice.call(files || []).filter(function(f){ return f && f.size !== undefined; }); if (!files.length || ff.busy) return Promise.resolve();
-    var job = { docs: [], pdf: [], other: [], files: files }; ff.busy = true;
+    var job = { docs: [], pdf: [], other: [], files: files, to: state.view === "note" && state.note ? picLook() : null }, sel = window.getSelection(); ff.busy = true;
+    if (!job.to && sel && sel.rangeCount) job.range = sel.getRangeAt(0).cloneRange();                /* he is typing: the icon goes where the cursor was */
     ffNote("Reading " + (files.length === 1 ? files[0].name : files.length + " files") + "\u2026");
     return files.reduce(function(ch, f){
       return ch.then(function(){ return ffRead(f); }).then(function(r){ if (r.backup) job.backup = true; ["docs", "pdf", "other"].forEach(function(k){ job[k] = job[k].concat(r[k] || []); }); });
-    }, flush()).then(function(){ return Promise.all(job.docs.map(ffSizes)); }).then(function(){
-      job.pages = [].concat.apply([], job.docs.map(ffCut)); ffNote(""); ff.busy = false;
+    }, flush()).then(function(){ return Promise.all([Promise.all(job.docs.map(ffSizes)), Promise.all(job.pdf.map(pdfOpen))]); }).then(function(r){
+      job.pdf = r[1]; job.pages = [].concat.apply([], job.docs.map(ffCut)); ffNote(""); ff.busy = false;
       if (job.backup) return say("That is a backup of Margin itself. Open it in Settings, Sync and backup, \u201cOpen a backup file\u201d.");
-      if (!job.pages.length && !job.pdf.length) return job.other.length && state.note && state.view === "note" ? job.other.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f); }); }, Promise.resolve()).then(function(){ hint("This kind of file cannot be shown as a page. It hangs on this page as a small button."); })
+      if (!job.pages.length && !job.pdf.length) return job.other.length && state.note && state.view === "note" ? job.other.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f, job.to); }); }, Promise.resolve()).then(function(){ hint("This kind of file cannot be shown as a page. It is on this page as an icon; a tap opens it."); })
         : say(job.other.length ? "This kind of file cannot be shown as a page. Ask Claude for it as Markdown (.md), Word, PDF or a picture." : "There is nothing in that file that can be shown.");
       ffAsk(job);
     }).catch(function(e){ ffNote(""); ff.busy = false; console.error("file", e); say("Could not open " + (files.length === 1 ? files[0].name : "the files") + ": " + (e && e.message ? e.message : e) + "."); });
   }
   function ffAsk(job){
     var D = ff.dlg, pages = job.pages, body = ff.body, notes = [], here = state.view === "note" && state.note ? state.note : null, plain = here && !C.isWorkingPage(here) && !C.isSummaryPage(here);
-    var n = pages.length + (job.pdf.length ? 0 : 0), figs = job.docs.reduce(function(a, d){ return a + d.pics.filter(Boolean).length; }, 0), tabs = pages.reduce(function(a, p){ return a + (p.html.match(/<table/g) || []).length; }, 0), some = function(k, w){ return k ? k + " " + w + (k === 1 ? "" : "s") : ""; };
+    var only = !pages.length, pdfs = job.pdf.filter(function(p){ return p.doc; }), sheets = function(){ return pdfs.reduce(function(a, p){ return a + p.pages.length; }, 0); }, n = pages.length, figs = job.docs.reduce(function(a, d){ return a + d.pics.filter(Boolean).length; }, 0), tabs = pages.reduce(function(a, p){ return a + (p.html.match(/<table/g) || []).length; }, 0), some = function(k, w){ return k ? k + " " + w + (k === 1 ? "" : "s") : ""; };
     job.docs.forEach(function(d){ d.notes.forEach(function(x){ if (notes.indexOf(x) < 0) notes.push(x); }); });
     body.textContent = "";
-    body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf[0].name));
-    body.appendChild(m5El("p", "ffsum", [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")].filter(Boolean).join(" \u00b7 ")));
-    if (pages.length) body.appendChild(ffStrip(pages));
+    body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf.length === 1 ? job.pdf[0].name : job.pdf.length + " PDFs"));
+    job.pdf.forEach(function(p){ if (p.doc) p.pages = pdfWhich("", p.n); else if (p.why) notes.push(p.why); });
+    if (pdfs.some(function(p){ return p.n > PDF_MAX_PAGES; })) notes.push("Only the first " + PDF_MAX_PAGES + " pages can come in at once.");
+    body.appendChild(m5El("p", "ffsum", (only ? [some(pdfs.reduce(function(a, p){ return a + p.n; }, 0), "page")] : [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")]).filter(Boolean).join(" \u00b7 ")));
+    if (pages.length) body.appendChild(ffStrip(pages)); else if (pdfs.length) body.appendChild(pdfStrip(pdfs[0]));
     notes.slice(0, 3).forEach(function(x){ body.appendChild(m5El("p", "ffwarn", x)); });
     var list = m5El("div", "ffrows"); body.appendChild(list);
     function row(icon, words, sub, fn){ var b = m5El("button", "m5item ffrow"); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); var s = m5El("span"); s.appendChild(m5El("b", "", words)); if (sub) s.appendChild(m5El("small", "", sub)); b.appendChild(s); b.addEventListener("click", function(){ if (ff.busy) return; fn(); }); list.appendChild(b); return b; }
     function put(to){
       D.close(); ff.busy = true;
-      return (pages.length ? ffPut(pages, to) : Promise.resolve()).then(function(){ return job.pdf.reduce(function(ch, f){ return ch.then(function(){ state.nbId = to.nbId; return importPdfAsPages(f); }); }, Promise.resolve()); })
+      return (pages.length ? ffPut(pages, to) : Promise.resolve(null)).then(function(made){ return pdfs.length ? pdfPut(pdfs, made ? { nbId: to.nbId, after: made[made.length - 1].id, name: made[made.length - 1].title } : to) : null; }).then(function(){ job.pdf.forEach(function(p){ if (p.doc) p.doc.destroy(); }); })
         .catch(function(e){ console.error("file", e); say("Could not put it into the notebook: " + (e && e.message ? e.message : e) + ". Nothing was changed."); }).then(function(){ ff.busy = false; });
     }
     var it = n === 1 || (!n && job.pdf.length === 1) ? "it" : "them", nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0];
     if (cg.on && job.files.length && job.files.every(function(f){ return /^image\/(?!svg)/.test(f.type || ""); })) row("message-circle-plus", "Something in Margin should be different", "say what, and it is saved for the chat that builds Margin", function(){ D.close(); cgOpen({ files: job.files }); });
     if (pages.length && plain) row("file-plus", "Right after this page", C.displayTitle(here) + (nb ? " \u00b7 " + nb.name : ""), function(){ put({ nbId: state.nbId, after: here.id }); });
     if (pages.length && nb) row("layers", "In the section \u201cFrom Claude\u201d", nb.name, function(){ put({ nbId: nb.id }); });
-    if (!pages.length && nb) row("file-plus", "As pages of this notebook", nb.name, function(){ put({ nbId: nb.id }); });
+    var hang = function(){ D.close(); var sel = window.getSelection(); if (job.range && job.range.startContainer.isConnected && sel){ sel.removeAllRanges(); sel.addRange(job.range); } job.files.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f, job.to); }); }, Promise.resolve()); }, canHang = state.note && state.view === "note" && job.files.length && !job.shared;
+    /* a PDF: the two ways, one under the other */
+    if (only && pdfs.length && nb){
+      var where = plain ? "right after " + C.displayTitle(here) : "at the end of " + nb.name, asPages = row("file-plus", "As pages to write on", "", function(){ put(plain ? { nbId: nb.id, after: here.id, name: here.title } : { nbId: nb.id, end: true }); });
+      var say1 = function(){ var k = sheets(); asPages.querySelector("small").textContent = (k === 1 ? "1 page, " : k + " pages, ") + where + ", as large as in the PDF"; };
+      asPages.querySelector("span").appendChild(m5El("small", "", "")); say1();
+      if (canHang) row("paperclip", "As an icon on this page", "A tap opens it, Back brings you here again", hang);
+      if (pdfs.length === 1 && pdfs[0].n > 1){
+        var w = m5El("label", "ffwhich", "Only some of the pages"), fi = document.createElement("input"); fi.type = "text"; fi.placeholder = "for example 2-5, 9"; fi.autocomplete = "off"; fi.id = "ffWhich"; w.appendChild(fi);
+        fi.addEventListener("input", function(){ pdfs[0].pages = pdfWhich(fi.value, pdfs[0].n); say1(); }); fi.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); asPages.click(); } });
+        body.insertBefore(w, list);
+      }
+    } else if (only && canHang) row("paperclip", "As an icon on this page", "A tap opens it, Back brings you here again", hang);
     if (pages.length && n <= 2 && here && state.nbId) row("arrow-down-to-line", "On this page, below what is there", C.displayTitle(here), function(){ D.close(); ff.busy = true; ffHere(pages).catch(function(e){ say("Could not put it on the page: " + (e && e.message ? e.message : e) + "."); }).then(function(){ ff.busy = false; }); });
     var others = function(){
       list.textContent = "";
-      list.appendChild(m5El("p", "ffsum", pages.length ? "Which notebook? " + (it === "it" ? "It goes" : "They go") + " into its section \u201cFrom Claude\u201d." : "Which notebook?"));
+      list.appendChild(m5El("p", "ffsum", pages.length ? "Which notebook? " + (it === "it" ? "It goes" : "They go") + " into its section \u201cFrom Claude\u201d." : "Which notebook? The pages go behind its last one."));
       var seen = {}, books = []; (state.recent || []).forEach(function(id){ var x = (state.allNotes || []).filter(function(q){ return q.id === id; })[0]; if (x && !seen[x.notebookId]){ seen[x.notebookId] = 1; books.push(x.notebookId); } });
       (state.notebooks || []).forEach(function(b){ if (!seen[b.id]) books.push(b.id); });
-      books.map(function(id){ return (state.notebooks || []).filter(function(b){ return b.id === id && !b.deletedAt; })[0]; }).filter(Boolean).slice(0, 60).forEach(function(b){ row("notebook", b.name, "", function(){ put({ nbId: b.id }); }); });
-      row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].name), function(){ C.createNotebook(pages.length ? pages[0].title : ffStem(job.pdf[0].name), "blue").then(function(b){ return C.ensureDefaultSection(b.id).then(function(s){ put({ nbId: b.id, sec: s[0] && s[0].id }); }); }); });
+      books.map(function(id){ return (state.notebooks || []).filter(function(b){ return b.id === id && !b.deletedAt; })[0]; }).filter(Boolean).slice(0, 60).forEach(function(b){ row("notebook", b.name, "", function(){ put(only ? { nbId: b.id, end: true } : { nbId: b.id }); }); });
+row("plus", "A new notebook", pages.length ? pages[0].title : ffStem(job.pdf[0].name), function(){ C.createNotebook(pages.length ? pages[0].title : ffStem(job.pdf[0].name), "blue").then(function(b){ return Promise.all([C.ensureDefaultSection(b.id), C.notesIn(b.id)]).then(function(r){ put(only && r[1][0] ? { nbId: b.id, first: r[1][0].id, name: r[1][0].title } : { nbId: b.id, sec: r[0][0] && r[0][0].id }); }); }); });
     };
-    if (nb) row("notebook", "In another notebook\u2026", "", others); else others();
-    if (state.note && state.view === "note" && job.files.length && !job.shared) row("paperclip", "Only hang the file on this page", "a small button that opens it", function(){ D.close(); job.files.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f); }); }, Promise.resolve()); });
+    if (only && !pdfs.length){}                                        /* it cannot be read: only the icon */
+    else if (nb) row("notebook", only ? "As pages in another notebook\u2026" : "In another notebook\u2026", "", others); else others();
+    if (!only && canHang) row("paperclip", "Only as an icon on this page", "A tap opens the file", hang);
     if (!D.open) D.showModal();
     body.scrollTop = 0; var b1 = list.querySelector("button"); if (b1) b1.focus({ preventScroll: true });
+  }
+  /* the first pages of a PDF, small, drawn one after the other while the window is open */
+  function pdfStrip(p){
+    var s = m5El("div", "ffstrip pdfstrip"), k = 1, most = Math.min(p.n, 9); s.setAttribute("aria-hidden", "true");
+    (function next(){
+      if (k > 1 && !s.isConnected) return;
+      if (k > most){ if (p.n > most) s.appendChild(m5El("span", "ffmore", "+" + (p.n - most))); return; }
+      p.doc.getPage(k++).then(function(pg){ return pdfDraw(pg, 300); }).then(function(cv){ s.appendChild(cv); next(); }).catch(function(){});
+    })();
+    return s;
   }
   /* how the pages will look: the pages themselves, small */
   function ffStrip(pages){
