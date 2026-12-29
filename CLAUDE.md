@@ -492,6 +492,36 @@ it.
   times them; the browser suites read it. It is read-only — never make the app
   depend on it.
 
+### What is written is always seen, once, where it was written (b232)
+
+His fifth change (29 Dec 2026): something is there while he scrolls and gone when he scrolls on, "this is just one example … try to solve all of such bugs …
+scrolling, zooming out, zooming in … should be flawless". A test that does things at random (`monkey-browser.mjs`, below) found six causes; keep all six closed:
+
+1. **A band without a page has no ink.** `#prevPeekInk` / `#nextPeekInk` are canvases with a size of their own and do not shrink with their band. Wherever there
+   is no neighbour, call `emptyPeekInk(id)`. Without it the first page's handwriting stood twice, 13 px apart, after every return to it.
+2. **A neighbour's canvas is as large as its handwriting, not as its page** (`paintPeekInk` → `fit` with `inkReach(strokes, r, z, below)`). A stroke belongs to one page
+   and may lie past its edge; the page in hand draws all of it, so the band must too, or it is gone when the page turns.
+3. **`.peekink` lies above pictures that were dragged** (z-index 6), as `#inkLayer` lies above the live page's.
+4. **A stroke gets the page it lies on** (block "handwriting goes over to the page it lies on"). Dragged across the join with the lasso: to the page its middle lies
+   on (`lassoCross`), one step for Undo (`op.over`). Eraser and lasso take hold of a neighbour's stroke that lies here (`takeGuests`). Writing under the end of the last
+   page makes a new page there and goes on to it (`underEnd`, `pageAtEnd`). Beside the paper (more than 16 px) nothing is written (`offPaper`), and a line says so.
+   The page it goes to is saved first; then the stroke is marked erased on the old one. **Never call the bin's button for this**: from five things on it asks.
+   `inkHoldSave` asks again who holds the page (live surface or warm one) at the moment of saving.
+5. **No grey frame while the fingers close.** `pinchRoom(on)` makes the scroller larger than the window (`PINCH_ROOM` on every side where the page goes on) for as long as
+   two fingers are down. `watchPad`'s observer and the scroll tick stand down meanwhile (`pinchLive.on`): measured through the scale they moved the page.
+6. **The tablet fixes the handwriting to the paper by itself, once** (`pinByItself`; Android only; mark `margin-autopin`, record `inkPin`). A pin he set or took away
+   is left alone. Without a pin, turning the tablet moved all handwriting by a quarter of a page.
+
+`creepStop()` runs at every touch: the page used to creep on under a finger after writing at its foot.
+
+**Small shapes** (`shapeOf`, `roundOne`): every kind but the free curve is tidied from 14 px on, after 750 ms of rest. A small drawing is looked at from farther off
+first (a hand trembles as much in a small triangle as in a large one); that look may find corners, never an ellipse, or an "a" becomes an egg.
+
+**`tests/monkey-browser.mjs`** writes, erases, drags, scrolls, pinches, turns pages and types at random, and after every step compares what is on the screen with what
+is stored: each stroke is seen, once, at its place. Same seed, same run: `SEED=7,8 STEPS=45 SAY=1 OUT=<folder> node tests/browser-run.mjs monkey`. Run it with
+three or four new seeds after every change to scrolling, zoom, the ink layers or the page turn; it finds what nobody thought of.
+At double density take pictures with `clip: {…, scale: 1 / DPR}`, or places on the picture are not places on the page.
+
 ### A page that has just been opened is put in its place first (b210)
 
 Opening a page (from the list, a link, a cold start — not by scrolling) has to
