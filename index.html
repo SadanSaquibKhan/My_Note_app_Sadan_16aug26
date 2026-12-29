@@ -4193,7 +4193,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b238";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b239";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -18427,7 +18427,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the last seven colours picked by hand, newest first. The first seven are the ones he
        writes with in Samsung Notes and StarNote */
     ownColours: ["#2c4fb0", "#0f36c2", "#6464c8", "#a66bff", "#ffac09", "#30c05a", "#ff3636"],
-    favTools: ["pens", "eraser", "lasso", "undo"],
+    favTools: ["pens", "eraser", "lasso", "undo", "redo"],
+    undoPair: false,   /* a bar from before has been given Undo and Redo side by side, once */
     penHelp: true,     /* hover the pen over a control to hear what it does */
     favMin: false,     /* the favourites bar shrunk to its dot */
     favSize: 42,       /* how big its buttons are */
@@ -19600,6 +19601,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     cfg.favTools = t.slice(0, at).concat(["pens"], t.slice(at)).filter(function(k, i, all){ return !(FAV_ITEMS[k] && FAV_ITEMS[k].pen) && all.indexOf(k) === i; });
     saveCfg();
   }
+  /* "By default, the undo and redo buttons in the shortcut bars should be together" (his change 17). A bar from before gets the pair once, where
+     its Undo stood; wherever he puts the two afterwards, they stay. */
+  function undoPair(){
+    if (!pensRead.cfg || cfg.undoPair) return;
+    var t = cfg.favTools || [], is = function(k){ return k === "undo" || k === "redo"; }, at = t.indexOf("undo") >= 0 ? t.indexOf("undo") : t.indexOf("redo");
+    cfg.undoPair = true;
+    if (at >= 0){ var rest = t.filter(function(k){ return !is(k); }), n = t.slice(0, at).filter(function(k){ return !is(k); }).length; cfg.favTools = rest.slice(0, n).concat(["undo", "redo"], rest.slice(n)); }
+    saveCfg();
+  }
   function favChoose(m){
     var host = m5El("div", "favpick"); m.appendChild(host); buildFavPick(host);
     var h = m5El("h4", "m5num", "Size of the bar"), n = m5El("b"), r = m5El("div", "m5slide"), less = m5El("button", "", "\u2212"), more = m5El("button", "", "+"), sl = document.createElement("input");
@@ -19615,7 +19625,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function buildFavBar(){
     var host = $("favBar"), dot = $("favDot");
     if (!host) return;
-    oneLasso(); favPensOver();
+    oneLasso(); favPensOver(); undoPair();
     /* Deliberately NOT hidden in typing mode. The bar is how you get back to a
        pen, so taking it away exactly when you want it was wrong. */
     var off = !favBarWanted();
@@ -19725,7 +19735,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function buildFavPick(host){
     host = host && host.nodeType ? host : $("favPick");
     if (!host) return;
-    oneLasso(); favPensOver();
+    oneLasso(); favPensOver(); undoPair();
     host.textContent = "";
     var chosen = (cfg.favTools || []).filter(function(k){ return FAV_ITEMS[k]; }), drag = null;
     function put(list){ cfg.favTools = list; saveCfg(); buildFavBar(); if (host.id !== "favPick" && $("favPick") && $("favPick").childNodes.length) buildFavPick($("favPick")); }
@@ -30283,17 +30293,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return true;
   }
 
+  /* A page that Undo or Redo has asked for is on its way: until it is here a further press would take back something else than what one is
+     being shown. (Three seconds at most, in case it never comes.) */
+  function jumpPending(){ return !!(undoJump && Date.now() - (undoJump.at || 0) < 3000); }
+  /* Both answer false when there is nothing to go on with: held down, the button stops there. */
   function globalUndo(){
+    if (jumpPending()) return false;
     if (sheetUndo("undo")) return;
     var best = latestAcross("undo");
-    if (best.v < 0){ hint("Nothing to undo."); return; }
+    if (best.v < 0){ hint("Nothing to undo."); return false; }
     /* Inside a sheet, undo is the sheet's own and stays there. Jumping would
        mean leaving the working page you are looking at to undo something on the
        notes underneath — and the sheet is not a page in the reading order, so
        going "to" it is not a thing that can happen. */
     if (!activeEditHost().sheet &&
         best.noteId && best.noteId !== state.noteId && best.kind !== "big"){
-      undoJump = { noteId: best.noteId, which: "undo" };
+      undoJump = { noteId: best.noteId, which: "undo", at: Date.now() };
       undoReveal = peekOpLoc(best.noteId, "undo") || {};
       var nm = "";
       var nn = noteById(best.noteId);
@@ -30302,18 +30317,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (best.sectionId) state.sectionId = best.sectionId;
       else if (nn && nn.sectionId) state.sectionId = nn.sectionId;
       go({ nbId: best.nbId || state.nbId, noteId: best.noteId });
-      return;
+      return false;
     }
     var i = inkTop("undo");
     var t = textHistNow().past.length ? (textHistNow().past[textHistNow().past.length - 1].seq || 0) : -1;
     var g = bigTop("undo");
-    if (i.v < 0 && t < 0 && g < 0){ hint("Nothing to undo."); return; }
+    if (i.v < 0 && t < 0 && g < 0){ hint("Nothing to undo."); return false; }
     if (g >= i.v && g >= t){
       var op = bigOps.pop();
       op.undoneAt = nextRedoSeq();
       bigRedo.push(op);
       Promise.resolve(op.undo()).then(function(){ hint("Undid: " + op.label); paintGlobalUndo(); });
-      return;
+      return false;
     }
     if (i.v >= t && i.S){
       var top = i.S.undo[i.S.undo.length - 1];
@@ -30328,12 +30343,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     paintGlobalUndo();
   }
   function globalRedo(){
+    if (jumpPending()) return false;
     if (sheetUndo("redo")) return;
     var best = latestAcross("redo");
-    if (best.v < 0){ hint("Nothing to redo."); return; }
+    if (best.v < 0){ hint("Nothing to redo."); return false; }
     if (!activeEditHost().sheet &&
         best.noteId && best.noteId !== state.noteId && best.kind !== "big"){
-      undoJump = { noteId: best.noteId, which: "redo" };
+      undoJump = { noteId: best.noteId, which: "redo", at: Date.now() };
       undoReveal = peekOpLoc(best.noteId, "redo") || {};
       var nm = "";
       var nn = noteById(best.noteId);
@@ -30342,7 +30358,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (best.sectionId) state.sectionId = best.sectionId;
       else if (nn && nn.sectionId) state.sectionId = nn.sectionId;
       go({ nbId: best.nbId || state.nbId, noteId: best.noteId });
-      return;
+      return false;
     }
     var i = inkTop("redo");
     var t = textHistNow().future.length ? (textHistNow().future[textHistNow().future.length - 1].undoneAt || 0) : -1;
@@ -30374,29 +30390,40 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (r) r.disabled = !anyRedo();
     if (typeof paintTextUndo === "function") paintTextUndo();
   }
+  /* Held, a button does its work again and again. The press is watched at the window, not at the button: a bar can draw itself anew while it is
+     pressed (the favourites bar does, when Undo goes to another page), and a button that is gone hears nothing more. It went on undoing every
+     0.28 seconds, first the whole session, then every new stroke the moment it was written (b239, his change 13). So whatever says that the
+     press is over ends it: the lifting, a cancel, a pen that is seen hovering, any other press, the app going out of sight; and so does the
+     work itself, by answering false: nothing left, or it has gone to another page. */
   function holdRepeat(el, fn){
     if (!el) return;
-    var t = 0, held = false, fromHold = false;
+    var t = 0, id = null, fromHold = false, ENDS = ["pointerup", "pointercancel", "pointerdown", "pointermove", "blur", "pagehide"];
     function stop(){
-      held = false;
-      clearTimeout(t); t = 0;
+      if (id === null) return;
+      id = null; clearTimeout(t); t = 0;
+      ENDS.forEach(function(k){ window.removeEventListener(k, over, true); });
+      document.removeEventListener("visibilitychange", stop, true);
+      setTimeout(function(){ if (id === null) fromHold = false; }, 500);
+    }
+    function over(e){
+      if ((e.type === "pointerup" || e.type === "pointercancel") && e.pointerId !== id) return;
+      if (e.type === "pointermove" && (e.pointerId !== id || e.buttons)) return;
+      stop();
+    }
+    function again(){
+      if (id === null) return;
+      if (el.disabled || fn() === false) return stop();
+      t = setTimeout(again, 280);
     }
     el.addEventListener("pointerdown", function(e){
       if (e.button && e.button !== 0) return;
       if (el.disabled) return;
-      held = true; fromHold = true;
-      try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      fn();
-      t = setTimeout(function(){
-        if (!held) return;
-        t = setInterval(function(){
-          if (!held || el.disabled){ stop(); return; }
-          fn();
-        }, 280);
-      }, 400);
-    });
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(ev){
-      el.addEventListener(ev, stop);
+      stop();
+      id = e.pointerId; fromHold = true;
+      ENDS.forEach(function(k){ window.addEventListener(k, over, true); });
+      document.addEventListener("visibilitychange", stop, true);
+      if (fn() === false) return;                       /* once was all there is; the press itself still ends in the usual way */
+      t = setTimeout(again, 400);
     });
     el.addEventListener("click", function(e){
       if (fromHold){ e.preventDefault(); e.stopImmediatePropagation(); fromHold = false; }
@@ -30566,32 +30593,43 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---------- 3. undo / redo by finger ----------
      GoodNotes and Notability train the hand: two fingers to undo, three to
-     redo. Detected as a quick multi-finger tap with almost no movement. */
-  var tapG = { pts: {}, downAt: 0, moved: false, max: 0 };
+     redo. Detected as a quick multi-finger tap with almost no movement.
+     It takes something away, so it has to be just that (b239): every finger on the page, none of them as broad as the ball of a hand, no pen
+     about. A hand that comes down a moment before its pen makes two or three such touches; Android tells them off with a cancel as soon as
+     the pen is near, and a cancel counts here (a browser that claims the gesture sends one too). So a cancelled tap waits a little to see
+     whether a pen comes. */
+  var tapG = { pts: {}, downAt: 0, bad: false, max: 0, t: 0 }, TAP_BROAD = 76;
+  function tapOnPage(t){
+    return !!(t && t.closest && [noteSurface, pracSurface].some(function(S){ return S && S.scroller && S.scroller.contains(t); }) && !t.closest("button, input, select, textarea"));
+  }
   document.addEventListener("pointerdown", function(e){
-    if (e.pointerType !== "touch") return;
+    clearTimeout(tapG.t);
+    if (e.pointerType !== "touch"){ tapG.bad = true; return; }
     if (ink.penNear) return;
+    if (!Object.keys(tapG.pts).length){ tapG.downAt = Date.now(); tapG.bad = false; tapG.max = 0; }
     tapG.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var n = Object.keys(tapG.pts).length;
-    if (n === 1){ tapG.downAt = Date.now(); tapG.moved = false; tapG.max = 1; }
-    tapG.max = Math.max(tapG.max, n);
+    tapG.max = Math.max(tapG.max, Object.keys(tapG.pts).length);
+    if (Math.max(e.width || 0, e.height || 0) > TAP_BROAD || !tapOnPage(e.target)) tapG.bad = true;
   }, true);
   document.addEventListener("pointermove", function(e){
     var p = tapG.pts[e.pointerId];
     if (!p) return;
-    if (Math.abs(e.clientX - p.x) > 16 || Math.abs(e.clientY - p.y) > 16) tapG.moved = true;
+    if (Math.abs(e.clientX - p.x) > 16 || Math.abs(e.clientY - p.y) > 16 || Math.max(e.width || 0, e.height || 0) > TAP_BROAD) tapG.bad = true;
   }, true);
-  document.addEventListener("pointerup", function(e){
+  function tapEnd(e){
     if (!tapG.pts[e.pointerId]) return;
     delete tapG.pts[e.pointerId];
     if (Object.keys(tapG.pts).length > 0) return;      /* wait for the last finger */
-    var quick = Date.now() - tapG.downAt < 320;
-    if (quick && !tapG.moved && !ink.penNear){
-      if (tapG.max === 2){ globalUndo(); hint("Undo"); }
-      else if (tapG.max === 3){ globalRedo(); hint("Redo"); }
-    }
-    tapG.max = 0;
-  }, true);
+    var n = tapG.max, ok = !tapG.bad && Date.now() - tapG.downAt < 360 && !ink.penNear; tapG.max = 0;
+    if (!ok || (n !== 2 && n !== 3)) return;
+    tapG.t = setTimeout(function(){
+      if (ink.penNear || Object.keys(tapG.pts).length) return;
+      if (n === 2){ if (globalUndo() !== false) hint("Undone. Redo brings it back."); }
+      else if (globalRedo() !== false) hint("Redone.");
+    }, e.type === "pointercancel" ? 280 : 30);
+  }
+  document.addEventListener("pointerup", tapEnd, true);
+  document.addEventListener("pointercancel", tapEnd, true);
 
   /* ---------- 4. typed shorthand: symbols, inline markdown, smart quotes ----
      Runs as you type. Everything here is reversible with a single Ctrl+Z
@@ -31413,24 +31451,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (runSmartQuotes()) { if (mine) markDirty(); return; }
     if (runInlineMarkdown()) { if (mine) markDirty(); return; }
   }
-
-  /* ---- 5. two and three finger taps ----
-     They were only completed on pointerup. When the browser claims a
-     multi-finger gesture it sends pointercancel instead, so the tap never
-     finished and nothing was undone. */
-  function tapEnd(e){
-    if (!tapG.pts[e.pointerId]) return;
-    delete tapG.pts[e.pointerId];
-    if (Object.keys(tapG.pts).length > 0) return;
-    var quick = Date.now() - tapG.downAt < 400;
-    if (quick && !tapG.moved && !ink.penNear){
-      if (tapG.max === 2){ globalUndo(); hint("Undo"); }
-      else if (tapG.max === 3){ globalRedo(); hint("Redo"); }
-    }
-    tapG.max = 0;
-  }
-  document.addEventListener("pointercancel", tapEnd, true);
-
 
   /* ---------------- theme ---------------- */
   function applyTheme(dark){
