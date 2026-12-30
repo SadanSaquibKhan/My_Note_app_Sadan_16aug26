@@ -1,5 +1,10 @@
 # The night of 30 Dec 2026: two sessions side by side, until Margin is ready for other people
 
+> **Until 23:50 on 30 Dec there are three (his wish, 23:08):** he wants the window that ends then used completely, speed and quality before tokens. **Session C** reads the whole code with 24 helpers (`parallel/BIG.md`), folder `1_2_Margin_code_30dec26\C`, branch `claude/night-c`; after 23:50 it only finishes, releases and stops (about 02:00).
+> Until 23:50 A and B may each have **up to four helpers at once**, for pieces that do not touch each other: A for example the server (step 1b), an attacker's tests written only from the design by somebody who has not seen the code, point 3 (wrong attempts), point 8 (disasters). B the bad moments of point 12, three for each helper.
+> **B leaves points 11, 15, 17 and 18 to C at first** and begins with 10, 12, 16, 13, 14. When `parallel/BIG-RESULT.md` is there, its lines "For B" and "For A" go into the plans of the two, the ones that could lose something first.
+> **After 23:50, his words (23:12): "the quality and tokens optimisation and speed all equally prioritised".** That means: as a rule one helper at a time in each lane, two when the pieces do not touch each other and it costs hardly more than one after the other · the strongest model for finding causes, saving, sync, the pen; a lighter one (Sonnet) for searching, lists, texts, watching test runs · a helper gets exactly what it needs (file, lines, question) and answers in at most 15 lines · `grep` and line ranges instead of whole files · never wait for a long test: it runs in the background while the next piece goes on.
+
 Written 30 Dec 2026, 23:00, by chat MG-01. Both sessions run in Claude Code on the owner's Windows PC, in his other Claude account. He sleeps: **nobody answers.**
 Public repo: no names, no private addresses, no keys, no prices. The pieces A1, B3 … are described in `parallel/NEXT.md`; steps 1b to 6 in `parallel/ACCOUNTS.md` on `claude/accounts`.
 
@@ -36,7 +41,7 @@ The usage comes in windows of five hours. **Seen on his usage page at 23:06 on 3
 | Its part of the code | `sync-server/`, `claude-link/`, `sync-client.js`; in `index.html` sync, "Backup and data", the new "People" | everything else in `index.html`, `sw.js`, `manifest.webmanifest`, new pages of text, all other tests |
 
 Needs one of them something in the other's part: a line in its own log, "For A: …", and the other one looks there after each piece (`git fetch`, `git show origin/claude/night-b:parallel/NIGHT-B.md`).
-No third session. At most one helper at a time in each lane.
+After 23:50 no new third session; helpers as in the frame at the top.
 
 ## How a piece goes
 
@@ -55,7 +60,7 @@ One at a time, by a lock on GitHub: branch `claude/release`. Its last commit say
 2. Merge the newest `main`, then `plain`, `core`, and the suites of what the merge touched.
 3. `news.json` (one line, his words), `python tests/bump.py . <main + 1>`, push to `main`, `HANDOFF.md` log line with the hash and the answer to the data question. Is it online? Server changed: did "Workers Builds: margin-sync" succeed?
 4. Free the lock. Then the complete run once more on what is on `main`, in the background. Something new fails: repair at once, or put the build before back (`git checkout <hash> -- <files>`, next number).
-Not more than 6 builds in the night, each 1 to 3 related changes. Nothing that changes stored notes, and nothing that deletes: that is built, tested, and waits on its branch for his yes.
+Not more than 8 builds in the night (two of them for C), each 1 to 3 related changes. Nothing that changes stored notes, and nothing that deletes: that is built, tested, and waits on its branch for his yes.
 
 ## What "production ready" means here: 24 points, each with a proof
 
