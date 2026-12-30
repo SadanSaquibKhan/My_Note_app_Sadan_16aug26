@@ -9,6 +9,7 @@
    (tests/_twodev.mjs, tests/_syncserver.mjs). Every check looks at what he
    would see on the glass and at what is stored, on both.
    Run: node tests/browser-run.mjs twodevices */
+import { fileURLToPath } from "node:url";
 import { sleep, kit, line } from "./_browser.mjs";
 import { openDevice } from "./_twodev.mjs";
 import { startSyncServer } from "./_syncserver.mjs";
@@ -17,7 +18,7 @@ const T = kit();
 const only = (process.env.TWODEV_ONLY || "").split(",").filter(Boolean);
 const want = k => !only.length || only.includes(k);
 /* MARGIN_SYNCSRV=<folder> tries another server, e.g. the one that is deployed now */
-const srv = await startSyncServer({ workerPath: process.env.MARGIN_SYNCSRV ? process.env.MARGIN_SYNCSRV + "/worker.js" : new URL("../sync-server/worker.js", import.meta.url).pathname });
+const srv = await startSyncServer({ workerPath: process.env.MARGIN_SYNCSRV ? process.env.MARGIN_SYNCSRV + "/worker.js" : fileURLToPath(new URL("../sync-server/worker.js", import.meta.url)) });
 let A, B;
 /* bring both up to date with each other, however many rounds it takes */
 const settle = async (rounds = 3) => { for (let i = 0; i < rounds; i++){ await A.sync(); await B.sync(); } await A.sync(); await sleep(250); };

@@ -5,9 +5,10 @@
    anything, and how often the server is asked when nobody does anything.
    Run: node tests/browser-run.mjs badmoments      BAD_ONLY=day,closed,... for some
    MARGIN_SYNCSRV=<folder> another server     MARGIN_OLDAPP=<url> also an old build */
+import { fileURLToPath } from "node:url";
 import { startSyncServer } from "./_syncserver.mjs"; import { openDevice, dumpAll } from "./_twodev.mjs"; import { kit, sleep, line } from "./_browser.mjs";
 const T = kit(), only = (process.env.BAD_ONLY || "").split(",").filter(Boolean), want = k => !only.length || only.includes(k);
-const srv = await startSyncServer({ workerPath: process.env.MARGIN_SYNCSRV ? process.env.MARGIN_SYNCSRV + "/worker.js" : new URL("../sync-server/worker.js", import.meta.url).pathname });
+const srv = await startSyncServer({ workerPath: process.env.MARGIN_SYNCSRV ? process.env.MARGIN_SYNCSRV + "/worker.js" : fileURLToPath(new URL("../sync-server/worker.js", import.meta.url)) });
 let A, B; const both = [];
 const until = async (f, ms = 15000) => { const t = Date.now(); for (;;) { const v = await f(); if (v || Date.now() - t > ms) return v; await sleep(100); } };
 const settle = async (n = 3) => { for (let i = 0; i < n; i++) { await A.sync({ quiet: true }); await B.sync({ quiet: true }); } await sleep(250); };

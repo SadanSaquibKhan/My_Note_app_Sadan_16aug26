@@ -3,8 +3,8 @@
 State: 30 Dec 2026, 19:25, written by chat MG-01. `main` is **b246**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
-**Who builds now.** From 30 Dec 2026 on the building goes on in the owner's **other Claude account** (chats MG-09, MG-10, MG-11). Chat MG-01 rests and pushes nothing to `main` until he
-says there that it goes on. The nightly task of the first account stands still as long as `parallel/ACCOUNTS.md` says "Switch: OFF".
+**Who builds now.** In the night of 30 to 31 Dec 2026 two sessions of Claude Code in the owner's **other Claude account**, after **`parallel/NIGHT.md`**: where it says something else than this file, it counts (two lanes with one branch
+each, the release lock). Chat MG-01 rests and pushes nothing to `main` until he says there that it goes on. The nightly task of the first account stands still as long as `parallel/ACCOUNTS.md` says "Switch: OFF".
 
 ## How a chat works through this list
 
@@ -89,4 +89,5 @@ A nightly copy of every shelf, "take my notes with me", "delete my account" (`AC
 
 ## Log (newest first)
 
+- 30 Dec 2026, 23:00 · MG-01 · `parallel/NIGHT.md`, the plan for two sessions in one night; the tests run in a folder with a space in its name, on Windows line ends, on a copy, several at once, and have a set `core`; `.gitattributes`.
 - 30 Dec 2026, 19:25 · MG-01 · this file; `tests/all.mjs` (every test with one command) and `tests/known.txt`; the long rules moved from `AGENTS.md` to `RULES.md`. No change to the app.
