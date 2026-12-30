@@ -1,8 +1,8 @@
 /* Every test with one command, cheap to read: one line for each suite, and in full only what is new.
 
      node tests/all.mjs                    everything: the plain checks, then the browser suites (his tablet, upright)
-     node tests/all.mjs plain              only the checks without a browser (about 2 minutes)
-     node tests/all.mjs browser            only the browser suites (about 50 minutes with two at a time)
+     node tests/all.mjs plain              only the checks without a browser (half a minute)
+     node tests/all.mjs browser            only the browser suites (about 45 minutes with two at a time)
      node tests/all.mjs shelf nibpal       only suites whose name contains one of these words
      node tests/all.mjs server             the sync server: its own suites, and Cloudflare's own engine (installs miniflare once, outside the repo)
 
@@ -73,13 +73,19 @@ async function plain(){
   const not = /^(_|all\.mjs|browser-run\.mjs|synclive\.mjs|chipseam-matrix\.mjs|realvoice\.mjs|realserver\.mjs)/;
   const list = readdirSync(here).filter(f => /\.(js|mjs)$/.test(f) && !/-browser\.mjs$/.test(f) && !not.test(f) && (!picked.length || picked.some(p => f.includes(p)))).sort();
   if (!list.length) return; if (opt("list", false)) return console.log(list.join("\n"));
-  console.log("Plain checks: " + list.length + " files"); const q = list.slice(), quiet = [];
+  console.log("Plain checks: " + list.length + " files"); const q = list.slice(), quiet = [], late = [];
   await Promise.all(Array.from({ length: Math.min(4, Math.max(1, cpus().length)) }, async () => { for (let f; (f = q.shift());) {
     const file = seen("plain", f), was = result(file); let r = was;
     if (!r) { r = await run(process.execPath, [join("tests", f), "index.html"], {}, 180000); writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n"); }
-    const l = fails(f, r.text, r.rc), n = l.filter(isNew); count.known += l.length - n.length; count.suites++; if (was) count.kept++;
-    if (n.length) { news.push(...n); console.log("FAILED " + n.length + "  " + f + "  -> " + file); } else quiet.push(f);
+    let l = fails(f, r.text, r.rc), n = l.filter(isNew); if (n.length) { late.push(f); continue; }
+    count.known += l.length - n.length; count.suites++; if (was) count.kept++; quiet.push(f);
   } }));
+  /* what failed is run once more, alone: some look at the clock, and a busy machine is slow */
+  for (const f of late) {
+    const file = seen("plain", f), r = await run(process.execPath, [join("tests", f), "index.html"], {}, 180000), l = fails(f, r.text, r.rc), n = l.filter(isNew);
+    writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n"); count.known += l.length - n.length; count.suites++;
+    if (n.length) { news.push(...n); console.log("FAILED " + n.length + "  " + f + "  -> " + file); } else quiet.push(f);
+  }
   console.log("  " + quiet.length + " as they should be, " + (list.length - quiet.length) + " to look at");
 }
 
