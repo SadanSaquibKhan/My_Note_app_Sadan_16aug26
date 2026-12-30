@@ -4,46 +4,59 @@
      node tests/all.mjs plain              only the checks without a browser (half a minute)
      node tests/all.mjs browser            only the browser suites (about 45 minutes with two at a time)
      node tests/all.mjs shelf nibpal       only suites whose name contains one of these words
+     node tests/all.mjs core               the dozen browser suites that watch over what he meets every day (about 15 minutes): after a merge, before a release of two lanes
      node tests/all.mjs server             the sync server: its own suites, and Cloudflare's own engine (installs miniflare once, outside the repo)
 
      --side           his tablet on its side (1400 x 827) instead of upright (876 x 1351)
      --size=WxHxD     any other screen, e.g. --size=390x844x3
-     --streams=2      how many browsers at once. Two on a small machine; three gave false failures
+     --streams=2      how many browsers at once (usual: 2 on a small machine, up to 4 on a large one; more than half as many as there are cores gives false failures)
      --fresh          forget what was already run
+     --baseline       on UNTOUCHED code only: write down what fails on this kind of computer (Windows has other letters than Linux, so some measures differ), as known-win32.txt
      --list           only show what would run
 
+   It works on a copy of the files as they are when it starts: you can go on building while it runs.
    What has passed for exactly this state of the code is kept in a folder outside the repo and not run again: after a break, call it again and it
    goes on. A browser suite that fails is run once more alone at the end, because a busy machine makes false failures.
-   `tests/known.txt` holds the lines that have failed for a long time because the test is out of date; they are counted, not shown. */
+   `tests/known.txt` holds the lines that have failed for a long time because the test is out of date; they are counted, not shown. `known-<platform>.txt` beside it the same
+   for one kind of computer. Several of these commands may run at the same time, in several working copies: each browser takes ports that are free. */
 import { spawn, spawnSync } from "node:child_process";
-import { createServer } from "node:http";
+import { createServer } from "node:http"; import { createServer as tcp } from "node:net";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { cpus, tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url)), root = normalize(join(here, "..")), args = process.argv.slice(2);
+const src = normalize(join(dirname(fileURLToPath(import.meta.url)), "..")), args = process.argv.slice(2);
 const opt = (n, d) => { const a = args.find(x => x === "--" + n || x.startsWith("--" + n + "=")); return a ? (a.includes("=") ? a.split("=")[1] : true) : d; };
-const words = args.filter(a => !a.startsWith("--")), has = w => words.includes(w), picked = words.filter(w => !["plain", "browser", "server"].includes(w));
+const words = args.filter(a => !a.startsWith("--")), has = w => words.includes(w), CORE = ["bandink", "openpage", "joins", "lightturn", "chipdrag", "typehere", "undoall", "sheetrun", "picmove", "settings", "twodevices", "monkey"],
+  picked = words.filter(w => !["plain", "browser", "server", "core"].includes(w)).concat(has("core") ? CORE : []);
+const base = join(tmpdir(), "margin-tests"), root = opt("list", false) ? src : join(base, "run-" + process.pid), here = join(root, "tests");
+if (root !== src) {
+  mkdirSync(root, { recursive: true }); cpSync(src, root, { recursive: true, filter: f => !/(^|[\\/])(\.git|node_modules)([\\/]|$)/.test(relative(src, f)) });
+  process.on("exit", () => { try { rmSync(root, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {} }); for (const k of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(k, () => process.exit(130));
+}
 const [W, H, D] = String(opt("size", opt("side", false) ? "1400x827x2" : "876x1351x2")).split("x");
 const read = f => { try { return readFileSync(f); } catch (e) { return ""; } }, sha = (...x) => { const h = createHash("sha1"); x.forEach(b => h.update(b)); return h.digest("hex").slice(0, 10); };
 const code = sha(...["index.html", "sync-client.js", "sw.js", "news.json", "sync-server/worker.js", "claude-link/worker.js"].map(f => read(join(root, f))));
-const base = join(tmpdir(), "margin-tests"), out = join(base, code), old = join(base, "old-b210"), mini = join(base, "mini");
+const out = join(base, code), old = join(base, "old-b210"), mini = join(base, "mini");
 if (opt("fresh", false)) rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now(), since = t => Math.round((Date.now() - t) / 1000) + " s";
 
 /* the lines that are known to fail */
-const known = new Set(read(join(here, "known.txt")).toString().split(/\r?\n/).filter(l => l && !l.startsWith("#")).map(l => l.trim()));
+const own = join(src, "tests", "known-" + process.platform + ".txt"), bare = opt("baseline", false);
+const known = new Set([join(here, "known.txt"), bare ? "" : own].flatMap(f => f ? read(f).toString().split(/\r?\n/) : []).filter(l => l && !l.startsWith("#")).map(l => l.trim()));
+if (bare && spawnSync("git", ["-C", src, "diff", "--quiet", "origin/main", "--", "index.html", "sync-client.js", "sw.js", "sync-server", "claude-link", "news.json"]).status !== 0) {
+  console.log("--baseline is for untouched code: the app here is not the one on origin/main."); process.exit(2); }
 const fails = (name, text, rc) => { const l = text.split(/\r?\n/).filter(x => /^\s*(FAIL|not ok|✗)/.test(x)).map(x => name + ": " + x.trim()); if (!l.length && rc) l.push(name + ": exit " + rc); return l; };
-const isNew = l => !known.has(l) && !known.has(l.replace(/\s+(<-|::).*$/, ""));       /* without what the test found this time */
+const isNew = l => { l = l.replace(" (again, alone): ", ": "); return !known.has(l) && !known.has(l.replace(/\s+(<-|::).*$/, "")); };       /* without what the test found this time */
 
 /* an old build beside this one: some suites try both (update, badmoments, realserver) */
 function oldApp(){
   if (existsSync(join(old, "index.html"))) return old;
-  const git = (...a) => spawnSync("git", ["-C", root, ...a], { maxBuffer: 1 << 28 });
+  const git = (...a) => spawnSync("git", ["-C", src, ...a], { maxBuffer: 1 << 28 });
   let ref = "origin/claude/b210-all-in-one";
   if (git("cat-file", "-e", ref + ":index.html").status !== 0) { git("fetch", "-q", "--depth", "1", "origin", "claude/b210-all-in-one"); ref = "FETCH_HEAD"; }
   const names = git("ls-tree", "-r", "--name-only", ref).stdout.toString().split("\n").filter(n => n && !/^(tests|parallel)\//.test(n) && !/\.(md|txt|bat)$/.test(n));
@@ -98,8 +111,9 @@ const serve = port => new Promise((yes, no) => { const s = createServer(async (q
   try { let p = decodeURIComponent((q.url || "/").split("?")[0]); if (p === "/") p = "/index.html"; const f = normalize(join(root, p)); if (!f.startsWith(root)) throw 0;
     const b = await readFile(f); a.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream", "cache-control": "no-store" }); a.end(b); } catch (e) { a.writeHead(404); a.end("not found"); }
 }); s.on("error", no); s.listen(port, "127.0.0.1", () => yes(s)); });
+const freePort = () => new Promise((yes, no) => { const t = tcp(); t.on("error", no); t.listen(0, "127.0.0.1", () => { const p = t.address().port; t.close(() => yes(p)); }); });
 async function one(f, i, oldDir){
-  const port = 8790 + i, dbg = 9290 + i, profile = mkdtempSync(join(tmpdir(), "margin-chrome-")), s = await serve(port);
+  const s = await serve(0), port = s.address().port, dbg = await freePort(), profile = mkdtempSync(join(tmpdir(), "margin-chrome-"));
   const c = spawn(chrome, ["--headless=new", "--remote-debugging-port=" + dbg, "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
   let up = false; for (let k = 0; k < 80 && !up; k++) { try { await fetch(`http://127.0.0.1:${dbg}/json/version`); up = true; } catch (e) { await sleep(250); } }
@@ -112,7 +126,7 @@ async function browser(){
   const list = [...new Set(read(join(here, "browser-run.mjs")).toString().match(/[a-z0-9-]+-browser\.mjs/g))].filter(f => f !== "x-browser.mjs" && existsSync(join(here, f)) && (!picked.length || picked.some(p => f.includes(p))));
   if (!list.length) return; if (opt("list", false)) return console.log(list.join("\n"));
   if (!chrome) { console.log("No Chrome found. Set CHROME to its full path."); process.exitCode = 2; return; }
-  const kind = "browser-" + [W, H, D].join("x"), oldDir = oldApp(), again = [], n = Math.max(1, +opt("streams", 2)), q = list.slice();
+  const kind = "browser-" + [W, H, D].join("x"), oldDir = oldApp(), again = [], n = Math.max(1, +opt("streams", Math.min(4, Math.max(2, Math.floor(cpus().length / 4))))), q = list.slice();
   console.log("Browser suites: " + list.length + ", " + W + " x " + H + ", " + n + " at a time");
   await Promise.all(Array.from({ length: n }, async (_, i) => { for (let f; (f = q.shift());) {
     const file = seen(kind, f), was = result(file), t = Date.now(); if (was && !fails(f, was.text, was.rc).some(isNew)) { tell(f, was, file, true); continue; }
@@ -136,6 +150,11 @@ const every = !has("plain") && !has("browser") && !has("server");
 if (has("plain") || every) await plain();
 if (has("server")) await server();
 if (has("browser") || every) await browser();
+if (bare) {
+  const had = read(own).toString().split(/\r?\n/).filter(l => l && !l.startsWith("#")), all = [...new Set([...had, ...news.map(l => l.replace(/ \(again, alone\)/, "").replace(/\s+(<-|::).*$/, ""))])].sort();
+  if (all.length) writeFileSync(own, "# Fails on untouched code on this kind of computer (" + process.platform + "), not on Linux: other letters, other measures. Written by `node tests/all.mjs --baseline`.\n# Never add a line by hand to silence something new.\n" + all.join("\n") + "\n");
+  console.log("\n" + all.length + " lines belong to this kind of computer" + (all.length ? ", written to " + own : "") + ".");
+}
 if (!opt("list", false)) {
   console.log("\n" + (news.length ? "LOOK AT THESE (" + news.length + "):\n" + news.slice(0, 40).map(l => "  " + l.slice(0, 260)).join("\n") : "Nothing new has failed.") +
     "\n" + count.suites + " files, " + count.checks + " browser and server checks, " + count.kept + " kept from before, " + count.known + " old failures that are known, " + since(t0) + ". Logs: " + out);

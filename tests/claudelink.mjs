@@ -3,6 +3,7 @@
    Guards: nobody gets in without the password; nothing of his is ever changed; the
    pages come in the order the app shows them; handwriting, pictures and words arrive.
    Run: node --no-warnings tests/claudelink.mjs */
+import { fileURLToPath } from "node:url";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,8 +14,8 @@ const at = p => new URL("../" + p, import.meta.url), src = readFileSync(at("clau
 let pass = 0, fail = 0;
 const eq = (name, ok, got) => { if (ok) pass++; else fail++; console.log((ok ? "  ok   " : "  FAIL ") + name + (ok || got === undefined ? "" : "   <- " + (typeof got === "string" ? got.slice(0, 400) : JSON.stringify(got)))); };
 
-const dir = mkdtempSync(join(tmpdir(), "mg07-")), dbFile = join(dir, "d1.sqlite"), schemaPath = at("sync-server/schema.sql").pathname.replace(/^\/([A-Z]:)/, "$1");
-const file = p => at(p).pathname.replace(/^\/([A-Z]:)/, "$1");
+const dir = mkdtempSync(join(tmpdir(), "mg07-")), dbFile = join(dir, "d1.sqlite"), schemaPath = fileURLToPath(at("sync-server/schema.sql"));
+const file = p => fileURLToPath(at(p));
 const sync = await startSyncServer({ workerPath: file("sync-server/worker.js"), schemaPath, dbFile });
 const link = await startSyncServer({ workerPath: file("claude-link/worker.js"), schemaPath, dbFile });
 const KEY = "test-key", REDIR = "https://claude.ai/api/mcp/auth_callback";

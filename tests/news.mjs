@@ -1,6 +1,6 @@
 /* What is new (b245): every build has its line in news.json, in words a person understands. Run: node tests/news.mjs */
-import fs from "fs";
-const dir = new URL("..", import.meta.url).pathname, list = JSON.parse(fs.readFileSync(dir + "/news.json", "utf8")), html = fs.readFileSync(dir + "/index.html", "utf8"), me = Number(/var BUILD\s*=\s*"[^"]*b(\d+)"/.exec(html)[1]);
+import { fileURLToPath } from "node:url"; import fs from "fs";
+const dir = fileURLToPath(new URL("..", import.meta.url)), list = JSON.parse(fs.readFileSync(dir + "/news.json", "utf8")), html = fs.readFileSync(dir + "/index.html", "utf8"), me = Number(/var BUILD\s*=\s*"[^"]*b(\d+)"/.exec(html)[1]);
 let bad = 0; const eq = (n, ok, more) => { console.log((ok ? "  ok   " : "  FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(more))); if (!ok) bad++; };
 eq("this build (b" + me + ") has its line, and it stands first", list[0].n === me, list[0]);
 eq("newest first, no build twice", list.every((e, i) => !i || e.n < list[i - 1].n), list.map(e => e.n));

@@ -40,8 +40,8 @@ message:
 That's it. Everything it needs to catch up is in those three files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- **Who builds (30 Dec 2026, 19:25):** the building has gone over to his **other Claude account**, chats MG-09, MG-10, MG-11, for three usage windows. They work through `parallel/NEXT.md` and release by
-  themselves. Chat MG-01 (first account) rests and pushes nothing to `main`; its nightly task is switched off in `parallel/ACCOUNTS.md`. When the other account has finished, its last chat writes that here.
+- **Who builds (30 Dec 2026, 23:00):** two sessions of Claude Code on his Windows PC, in his **other Claude account**, for one night: A (several people, server, safety) and B (the app itself). Their plan, their clock and
+  how they release: **`parallel/NIGHT.md`**. Chat MG-01 (first account) rests and pushes nothing to `main`; its nightly task is switched off in `parallel/ACCOUNTS.md`. When the night is over, session A writes that here.
 - Current build: **b246 — live since 29 Dec 2026, 21:34** (chat MG-01; his changes 20 to 24, told in the app between 19:16 and 19:37). **b245 went out with it.**
   **b246: two taps of the pen, and his tools are at the nib.** The tool he had before lies right under the nib, so a third tap brings it back; around it his pens, Undo, Redo, eraser, lasso, type here, paste, and what stands on his favourites bar. Two dots that were meant (a colon written small) stay: a line begun on the window goes through to the page.
   **b245: the shelf.** Favourite notebooks, first on Home and in the notebook list. Hold a notebook or a folder: it is taken, more by a tap, and a bar moves, copies, names, deletes them; Undo for ten seconds. "Show all" and a list view on Home, several PDFs as notebooks, a round button for a quick note. **What is new:** three dots, one line for each build, from `news.json`.

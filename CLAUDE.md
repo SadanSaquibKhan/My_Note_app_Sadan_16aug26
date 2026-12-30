@@ -65,6 +65,8 @@ Nobody on the AI side has the tablet, and he cannot check code by reading it. So
 - **Everything with one command: `node tests/all.mjs`** (since 30 Dec 2026). First the 121 plain checks (30 seconds), then 60 browser suites, two at a time, in a real
   Chrome at the size of his tablet (about 45 minutes: run it in the background). It prints one line for each suite and only what is NEW in full, keeps what has passed for exactly
   this state of the code (after a break call it again, it goes on), and runs a failed suite once more alone: a busy machine makes false failures.
+  - It works on a copy of the files as they are at the start: go on building while it runs. Several at once, in several working copies, do not disturb each other.
+  - `node tests/all.mjs core` the dozen suites that watch over what he meets every day (15 minutes): after a merge. `--baseline` once on a new kind of computer, on untouched code.
   - `node tests/all.mjs plain` after every edit · `node tests/all.mjs shelf nibpal` only suites with these words in their name · `--side` his tablet on its side ·
     `--size=390x844x3` any other screen · `node tests/all.mjs server` the sync server, also on Cloudflare's own engine (before every release of `sync-server/`).
   - `tests/known.txt`: lines that fail because the TEST is out of date. Never add one to silence something new.
