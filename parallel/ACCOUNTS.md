@@ -2,8 +2,9 @@
 
 Plan and log of the **night work**. One run = one piece of a step, **45 to 60 minutes a day and no more** (the owner, 29 Dec 2026, 20:09). Whoever works here (any Claude account, any tool) reads **this file only**, then the lines the step names.
 State of the plan: 30 Dec 2026, by chat MG-01. **Switch: OFF** (OFF stops every nightly run at once; ON lets them work)
-**Why OFF:** since 30 Dec 2026, 19:40, a builder chat in the owner's other Claude account works through these steps in the daytime manner (`parallel/NEXT.md` on `main`, part A). **A nightly run that reads this ends here,
-without a commit.** The builder chat is not bound by the 45 to 60 minutes, may read `RULES.md` where it needs to, uses `node tests/all.mjs`, and releases when step 6 is reached. When it has finished, the last chat writes ON here
+**Why OFF:** since 30 Dec 2026, 19:25, a builder chat in the owner's other Claude account works through these steps in the daytime manner (`parallel/NEXT.md` on `main`, part A). **A nightly run that reads this ends here,
+without a commit.** **The "Rules of a run" below bind the nightly task only**; the builder chat keeps to the rules in `parallel/NEXT.md` (the branch is the lock, not the line "In work"; helpers and longer work are allowed; what waits for him goes
+into the list there) and releases when step 6 is reached. It takes from here the design, the steps and the log. When it has finished, the last chat writes ON here
 again if steps are left for the nights (7 to 10), and says so in the log.
 
 ## Rules of a run
@@ -83,7 +84,7 @@ After that, in this order, each worked out here before it is begun: 7. asking th
 ## Log (newest first)
 
 - 30 Dec 2026 · **1a done** · `ebbfe95` · server2 67, syncsim, syncfaults 30, claudelink 98, realserver 30: all as before; no stored data touched. The body of `answer` keeps its old indentation on purpose (12 changed lines, merges from `main` stay easy). **For 1b, the next:** (1) `let ready` (worker.js, line 71) remembers once for the whole program that the tables are made; several shelves share one program, so it has to be remembered per database (a WeakMap by `env.DB`), or the second shelf never gets its tables. (2) The test's own stand-in for D1 is `fakeD1` in `tests/_syncserver.mjs`; `startSyncServer` loads only `.default` of the program, 1b needs `Shelf` too. (3) realserver takes seconds: `npm install miniflare@4` in a folder outside the repo, the old program is `git show origin/claude/b210-all-in-one:sync-server/worker.js`. (4) A push to this branch puts nothing online: Cloudflare builds only what is pushed to `main` (looked up in its reports).
-- 30 Dec 2026, 19:40 · MG-01 · switch OFF, the work goes on in the other account; `main` (rules in `RULES.md`, `tests/all.mjs`) merged in.
+- 30 Dec 2026, 19:25 · MG-01 · switch OFF, the work goes on in the other account; `main` (rules in `RULES.md`, `tests/all.mjs`) merged in.
 - 29 Dec 2026 · MG-01 · plan written; free limits of Durable Objects looked up at Cloudflare.
 
 ## Changing the Claude account
