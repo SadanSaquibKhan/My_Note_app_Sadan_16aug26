@@ -1,5 +1,7 @@
 # The big reading: 24 helpers at once, until 23:50 on 30 Dec 2026
 
+> **Changed at 23:20 on 30 Dec:** the three (A, B, C) run as chats in the cloud, **without write access to GitHub**. Their prompt counts before this file: instead of pushing, they save `git bundle` files in the owner's Google Drive (folder `1_2_Margin_night_bundles_30dec26` in his coordinator folder), nothing is released in the night, there is no lock, and what this file says about Windows and folders on his PC does not apply. Chat MG-01 joins and releases everything on 31 Dec.
+
 Written 30 Dec 2026, 23:15, by chat MG-01. **Session C** does this, beside A and B (`parallel/NIGHT.md`). The owner wants the window that ends at **23:50** used completely, with work that is worth it:
 until then **speed and quality come first, tokens last**. After 23:50, his words: **"the quality and tokens optimisation and speed all equally prioritised"**: C finishes what is open, releases, hands over and stops.
 Public repo: no names, no private addresses, no keys.

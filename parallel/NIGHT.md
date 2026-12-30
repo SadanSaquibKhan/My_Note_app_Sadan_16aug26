@@ -1,5 +1,7 @@
 # The night of 30 Dec 2026: two sessions side by side, until Margin is ready for other people
 
+> **Changed at 23:20 on 30 Dec:** the three (A, B, C) run as chats in the cloud, **without write access to GitHub**. Their prompt counts before this file: instead of pushing, they save `git bundle` files in the owner's Google Drive (folder `1_2_Margin_night_bundles_30dec26` in his coordinator folder), nothing is released in the night, there is no lock, and what this file says about Windows and folders on his PC does not apply. Chat MG-01 joins and releases everything on 31 Dec.
+
 > **Until 23:50 on 30 Dec there are three (his wish, 23:08):** he wants the window that ends then used completely, speed and quality before tokens. **Session C** reads the whole code with 24 helpers (`parallel/BIG.md`), folder `1_2_Margin_code_30dec26\C`, branch `claude/night-c`; after 23:50 it only finishes, releases and stops (about 02:00).
 > Until 23:50 A and B may each have **up to four helpers at once**, for pieces that do not touch each other: A for example the server (step 1b), an attacker's tests written only from the design by somebody who has not seen the code, point 3 (wrong attempts), point 8 (disasters). B the bad moments of point 12, three for each helper.
 > **B leaves points 11, 15, 17 and 18 to C at first** and begins with 10, 12, 16, 13, 14. When `parallel/BIG-RESULT.md` is there, its lines "For B" and "For A" go into the plans of the two, the ones that could lose something first.
