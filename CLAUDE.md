@@ -47,7 +47,7 @@ one batch, not a permanent override of normal judgment about risky actions.
 then that work I can do … But work more than that, I will not do it in this account." So: **one Margin chat at
 a time**, a push after every step, and stop at a finished point instead of starting the next big thing. What is
 left waits for his other account or for spare usage; because it is pushed, either account can go on. (That is his first
-account. What he gives in the other one he says there: three whole windows on 30 Dec 2026.)
+account. In the other one he says how much: three whole windows on 30 Dec 2026, and there he may start two chats on two pieces himself.)
 
 **Helpers (29 Dec 2026, 19:43).** "Similar work, tokens consumption should not increase too much compared to doing
 without parallel agents. That is most important." So: usually none. One, seldom two, when the job is large, stands on its

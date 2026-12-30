@@ -22,9 +22,9 @@ anything here that went stale. That is the deal — do it every time.
 
 **What this project is.** A note-taking app called **Margin**, made to feel like
 Samsung Notes, for your Galaxy Tab S10+ with the S Pen. The *entire* app is one
-big file, `index.html`, plus a tiny helper `sw.js`. There is no server. Your
-actual notes live only inside the browser on each device; the code lives on
-GitHub and auto-publishes to the tablet.
+big file, `index.html`, plus a tiny helper `sw.js`. Your actual notes live inside the browser on each
+device; two small programs at Cloudflare copy them between your devices (`sync-server/`) and let Claude read
+them (`claude-link/`). The code lives on GitHub and auto-publishes to the tablet.
 
 **Who does what.**
 - **Claude Code** and **Grok Build** and **Codex** — run inside the project
@@ -40,7 +40,7 @@ message:
 That's it. Everything it needs to catch up is in those three files.
 
 **Where things stand right now (keep this line honest — update it each build).**
-- **Who builds (30 Dec 2026, 19:40):** the building has gone over to his **other Claude account**, chats MG-09, MG-10, MG-11, for three usage windows. They work through `parallel/NEXT.md` and release by
+- **Who builds (30 Dec 2026, 19:25):** the building has gone over to his **other Claude account**, chats MG-09, MG-10, MG-11, for three usage windows. They work through `parallel/NEXT.md` and release by
   themselves. Chat MG-01 (first account) rests and pushes nothing to `main`; its nightly task is switched off in `parallel/ACCOUNTS.md`. When the other account has finished, its last chat writes that here.
 - Current build: **b246 — live since 29 Dec 2026, 21:34** (chat MG-01; his changes 20 to 24, told in the app between 19:16 and 19:37). **b245 went out with it.**
   **b246: two taps of the pen, and his tools are at the nib.** The tool he had before lies right under the nib, so a third tap brings it back; around it his pens, Undo, Redo, eraser, lasso, type here, paste, and what stands on his favourites bar. Two dots that were meant (a colon written small) stay: a line begun on the window goes through to the page.
@@ -61,7 +61,7 @@ That's it. Everything it needs to catch up is in those three files.
 
 **The golden rule for every AI (so nothing breaks silently).** After any change:
 run the tests in the `tests/` folder, bump the build number with the script
-(never by hand), commit only `index.html` + `sw.js`, push. Full steps are in
+(never by hand), commit the changed files by name (`index.html`, `sw.js`, `sync-client.js`, `news.json`, the tests), push. Full steps are in
 `AGENTS.md`. Then it should tell you, in plain words, what to test on the tablet.
 
 **One thing about you they should all know.** You are not a programmer, you can't
@@ -98,9 +98,10 @@ only thing they share, so the repo is the memory.**
    this file. If the pull refuses, or `git status` shows changes you did not make,
    **stop and tell the user** — another worker left something unfinished. Never
    force, never stash someone else's work away, never "tidy" it.
-3. **One writer at a time.** `index.html` is one 23,000-line file: two workers
-   editing it at once cannot be merged by anyone. The user runs one at a time; a
-   worker that finds another's session open in the folder says so and waits.
+3. **One writer at a time.** `index.html` is one very long file (37,000 lines). Normally one chat or tool at a
+   time. Only when he starts several himself: each stays on its own branch and its own piece, the branch is the lock,
+   and one release at a time (`parallel/NEXT.md`, "How a chat works through this list"). On a PC, a worker that finds
+   another's session open in the folder says so and waits.
 4. **Never leave with work only on your side.** Either ship it (tests, bump, commit,
    push, log line) or park it: push a branch named `wip/<tool>-<what>` and write
    one line under "Parked work" below saying what it is and what is left. A

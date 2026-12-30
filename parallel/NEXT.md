@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 30 Dec 2026, 19:40, written by chat MG-01. `main` is **b246**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 30 Dec 2026, 19:25, written by chat MG-01. `main` is **b246**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** From 30 Dec 2026 on the building goes on in the owner's **other Claude account** (chats MG-09, MG-10, MG-11). Chat MG-01 rests and pushes nothing to `main` until he
@@ -8,8 +8,10 @@ says there that it goes on. The nightly task of the first account stands still a
 
 ## How a chat works through this list
 
-1. **Begin.** `git fetch`, newest `main`. Take the first open piece whose branch is not in somebody's hand. **The branch is the lock:** look at `git log -1 --format='%cr %s' origin/<its branch>`:
-   pushed less than 60 minutes ago by another chat = taken, go to the next piece. Yours begins with an empty commit that says so: `git commit --allow-empty -m "B3 begun by MG-10, 31 Dec 01:10"`, pushed.
+1. **Begin.** `git fetch`, newest `main`. Take the first open piece that nobody has in hand. **The branch is the lock**, and its last commit says how it stands: `git log -1 --format='%cr | %s' origin/<its branch>`.
+   - It begins with "FREE", or is older than 60 minutes, or the branch does not exist: the piece is free. (All branches were free when this was written, `claude/accounts` too.)
+   - Otherwise another chat is on it: take the next piece.
+   - Yours begins with an empty commit, `git commit --allow-empty -m "B3 begun by MG-10, 31 Dec 01:10"`, pushed. When you stop, the last one is `git commit --allow-empty -m "FREE: B3 stands at …"`.
 2. **One branch for each piece**, from the newest `main`: `claude/accounts` for part A, `claude/b3-ask-less` and so on for part B. **Push after every step that works.** What is not pushed is lost
    when the usage ends in the middle, and it ends without a warning.
 3. **Read little.** `grep -n "^### " RULES.md`, then only the parts that belong to your piece. Of a test only what failed. No long file into the chat.
@@ -24,7 +26,7 @@ says there that it goes on. The nightly task of the first account stands still a
 
 ## Part A: several people, each with a closed place of their own (level: must)
 
-His words of 29 Dec 2026: "two of my relatives … want to use this app, so they should have their separate accounts, so that you should implement". The whole plan, the design and the log stand in
+His wish of 29 Dec 2026: people he invites use Margin too, "they should have their separate accounts, so that you should implement". The whole plan, the design and the log stand in
 **`parallel/ACCOUNTS.md` on the branch `claude/accounts`**. Done: 1a. Open, in this order:
 
 - [ ] A1 = steps 1b, 1c, 1d: the shelf (a Durable Object with the same server program), all checks over both, Cloudflare's own engine.
@@ -35,7 +37,8 @@ His words of 29 Dec 2026: "two of my relatives … want to use this app, so they
   If Cloudflare refuses the new version, the old one stays online and the app must go on working with it: test that beforehand (`/hello` without the new fields = no row "People").
 - [ ] A6. Before the first person is invited: **B3 below** (three people with two devices each would use half of the free 100,000 questions a day).
 
-Those nightly rules in `ACCOUNTS.md` that are about "45 to 60 minutes" and "never to `main`" are for the nightly task, not for a builder chat.
+**The "Rules of a run" in `ACCOUNTS.md` bind the nightly task only** (45 to 60 minutes, no helpers, never to `main`, the line "In work"). A builder chat keeps to the rules above; what waits for him goes into the list at the foot of THIS
+file. One or two helpers are fine in the other account (Opus for a hard part or an independent look, Sonnet for lists), never two on one file.
 
 ## Part B: pieces that stand on their own
 
@@ -78,7 +81,7 @@ A nightly copy of every shelf, "take my notes with me", "delete my account" (`AC
 - The number of a name and icon (B9).
 - Words written on "the page below" before b210 stand on the page above: move them, or leave them?
 - What he finds with the test list (steps a to f first): **a fault he reports comes before everything in this file.**
-- Which devices his two relatives have (B6, A5).
+- Which devices the first people he invites have (B6, A5).
 
 ## Faults found and left (newest first)
 
@@ -86,4 +89,4 @@ A nightly copy of every shelf, "take my notes with me", "delete my account" (`AC
 
 ## Log (newest first)
 
-- 30 Dec 2026, 19:40 · MG-01 · this file; `tests/all.mjs` (every test with one command) and `tests/known.txt`; the long rules moved from `AGENTS.md` to `RULES.md`. No change to the app.
+- 30 Dec 2026, 19:25 · MG-01 · this file; `tests/all.mjs` (every test with one command) and `tests/known.txt`; the long rules moved from `AGENTS.md` to `RULES.md`. No change to the app.
