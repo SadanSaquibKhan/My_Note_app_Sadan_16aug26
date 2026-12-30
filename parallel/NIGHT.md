@@ -8,12 +8,23 @@ His words for this night: "make everything perfect in my app and make it product
 
 ## The clock
 
-The usage comes in windows of five hours. **R1** = the time at which the present window ends (he says it at the start; otherwise: the time of the first limit message; otherwise: start + 5 hours). R2 = R1 + 5 h, R3 = R1 + 10 h.
-- At the limit the app waits and goes on by itself at R1 and at R2. As a second safety each session wakes itself every hour (`CronCreate`, recurring, any minute but :00 and :30): "Night work: if you are idle and it is not yet 20 minutes before R3,
+The usage comes in windows of five hours. **Seen on his usage page at 23:06 on 30 Dec, so do not ask him again:**
+
+| | when | what |
+|---|---|---|
+| **R1** | 30 Dec, **23:50** | the present window ends, hardly anything of it was used; the work simply goes on |
+| **R2** | 31 Dec, **04:50** | second reset, the work goes on by itself |
+| **the end** | 31 Dec, **09:30** | **his week of usage ends.** Whatever R3 says: at 09:30 nobody works any more. What is used later comes out of the next week, and that one he needs himself |
+| **R3** | 31 Dec, **09:50** | third reset; at **10:00** one single message, nothing else |
+
+(Did the sessions start only after 23:50? Then the window began with the first message: R2 = that + 5 h, R3 = + 10 h, the message ten minutes later. The end stays 09:30.)
+
+- At the limit of a window the app waits and goes on by itself after the reset. As a second safety each session wakes itself every hour (`CronCreate`, recurring, any minute but :00 and :30): "Night work: if you are idle and it is before 09:30 on 31 Dec,
   go on with the first open piece of your lane. After that: delete this wake-up and stop."
-- **From R2 on: first the handing back** (end of this file), then further pieces, so that the limit may come at any time.
-- **20 minutes before R3 nobody works any more.** Both have deleted their wake-up. A session that finds itself awake after R3 does nothing but delete the wake-up and write "Night over."
-- At R3 + 10 minutes one single message goes out by itself, placed by session A at the start as a one-time scheduled task of the desktop app, exactly in his words and nothing else: `hi dont autoresume`. It only opens the next window.
+- **The week can run out before the night does, and then nothing goes on by itself.** So nothing important waits for the end: push after every step, and the page for him (see "Handing back") begins with the first release and is brought up to date after each one.
+- **From R2 on: first the handing back**, then further pieces.
+- **At 09:30** both have deleted their wake-up. A session that finds itself awake after that does nothing but delete the wake-up and write "Night over."
+- At 10:00 one single message goes out by itself, placed by session A at the start as a one-time scheduled task of the desktop app, exactly in his words and nothing else: `hi dont autoresume`. It only opens the next window.
 
 ## Two lanes, so that nobody stands in the other's way
 
@@ -85,7 +96,7 @@ Order in the lanes: as numbered, unless point 4 above ("Five minutes for the pla
 - "EBUSY", "EPERM", "being used by another process": Google Drive is reading the file. Wait three seconds, try again; after five times take a copy in the temporary folder and go on there.
 - Never touch anything in `1_3_Notes_app` except the two working copies and new files in the coordinator folder. Nothing there is deleted, moved or renamed.
 
-## Handing back (from R2 on)
+## Handing back (from R2 on; the page for him and `READY.md` from the first release on)
 
 1. Everything pushed; the lock free; branches end with a commit "FREE: …".
 2. A: `READY.md`, `HANDOFF.md` ("Who builds": both accounts again), `NEXT.md` with ticks, `ACCOUNTS.md` ("Switch: ON" only if steps for the nights are left).
