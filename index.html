@@ -31385,7 +31385,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.pointerType === "pen") return;
     if (!panelsHidden()) return;
     if (e.clientX > 26) return;
-    if (e.target.closest && e.target.closest(".favgrip, .favdot")) return;            /* a bar is being pulled out of the strip, not a list (b251) */
+    /* With the strip at this edge the three lists are buttons right there. The swipe would only be met by accident: a bar pulled out, the strip scrolled a little aslant, the
+       ball of the hand (b251). */
+    if ((document.body.classList.contains("side") && !document.body.classList.contains("sideright")) || (e.target.closest && e.target.closest(".favgrip, .favdot"))) return;
     edgeSwipe = { x: e.clientX, y: e.clientY };
   }, true);
   document.addEventListener("pointermove", function(e){

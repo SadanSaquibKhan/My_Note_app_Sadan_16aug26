@@ -1,6 +1,6 @@
 /* The museum: notebooks that old builds wrote, opened by this one (31 Dec 2026).
    His prompt of that day: "there may be a radical step in future, and then we may regret: we should have done it differently from the start". What must never happen is that a
-   later Margin cannot read, or changes, what an earlier one has stored. tests/museum/ holds the storage of old builds as they left it (made by museum-make.mjs, from the
+   later Margin cannot read, or changes, what an earlier one has stored. tests/museum/ holds the storage of old builds as they left it (made by _museum-make.mjs, from the
    very first, 15 Aug 2026, on). Each is put into an empty browser, the present app is opened on it as after an update, and everything has to be there, to the last point.
    A build that changes what is stored: add one of its own to the museum.
    Run: node tests/browser-run.mjs museum */

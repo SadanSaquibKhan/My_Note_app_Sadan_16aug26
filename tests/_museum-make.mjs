@@ -1,5 +1,5 @@
 /* Sample notebooks of old builds, for museum-browser.mjs. By hand, once per build worth keeping (every tenth or so, and each one that stores something new):
-     node tests/museum-make.mjs <commit of that build> [<commit> ...]        with the repository's history, a Chrome on MARGIN_CDP
+     node tests/_museum-make.mjs <commit of that build> [<commit> ...]        with the repository's history, a Chrome on MARGIN_CDP
    The old build itself makes the notebooks and writes them; what lies in its storage afterwards is kept as it is in tests/museum/<build>.json. Nothing private is in it. */
 import { execFileSync } from "node:child_process"; import { createServer } from "node:http"; import { writeFileSync, mkdirSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 import { Cdp, CDP, ev, call, sleep, waitFor } from "./_browser.mjs";
