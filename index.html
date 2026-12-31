@@ -14813,7 +14813,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function paperWide(sc){ return typeof pinchLive === "object" && pinchLive && pinchLive.room && pinchLive.sc === sc ? pinchLive.W : sc.clientWidth; }
   function sheetInsetAtOne(scroller){
     if (!scroller) return 0;
-    var wide = paperWide(scroller);
+    /* the strip beside the page (b251) counts as if it were not there: writing that was never fixed to its paper would have slid by half of it on the day it came */
+    var strip = $("sideStrip"), wide = paperWide(scroller) + (strip && document.body.classList.contains("side") ? strip.offsetWidth : 0);
     var w = pageW();
     return Math.max(0, (wide - Math.min(w, wide)) / 2);
   }
@@ -20937,7 +20938,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- the strip beside the page (b251) ----
      Both bars and the three list buttons stand in it, in this order, as long as he has not pulled a bar out. On a phone there is no width to give away: there the bars
      stay the small round buttons they were. */
-  function sideRoomy(){ return Math.min(window.innerWidth || 1024, window.innerHeight || 768) >= 600; }
+  function sideRoomy(){                             /* by the screen, not by the height that is left: with the keyboard up a tablet on its side is as low as a phone */
+    var c = window.screen || {}; return (window.innerWidth || 1024) >= 600 && Math.min(c.width || 1024, c.height || 768) >= 600;
+  }
   function sideHas(k){
     if (!$("sideStrip") || !sideRoomy()) return false;
     return k === "fav" ? cfg.favBar === true && cfg.favMin !== true && cfg.favSide !== false : cfg.jumpBar !== false && cfg.jumpMin !== true && cfg.jumpSide !== false;
@@ -20976,7 +20979,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   if (window.ResizeObserver) new ResizeObserver(function(){ sideFit(); sideMore(); }).observe($("sideStrip"));
   /* Which edge would it go to, let go here? The strip itself, or the last bit of the screen. */
   function sideEdge(x){
-    var vw = window.innerWidth || 1024; if (!sideRoomy()) return "";
+    var vw = window.innerWidth || 1024; if (x === null || !sideRoomy()) return "";
     var s = $("sideStrip"), r = document.body.classList.contains("side") ? s.getBoundingClientRect() : null;
     if (r && r.width && x > r.left - 14 && x < r.right + 14) return r.left > vw / 2 ? "right" : "left";
     return x < 26 ? "left" : x > vw - 26 ? "right" : "";
@@ -21504,11 +21507,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function sideDrop(jump, x){
     var el = $(jump ? "jumpBar" : "favBar"), at = sideEdge(x), r = el.getBoundingClientRect(), was = cfg[jump ? "jumpSide" : "favSide"] !== false && sideRoomy(), p = { x: Math.round(r.left), y: Math.round(r.top) };
     delete document.body.dataset.sidehere; el.classList.remove("pulled"); favDrag = null;
+    if (x === null && was) return sideNow();                /* taken away by the system in the middle of the pull: it goes back where it stood */
     if (!at) cfg[jump ? "jumpPos" : "favPos"] = p;
     if (at) sideSet(jump ? "jump" : "fav", true, at === (cfg.leftHand === true ? "right" : "left") ? "" : at);
     else { sideSet(jump ? "jump" : "fav", false); if (was) hint("It floats over the page now. Pull it to the edge of the screen, and it stands beside the page again."); }
   }
-  document.addEventListener("pointercancel", function(){ if (favDrag && !favDrag.tap) sideDrop(favDrag.jump, -99); else favDrag = null; });      /* taken away by the system: it stays where it is, and does not hang on the next finger (06-2) */
+  document.addEventListener("pointercancel", function(){ if (favDrag && !favDrag.tap) sideDrop(favDrag.jump, null); else favDrag = null; });      /* taken away by the system: it stays where it is, and does not hang on the next finger (06-2) */
   document.addEventListener("pointerup", function(){
     if (!favDrag) return;
     if (favDrag.tap){                              /* not moved: how large, how clear */
