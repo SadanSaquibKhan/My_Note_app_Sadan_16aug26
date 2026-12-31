@@ -160,7 +160,8 @@ eq("a tap away from the catch drops it",
 eq("coming back with the pen does not steal a live catch",
    has(/keep a live lasso catch/));
 eq("long-press Paste is first when something is copied",
-   has(/items\.push\(\["Paste", function\(\)\{ pasteHere\(x, y\); \}\]\);\s*if \(canLassoPaste && !clipOwn\)/));
+   /* and right under it, since b252, the way to a screenshot that a Samsung does not hand over */
+   has(/items\.push\(\["Paste", function\(\)\{ pasteHere\(x, y\); \}\], \["Screenshot or photo\\u2026", function\(\)\{ picAsk\(x, y\); \}\]\);\s*if \(canLassoPaste && !clipOwn\)/));
 eq("paste stays selected so you can move it again",
    has(/still selected/) && has(/lasso\.pickedEls = addedEls/));
 

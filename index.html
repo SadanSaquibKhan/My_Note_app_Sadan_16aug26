@@ -13772,6 +13772,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
 
     e.preventDefault();
+    if (!dt.getData("text/html") && !dt.getData("text/plain")){ clipNote("nothing, while typing"); return clipNone(null, null); }
     pasteWords($("body"), dt.getData("text/html"), dt.getData("text/plain"));     /* MG-07 */
   });
 
@@ -19546,6 +19547,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return;
     }
     e.preventDefault(); ink.active = "practice";
+    if (!dt.getData("text/html") && !dt.getData("text/plain")){ clipNote("nothing, while typing"); return clipNone(null, null); }
     pasteWords($("pracText"), dt.getData("text/html"), dt.getData("text/plain"));     /* MG-07: a sheet took a web page as it came */
   });
   $("paper").addEventListener("pointerdown", function(){ if (!prac.open) ink.active = "note"; });
@@ -25878,7 +25880,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       this.value = "";
       (function next(){
         if (!files.length) return;
-        insertImageFile(files.shift(), picWish).then(next);
+        insertImageFile(files.shift(), picWish).then(function(){ if (picWish && picWish.px != null) picWish = Object.assign({}, picWish, { px: picWish.px + 24, py: picWish.py + 24, y: ($(picWish.sheet ? "pracPaper" : "paper")).scrollTop }); }).then(next);
       })();
     });
     /* asked for now: what he is looking at at this moment counts, not what is there when the camera has been put away */
@@ -26592,7 +26594,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var canLassoPaste = (typeof inkClip !== "undefined" && inkClip.length) ||
                         (typeof elClip !== "undefined" && elClip.length) || !!pc.clip;
     var items = [];
-    items.push(["Paste", function(){ pasteHere(x, y); }]);
+    items.push(["Paste", function(){ pasteHere(x, y); }], ["Screenshot or photo\u2026", function(){ picAsk(x, y); }]);
     if (canLassoPaste && !clipOwn) items.push(["Paste what the lasso copied", function(){ pasteInkHere(x, y); }]);
     items = items.concat(inSheet ? [["Copy a link to this page", copySheetLink]] : [
       ["Mark this spot", markSpot],
@@ -26601,7 +26603,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ], [
       ["Paste the last link here", pasteLink],
       ["Link to another note\u2026", function(){ $("linkBtn").click(); }],
-      ["Insert a picture", function(){ $("imgFile").click(); }],
       ["Take a photo", function(){ $("camFile").click(); }],
       ["Attach a PDF or file", function(){ $("anyFile").click(); }]
     ], inSheet ? [] : [
@@ -26942,10 +26943,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       navigator.clipboard.write([new ClipboardItem(it)]).then(function(){ clipMark(mark.m || null); }, function(){});
     } catch (e) {}
   }
+  var clipSaid = null;                                   /* what the last Paste found, only of which kind: it stands under a spoken change, so that one knows why nothing came */
+  function clipNote(w){ clipSaid = { t: Date.now(), s: String(w).slice(0, 90) }; }
   function clipRead(){
     if (!navigator.clipboard || !navigator.clipboard.read) return Promise.reject(new Error("no way"));
     return navigator.clipboard.read().then(function(items){
-      var way = {};
+      var way = {}; clipNote([].concat.apply([], items.map(function(it){ return it.types || []; })).join(", ") || "nothing");
       items.forEach(function(it){ (it.types || []).forEach(function(t){ var k = /^image\//.test(t) ? "picture" : t === "text/html" ? "html" : t === "text/plain" ? "text" : ""; if (k && !way[k]) way[k] = it.getType(t); }); });
       return Promise.all(["picture", "html", "text"].map(function(k){ return way[k] ? Promise.resolve(way[k]).then(function(b){ return k === "picture" ? b : b.text(); }, function(){ return null; }) : null; }))
         .then(function(l){ return { picture: l[0], html: l[1] || "", text: l[2] || "" }; });
@@ -26965,15 +26968,26 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (sel){ sel.removeAllRanges(); sel.addRange(r); }
       return pasteWords(host, got.html, got.text);
     }
-    if (clipHas()) return Promise.resolve(pasteInkAt(at.x, at.y));
-    hint("Nothing has been copied yet."); return Promise.resolve();
+    return Promise.resolve(clipNone(x, y));
+  }
+  /* ---- what the tablet keeps to itself (b252, his change 27) ----
+     "I took a snapshot … it still did not paste the taken screenshot which went to clipboard in Samsung." A Samsung puts its screenshots into a clipboard of its own, and hands Chrome only the ordinary one: Paste finds nothing in it,
+     and no page can change that. But the screenshot is among his pictures as well, the newest of all. So where Paste finds nothing, his pictures open, and the one he taps comes to lie under the finger. */
+  function picAsk(x, y){
+    var S = ink.surfaces[ink.active] || noteSurface; if (!state.note) return; $("imgFile").click(); if (x == null) return;
+    var at = S.toPage({ clientX: x, clientY: y }); picWish = { id: pcPage(S), nbId: state.nbId, sheet: S.name === "practice", y: S.scroller.scrollTop, at: Date.now(), px: at.x, py: at.y };
+  }
+  function clipNone(x, y, e){
+    var own = clipHas() && x != null ? function(){ pasteInkHere(x, y); } : null, shut = !!e && e.name === "NotAllowedError", droid = /Android/.test(navigator.userAgent);
+    if (own && (shut || !droid)){ own(); if (e) hint("From Margin itself. The browser did not show its clipboard."); return; }
+    if (!droid && !shut){ hint("Nothing has been copied yet."); return; }
+    var pics = function(){ picAsk(x, y); };
+    if (shut) return say("The browser does not let Margin look at the clipboard. " + (window.matchMedia("(display-mode: browser)").matches ? "Tap the sign at the left of the address, then Permissions, then Clipboard, and allow it." : "In Chrome: the three dots, Settings, Site settings, Clipboard: allow it for this address.") + " On a computer Ctrl+V always works.", "From my pictures", pics, true);
+    if (navigator.userActivation && navigator.userActivation.isActive){ pics(); say("There was nothing in it that Chrome may give to Margin: a Samsung keeps its screenshots to itself. So your pictures open, the newest first.", own ? "Paste what the lasso copied" : "", own, !!own); }
+    else say("There is nothing in it that Chrome may give to Margin: a Samsung keeps its screenshots to itself. In your pictures the newest one stands first.", "From my pictures", pics, true);
   }
   function pasteHere(x, y){
-    var S = ink.surfaces[ink.active] || noteSurface, at = S.toPage({ clientX: x, clientY: y });
-    return clipRead().then(function(got){ return clipPut(got, x, y); }, function(){
-      if (clipHas()){ pasteInkAt(at.x, at.y); hint("From Margin itself. The browser did not show its clipboard."); return; }
-      say("The browser does not let Margin look at the clipboard. In Chrome: tap the sign at the left of the address, then Permissions, then Clipboard, and allow it. On a computer Ctrl+V always works.");
-    }).catch(function(e){ console.error("paste", e); say("Could not paste that: " + (e && e.message ? e.message : e)); });
+    return clipRead().then(function(got){ return clipPut(got, x, y); }, function(e){ clipNote(e && e.name ? e.name + ": " + e.message : e); return clipNone(x, y, e); }).catch(function(e){ console.error("paste", e); say("Could not paste that: " + (e && e.message ? e.message : e)); });
   }
   /* Ctrl+V with the pen in hand: no line of typing is open, and it went nowhere. To the pen or the mouse if it is over the page, else to the middle of what is seen. */
   var pasteAt = { x: 0, y: 0, t: 0 };
@@ -37220,7 +37234,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     nkBtn(rows[2], "type", "Type here", function(){ var e = { clientX: x, clientY: y }; clearTimeout(ink.penTimer); ink.penNear = false; updateTouchAction(); if (sheet){ sheetTurnUnder(e); typeOn(e, true); } else if (turnToBandUnder(e) >= 0) typeOn(e, false); });
     nkBtn(rows[2], "clipboard-paste", "Paste here", function(){ ink.active = sheet ? "practice" : "note"; pasteHere(x, y); });
     fav.filter(function(k){ return FAV_ITEMS[k] && !FAV_ITEMS[k].pens && ["pen", "pencil", "marker", "eraser", "lasso", "lassobox", "undo", "redo"].indexOf(k) < 0; }).concat(["img", "space"].filter(function(k){ return fav.indexOf(k) < 0; })).slice(0, 12).forEach(function(k){
-      var it = FAV_ITEMS[k]; nkBtn(rows[2], k === "space" && !FAV_ICONS[k] ? "arrow-up-down" : "", it.title, function(b){ it.run(b); }, { cls: "nks", svg: FAV_ICONS[k] || "", on: it.on ? it.on() : null }).dataset.nk = k;
+      var it = FAV_ITEMS[k]; nkBtn(rows[2], k === "space" && !FAV_ICONS[k] ? "arrow-up-down" : "", it.title, function(b){ if (k === "img"){ ink.active = sheet ? "practice" : "note"; picAsk(x, y); } else it.run(b); }, { cls: "nks", svg: FAV_ICONS[k] || "", on: it.on ? it.on() : null }).dataset.nk = k;
     });
     nkBtn(rows[2], "ellipsis", "Choose what is in here", function(b){ m5Open(b, function(m){ m.appendChild(m5El("h4", "", "On the favourites bar, and at the nib")); var host = m5El("div", "favpick"); m.appendChild(host); buildFavPick(host); }); });
     rows.forEach(function(r){ el.appendChild(r); });
@@ -39454,6 +39468,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (state.view === "note"){ line.push("zoom " + z + " %"); line.push(ink.reading ? "only reading" : ink.mode === "type" ? "typing" : ink.tool); }
     if (prac.open) line.push(prac.kind === "summary" ? "short notes open" : "working sheet open");
     if (document.body.dataset.immerse === "1") line.push("only the page");
+    if (clipSaid && Date.now() - clipSaid.t < 1800000) line.push("last Paste found: " + clipSaid.s);
     if (s && s.open) line.push("in Settings" + (typeof SX === "object" && SX[sx.page] ? ", " + SX[sx.page].name : ""));
     return line.filter(Boolean).join(" \u00b7 ");
   }
