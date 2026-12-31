@@ -1,7 +1,7 @@
 /* Margin sync — a small Cloudflare Worker over one D1 database (the notes) and,
    if it is connected, one R2 bucket (sound, pictures and files).
 
-   Every request needs the header  x-margin-key: <your secret>.
+   Every request needs the header  x-margin-key: <your secret>  (or the key of somebody you have invited).
 
    What builds up to b210 use, unchanged:
      POST /push  { records: [ {store,id,updated_at,deleted,device,body}, ... ] }
@@ -13,7 +13,8 @@
      GET  /hello                 { v:2, words, files, used, limit, now }
      GET  /changes?after=&device= everything written after that number, in order.
                                  The server numbers every write itself, so nothing
-                                 is missed because a clock was wrong.
+                                 is missed because a clock was wrong. Its head says
+                                 how long ago another device was in use: `other`.
      GET  /index?after=          the list of what is here, without the contents
      POST /get   { keys }        the contents of those
      POST /rows  { device, rows:[{store,id,was,deleted}] } + the contents
@@ -28,6 +29,9 @@
      /tray                       sound and files without a file store, passed from
                                  one device to the other in small pieces: see below.
      POST /words                 what is said into the app, written down: see below.
+     /people                     whom the owner has invited: see "people". Each of them has a key of
+                                 his own and a closed place of his own ("a shelf"), where all the
+                                 paths above answer him from his own database.
 
    Nothing here ever deletes a note, a row or a file. Only the pieces on the tray
    are taken away, when they have arrived where they were asked for.
@@ -35,8 +39,12 @@
    column and the small tables that version 2 needs.
    Deploy: see README.md. */
 
+/* Which web pages may read the answers (the door puts the page's own address into the answer, see `forPage`).
+   APP in the dashboard: other addresses of the app, with commas between them. Pages on this same computer are for the tests.
+   A program that is no web page (the Claude link, a script) says no address and is not held up here: the key decides. */
+const APP = "https://sadansaquibkhan.github.io", HERE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const mayRead = (env, page) => HERE.test(page) || String(env.APP || APP).split(",").some((a) => a.trim() === page);
 const CORS = {
-  "Access-Control-Allow-Origin": "*",            // tighten to your Pages origin later
   "Access-Control-Allow-Headers": "content-type, x-margin-key",
   "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
   "Access-Control-Max-Age": "86400",             // the browser asks "may I?" once, not before every request
@@ -67,11 +75,14 @@ const unframed = (t) => {
 const PAGE_BYTES = 600000;      // the most one answer carries (always at least one row)
 const GB = 1073741824;
 
-/* ---- the table, brought up to date once per start of the Worker ---- */
-let ready = null;
+/* ---- the table, brought up to date once per start of the Worker ----
+   Several databases may stand behind one copy of this program: the owner's, and a shelf
+   for each member. So a shelf brings a place of its own to remember this in (`once`). */
+const ours = {};
 function prepare(env) {
-  if (!ready) ready = upgrade(env.DB).catch((e) => { ready = null; throw e; });
-  return ready;
+  const once = env.once || ours;
+  if (!once.ready) once.ready = upgrade(env.DB).catch((e) => { once.ready = null; throw e; });
+  return once.ready;
 }
 async function upgrade(DB) {
   const cols = (await DB.prepare("PRAGMA table_info(records)").all()).results || [];
@@ -86,6 +97,7 @@ async function upgrade(DB) {
     DB.prepare("CREATE TABLE IF NOT EXISTS info (k TEXT PRIMARY KEY, v INTEGER NOT NULL)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS tray (h TEXT NOT NULL, i INTEGER NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, d TEXT NOT NULL, PRIMARY KEY (h, i))"),
     DB.prepare("CREATE TABLE IF NOT EXISTS asks (h TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, need TEXT NOT NULL, at INTEGER NOT NULL, giver TEXT NOT NULL DEFAULT '', PRIMARY KEY (h, device))"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS visits (device TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID"),      // no second list for its key: a visit is one written row
     DB.prepare("UPDATE records SET seq = (SELECT COALESCE(MAX(seq),0) FROM records) + rowid WHERE seq IS NULL"),
   ]);
   /* If this Worker is ever set back to its old code, that code writes rows without
@@ -119,14 +131,175 @@ async function fetchRows(DB, keys) {
 }
 const cut = (k) => { const i = String(k).indexOf("/"); return [String(k).slice(0, i), String(k).slice(i + 1)]; };
 
+/* ---- the door: may this one come in? ----
+   The owner's password (a Worker secret) opens his own database, as ever. The key of somebody
+   he has invited opens that person's shelf and nothing else. Everybody else stays outside. */
 export default {
-  async fetch(req, env) {
-    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  async fetch(req, env, ctx) {
+    const page = req.headers.get("origin"), ok = page && mayRead(env, page);
+    if (req.method === "OPTIONS") return page && !ok ? new Response(null, { status: 403, headers: { "Vary": "Origin" } })
+      : new Response(null, { headers: { ...CORS, "Vary": "Origin", ...(page ? { "Access-Control-Allow-Origin": page } : {}) } });
+    let r;
+    try { r = await door(req, env, ctx || {}); }
+    catch (e) { r = json({ error: told(e) }, 500); }
+    r = new Response(r.body, r);                    // an answer that comes from a shelf cannot be written on
+    r.headers.delete("Access-Control-Allow-Origin");
+    if (ok) r.headers.set("Access-Control-Allow-Origin", page);
+    r.headers.set("Vary", "Origin");
+    return r;
+  },
+};
+async function door(req, env, ctx) {
+  const key = req.headers.get("x-margin-key") || "";
+  if (!key) return json({ error: "unauthorized" }, 401);                    // nothing was tried, so nothing is counted
+  const k = await sha(key), mine = !!env.SYNC_KEY && equal(k, await sha(env.SYNC_KEY));
+  /* While somebody is held up, the owner's password takes the same way as any other word: were it quicker, a stopwatch would find it. */
+  if (!mine || held.size) {
+    const who = await member(env, k);
+    if (who) return visit(req, env, ctx, who);
+    const from = await address(req, env), pause = from ? await paused(req, env, from) : 0;
+    if (pause) return tooMany(pause);
+    /* What looks like a member's key is no guess (nobody guesses 32 random bytes): it is the device of somebody whose key was changed or switched off,
+       and it goes on asking. Counted, it would shut out everybody else in that house. */
+    if (!mine) { const wait = from && !/^[\w-]{43}$/.test(key) ? await wrong(env, from) : 0; return wait ? tooMany(wait) : json({ error: "unauthorized" }, 401); }
+  }
+  return /^\/people(\/|$)/.test(new URL(req.url).pathname) ? people(req, env) : answer(req, env);
+}
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const sha = async (t) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+/* two names of the same length, compared to the end whatever they are: how long it takes tells nothing */
+const equal = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+/* What may be said about a fault. What the engine says about an unreadable question quotes from it, and that could be a line of a note. */
+const told = (e) => (e instanceof SyntaxError ? "this request cannot be read" : String((e && e.message) || e).slice(0, 200));
 
-    // one shared secret proves the device is yours (kept as a Worker secret)
-    if (req.headers.get("x-margin-key") !== env.SYNC_KEY)
-      return json({ error: "unauthorized" }, 401);
+/* ---- people: who has been invited, and which room is whose ----
+   One small table in the owner's database, made when he opens the window "People" for the first time.
+   Of a key only its SHA-256 is kept (a key is 32 random bytes, so nobody finds it from that);
+   the key itself is shown once, in the link he sends. */
+const PEOPLE = "CREATE TABLE IF NOT EXISTS people (n INTEGER PRIMARY KEY, name TEXT NOT NULL, k TEXT UNIQUE NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, mb INTEGER NOT NULL DEFAULT 300, size INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0)";      // gone: kept free for "Delete my account", which only marks
+const FRESH = 60000, SEEN = 600000;                 // how long the door believes what it has looked up; how often it writes down that somebody was here
+const met = new Map();                              // hash of a key -> { t, who }, so that not every question asks the table first
+async function member(env, k) {
+  if (!env.SHELF) return null;
+  const m = met.get(k), now = Date.now();
+  if (m && now - m.t < FRESH) return m.who;
+  let who = null;
+  try { who = await env.DB.prepare("SELECT n, name, room, mb, seen FROM people WHERE k = ? AND off = 0").bind(k).first(); }
+  catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; }                    // nobody has been invited yet
+  if (met.size > 500) met.clear();
+  met.set(k, { t: now, who });
+  return who;
+}
+async function visit(req, env, ctx, who) {
+  const h = new Headers(req.headers);
+  h.delete("x-margin-key");
+  h.set(WHO, encodeURIComponent(JSON.stringify({ n: who.n, name: who.name, mb: who.mb })));      // whatever came under this name from outside is gone
+  const r = await env.SHELF.get(env.SHELF.idFromName(who.room)).fetch(new Request(req, { headers: h }));
+  const now = Date.now(), size = Number(r.headers.get(WEIGHT)) || 0, out = new Response(r.body, r);
+  out.headers.delete(WEIGHT);
+  if (now - who.seen > SEEN) {
+    who.seen = now;
+    const note = env.DB.prepare("UPDATE people SET seen = ?, size = ? WHERE n = ?").bind(now, size, who.n).run().catch(() => {});
+    if (ctx.waitUntil) ctx.waitUntil(note); else await note;
+  }
+  return out;
+}
+/* Only for the owner. Nothing here takes a shelf away: "off" closes the door, and "on" opens it to the same shelf. */
+async function people(req, env) {
+  const DB = env.DB, path = new URL(req.url).pathname, now = Date.now();
+  if (!env.SHELF) return json({ error: "this server has no room for other people yet" }, 501);
+  await DB.prepare(PEOPLE).run();
+  if (path === "/people" && req.method === "GET") return json({ now, people: (await DB.prepare("SELECT n, name, at, seen, off, mb, size FROM people ORDER BY n").all()).results || [] });
+  const m = /^\/people(?:\/(\d{1,9}))?$/.exec(path);
+  if (!m || req.method !== "POST") return json({ error: "not found" }, 404);
+  let in_;
+  try { in_ = await req.json(); } catch (e) {}
+  if (!in_ || typeof in_ !== "object") return json({ error: "this request cannot be read" }, 400);
+  const name = typeof in_.name === "string" ? [...in_.name.replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim()].slice(0, 60).join("") : "";
+  const newKey = async () => { const key = btoa(String.fromCharCode(...random(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); return { key, k: await sha(key) }; };
+  if (!m[1]) {
+    if (!name) return json({ error: "a name is missing" }, 400);
+    if ((await DB.prepare("SELECT COUNT(*) AS c FROM people").first("c")) >= MOST) return json({ error: "no more than " + MOST + " people" }, 409);
+    const { key, k } = await newKey();
+    const r = await DB.prepare("INSERT INTO people (name, k, room, at) VALUES (?,?,?,?) RETURNING n").bind(name, k, "p-" + hex(random(16)), now).first();
+    return json({ n: r.n, name, key });
+  }
+  const n = Number(m[1]), p = await DB.prepare("SELECT n, name, off FROM people WHERE n = ?").bind(n).first();
+  if (!p) return json({ error: "not found" }, 404);
+  met.clear();
+  const out = { n, name: p.name, off: !!p.off };
+  if ("name" in in_) { if (!name) return json({ error: "a name is missing" }, 400); await DB.prepare("UPDATE people SET name = ? WHERE n = ?").bind(name, n).run(); out.name = name; }
+  if (typeof in_.off === "boolean") { await DB.prepare("UPDATE people SET off = ? WHERE n = ?").bind(in_.off ? 1 : 0, n).run(); out.off = in_.off; }
+  if (Number.isInteger(in_.mb) && in_.mb >= 1 && in_.mb <= 900) { await DB.prepare("UPDATE people SET mb = ? WHERE n = ?").bind(in_.mb, n).run(); out.mb = in_.mb; }
+  if (in_.newkey === true) { const { key, k } = await newKey(); await DB.prepare("UPDATE people SET k = ? WHERE n = ?").bind(k, n).run(); out.key = key; }
+  met.clear();                                      // here at once; another copy of this program finds out within a minute
+  return json(out);
+}
+const MOST = 100;
 
+/* ---- wrong keys ----
+   Ten wrong ones from one address are forgiven. Then a pause of a minute, and with every further
+   wrong one twice as long, up to a day; a day without one, and it is forgotten. While the pause lasts
+   nothing from that address is looked at, so guessing goes no faster. Two are never held up by somebody
+   else's guessing in the same house: a member, whose key is too long to be guessed and is looked up first,
+   and a device of the owner that was let in before: it was given a number then (`pass`, in /hello) and shows
+   it with its questions. The number opens nothing, it only means that its password is looked at.
+   The address itself is written down nowhere, only a number worked out from it and the password. */
+const TRIES = "CREATE TABLE IF NOT EXISTS tries (a TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER NOT NULL DEFAULT 0)";
+const FORGIVEN = 10, held = new Map();              // address -> until when; what this copy of the program knows, so that a pause costs the database nothing
+async function address(req, env) {
+  const a = house(req.headers.get("cf-connecting-ip") || "");
+  if (!a) return "";
+  return (await sha(String(env.SYNC_KEY) + "|" + a)).slice(0, 24);
+}
+/* One house has a whole street of the new kind of addresses (2001:db8:0:1:…): its first four numbers count, also where noughts are left out ("::"). */
+function house(ip) {
+  const old = /\d+\.\d+\.\d+\.\d+$/.exec(ip); if (old || !ip.includes(":")) return old ? old[0] : ip;
+  const [a, b] = ip.toLowerCase().split("::"), l = a ? a.split(":") : [], r = b ? b.split(":") : [];
+  if (b != null) while (l.length + r.length < 8) l.push("0");
+  const g = l.concat(r), x = parseInt(g[6], 16), y = parseInt(g[7], 16);
+  if (g[5] === "ffff" && !g.slice(0, 5).some((z) => parseInt(z, 16))) return [x >> 8, x & 255, y >> 8, y & 255].join(".");      // an old address in the clothes of a new one
+  return g.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+async function paused(req, env, from) {
+  const until = held.get(from) || 0, now = Date.now();
+  if (until <= now) return 0;
+  const pass = Number(new URL(req.url).searchParams.get("pass")) || 0;
+  if (pass) try { if ((await env.DB.prepare("SELECT v FROM info WHERE k = 'pass'").first("v")) === pass) return 0; } catch (e) {}
+  return until - now;
+}
+async function wrong(env, from) {
+  const now = Date.now(), DAY1 = 86400000;
+  const add = () => env.DB.prepare("INSERT INTO tries (a,n,at) VALUES (?1,1,?2) ON CONFLICT(a) DO UPDATE SET n = CASE WHEN at < ?2 - 86400000 AND until < ?2 THEN 1 WHEN until > ?2 THEN n ELSE n + 1 END, at = ?2 RETURNING n, until").bind(from, now).first();
+  let r;
+  try { r = await add(); }
+  catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; await env.DB.prepare(TRIES).run(); r = await add(); }
+  let until = r.until;
+  if (until <= now) {
+    if (r.n <= FORGIVEN) return 0;
+    until = now + Math.min(DAY1, 60000 * 2 ** Math.min(20, r.n - FORGIVEN - 1));
+    await env.DB.prepare("UPDATE tries SET until = ? WHERE a = ?").bind(until, from).run();
+    if (r.n === FORGIVEN + 1 || now % 32 === 0) await env.DB.prepare("DELETE FROM tries WHERE at < ?").bind(now - 7 * DAY1).run();      // old ones, so that the table stays small
+  }
+  if (held.size > 2000) held.clear();
+  held.set(from, until);
+  return until - now;
+}
+const tooMany = (ms) => { const wait = Math.max(1, Math.ceil(ms / 1000)), r = json({ error: "too many wrong tries", wait }, 429); r.headers.set("retry-after", String(wait)); return r; };
+/* the number a device of the owner is given when it was let in */
+async function passOf(env) {
+  const look = () => env.DB.prepare("SELECT v FROM info WHERE k = 'pass'").first("v");
+  let v = await look();
+  /* written once and never again: a greeting must not fail because the free writing of the day is used up */
+  if (!v) try { await env.DB.prepare("INSERT INTO info (k,v) VALUES ('pass',?) ON CONFLICT(k) DO NOTHING").bind(Number(BigInt("0x" + hex(random(6))) + 1n)).run(); v = await look(); } catch (e) {}
+  return v || 0;
+}
+
+/* ---- behind the door: every answer, over the table it is given (env.DB) ----
+   It asks nobody who they are, so only the door may call it. (Its lines keep the
+   place they had inside `fetch`, so that changes made elsewhere still merge.) */
+async function answer(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
     const now = Date.now();
@@ -174,6 +347,7 @@ export default {
             stmt.bind(String(r.store), String(r.id), Number(r.updated_at) || 0, r.deleted ? 1 : 0, r.device || null, text(r.body))
           );
         }
+        if (await full(env, recs, "", (r, at) => (Number(r.updated_at) || 0) > at)) return tooFull();
         if (batch.length) await env.DB.batch(batch);
         return json({ ok: true, now, count: batch.length });
       }
@@ -185,17 +359,28 @@ export default {
 
       if (path === "/hello") {
         const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
-        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env), size: (u.meta && u.meta.size_after) || 0 });
+        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env), size: (u.meta && u.meta.size_after) || 0,
+          ...(env.member ? { owner: false, ...env.member } : { owner: true, people: !!env.SHELF, pass: await passOf(env) }) });
       }
 
-      if (path === "/changes" && req.method === "GET") {
-        const after = arg("after"), device = url.searchParams.get("device") || "";
+      /* `other`: how many milliseconds ago another device was in use here (-1: never). With nobody at the other end a device asks less often:
+         the free plan gives 100,000 requests a day. A device that is hidden, or lies there untouched, says rest=1 and does not count.
+         A visit is written down once a minute at most, because 100,000 written rows a day is all there is too.
+         The same words may come as a POST: then the address stays the same, and the browser need not ask "may I?" anew for each number. */
+      if (path === "/changes" && (req.method === "GET" || req.method === "POST")) {
+        const q = req.method === "POST" ? new URLSearchParams(await req.text()) : url.searchParams;
+        const after = Number(q.get("after")) || 0, device = q.get("device") || "", here = device && !q.get("rest");
         // first only the sizes, so that an answer never grows beyond what the Worker can carry
         // and, in the same breath, the tray: does another device ask for a recording just now, and does something lie there for this one?
-        const [{ results: list }, { results: wish }] = await env.DB.batch([
+        const look = [
           env.DB.prepare("SELECT seq, device, LENGTH(body) AS n FROM records WHERE seq > ? ORDER BY seq ASC LIMIT 500").bind(after),
-          env.DB.prepare("SELECT (SELECT COUNT(*) FROM asks WHERE device <> ? AND giver = '' AND at > ?) AS k, EXISTS (SELECT 1 FROM tray WHERE h IN (SELECT h FROM asks WHERE device = ?)) AS here").bind(device, now - 660000, device),
-        ]);
+          env.DB.prepare("SELECT (SELECT COUNT(*) FROM asks WHERE device <> ? AND giver = '' AND at > ?) AS k, EXISTS (SELECT 1 FROM tray WHERE h IN (SELECT h FROM asks WHERE device = ?)) AS here, (SELECT MAX(at) FROM visits WHERE device <> ?) AS seen").bind(device, now - 660000, device, device),
+        ];
+        const visit = env.DB.prepare("INSERT INTO visits (device, at) VALUES (?, ?) ON CONFLICT(device) DO UPDATE SET at = excluded.at WHERE excluded.at >= visits.at + 60000").bind(device, now);
+        let got;
+        try { got = await env.DB.batch(here ? [...look, visit] : look); }
+        catch (e) { if (!here) throw e; got = await env.DB.batch(look); }       // the day's free writing is used up: reading goes on
+        const [{ results: list }, { results: [wish] }] = got;
         let next = after, sum = 0, any = false, full = false;
         for (const r of list || []) {
           const own = device && r.device === device;
@@ -206,7 +391,9 @@ export default {
         const rows = any
           ? (await env.DB.prepare(`SELECT ${COLS} FROM records WHERE seq > ? AND seq <= ? AND (device IS NULL OR device <> ?) ORDER BY seq ASC`).bind(after, next, device).all()).results
           : [];
-        return framed({ now, next, more: full || (list || []).length === 500, asks: (wish && wish[0] && wish[0].k) || 0, here: (wish && wish[0] && wish[0].here) || 0 }, rows || []);
+        const said = framed({ now, next, more: full || (list || []).length === 500, asks: wish.k || 0, here: wish.here || 0, other: wish.seen == null ? -1 : Math.max(0, now - wish.seen) }, rows || []);
+        said.headers.set("cache-control", "no-store");
+        return said;
       }
 
       if (path === "/index" && req.method === "GET") {
@@ -224,6 +411,7 @@ export default {
       if (path === "/rows" && req.method === "POST") {
         const in_ = unframed(await req.text());
         const rows = (in_.rows || []).filter((r) => r && r.store && r.id && r.body);
+        if (await full(env, rows, in_.device, (r, at) => Number(r.was) === -1 || (Number(r.was) || 0) === at)) return tooFull();
         const stmt = env.DB.prepare(
           `INSERT INTO records (store,id,updated_at,deleted,device,body,seq)
            VALUES (?1,?2,?3,?4,?5,?6,${NEXT})
@@ -253,10 +441,31 @@ export default {
 
       return json({ error: "not found" }, 404);
     } catch (e) {
-      return json({ error: String((e && e.message) || e) }, 500);
+      return json({ error: told(e) }, 500);
     }
-  },
-};
+}
+
+/* A member's shelf is full. A row that takes no more room than the one it replaces always goes in, or he could never make room again.
+   And his words come first: a little more goes in for a while, up to a tenth above the limit, then only some lines, and in the end the few
+   letters by which a page grows when it is put into the trash. Pictures and long pages wait on his device.
+   Counted is what will really be written, row by row: nobody gets room for something he only says he gives back. */
+const over = (env) => (env.member ? env.DB.size() / (env.member.mb * 1048576) : 0);
+const letters = (t) => t.length - (t.match(/[\ud800-\udbff][\udc00-\udfff]/g) || []).length;      // as SQLite counts them: a small picture 😀 is one, not two
+async function full(env, rows, device, takes) {
+  const o = over(env), l = rows.filter((r) => r && r.store && r.id), seen = new Set();
+  if (o <= 1 || !l.length) return false;
+  let more = 0;
+  for (let i = 0; i < l.length; i += 90) {
+    const had = await env.DB.batch(l.slice(i, i + 90).map((r) => env.DB.prepare("SELECT LENGTH(body) + LENGTH(COALESCE(device,'')) AS n, updated_at AS u FROM records WHERE store = ? AND id = ?").bind(String(r.store), String(r.id))));
+    had.forEach((g, q) => {
+      const r = l[i + q], k = r.store + "/" + r.id, h = g.results[0], n = letters(text(r.body)) + letters(String(device || r.device || ""));
+      if (!h || seen.has(k)) more += n + k.length; else if (takes(r, h.u)) more += Math.max(0, n - h.n);
+      seen.add(k);
+    });
+  }
+  return more > (o <= 1.1 ? 20000 : o <= 1.25 ? 2000 : o <= 1.5 ? 200 : 0);
+}
+const tooFull = () => json({ error: "the room for your notes on the server is full", full: true }, 507);
 
 /* ---------------- speech, written down (b231) ----------------
      POST /words   {"lang":"en","before":"the words so far","vad":true}   one line
@@ -283,14 +492,40 @@ async function words(req, env) {
   if (/^[a-z]{2}$/.test(h.lang || "")) ask.language = h.lang;
   if (h.before) ask.initial_prompt = String(h.before).slice(-400);
   if (h.vad) ask.vad_filter = true;
+  const until = Math.floor(Date.now() / 864e5 + 1) * 864e5;
+  const long = env.member ? seconds(sound) : 0;
+  if (long && !(await share(env, long, until))) return json({ error: "your share of speech for today is used up", until }, 429);
   try {
-    const r = await env.AI.run(EARS, ask);
+    const r = await env.AI.run(EARS, ask), real = Math.ceil(Number(r && r.transcription_info && r.transcription_info.duration) || 0);
+    if (long && real > long) await env.DB.prepare("UPDATE info SET v = v + ? WHERE k = ?").bind(real - long, "words:" + until).run();
     return json({ text: String((r && r.text) || "").trim() });
   } catch (e) {
     const m = String((e && e.message) || e);
-    if (/neurons|daily free|free allocation/i.test(m)) return json({ error: "the free amount for today is used up", until: Math.floor(Date.now() / 864e5 + 1) * 864e5 }, 429);
+    if (/neurons|daily free|free allocation/i.test(m)) return json({ error: "the free amount for today is used up", until }, 429);
     return json({ error: m }, 503);
   }
+}
+
+/* The free amount is one for all, so each member has twenty minutes of it a day. How long a piece of sound is,
+   its own head says (WAV, that is what the app sends: so many samples a second, so many bytes each). Another kind can be packed
+   very small, so it is taken for the longest it can be; and what the model says afterwards counts if it was longer. */
+const SHARE = 1200;
+function seconds(b64) {
+  const bytes = b64.length * 0.75;
+  try {
+    const h = atob(b64.slice(0, 48)), at = (i, n) => { let r = 0; while (n--) r = r * 256 + h.charCodeAt(i + n); return r; };
+    if (h.slice(0, 4) === "RIFF" && at(20, 2) === 1) { const r = at(24, 4) * at(22, 2) * at(34, 2) / 8; if (r >= 8000 && r <= 200000) return Math.max(1, Math.ceil((bytes - 44) / r)); }
+  } catch (e) {}
+  return Math.max(1, Math.ceil(bytes / 750));
+}
+async function share(env, s, until) {
+  await prepare(env);
+  const r = await env.DB.batch([
+    env.DB.prepare("DELETE FROM info WHERE k LIKE 'words:%' AND k <> ?").bind("words:" + until),
+    env.DB.prepare("INSERT INTO info (k,v) SELECT ?1, 0 WHERE NOT EXISTS (SELECT 1 FROM info WHERE k = ?1)").bind("words:" + until),
+    env.DB.prepare("UPDATE info SET v = v + ?2 WHERE k = ?1 AND v + ?2 <= ?3 RETURNING v").bind("words:" + until, s, SHARE),
+  ]);
+  return !!(r[2].results && r[2].results[0]);
 }
 
 /* ---------------- the tray (b244) ----------------
@@ -328,7 +563,7 @@ const spanned = (set) => {
    and sound goes through in small steps only. */
 const trayLeft = (most, used, size) => Math.max(0, Math.min(most - used, Math.max(440 * MB - size, 12 * MB - used)));
 async function tray(req, env, rest, now) {
-  const DB = env.DB, most = (Number(env.TRAY_MB) || 100) * MB, soon = Math.floor(most * 0.75);
+  const DB = env.DB, most = Math.min(Number(env.TRAY_MB) || 100, env.member ? env.member.mb / 3 : Infinity) * MB, soon = Math.floor(most * 0.75);
   const rows = async (q) => (await q.all()).results || [], sizeOf = (r) => Number(r && r.meta && r.meta.size_after) || 0, name = (h) => /^[0-9a-f]{64}$/.test(h);
   if (!rest) {
     if (req.method !== "POST") return json({ error: "not found" }, 404);
@@ -337,6 +572,8 @@ async function tray(req, env, rest, now) {
     for (const w of list(in_.want, 8)) if (w && name(w.h) && Number(w.n) > 0 && spans(w.need).size) want.set(w.h, { n: Number(w.n), need: spanned(spans(w.need)) });
     const no = new Set(list(in_.no, 40)), old = (a) => a.at < now - (a.giver ? 4 : 14) * DAY, ALL = "SELECT h,device,n,need,at,giver FROM asks";
     let asks = await rows(DB.prepare(ALL));
+    /* a member's questions, too, take room: some hundred at once are more than anybody has files on their way */
+    if (env.member && want.size + list(in_.ahead, 4).length && (asks.length > 400 || (over(env) > 1 && JSON.stringify([...want.values()]).length > 4000))) return tooFull();
     const todo = [], PUTDOWN = "INSERT INTO asks (h,device,n,need,at,giver) VALUES (?,?,?,?,?,?) ON CONFLICT(h,device) DO ";
     if (asks.some(old)) todo.push(DB.prepare("DELETE FROM asks WHERE at < ? OR (giver <> '' AND at < ?)").bind(now - 14 * DAY, now - 4 * DAY));
     asks = asks.filter((a) => !old(a));
@@ -372,6 +609,7 @@ async function tray(req, env, rest, now) {
   if (req.method === "PUT") {
     const d = await req.text();
     if (!d || d.length > TRAY_PIECE * 1.34 + 8) return json({ error: "a piece is at most half a megabyte" }, 413);
+    if (over(env) > 1) return tooFull();
     const [a, u] = await DB.batch([DB.prepare("SELECT need, giver FROM asks WHERE h = ?").bind(h), DB.prepare("SELECT COALESCE(SUM(n),0) AS u FROM tray")]);
     const who = (a.results || []).filter((x) => spans(x.need).has(i));
     if (!who.length) return json({ error: "nobody asks for this piece any more" }, 410);
@@ -440,4 +678,55 @@ async function files(req, env, rest, url, now) {
     return json({ now, done: true });
   }
   return json({ error: "not found" }, 404);
+}
+
+/* ---------------- a shelf: the closed place of one member ----------------
+   A Durable Object with a small database of its own, made by itself at the first visit.
+   Only the door reaches it, by the name of the room that stands in the owner's table
+   `people`; there is no address for it outside. Behind it runs the very same `answer`,
+   over its own database, so there is one program, and a question that comes to one shelf
+   cannot name a row of another: it is not in the database that is asked. */
+export class Shelf {
+  constructor(ctx, env) {
+    this.env = {
+      DB: shelfDB(ctx.storage), once: {},
+      AI: env.AI,                                   // the speech model is shared, its minutes are counted for each member
+      TRAY_MB: env.TRAY_MB,
+    };                                              // and nothing else of the owner's: not his database, not his password, not his files
+    ctx.storage.sql.exec(SCHEMA);
+  }
+  async fetch(req) {
+    const who = JSON.parse(decodeURIComponent(req.headers.get(WHO) || "%7B%7D"));
+    const r = await answer(req, { ...this.env, member: { n: Number(who.n) || 0, name: String(who.name || ""), mb: Number(who.mb) || 300 } });
+    r.headers.set(WEIGHT, String(this.env.DB.size()));
+    return r;
+  }
+}
+/* the door says to the shelf whose it is, and the shelf to the door how much lies there; neither ever comes from outside or goes there */
+const WHO = "x-margin-who", WEIGHT = "x-margin-weight";
+
+/* schema.sql, for a shelf that has just been made (tests/server2.mjs checks that the two are the same) */
+const SCHEMA = `CREATE TABLE IF NOT EXISTS records (
+  store TEXT NOT NULL, id TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, device TEXT, body TEXT NOT NULL, PRIMARY KEY (store, id));
+CREATE INDEX IF NOT EXISTS idx_records_updated ON records (updated_at);`;
+
+/* What `answer` uses of D1, over the database of a shelf. */
+function shelfDB(storage) {
+  const sql = storage.sql;
+  const run = (q, args) => {
+    const c = sql.exec(q, ...args), results = c.toArray();
+    return { results, success: true, meta: { rows_read: c.rowsRead, rows_written: c.rowsWritten, size_after: sql.databaseSize } };
+  };
+  const statement = (q, args) => ({
+    now: () => run(q, args),
+    bind: (...a) => statement(q, a),
+    all: async () => run(q, args),
+    run: async () => run(q, args),
+    first: async (col) => { const r = run(q, args).results[0]; return r === undefined ? null : col === undefined ? r : r[col]; },
+  });
+  return {
+    prepare: (q) => statement(q, []),
+    batch: async (list) => storage.transactionSync(() => list.map((s) => s.now())),       // all of it or nothing, as D1 does it
+    size: () => sql.databaseSize,
+  };
 }

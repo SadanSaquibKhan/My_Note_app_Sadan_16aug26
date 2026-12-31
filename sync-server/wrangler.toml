@@ -23,3 +23,13 @@ binding = "AI"
 # [[r2_buckets]]
 # binding = "FILES"
 # bucket_name = "margin-files"
+
+# People you invite (Settings, "People"): each has a closed place of his own, a small
+# database that makes itself at the first visit. Part of the free plan.
+[[durable_objects.bindings]]
+name = "SHELF"
+class_name = "Shelf"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Shelf"]
