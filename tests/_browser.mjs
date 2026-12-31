@@ -103,6 +103,12 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
   return { cdp, id: t.id, close: async () => { try { await fetch(`${CDP}/json/close/${t.id}`); } catch (_) {} } };
 }
 
+/* A Margin in which nothing is written by hand has a fixed place for its handwriting from the first start (b249), so every library made here has one.
+   This takes it away again: a library from before, whose handwriting goes by the width of the window. To be called before the page is opened again. */
+export const forgetPlace = cdp => call(cdp, async function(){ try { localStorage.removeItem("margin-autopin"); } catch (e) {}
+  const db = await new Promise((r, j) => { const q = indexedDB.open("margin"); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+  await new Promise((r, j) => { const t = db.transaction(["meta"], "readwrite"); t.objectStore("meta").delete("inkPin"); t.oncomplete = r; t.onerror = t.onabort = () => j(t.error); }); db.close(); return true; });
+
 /* A notebook of numbered pages. Every paragraph carries data-lm="<page>-<line>"
    so a test can follow one line of one page across a page turn, whichever of
    the three places (live page, band above, band below) it is drawn in. Ink: a

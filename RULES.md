@@ -318,7 +318,8 @@ scrolling, zooming out, zooming in … should be flawless". A test that does thi
    `inkHoldSave` asks again who holds the page (live surface or warm one) at the moment of saving.
 5. **No grey frame while the fingers close.** `pinchRoom(on)` makes the scroller larger than the window (`PINCH_ROOM` on every side where the page goes on) for as long as
    two fingers are down. `watchPad`'s observer and the scroll tick stand down meanwhile (`pinchLive.on`): measured through the scale they moved the page.
-6. **The tablet fixes the handwriting to the paper by itself, once** (`pinByItself`; Android only; mark `margin-autopin`, record `inkPin`). A pin he set or took away
+6. **An empty Margin has its place from the first start** (`pinFresh`, b249: `inkPin` = 41, `lastEdited` 1, so that it loses against every other device's number; only while `C.anyInk()` finds nothing). So every library a test makes is fixed: a test that needs one from before calls `forgetPlace(cdp)`. For the older ones:
+   **the tablet fixes the handwriting to the paper by itself, once** (`pinByItself`; Android only; mark `margin-autopin`, record `inkPin`). A pin he set or took away
    is left alone. Without a pin, turning the tablet moved all handwriting by a quarter of a page.
 
 `creepStop()` runs at every touch: the page used to creep on under a finger after writing at its foot.

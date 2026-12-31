@@ -83,3 +83,7 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 | 20-14 | 35575 (ffDocx) | A picture of a Word file that is broken in the file is left out without a note (.catch(function(){})); an ipynb cell is cut at 20,000 letters without a note only read state |
 | 20-15 | 8415 (blobToData), 9103 | One attached file of about 400 MB or more: its base64 is longer than the longest string Chrome allows (536 million letters). |
 | 24-1 | 8790 (restoreNotebook) | a section or page group he deleted earlier comes back (empty) when the notebook is deleted and restored |
+
+## found on 31 Dec, after the reading
+
+- **The very foot of a page.** "Type" is on and he taps on the last centimetre of a page, below the end of `#body` (the element there is `.sheet`): no typing line, no keyboard. Rare. (`keyboard-browser` on its side, last check.)

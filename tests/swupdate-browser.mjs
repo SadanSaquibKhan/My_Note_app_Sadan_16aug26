@@ -2,7 +2,8 @@
 
    `update-browser.mjs` leaves the service worker and the browser's own cache out. Here both are in: the old build runs with its worker, has notes and
    copies them; then the new files lie under the same address, sent as GitHub Pages sends them ("keep this for ten minutes"). He opens the app again, twice:
-   once within these ten minutes, once long after them. At no moment may the new page work with the old sync-client.js, nothing may be lost, and at the end
+   once within these ten minutes, once long after them. The app lies in a folder of the address, as on GitHub, and is opened by the folder's name alone the
+   first time and by "index.html" the second time: what asks for a file outside of its folder gets nothing. At no moment may the new page work with the old sync-client.js, nothing may be lost, and at the end
    the new build opens without the internet too.
      MARGIN_OLDDIR=<a whole older build, with its sw.js> node tests/browser-run.mjs swupdate */
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createHash } from "node:crypto"; import { fileURLToPath } from "node:url";
@@ -11,16 +12,17 @@ const T = kit(), here = path.dirname(fileURLToPath(import.meta.url)), NEW = path
 if (!OLD || !fs.existsSync(path.join(OLD, "sw.js"))) { console.log("  (skipped: MARGIN_OLDDIR is not a whole older build)"); T.done(); process.exit(0); }
 const number = dir => (/BUILD\s*=\s*"[^"]*\b(b\d+)"/.exec(fs.readFileSync(path.join(dir, "index.html"), "utf8")) || [])[1], WAS = number(OLD), IS = number(NEW);
 const REV = (/SYNC_REV = (\d+)/.exec(fs.readFileSync(path.join(NEW, "index.html"), "utf8")) || [])[1];
+const BASE = "/a-name_of-the_folder/", lost = [];
 let root = OLD, down = false, keep = 600; const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 const app = http.createServer((q, r) => {
   if (down) { q.socket.destroy(); return; }
-  const f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
-  if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+  const asked = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(root, asked.slice(BASE.length - 1).replace(/\/$/, "/index.html"));
+  if (!asked.startsWith(BASE) || !f.startsWith(root) || !fs.existsSync(f)) { if (asked !== "/favicon.ico") lost.push(asked); r.writeHead(404); r.end(); return; }
   const b = fs.readFileSync(f), tag = '"' + createHash("sha1").update(b).digest("hex").slice(0, 16) + '"', head = { "cache-control": "max-age=" + keep, etag: tag, "content-type": types[path.extname(f)] || "application/octet-stream" };
   if (q.headers["if-none-match"] === tag) { r.writeHead(304, head); r.end(); return; }
   r.writeHead(200, head); r.end(b);
 });
-await new Promise(r => app.listen(0, "127.0.0.1", r)); const url = "http://127.0.0.1:" + app.address().port + "/index.html";
+await new Promise(r => app.listen(0, "127.0.0.1", r)); const site = "http://127.0.0.1:" + app.address().port + BASE; let url = site;
 const srv = await startSyncServer({ workerPath: path.join(NEW, "sync-server/worker.js"), schemaPath: path.join(NEW, "sync-server/schema.sql") });
 let A;
 const now = async () => { try { return await A.ev(`(function(){ var c = window.MarginCore, s = window.SyncCore; return { b: c ? (/b\\d+/.exec(c.BUILD) || [""])[0] : "", rev: s ? s.REV : 0, held: !!navigator.serviceWorker.controller }; })()`); } catch (e) { return null; } };
@@ -30,7 +32,7 @@ const open = async () => { await A.cdp.send("Page.navigate", { url: "about:blank
 const watch = async ms => { const seen = []; for (const t = Date.now(); Date.now() - t < ms; await sleep(150)) { const n = await now(); if (n && n.b) { const k = n.b + " with helper " + n.rev + (n.held ? ", worker" : ""); if (seen[seen.length - 1] !== k) seen.push(k); } } return seen; };
 try {
 for (keep of [600, 0]) {
-  root = OLD; down = false;
+  root = OLD; down = false; url = keep ? site : site + "index.html";
   A = await openDevice("tablet", { url });
   await A.cdp.send("Network.setBypassServiceWorker", { bypass: false }); await A.cdp.send("Network.setCacheDisabled", { cacheDisabled: false });
   T.head((keep ? "he opens it within the ten minutes" : "he opens it long after the ten minutes") + ". The old build, with its worker:");
@@ -55,6 +57,7 @@ for (keep of [600, 0]) {
   T.head("without the internet:"); down = true; await open(); await sleep(1500); const off = await now();
   T.eq("the new build opens from the tablet itself, with its helper", off && off.b === IS && String(off.rev) === REV, off);
   T.eq("no errors", !A.errors.length, A.errors);
+  T.eq("every file was asked for inside the app's folder and was there", !lost.length, [...new Set(lost)]);
   await A.close();
 }
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 600)); }

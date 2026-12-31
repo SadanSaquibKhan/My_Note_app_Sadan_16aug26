@@ -16,7 +16,7 @@
      of the screen and turned pages mid-pinch.
 
    Run: node tests/browser-run.mjs zoom */
-import { openTab, makeFixture, openNote, paperBox, liveInfo, touchDrag, pinch, penStroke, line, wheel, startRecorder, stopRecorder, analyse, call, ev, sleep, waitFor, kit } from "./_browser.mjs";
+import { openTab, makeFixture, openNote, paperBox, liveInfo, touchDrag, pinch, penStroke, line, wheel, startRecorder, stopRecorder, analyse, call, ev, sleep, waitFor, kit, forgetPlace } from "./_browser.mjs";
 const T = kit();
 const W0 = Number(process.env.MARGIN_W || 1000), H0 = Number(process.env.MARGIN_H || 900), DPR = Number(process.env.MARGIN_DPR || 1);
 const tab = await openTab({ width: W0, height: H0, dpr: DPR });
@@ -255,7 +255,9 @@ try {
      middle of that run, measured from where the TYPED line is now? That asks
      the pixels, not the app's own idea of where it put them. */
   await size(W0, H0); await sleep(300);
-  await openNote(cdp, fx, 1); await to100();
+  /* a library from before b249 is needed here: no number, and its strokes counted from the margin of the window they were drawn in */
+  await sleep(1200); await call(cdp, async function(id, by){ const C = MarginCore, k = await C.getPageInk(id); k.strokes.forEach(s => { for (let i = 0; i < s.pts.length; i += 3) s.pts[i] += by; }); await C.saveAsset(k.id, { strokes: k.strokes }); }, fx.pages[1].id, INSET0 - 41);
+  await forgetPlace(cdp); await openNote(cdp, fx, 1); await to100();
   const z200 = 2 * (W0 / 794);
   const onLine = async () => { await call(cdp, function(){ const p = document.getElementById("paper"), pr = p.getBoundingClientRect(), el = document.querySelector('#body [data-lm="2-6"]').getBoundingClientRect(); p.scrollLeft = 0; p.scrollTop += el.top - (pr.top + pr.height * 0.4); });
     await sleep(350);
