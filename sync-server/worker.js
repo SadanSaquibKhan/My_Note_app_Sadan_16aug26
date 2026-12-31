@@ -177,7 +177,7 @@ const told = (e) => (e instanceof SyntaxError ? "this request cannot be read" : 
    One small table in the owner's database, made when he opens the window "People" for the first time.
    Of a key only its SHA-256 is kept (a key is 32 random bytes, so nobody finds it from that);
    the key itself is shown once, in the link he sends. */
-const PEOPLE = "CREATE TABLE IF NOT EXISTS people (n INTEGER PRIMARY KEY, name TEXT NOT NULL, k TEXT UNIQUE NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, mb INTEGER NOT NULL DEFAULT 300, size INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0)";      // gone: kept free for "Delete my account", which only marks
+const PEOPLE = "CREATE TABLE IF NOT EXISTS people (n INTEGER PRIMARY KEY, name TEXT NOT NULL, k TEXT UNIQUE NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, mb INTEGER NOT NULL DEFAULT 300, size INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0)";      // gone: since when somebody wants to be deleted
 const FRESH = 60000, SEEN = 600000;                 // how long the door believes what it has looked up; how often it writes down that somebody was here
 const met = new Map();                              // hash of a key -> { t, who }, so that not every question asks the table first
 async function member(env, k) {
@@ -185,15 +185,43 @@ async function member(env, k) {
   const m = met.get(k), now = Date.now();
   if (m && now - m.t < FRESH) return m.who;
   let who = null;
-  try { who = await env.DB.prepare("SELECT n, name, room, mb, seen FROM people WHERE k = ? AND off = 0").bind(k).first(); }
-  catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; }                    // nobody has been invited yet
+  const look = () => env.DB.prepare("SELECT n, name, room, mb, seen, gone FROM people WHERE k = ? AND off = 0").bind(k).first();
+  try { who = await look(); }
+  catch (e) {
+    if (noGone(e)) { await addGone(env.DB); who = await look(); }
+    else if (!/no such table/i.test(String(e && e.message))) throw e;                            // nobody has been invited yet
+  }
   if (met.size > 500) met.clear();
   met.set(k, { t: now, who });
   return who;
 }
+/* "Delete my account", asked for by the member himself (the app asks him twice). It only marks: from now on nothing is copied, and for
+   thirty days one tap brings everything back. Then the shelf empties itself (its own alarm, see Shelf); the notes on his devices are his and stay.
+     GET  /account                      { name, gone, until }
+     POST /account { leave: true|false } the same                                        */
+const THINK = 30 * 86400000;
+/* A table that the server of b247 has made has no column `gone` yet: it gets one the first time it is missed. */
+const noGone = (e) => /no such column|has no column/i.test(String(e && e.message));
+const addGone = (DB) => DB.prepare("ALTER TABLE people ADD COLUMN gone INTEGER NOT NULL DEFAULT 0").run().catch((e) => { if (!/duplicate column/i.test(String(e && e.message))) throw e; });
+async function account(req, env, who) {
+  if (req.method === "POST") {
+    let in_ = null; try { in_ = await req.json(); } catch (e) {}
+    if (!in_ || typeof in_.leave !== "boolean") return json({ error: "this request cannot be read" }, 400);
+    if (who.gone && who.gone + THINK <= Date.now()) return json({ error: "this account is deleted", gone: who.gone }, 410);
+    const gone = in_.leave ? who.gone || Date.now() : 0;
+    /* the shelf first: is it not told, nothing is marked, and nothing is emptied while the door says "come in" */
+    const r = await env.SHELF.get(env.SHELF.idFromName(who.room)).fetch(new Request("https://shelf/", { headers: { [EMPTY]: String(gone ? gone + THINK : 0) } }));
+    if (!r.ok) return json({ error: "that did not work, nothing was changed" }, 503);
+    await env.DB.prepare("UPDATE people SET gone = ? WHERE n = ?").bind(gone, who.n).run();
+    who.gone = gone; met.clear();
+  }
+  return json({ name: who.name, gone: who.gone || 0, until: who.gone ? who.gone + THINK : 0 });
+}
 async function visit(req, env, ctx, who) {
+  if (new URL(req.url).pathname === "/account") return account(req, env, who);
+  if (who.gone) return json({ error: "this account is deleted", gone: who.gone, until: who.gone + THINK }, 410);
   const h = new Headers(req.headers);
-  h.delete("x-margin-key");
+  h.delete("x-margin-key"); h.delete(EMPTY);
   h.set(WHO, encodeURIComponent(JSON.stringify({ n: who.n, name: who.name, mb: who.mb })));      // whatever came under this name from outside is gone
   const r = await env.SHELF.get(env.SHELF.idFromName(who.room)).fetch(new Request(req, { headers: h }));
   const now = Date.now(), size = Number(r.headers.get(WEIGHT)) || 0, out = new Response(r.body, r);
@@ -210,7 +238,11 @@ async function people(req, env) {
   const DB = env.DB, path = new URL(req.url).pathname, now = Date.now();
   if (!env.SHELF) return json({ error: "this server has no room for other people yet" }, 501);
   await DB.prepare(PEOPLE).run();
-  if (path === "/people" && req.method === "GET") return json({ now, people: (await DB.prepare("SELECT n, name, at, seen, off, mb, size FROM people ORDER BY n").all()).results || [] });
+  if (path === "/people" && req.method === "GET") {
+    const list = () => DB.prepare("SELECT n, name, at, seen, off, mb, size, gone FROM people ORDER BY n").all();
+    let l; try { l = await list(); } catch (e) { if (!noGone(e)) throw e; await addGone(DB); l = await list(); }
+    return json({ now, people: l.results || [] });
+  }
   const m = /^\/people(?:\/(\d{1,9}))?$/.exec(path);
   if (!m || req.method !== "POST") return json({ error: "not found" }, 404);
   let in_;
@@ -688,6 +720,7 @@ async function files(req, env, rest, url, now) {
    cannot name a row of another: it is not in the database that is asked. */
 export class Shelf {
   constructor(ctx, env) {
+    this.ctx = ctx;
     this.env = {
       DB: shelfDB(ctx.storage), once: {},
       AI: env.AI,                                   // the speech model is shared, its minutes are counted for each member
@@ -695,7 +728,22 @@ export class Shelf {
     };                                              // and nothing else of the owner's: not his database, not his password, not his files
     ctx.storage.sql.exec(SCHEMA);
   }
+  /* When the thirty days are over: emptied. The date stands in the shelf itself and is looked at once more, so an alarm left over from
+     before, or one that comes too early, empties nothing. */
+  async alarm() {
+    const at = Number((this.ctx.storage.sql.exec("SELECT v FROM info WHERE k = 'empty'").toArray()[0] || {}).v) || 0;
+    if (!at) return;
+    if (Date.now() < at) return this.ctx.storage.setAlarm(at);
+    await this.ctx.storage.deleteAll();
+  }
+  async empty(at) {
+    await prepare(this.env);
+    if (at) this.ctx.storage.sql.exec("INSERT INTO info (k,v) VALUES ('empty',?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", at); else this.ctx.storage.sql.exec("DELETE FROM info WHERE k = 'empty'");
+    if (at) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
+    return json({ ok: true });
+  }
   async fetch(req) {
+    if (req.headers.get(EMPTY) != null) return this.empty(Number(req.headers.get(EMPTY)) || 0);
     const who = JSON.parse(decodeURIComponent(req.headers.get(WHO) || "%7B%7D"));
     const r = await answer(req, { ...this.env, member: { n: Number(who.n) || 0, name: String(who.name || ""), mb: Number(who.mb) || 300 } });
     r.headers.set(WEIGHT, String(this.env.DB.size()));
@@ -703,7 +751,7 @@ export class Shelf {
   }
 }
 /* the door says to the shelf whose it is, and the shelf to the door how much lies there; neither ever comes from outside or goes there */
-const WHO = "x-margin-who", WEIGHT = "x-margin-weight";
+const WHO = "x-margin-who", WEIGHT = "x-margin-weight", EMPTY = "x-margin-empty";
 
 /* schema.sql, for a shelf that has just been made (tests/server2.mjs checks that the two are the same) */
 const SCHEMA = `CREATE TABLE IF NOT EXISTS records (
