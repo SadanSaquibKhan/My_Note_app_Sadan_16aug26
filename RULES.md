@@ -785,6 +785,7 @@ His change 19. The free database at Cloudflare (500 MB) holds the notes; 35 hour
 - **The server deletes only pieces of the tray, and only those nobody asks for any more.** No other row. `TRAY_MB` 100; near 440 MB of database the notes come first (`trayLeft`).
 - **Quiet when there is nothing to do.** `/changes` says how many ask just now and how many pieces lie here for this device; when that changes, the next look comes at once, otherwise ever more rarely
   (`pace`). 4,000 pieces a day at most: the free plan has 100,000 requests a day, and the notes need some of them. Larger than 5 MB only on Wi-Fi. Room on the device is looked at first (`o.free`).
+- **The PDF that pages were made from goes last** (`role`, b254): see "The PDF itself is kept with its pages".
 - Which ones come by themselves: `soundFrom` (new: those of the last 30 days before b244 and all later ones; all; only by a tap, `bringBytes` → `wantNow`). With a file store (R2) all this is off (`st.tray`).
 - Old builds and an old server pass over it: without `tray` in `/hello` nothing changes.
 - Tests: `tray-browser.mjs` (two devices, the real server program), `server2.mjs`, and before a release of the server `realserver.mjs` (Cloudflare's own engine). Names in `sync-client.js` are taken quickly: `names.mjs` looks there too.
@@ -1030,6 +1031,19 @@ the words stood beside other words. Since b252 a page says itself how it looks.
 
 **Room beside a PDF (31 Dec 2026).** A tick in the window (`#ffRoom`): the PDF's page takes 68 % of the width, the rest is free paper (on the left for a left-handed layout). The free part is drawn INTO the picture (`pdfRoom`), so no place that shows,
 prints, copies or sends a page has to know of it, nor an older build. Not remembered from one file to the next. Open: the same for pages that are there already.
+
+### The PDF itself is kept with its pages (b254)
+
+Up to b253 the file was thrown away once its pages were pictures. What it could still have given (sharp at any size, words to mark, links, a PDF that goes out as good as it came in) cannot be made good later, so since b254 it stays. Nothing uses it yet but one line in the three dots, "The PDF as it came" (`srcItem`, `srcOpen`).
+- **Two records.** The file: `kind: "file"`, `role: "source"`, `n` pages, up to 60 MB (`SOURCE_MOST`; a backup writes it as one text). Each picture made from it: `src: { f: the file, p: which page }`, and with room beside the PDF `x`, `w`: where in the picture the page begins and how wide it is
+  (`pdfRoom`; nobody could tell later). A picture with `orig` was cut or turned since: `src` is still true, `x` and `w` are about `orig`.
+- **A file with a `role` is not a file of a page** (`isSource`, `goesAlong`). It stands in no page's words, so chips, clippings, printing and `shareNotebook` never meet it. `filesFor`, `pageMarks`, every copy of a page, `takeShared` and the Claude link pass over it. **Whatever new lists, counts, copies or gives away files asks `goesAlong` or `!a.role`.**
+- **Never give it out with a page:** it holds the pages he left out or erased. A PDF made from it one day may only hold the pages that are there.
+- **It is written once and moved seldom.** A record with a Blob is written anew as a whole at every change. So `deleteNote` does not touch it (200 pages taken back would have written it 200 times), nothing dates it, and only `purge` hands it on (`sourceHeirs`: to a page that stays and has a picture with this `src`, a living one first; the pictures are only looked through when such a file is due).
+- **Kept once.** `sourceFor` compares the bytes with the files that are here; a book comes in two hundred pages at a time. It also says no: too large, or less than 300 MB would be left. `keepSource` comes after the last page (`about.last` in `pagesPut`, before the step for Undo): pages matter more, and a refusal of the browser is not a fault that he hears of. A `src` whose file is not there is harmless everywhere.
+- **On its way to the other device it is the last** (`sync-client.js`, `role`): never put ready ahead, Wi-Fi only, after every recording and attached file, at most `LAST` = 16 halves of a megabyte of all such files on the tray, and no word when there is no room for it. With the rule for attached files one PDF would have filled the tray for four days.
+- An older Margin beside it keeps it like an attached file; if it erases the first page there, the file comes back from here.
+- Tests: `pdfsource.mjs` (storage), `pdftwo.mjs` (two devices, and b253 on one of them), `pdfkeep-browser.mjs`, the end of `tray-browser.mjs`, `museum-browser.mjs` (b254).
 
 ### Files from outside that are not what they should be (night of 30 Dec 2026)
 
