@@ -61,8 +61,9 @@ export async function waitFor(cdp, expr, label, timeout = 20000){
    checks can be run at the tablet's size (1244 x 779 at 2.25, either way up). */
 /* bars: false puts the floating favourites bar away before the app starts: it is up
    by default since b213, and a suite that writes anywhere on the page would write on
-   it. The joins suite looks at the bars themselves and asks for true. */
-export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, android = false, red = true } = {}){
+   it. The joins suite looks at the bars themselves and asks for true.
+   Since b251 both bars stand in a strip beside the page, which begins 45 points further in for it. float: true for a suite about bars that float over the page. */
+export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, float = false, android = false, red = true } = {}){
   if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
   if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
   if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
@@ -86,9 +87,10 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
         if (id) window.__tf[id] = { a: a, d: d, e: e, f: f, frame: window.__frame };
         return st.apply(this, arguments); }; })();` });
   if (!bars) await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem("margin-bars")) localStorage.setItem("margin-bars", '{"favBar":false}'); } catch (e) {}` });
+  if (float) await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem("margin-bars")) localStorage.setItem("margin-bars", '{"favBar":true,"favMin":false,"jumpBar":true,"jumpMin":false,"favSide":false,"jumpSide":false}'); } catch (e) {}` });
   await cdp.send("Page.navigate", { url: APP + "?boot=" + Date.now() });
   await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot");
-  if (bars) await ev(cdp, `(function(){ try { localStorage.removeItem("margin-bars"); } catch (e) {} return true; })()`);
+  if (bars && !float) await ev(cdp, `(function(){ try { localStorage.removeItem("margin-bars"); } catch (e) {} return true; })()`);
   /* each tab gets a database of its own name-space by using a new notebook;
      a stale service worker from an earlier run is cleared so the working
      build is what is tested */

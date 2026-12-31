@@ -7,7 +7,7 @@
 import { openTab, openNote, call, ev, sleep, kit } from "./_browser.mjs";
 import { writeFileSync } from "node:fs";
 const T = kit(), W = +process.env.MARGIN_W || 876, H = +process.env.MARGIN_H || 1351, SHOT = process.env.SHOT || "";
-const tab = await openTab({ width: W, height: H, dpr: 1, bars: true }), cdp = tab.cdp;
+const tab = await openTab({ width: W, height: H, dpr: 1, bars: true, float: true }), cdp = tab.cdp;
 await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__errs = []; addEventListener("error", e => __errs.push(e.message)); addEventListener("unhandledrejection", e => __errs.push("promise: " + (e.reason && e.reason.message || e.reason)));` });
 await ev(cdp, `localStorage.removeItem("margin-bars"); 1`); await cdp.send("Page.reload"); await sleep(2500);
 const snap = async n => { if (SHOT) writeFileSync(`${SHOT}/bl_${n}.png`, Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64")); };
@@ -24,7 +24,7 @@ try {
   const fx = await fixture(); await open(fx, 0); await away();
   T.head("a tap on the six dots of a bar:");
   const f0 = await rect("#favBar"), j0 = await rect("#jumpBar"), e0 = await rect("#edgeStack"); await tapOn("#favGrip"); await snap("window");
-  T.eq("opens size and see-through, for all three things at the edges", JSON.stringify(await ev(cdp, `[...document.querySelectorAll(".barlook .m5seg button")].map(b => b.textContent)`)) === JSON.stringify(["Favourites", "Shortcuts", "Side tabs"]), await ev(cdp, `(document.querySelector(".barlook") || {}).textContent`));
+  T.eq("opens size and see-through, for all three things at the edges", JSON.stringify(await ev(cdp, `[...document.querySelectorAll(".barlook .m5seg button")].map(b => b.textContent)`)) === JSON.stringify(["Beside the page", "Over the page", "Favourites", "Shortcuts", "Side tabs"]), await ev(cdp, `(document.querySelector(".barlook") || {}).textContent`));
   T.eq("the bar has not moved, and its place is not nailed down", JSON.stringify(await rect("#favBar")) === JSON.stringify(f0) && !(await cfg("favPos")), [f0, await rect("#favBar"), await cfg("favPos")]);
 
   T.head("see-through:");

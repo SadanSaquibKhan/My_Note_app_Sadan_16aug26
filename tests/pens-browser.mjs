@@ -11,7 +11,7 @@ const T = kit();
 const SIZES = process.env.MARGIN_W ? [[+process.env.MARGIN_W, +process.env.MARGIN_H]] : [[779, 1244], [1244, 779]];
 const mouse = (cdp, type, x, y, o = {}) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !o.buttons ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1, ...o });
 const hush = cdp => call(cdp, function(){ if (!document.getElementById("hush")){ const s = document.createElement("style"); s.id = "hush"; s.textContent = ".notice, #favBar, #jumpBar, .edgestack{display:none !important}"; document.head.appendChild(s); } });
-const near = async (cdp, w, h) => { await hush(cdp); for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .62 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
+const near = async (cdp, w, h) => { await hush(cdp); for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .85 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
 const at = (cdp, css) => call(cdp, function(css){ const e = [...document.querySelectorAll(css)].find(e => e.getBoundingClientRect().width); if (!e) return null; const f = e.closest(".m5favs"); if (f && f.scrollWidth > f.clientWidth) e.scrollIntoView({ block: "nearest", inline: "nearest" }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, css);
 const tap = async (cdp, css) => { const p = await at(cdp, css); if (!p) return false; await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 }); await sleep(30); await mouse(cdp, "mouseReleased", p[0], p[1]); await sleep(300); return true; };
 /* a line with the pen, pressed softly at its ends and hard in the middle */

@@ -2529,6 +2529,7 @@
   body.m5 .sidestrip .favbar:not(.pulled) button.favpen[aria-pressed="true"] svg{ transform:translateX(-3%) scale(1.05) }
   body.m5 .sidestrip .favbar.toleft:not(.pulled) button.favpen svg{ transform:translateX(17%) scaleX(-1) } body.m5 .sidestrip .favbar.toleft:not(.pulled) button.favpen[aria-pressed="true"] svg{ transform:translateX(3%) scale(-1.05, 1.05) }
   body.m5 .sidestrip .jumpnb{ transform:none; width:calc(var(--side-h, 40px) * .8) !important; min-height:calc(var(--side-h, 40px) * .8) !important; height:calc(var(--side-h, 40px) * .8); margin:calc(var(--side-h, 40px) * .1) auto !important; align-self:center !important }
+  body.m5 .sidestrip.short .favbar:not(.pulled) :is(.jumpnb, #jumpOpen){ display:none }
   body.m5.m5nopage .sidestrip #favBar{ display:none }
   .sidestrip .favbar.pulled{ position:fixed; z-index:92 }
   /* let go here, and it stands beside the page */
@@ -20955,13 +20956,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (on) $("favBar").classList.toggle("toleft", sideRight());
     sideFit();
   }
-  /* As tall as they are wide, unless not all of them fit (the tablet on its side): then a little flatter, and only what is still too much is scrolled. The width never
-     changes by itself: the page beside it would jump each time a notebook is opened. */
+  /* As tall as they are wide, unless not all of them fit (the tablet on its side, a laptop): then without the open notebooks, if the tabs at the top show them anyway; then a
+     little flatter; and only what is still too much is scrolled. The width never changes by itself: the page beside it would jump each time a notebook is opened. */
   function sideFit(){
     var strip = $("sideStrip"), H = strip ? strip.clientHeight : 0, want = sideWide(); if (!H || !strip.lastElementChild) return;
-    var key = [want, H, strip.children.length, strip.querySelectorAll("button:not([hidden])").length].join(); if (key === sideFit.key) return; sideFit.key = key;
+    var tabs = $("chromeTabs"), twice = !!(tabs && !tabs.hidden && tabs.offsetWidth && !document.body.classList.contains("nbone"));
+    var key = [want, H, twice, strip.children.length, strip.querySelectorAll("button:not([hidden])").length].join(); if (key === sideFit.key) return; sideFit.key = key; strip.classList.remove("short");
     function tall(h){ strip.style.setProperty("--side-h", h + "px"); var a = strip.firstElementChild.getBoundingClientRect(), b = strip.lastElementChild.getBoundingClientRect(); return b.bottom - a.top + 10; }
-    var t = tall(want), low = Math.min(want, 31);
+    var t = tall(want), low = Math.min(want, window.matchMedia && matchMedia("(pointer: coarse)").matches ? 31 : 26); if (t > H && twice){ strip.classList.add("short"); t = tall(want); }
     if (t > H && low < want){ var l = tall(low); if (l < H) tall(Math.max(low, Math.floor(low + (H - l) / (t - l) * (want - low)))); }
     sideMore();
   }

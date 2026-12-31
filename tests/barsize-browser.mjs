@@ -3,7 +3,7 @@
    "I should be able to change the size of both of these", "a single lasso icon, and when I click it the options".
    Run: node tests/browser-run.mjs barsize */
 import { openTab, openNote, call, ev, sleep, kit } from "./_browser.mjs";
-const T = kit(), W = +process.env.MARGIN_W || 876, H = +process.env.MARGIN_H || 1351, up = W < 1100, tab = await openTab({ width: W, height: H, dpr: 1, bars: true }), cdp = tab.cdp;
+const T = kit(), W = +process.env.MARGIN_W || 876, H = +process.env.MARGIN_H || 1351, up = W < 1100, tab = await openTab({ width: W, height: H, dpr: 1, bars: true, float: true }), cdp = tab.cdp;
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
 const box = sel => call(cdp, function(sel){ const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } : null; }, sel);
 const tap = async sel => { const b = await box(sel); if (!b) return false; await touch("touchStart", [{ x: b.x, y: b.y, id: 1 }]); await sleep(50); await touch("touchEnd", []); await sleep(450); return true; };
