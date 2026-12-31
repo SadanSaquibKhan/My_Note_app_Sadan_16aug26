@@ -42,6 +42,7 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 
 | nr | where in b246 | what happens |
 |---|---|---|
+| 31-1 | `lineHeight` of the join, page made small (b249 to b251) | a line written with the pen just under the last page at a small zoom lands about 7 px (the height of the line between two pages) higher than the nib. |
 | 02-10 | 5227 (sectionNumber) | a section called "EE2024 lectures" gives pages "S2024P1", "3D printing" gives "S3P1". Any figure in the name counts. proved open (a wish, not a fault) |
 | 02-8 | 6576 (shared block, For A) | a pasted link to anything that is not http or mailto ([notes](./a.pdf)) keeps only its words, the address is gone. |
 | 17-5 | 21165, 21290, 30978 dropBounds(S.strokes) | dragging or pulling something caught throws away the frames of ALL strokes at every report, though the moved ones are new objects; 5,000 are measured again for the 12 that moved. |

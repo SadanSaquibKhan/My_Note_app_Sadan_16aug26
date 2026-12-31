@@ -1,14 +1,16 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 31 Dec 2026, noon, written by chat MG-01. `main` is **b249** (b247 is the build of the night of 30 to 31 Dec). Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 31 Dec 2026, evening, written by chat MG-01. `main` is **b251**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
 a `.zip` in his own Drive folder `1_2_Margin_night_bundles_30dec26`; nothing of it has to be fetched to go on. One part of the night is not in this repo on purpose: ask chat MG-01.
 
+**Night work: ON** (a scheduled task, one and a half to two and a half hours a day, since 31 Dec 2026). It takes the next piece from this list, first what the owner has spoken into Margin, then Part F. To stop it: the owner says so in any chat, and that chat writes OFF here.
+
 ## How a chat works through this list
 
-1. **Begin.** `git fetch`, newest `main`. Take the first open piece that nobody has in hand (Part A before Part B). **The branch is the lock**, and its last commit says how it stands: `git log -1 --format='%cr | %s' origin/<its branch>`.
+1. **Begin.** `git fetch`, newest `main`. Take the first open piece that nobody has in hand (Part F, then A, then B). **The branch is the lock**, and its last commit says how it stands: `git log -1 --format='%cr | %s' origin/<its branch>`.
    - It begins with "FREE", or is older than 60 minutes, or the branch does not exist: the piece is free. (All branches were free when this was written, `claude/accounts` too.)
    - Otherwise another chat is on it: take the next piece.
    - Yours begins with an empty commit, `git commit --allow-empty -m "B3 begun by MG-10, 31 Dec 01:10"`, pushed. When you stop, the last one is `git commit --allow-empty -m "FREE: B3 stands at …"`.
@@ -24,11 +26,29 @@ a `.zip` in his own Drive folder `1_2_Margin_night_bundles_30dec26`; nothing of 
 7. **Never stand still.** What needs the owner goes under "Waits for him" below, and you go on with the next piece. Never around a "no", a block or a sign-in.
 8. **Data.** Prefer a new optional field beside the old ones. A change in how notes are stored, merged or sent: `RULES.md`, "Sync that joins", first; and what the build before does with the new data.
 
+## Part F: foundations. What cannot be changed any more once other people's notes hang on it (31 Dec 2026)
+
+Before any piece that stores, sends or shows something in a new way, three questions: What would we regret in a year? What does a Margin of last month do with it on the other device? What does an old page look like afterwards?
+Standing rules: every old note opens in every new build (`museum-browser`, storage of old builds from the first day on; a build that stores something new gives the museum a sample: `tests/_museum-make.mjs <commit>`) · new things are new optional fields, and what an app
+does not know it passes on untouched · a page keeps the look it was written with · names of databases, caches and keys never change · the server can turn away an app that is too old (`OLDEST` in `sync-server/worker.js`; the app says its number since b251).
+
+- [ ] **F1. Typed words break their lines at the same place on every device** (level: must; first). *In hand: chat MG-01, branch `claude/mg01-b252`, 31 Dec 2026, evening.* Today `body{font-family:"Segoe UI",system-ui}`: every device sets them in its own font. Measured on 31 Dec: one paragraph takes 24 to 30 lines, already the second line begins with another word. Handwriting stands still, so on the other device it no longer
+  stands on its words. To build: one font with an open licence inside `index.html` (Latin, Greek, the signs of `setSymbols`; upright, bold, slanted; woff2, under 250 KB together; close to Roboto, so that nothing changes for him on the tablet; other scripts fall back to the device; the npm registry has it, `@fontsource/roboto`, and `pip install fonttools brotli` cuts it to size). **Every new page is given its look**: a number for the font, and the size and line
+  height it was made with (today `fontSize` and `lineHeight` are settings that shift all pages at once, under their handwriting). No look stored = as today, to the pixel. Every place that sets a page's words has to follow it: `#body`, the bands above and below, the sheets, the strip, print, PDF, the small pictures in the list, the picture for the Claude link and for a
+  change. In the page's three dots: "Take today's look", with Undo. Tests: the same new page with two different device fonts breaks at the same words; an old page is unchanged.
+- [ ] **F2. Handwriting packed before it is sent**: A8 below. Before other people write a lot, or both kinds have to live side by side for ever. **He has said yes (31 Dec 2026, 20:51).** In hand: chat MG-01, branch `claude/mg01-b252`, that evening.
+- [ ] **F3. Nobody writes for long without a second copy** (level: must before strangers). The notes lie in the browser; who clears its data has nothing. After the first pages, not in the first minute, and in one tap: a folder on this device (Chrome on Android can write into one since version 132: does `showDirectoryPicker` work on his tablet? He has to try), or sync. Then say in one
+  quiet line where the last copy is. `folderBtn`, `backupBar`, `Settings, Sync and backup` are there.
+- [ ] **F4. Five screens and a slow processor** (level: should). 360 x 800, 800 x 1280, 876 x 1351, 1400 x 827, 1366 x 768, once with the processor six times slower: time until the first page can be written on, a page turn, the pen. A table in this file, then the worst thing first. Also Samsung Internet and Edge, as far as they can be had.
+- [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future": read notes of Samsung Notes and of one more well-known app, so that people dare to change over). Now only: Margin must be able to hold what such notes contain (pages of another size, points with press and time, pens and markers in any colour and width, typed text boxes, pictures, PDF
+  pages, recordings). Whatever it could not hold today, is a foundation and belongs here. The reading itself comes later, as a piece of its own.
+- [ ] **F5. One evening of attacks a month** (level: should): somebody else's notes, an old or stolen link, filling the server, running code in somebody's Margin by a file, a link or a pasted page. Every attack becomes a test, also the ones that fail.
+
 ## Part A: before the first person is invited
 
 Inviting people is built and released (b247): Settings, Sync and backup, People. The design is `parallel/ACCOUNTS.md`, the way to invite somebody `parallel/INVITE.md`, what to do when something is lost `parallel/DISASTER.md`.
 
-- [ ] **A7. "Delete my account"** for an invited person (level: must). Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **It deletes, so it waits for his yes.** It lies ready on the branch **`claude/leave-account`**, on top of b249: number, news line, push. (New columns in the table `people` have to come by themselves, `addGone`: the server of b247 has made that table without them. The same holds for everything else that wants a column there.)
+- [ ] **A7. "Delete my account"** for an invited person (level: must). Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **He has said yes (31 Dec 2026, 20:51).** It lies ready on the branch **`claude/leave-account`**, on top of b249: join it, whole run, number, news line, push. (New columns in the table `people` have to come by themselves, `addGone`: the server of b247 has made that table without them. The same holds for everything else that wants a column there.)
 - [ ] **A8. Handwriting packed before it is sent** (level: must before somebody writes a lot). Measured: a page written full takes about 600 KB on the server, so the 300 MB of one person are full after some 500 pages; packed it would be a third.
   It changes how a page is written down on the server: old and new devices beside each other, an old row is read as before, `tests/syncsim.mjs` and `whose.mjs` with both kinds. First for the shelves of invited people, where nothing is stored yet.
 - [ ] **A9. A page erased for good comes back** if the server's database is ever put back to an earlier day: into the trash, not onto the shelf (level: should).
@@ -42,7 +62,7 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 - [ ] **B1. What he finds on the tablet with b247** comes before everything else here.
 - [ ] **B2. The small faults that are left:** `parallel/OPEN.md`, one line each. The first ones could lose something. One or two in an evening, each with a test that fails before.
-- [ ] **B3. Four things that change how the pen or the scrolling feels** (09-2, 17-4, 18-1, 18-2 in `parallel/OPEN.md`): the loop of the lasso on a very full page is slow · a hand resting at the left edge opens the lists · the handwriting of the
+- [ ] **B3. Three things that change how the pen or the scrolling feels** (17-4, 18-1, 18-2 in `parallel/OPEN.md`; 09-2 is gone where the strip of b251 stands): the loop of the lasso on a very full page is slow · the handwriting of the
   neighbour page blinks when something arrives by sync · coming back to a page that was half scrolled. Each behind a switch in Settings, so that he can compare on his tablet.
 - [ ] **B4. Room beside a PDF for pages that are there already** (a PDF that comes in has it since b247): in the page's three dots, with Undo, the handwriting on the PDF going along (level: should).
 - [ ] **B5. Pictures of the app in `manifest.webmanifest`** with made-up notes (level: only if there is room).
@@ -72,6 +92,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 31 Dec 2026, evening · MG-01 · b250 (his change 25, first half: one Paste, a push that carries on, a page by a quick push) and b251 (second half: nothing stands over the page; the museum; the server can turn away an old app; a stroke keeps how long the pen was down). Part F is new. Night work one and a half to two and a half hours a day. In the evening he said yes to A7 and A8, and asked for one more round of "what would we regret".
 - 31 Dec 2026 · MG-01 · b249 (the first handwriting of somebody new).
 - 31 Dec 2026, 14:10 · MG-01 · b248 (what comes in at the typing line stays); `claude/leave-account` is ready; the run on its side looked through.
 - 31 Dec 2026 · MG-01 · b247: the night's work of three chats joined and released. This list written anew; `parallel/OPEN.md` is new.
