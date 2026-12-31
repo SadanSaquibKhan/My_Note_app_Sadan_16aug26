@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 31 Dec 2026, evening, written by chat MG-01. `main` is **b251**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 31 Dec 2026, evening, written by chat MG-01. `main` is **b252**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -32,23 +32,27 @@ Before any piece that stores, sends or shows something in a new way, three quest
 Standing rules: every old note opens in every new build (`museum-browser`, storage of old builds from the first day on; a build that stores something new gives the museum a sample: `tests/_museum-make.mjs <commit>`) · new things are new optional fields, and what an app
 does not know it passes on untouched · a page keeps the look it was written with · names of databases, caches and keys never change · the server can turn away an app that is too old (`OLDEST` in `sync-server/worker.js`; the app says its number since b251).
 
-- [ ] **F1. Typed words break their lines at the same place on every device** (level: must; first). *In hand: chat MG-01, branch `claude/mg01-b252`, 31 Dec 2026, evening.* Today `body{font-family:"Segoe UI",system-ui}`: every device sets them in its own font. Measured on 31 Dec: one paragraph takes 24 to 30 lines, already the second line begins with another word. Handwriting stands still, so on the other device it no longer
-  stands on its words. To build: one font with an open licence inside `index.html` (Latin, Greek, the signs of `setSymbols`; upright, bold, slanted; woff2, under 250 KB together; close to Roboto, so that nothing changes for him on the tablet; other scripts fall back to the device; the npm registry has it, `@fontsource/roboto`, and `pip install fonttools brotli` cuts it to size). **Every new page is given its look**: a number for the font, and the size and line
-  height it was made with (today `fontSize` and `lineHeight` are settings that shift all pages at once, under their handwriting). No look stored = as today, to the pixel. Every place that sets a page's words has to follow it: `#body`, the bands above and below, the sheets, the strip, print, PDF, the small pictures in the list, the picture for the Claude link and for a
-  change. In the page's three dots: "Take today's look", with Undo. Tests: the same new page with two different device fonts breaks at the same words; an old page is unchanged.
-- [ ] **F2. Handwriting packed before it is sent**: A8 below. Before other people write a lot, or both kinds have to live side by side for ever. **He has said yes (31 Dec 2026, 20:51).** In hand: chat MG-01, branch `claude/mg01-b252`, that evening.
+- [x] **F1. Typed words break their lines at the same place on every device**: b252 (`look`, `pagefont`, `onefont-browser`). Rules: "The look of a page".
+- [ ] **F2. Handwriting packed before it is sent** (level: must before other people write a lot; he said yes on 31 Dec 2026). Reading is in every program since b252. **What is left: switch the sending on.** Not before 5 January 2027, and only when tablet, laptop and the other PCs have run b252 or later (Settings, Sync and backup says which build a device has): `packs: true` in the
+  `SyncCore.makeEngine({…})` call of `index.html`; `MARGIN_PACKS=1` with `syncsim`, `syncfaults`, `joint`, `disaster`, `big-12-sync`; `realserver`. From then on the way back leads only to b252 or later: say so in the log line. Rules: "Packed handwriting on its way".
 - [ ] **F3. Nobody writes for long without a second copy** (level: must before strangers). The notes lie in the browser; who clears its data has nothing. After the first pages, not in the first minute, and in one tap: a folder on this device (Chrome on Android can write into one since version 132: does `showDirectoryPicker` work on his tablet? He has to try), or sync. Then say in one
   quiet line where the last copy is. `folderBtn`, `backupBar`, `Settings, Sync and backup` are there.
 - [ ] **F4. Five screens and a slow processor** (level: should). 360 x 800, 800 x 1280, 876 x 1351, 1400 x 827, 1366 x 768, once with the processor six times slower: time until the first page can be written on, a page turn, the pen. A table in this file, then the worst thing first. Also Samsung Internet and Edge, as far as they can be had.
-- [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future": read notes of Samsung Notes and of one more well-known app, so that people dare to change over). Now only: Margin must be able to hold what such notes contain (pages of another size, points with press and time, pens and markers in any colour and width, typed text boxes, pictures, PDF
-  pages, recordings). Whatever it could not hold today, is a foundation and belongs here. The reading itself comes later, as a piece of its own.
+- [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future"). Looked at that evening: how Samsung Notes (.sdocx) and Goodnotes (.goodnotes) keep their notes has been taken apart and published by others, with programs that run in a browser (`leivorn/sdocx`, `twangodev/sdocx`; `franzthiemann/goodparse`): strokes with width and
+  press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
+- [ ] **F7. Keep the original of a PDF** (level: should, before the free test; decided on his "do as you recommend", 31 Dec 2026). **The next piece for the night.** Today each page is a picture 2,000 points wide and its words; what the file has beyond that is gone for ever: sharp at any size, words that can be marked, links, a PDF that goes out as good as it came in.
+  Now only: keep it. Nothing new is shown. The way, looked up already: in `pdfPut`, when all pages are in, one `C.createFile(<first page>, file, name, "application/pdf")` with `role: "pdf"` (not above 60 MB; the storage full = no original, no fault), and at each page's picture record `src: [<its id>, <page number>]` (`createImage`), never in the page's HTML, so no chip appears and `shareNotebook` leaves it out by itself.
+  What has to know it: `purge` (the list of heirs: the file goes to the next page that stays and has a picture with this `src`, and only with the last one), `filesFor` and everything that lists or counts files (not this role), pages moved, copied, duplicated (`src` goes along with the picture), Undo of the import, the trash and back, the backup file, the tray (`byItself`: it travels like every file), Settings' sum of the room.
+  Tests: a PDF in, out, erased page by page, moved to another notebook, on two devices; a build before it shows the pages as ever. Museum sample. Line in "What is new": from today on the original stays.
+- [ ] **F8. A strict rule in the page about what may run** (level: should before strangers). `safeHtml` cleans what comes from outside; a Content-Security-Policy with the prints of our own scripts would be the second wall. The prints have to be written by `tests/bump.py`, the suites switch the rule off (`Page.setBypassCSP`) except one, and a wrong print means an app that does not start: so only together
+  with a check before every release that opens the page as a stranger would.
 - [ ] **F5. One evening of attacks a month** (level: should): somebody else's notes, an old or stolen link, filling the server, running code in somebody's Margin by a file, a link or a pasted page. Every attack becomes a test, also the ones that fail.
 
 ## Part A: before the first person is invited
 
 Inviting people is built and released (b247): Settings, Sync and backup, People. The design is `parallel/ACCOUNTS.md`, the way to invite somebody `parallel/INVITE.md`, what to do when something is lost `parallel/DISASTER.md`.
 
-- [ ] **A7. "Delete my account"** for an invited person (level: must). Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **He has said yes (31 Dec 2026, 20:51).** It lies ready on the branch **`claude/leave-account`**, on top of b249: join it, whole run, number, news line, push. (New columns in the table `people` have to come by themselves, `addGone`: the server of b247 has made that table without them. The same holds for everything else that wants a column there.)
+- [x] **A7. "Delete my account"** for an invited person: b252. (How it was: level must.) Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **He has said yes (31 Dec 2026, 20:51).** It lies ready on the branch **`claude/leave-account`**, on top of b249: join it, whole run, number, news line, push. (New columns in the table `people` have to come by themselves, `addGone`: the server of b247 has made that table without them. The same holds for everything else that wants a column there.)
 - [ ] **A8. Handwriting packed before it is sent** (level: must before somebody writes a lot). Measured: a page written full takes about 600 KB on the server, so the 300 MB of one person are full after some 500 pages; packed it would be a third.
   It changes how a page is written down on the server: old and new devices beside each other, an old row is read as before, `tests/syncsim.mjs` and `whose.mjs` with both kinds. First for the shelves of invited people, where nothing is stored yet.
 - [ ] **A9. A page erased for good comes back** if the server's database is ever put back to an earlier day: into the trash, not onto the shelf (level: should).
@@ -79,7 +83,6 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 ## Waits for him
 
-- A7: yes or no. My advice: yes, before the first stranger is invited.
 - The name (and an icon, 1 to 5).
 - Which devices the first people he invites have. Nothing was ever tried on an iPhone or an iPad.
 - The two draft pages (Settings, About): who can see the notes, and what the app is made with. One yes, and the word "Draft" goes.
@@ -92,6 +95,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 31 Dec 2026, night · MG-01 · b252 (his changes 26 and 27; F1; F2 as far as reading; A7). F6 looked at, F7 and F8 are new. b253 (his change 28, recordings; pictures kept sharp) stands on `claude/mg01-b253`.
 - 31 Dec 2026, evening · MG-01 · b250 (his change 25, first half: one Paste, a push that carries on, a page by a quick push) and b251 (second half: nothing stands over the page; the museum; the server can turn away an old app; a stroke keeps how long the pen was down). Part F is new. Night work one and a half to two and a half hours a day. In the evening he said yes to A7 and A8, and asked for one more round of "what would we regret".
 - 31 Dec 2026 · MG-01 · b249 (the first handwriting of somebody new).
 - 31 Dec 2026, 14:10 · MG-01 · b248 (what comes in at the typing line stays); `claude/leave-account` is ready; the run on its side looked through.
