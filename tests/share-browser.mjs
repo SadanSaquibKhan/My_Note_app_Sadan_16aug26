@@ -27,7 +27,8 @@ const isOpen = (d, id) => d.ev(`!!document.getElementById("${id}")?.open`);
 const open = async (d, f, ms) => { await quiet(d); await pick(d, f); await until(async () => (await isOpen(d, "ffDlg")) || (await said(d)), ms); await sleep(250); return d.ev(`document.getElementById("ffDlg").open ? document.getElementById("ffDlg").innerText : ""`); };
 const taken = async (d, re) => { await press(d, "#ffDlg", re); return until(() => said(d), 60000); };
 const book = (d, nb) => d.call(async function (nb) { const C = MarginCore, o = { nb: await C.getNotebook(nb), notes: await C.notesIn(nb), secs: (await C.sectionsIn(nb)).map(s => [s.id, s.name, s.colour, s.kind || ""]), ink: {}, files: {} };
-  for (const n of o.notes) for (const a of await C.assetsFor(n.id)) { if (a.kind === "page") o.ink[n.id] = a.strokes.map(s => s.id); else o.files[a.id] = [a.kind, a.noteId, a.blob ? a.blob.size : 0, !!a.orig]; } return o; }, nb);
+  const pin = await C.getMeta("inkPin", 0); o.place = {};                /* where a stroke stands, measured from the edge of the paper */
+  for (const n of o.notes) for (const a of await C.assetsFor(n.id)) { if (a.kind === "page"){ o.ink[n.id] = a.strokes.map(s => s.id); a.strokes.forEach(s => { o.place[s.id] = [Math.round((s.pts[0] - pin) * 100) / 100, s.pts[1]]; }); } else o.files[a.id] = [a.kind, a.noteId, a.blob ? a.blob.size : 0, !!a.orig]; } return o; }, nb);
 try {
   A = await openDevice("he"); B = await openDevice("a friend"); await A.boot(); await B.boot();
   const p = await A.call(async function () {
@@ -83,6 +84,7 @@ try {
   let r = await taken(B, "^Take it into"); T.eq("it is his now, and he is told so", /\u201cOptics\u201d is yours now: 5 pages/.test(r), r);
   const a0 = await book(A, p.nb), b0 = await book(B, p.nb), look = x => JSON.stringify([x.nb.name, x.nb.colour, x.secs, x.notes.map(n => [n.id, n.title, n.html, n.sectionId, n.covers || 0, n.worksFor || 0, n.look || 0, n.tags]).sort((q, w) => q[0] < w[0] ? -1 : 1), Object.fromEntries(Object.entries(x.ink).filter(([, l]) => l.length).sort())]);
   T.eq("every page, section, short note and stroke is there as it was", look(a0) === look(b0), [look(a0).slice(0, 900), look(b0).slice(0, 900)]);
+  T.eq("each stroke at its place on the paper, although this Margin counts from another edge", ["s_a", "s_b", "s_c"].every(k => a0.place[k].join() === b0.place[k].join()) && (await A.ev(`MarginCore.getMeta("inkPin", null)`)) !== (await B.ev(`MarginCore.getMeta("inkPin", null)`)), [a0.place, b0.place]);
   T.eq("the picture too, without what had been cut away; and the room under the writing", b0.files[p.i1] && b0.files[p.i1][2] === a0.files[p.i1][2] && !b0.files[p.i1][3] && !b0.files[p.i2] && (await B.ev(`MarginCore.getMeta("pageExtra", {})`))[p.n[2]] === 700, [b0.files, a0.files]);
   await B.open(p.nb, p.n[1]); T.eq("the page opens, with its picture", (await B.bodyText()).includes("after it") && await until(() => B.ev(`!!(document.querySelector("#body figure img") || {}).naturalWidth`)));
   await B.open(p.nb, p.n[0], 900); await snap(B, "page"); const inked = await B.call(function () { let n = 0; document.querySelectorAll("#docPane canvas").forEach(c => { if (!c.width || !c.height) return; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 120) n++; }); return n; }); T.eq("and with its handwriting", inked > 300, inked);
@@ -99,6 +101,7 @@ try {
   w = await open(A, f2); await snap(A, "back"); T.eq("here it is known: bring in what is new, or a second notebook", /Bring in what is new/.test(w) && /Take it as a second notebook/.test(w) && !/Take it into my/.test(w), w);
   r = await taken(A, "^Bring in"); const a1 = await book(A, p.nb);
   T.eq("the report says what came", /1 new page/.test(r) && /handwriting of both on 1 page/.test(r) && /1 page with other words, beside yours/.test(r), r);
+  T.eq("and it stands where he wrote it", a1.place.s_friend[0] === 120 - (await B.ev(`MarginCore.getMeta("inkPin", null)`)) && a1.place.s_a.join() === a0.place.s_a.join(), a1.place);
   T.eq("handwriting: his stroke is there, mine stays, what I had rubbed out stays rubbed out", JSON.stringify(a1.ink[p.n[0]].slice().sort()) === JSON.stringify(["s_a", "s_friend", "s_mine"]), a1.ink[p.n[0]]);
   const H = id => (a1.notes.find(n => n.id === id) || {}).html || ""; T.eq("words: his line has come under mine; where both wrote something else, both are there, side by side", H(p.n[1]).includes("the friend's line") && H(p.n[2]).includes("my own words") && a1.notes.some(n => /his words/.test(n.html) && /from another Margin/.test(n.title)), a1.notes.map(n => [n.title, n.html.slice(-60)]));
   const st = a1.notes.find(n => n.id === p.n[0]); T.eq("my star, my bookmark, my recording, the uncut picture are as they were", st.starred && st.pinned && st.bookmark && a1.files[p.aud] && a1.files[p.aud][2] === 400000 && a1.files[p.i1][3] && a1.nb.fav, [st.starred, st.pinned, st.bookmark, a1.files, a1.nb.fav]);

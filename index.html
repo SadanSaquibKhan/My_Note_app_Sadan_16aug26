@@ -10182,7 +10182,10 @@ var MarginCore = (function(){
             if (mine && (mine.noteId !== a.noteId || mine.kind !== a.kind) && !(mine.kind === "audio" && a.kind === "audio")){ left++; return null; }
             a.removed = {}; a.restored = {}; if (a.kind !== "page" && a.kind !== "ink"){ delete a.removed; delete a.restored; delete a.strokes; }
             if (Array.isArray(a.pages)) a.pages = a.pages.filter(function(p){ return p && typeof p === "object" && ok[swap(p.noteId)]; }).map(function(p){ return Object.assign({}, p, { noteId: swap(p.noteId) }); });
-            if (a.kind === "page" && Math.abs(by) > .005 && Array.isArray(a.strokes)) a.strokes = translateStrokes(a.strokes.filter(function(s){ return s && Array.isArray(s.pts); }), by, 0).map(function(s){ s.pts = roundPts(s.pts, 2); return s; });      /* where page x = 0 is differs in very old libraries */
+            if (a.kind === "page" && Math.abs(by) > .005 && Array.isArray(a.strokes)){                    /* where page x = 0 is differs in very old libraries. What went out and came back is the same stroke, not one that was moved by a hundredth */
+              var was = {}; ((mine && mine.strokes) || []).forEach(function(s){ was[s.id] = s; });
+              a.strokes = translateStrokes(a.strokes.filter(function(s){ return s && Array.isArray(s.pts); }), by, 0).map(function(s){ var m = was[s.id], i; s.pts = roundPts(s.pts, 2); if (!m || m.pts.length !== s.pts.length || m.colour !== s.colour || m.width !== s.width) return s; for (i = 0; i < s.pts.length; i++) if (Math.abs(s.pts[i] - m.pts[i]) > .021) return s; return m; });
+            }
             return a;
           });
         })).then(function(l){ l = l.filter(Boolean); return l.length ? importBundle({ app: "margin", notebooks: [], notes: [], assets: l }, { mode: "both" }).then(add) : null; });
