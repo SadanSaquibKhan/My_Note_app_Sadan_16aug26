@@ -3060,6 +3060,12 @@
   .hearhere[hidden]{ display:none }
   .hearhere::before{ content:""; width:15px; height:15px; background:currentColor; -webkit-mask:var(--i-play) center / contain no-repeat; mask:var(--i-play) center / contain no-repeat }
   .soundrow{ display:flex; align-items:center; gap:2px } .soundrow > .ffrow{ flex:1 1 0; min-width:0 } .soundrow > .m5btn{ flex:none }
+  .ctbox{ margin:0 10px; height:124px } .ctbox canvas{ display:block; width:100%; height:100%; color:var(--ink); touch-action:none; cursor:ew-resize }
+  .ctends{ display:flex; justify-content:space-between; gap:10px; margin:6px 10px 0 } .ctend{ min-height:42px; padding:0 16px; border:1.5px solid var(--m5-line); border-radius:21px; background:transparent; color:var(--ink); font:inherit; font-size:15.5px; font-weight:600; font-variant-numeric:tabular-nums } .ctend[aria-pressed="true"]{ border-color:var(--live); background:var(--m5-on) }
+  .ctfine{ display:flex; gap:6px; margin:8px 10px 0 } .ctstep{ flex:1 1 0; min-width:0; min-height:44px; padding:0 2px; border:0; border-radius:12px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:14px; white-space:nowrap } .ctstep.cthear{ flex:1.5 1 0; background:var(--m5-on); color:var(--live); font-weight:600 }
+  .ctoffer{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 10px 14px; min-height:44px } .ctchip{ min-height:42px; padding:0 16px; border:1.5px solid var(--live); border-radius:21px; background:transparent; color:var(--live); font:inherit; font-size:14.5px; font-weight:600 } .ctbusy{ font-size:13.5px; color:var(--ink-2) }
+  #cutDlg .tcfoot{ margin-top:12px } .tcgo:disabled{ opacity:.4 }
+  @media (max-width:560px){ .ctfine{ flex-wrap:wrap } .ctstep{ flex:1 1 28% } }
   .soundrow.open{ display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:var(--m5-r); background:var(--m5-soft) }
   .soundname{ grid-column:1 / -1; display:flex; gap:6px; padding:4px } .soundname input{ flex:1 1 0; min-width:0; height:42px; padding:0 11px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:var(--ink); font-family:inherit; font-size:15px }
   .soundname button{ height:42px; padding:0 15px; border:0; border-radius:var(--m5-r); background:var(--live); color:var(--panel); font-family:inherit; font-size:14px; font-weight:600 }
@@ -3480,6 +3486,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
         <span id="playTime">0:00 / 0:00</span>
         <button class="ghost" id="playFollow" hidden>Back to the sound</button>
         <button class="ghost" id="playSpeed" title="Speed">1&#215;</button>
+        <button class="ghost" id="playMore" title="Shorten, send, rename, delete" aria-haspopup="true">More</button>
         <button class="ghost" id="audioStop" title="Close the player">Close</button>
       </div>
       <div class="lassobar" id="imgBar" hidden>
@@ -3800,6 +3807,10 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
           <select id="setRecFar">
             <option value="far">A lecture: the voice is some metres away</option>
             <option value="near">My own voice, close to the tablet</option>
+          </select>
+          <label for="setRecAlone" style="display:block;margin-top:10px">When it runs on without you</label>
+          <select id="setRecAlone">
+            <option value="40">Ask after 40 minutes without a touch</option><option value="90">Ask after an hour and a half</option><option value="0">Never ask</option>
           </select>
           <label class="check"><input type="checkbox" id="setTapHear"> A finger on a word offers its recording</label>
           <label class="check" data-adv="1"><input type="checkbox" id="setTapType"> A single tap on blank page starts typing there</label>
@@ -9001,11 +9012,131 @@ var MarginCore = (function(){
     (audio.pauses || []).forEach(function(p){ if (p && p.at <= t) t += p.ms; });
     return t;
   }
+  /* ================= a recording made shorter (b253) =================
+     His change 28, 31 Dec 2026: "many times I forget to pause it or stop it … it was only half hour discussion but … it became 2 hours or 2.5 hours. So now I want to edit it."
+     What is cut away is only noted: `cut`, a list of [from, to] in seconds of the FILE. The sound itself stays as it is, so the whole recording can always be brought back, nothing has to
+     travel to the other device again, and an older Margin simply plays all of it. Two measures, then: a place in the file (`currentTime`, C.offsetInAudio, everything there was before) and the
+     place that is shown, without what is cut away (soundShown, soundPlace). Only what leaves Margin, or what he makes final, is really cut: soundMade. */
+  function soundCuts(a){
+    var dur = (a && a.dur) || 0, out = [];
+    (a && Array.isArray(a.cut) ? a.cut : []).filter(function(c){ return Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]) && c[1] > c[0]; }).map(function(c){ return [Math.max(0, c[0]), dur ? Math.min(dur, c[1]) : c[1]]; }).sort(function(x, y){ return x[0] - y[0]; }).forEach(function(c){
+      var l = out[out.length - 1]; if (c[1] <= c[0]) return; if (l && c[0] <= l[1] + .05) l[1] = Math.max(l[1], c[1]); else out.push(c);
+    });
+    return out;
+  }
+  /* the parts that are left: [from, to] in seconds of the file */
+  function soundParts(a){ var at = 0, out = [], dur = (a && a.dur) || 0; soundCuts(a).forEach(function(c){ if (c[0] > at + .01) out.push([at, c[0]]); at = c[1]; }); if (dur > at + .01) out.push([at, dur]); return out; }
+  function soundKept(a){ var d = (a && a.dur) || 0; soundCuts(a).forEach(function(c){ d -= c[1] - c[0]; }); return Math.max(0, d); }
+  function soundShown(a, sec){ var t = sec || 0; soundCuts(a).forEach(function(c){ if (sec > c[0]) t -= Math.min(sec, c[1]) - c[0]; }); return Math.max(0, t); }
+  function soundPlace(a, shown){ var t = shown || 0; soundCuts(a).forEach(function(c){ if (t >= c[0]) t += c[1] - c[0]; }); return t; }
+  /* is this place cut away? Then the end of that part, else 0 */
+  function soundGone(a, sec){ var e = 0; soundCuts(a).forEach(function(c){ if (sec >= c[0] && sec < c[1]) e = c[1]; }); return e; }
+
+  /* ---- the file itself ----
+     Chrome writes a recording as WebM: a head, then clusters of little packets of sound (Opus, 60 thousandths of a second each), every one with its time. So a part is cut out by leaving
+     packets out and counting the others anew: nothing is decoded, nothing gets worse, and two and a half hours take a blink. */
+  function soundParse(b){
+    var p = 0, scale = 1e6, head = [], info = [], tb = 0, list = [], codec = null, chan = 1;
+    function vlen(x){ var n = 1, m = 0x80; while (n <= 8 && !(x & m)){ n++; m >>= 1; } return n; }
+    function id(){ var n = vlen(b[p]), v = 0, i; if (n > 4 || p + n > b.length) throw new Error("end"); for (i = 0; i < n; i++) v = v * 256 + b[p + i]; p += n; return v; }
+    function size(){ var n = vlen(b[p]), v, i, open; if (n > 8 || p + n > b.length) throw new Error("end"); v = b[p] & (0xFF >> n); open = v === (0xFF >> n); for (i = 1; i < n; i++){ if (b[p + i] !== 0xFF) open = false; v = v * 256 + b[p + i]; } p += n; return open ? -1 : v; }
+    function num(at, n){ for (var v = 0, i = 0; i < n; i++) v = v * 256 + b[at + i]; return v; }
+    function block(at, end){                                  /* one packet: which track, when, and the sound */
+      var n = vlen(b[at]), rel = b[at + n] << 8 | b[at + n + 1], f = b[at + n + 2]; if (rel & 0x8000) rel -= 65536; if (f & 6) throw new Error("laced");
+      if (end > at + n + 3 && end <= b.length) list.push([(tb + rel) * scale / 1e9, at + n + 3, end]);
+    }
+    function tracks(at, end){                                 /* what the decoder has to know stands in the head of the track */
+      var q = p; p = at; while (p < end){ var k = id(), z = size(), a = p; if (z < 0) break; if (k === 0xAE || k === 0xE1){ tracks(a, a + z); } else if (k === 0x63A2) codec = b.slice(a, a + z); else if (k === 0x9F) chan = num(a, z); p = a + z; } p = q;
+    }
+    if (id() !== 0x1A45DFA3) throw new Error("not a recording of this kind"); var hs = size(); head.push(b.slice(0, p + hs)); p += hs;
+    if (id() !== 0x18538067) throw new Error("not a recording of this kind"); size();
+    try {
+      while (p < b.length - 1){
+        var from = p, k = id(), z = size(), a = p;
+        if (k === 0x1F43B675) continue;                        /* a cluster: its parts are read as if they stood outside */
+        if (k === 0xE7){ tb = num(a, z); }
+        else if (k === 0xA3) block(a, a + z);
+        else if (k === 0xA0){ var e = a + z; while (p < e){ var k2 = id(), z2 = size(), a2 = p; if (k2 === 0xA1) block(a2, a2 + z2); p = a2 + z2; } }
+        else if (k === 0x1549A966){ var q = a, e1 = a + z; while (q < e1){ p = q; var k1 = id(), z1 = size(); if (k1 === 0x2AD7B1) scale = num(p, z1); if (k1 !== 0x4489) info.push(b.slice(q, p + z1)); q = p + z1; } }      /* all but the length: that is another one now */
+        else if (k === 0x1654AE6B){ tracks(a, a + z); head.push(b.slice(from, a + z)); }
+        if (z < 0) throw new Error("not a recording of this kind"); p = a + z;
+      }
+    } catch (e3){ if (!list.length || /kind|laced/.test(e3.message)) throw e3; }        /* cut off at its end: what is whole counts */
+    if (!list.length || head.length < 2) throw new Error("no sound in it");
+    return { b: b, head: head, info: info, list: list, codec: codec, chan: chan, scale: scale };
+  }
+  /* the packets of these parts ([from, to] in seconds), each with its new time */
+  function soundTake(f, parts){
+    var out = [], k = 0, gone = parts.length ? parts[0][0] : 0, t0 = f.list[0][0] < 0 ? f.list[0][0] : 0;
+    f.list.forEach(function(x){
+      var t = x[0] - t0; while (k < parts.length && t >= parts[k][1]){ k++; if (k < parts.length) gone += parts[k][0] - parts[k - 1][1]; }
+      if (k < parts.length && t >= parts[k][0] - .001) out.push([Math.max(0, t - gone), x[1], x[2]]);
+    });
+    return out;
+  }
+  function soundWebm(f, parts){
+    var l = soundTake(f, parts), ms = 1e6 / f.scale, bits = [], i = 0;
+    function el(id, body){ var n = body.length, h = new Uint8Array(id.length + 8), j; h.set(id); h[id.length] = 1; for (j = 7; j > 0; j--){ h[id.length + j] = n % 256; n = Math.floor(n / 256); } return [h, body]; }
+    function join(list){ var n = 0, at = 0, u; list.forEach(function(x){ n += x.length; }); u = new Uint8Array(n); list.forEach(function(x){ u.set(x, at); at += x.length; }); return u; }
+    var len = new Uint8Array(11); len.set([0x44, 0x89, 0x88]); new DataView(len.buffer).setFloat64(3, (l.length ? l[l.length - 1][0] + .06 : 0) * 1000 * ms, false);
+    bits.push(f.head[0], new Uint8Array([0x18, 0x53, 0x80, 0x67, 1, 255, 255, 255, 255, 255, 255, 255])); bits = bits.concat(el([0x15, 0x49, 0xA9, 0x66], join(f.info.concat([len])))); f.head.slice(1).forEach(function(h){ bits.push(h); });
+    while (i < l.length){
+      var t0 = l[i][0], c0 = Math.round(t0 * 1000 * ms), body = [new Uint8Array([0xE7, 0x84, c0 >>> 24 & 255, c0 >>> 16 & 255, c0 >>> 8 & 255, c0 & 255])];
+      for (; i < l.length && l[i][0] < t0 + 5; i++){
+        var r = Math.round(l[i][0] * 1000 * ms) - c0, n = l[i][2] - l[i][1] + 4, h = new Uint8Array(9); h[0] = 0xA3; h[1] = 0x10 | n >>> 24 & 15; h[2] = n >>> 16 & 255; h[3] = n >>> 8 & 255; h[4] = n & 255; h[5] = 0x81; h[6] = r >> 8 & 255; h[7] = r & 255; h[8] = 0x80;
+        body.push(h, f.b.subarray(l[i][1], l[i][2]));
+      }
+      bits = bits.concat(el([0x1F, 0x43, 0xB6, 0x75], join(body)));
+    }
+    return bits;
+  }
+  /* The same packets in the other box (Ogg): WhatsApp, phones and Windows know that one, WebM is taken for a film. */
+  var _crc = null;
+  function soundOgg(f, parts){
+    if (!f.codec || String.fromCharCode.apply(null, f.codec.subarray(0, 8)) !== "OpusHead") throw new Error("not Opus");
+    if (!_crc){ _crc = new Uint32Array(256); for (var i = 0; i < 256; i++){ var r = i << 24; for (var k = 0; k < 8; k++) r = r & 0x80000000 ? r << 1 ^ 0x04C11DB7 : r << 1; _crc[i] = r >>> 0; } }
+    var l = soundTake(f, parts), bits = [], seq = 0, gran = 0, serial = 0x4D617267, pre = f.codec[10] | f.codec[11] << 8, put = [], puts = 0, segs = 0;
+    function samples(a, n){ var t = f.b[a], c = t >> 3, d = c < 12 ? [480, 960, 1920, 2880][c & 3] : c < 16 ? [480, 960][c & 1] : [120, 240, 480, 960][c & 3], m = t & 3; return d * (m === 0 ? 1 : m < 3 ? 2 : n > 1 ? f.b[a + 1] & 63 : 1); }
+    function page(list, flag, g){
+      var lace = [], size = 0, h, at, c = 0, u, j; list.forEach(function(x){ var n = x.length; size += n; while (n >= 255){ lace.push(255); n -= 255; } lace.push(n); });
+      h = 27 + lace.length; u = new Uint8Array(h + size); u.set([79, 103, 103, 83, 0, flag]); var lo = g % 4294967296, hi = Math.floor(g / 4294967296);
+      for (j = 0; j < 4; j++){ u[6 + j] = lo >>> 8 * j & 255; u[10 + j] = hi >>> 8 * j & 255; u[14 + j] = serial >>> 8 * j & 255; u[18 + j] = seq >>> 8 * j & 255; } seq++;
+      u[26] = lace.length; u.set(lace, 27); at = h; list.forEach(function(x){ u.set(x, at); at += x.length; });
+      for (j = 0; j < u.length; j++) c = (c << 8 ^ _crc[(c >>> 24 ^ u[j]) & 255]) >>> 0; for (j = 0; j < 4; j++) u[22 + j] = c >>> 8 * j & 255;
+      bits.push(u);
+    }
+    page([f.codec], 2, 0); var tag = "OpusTags\u0006\u0000\u0000\u0000Margin\u0000\u0000\u0000\u0000", tu = new Uint8Array(tag.length); for (var q = 0; q < tag.length; q++) tu[q] = tag.charCodeAt(q); page([tu], 0, 0);
+    l.forEach(function(x, j){
+      var n = Math.floor((x[2] - x[1]) / 255) + 1; if (put.length && (segs + n > 250 || puts > 48000)){ page(put, 0, gran + pre); put = []; puts = segs = 0; }
+      put.push(f.b.subarray(x[1], x[2])); segs += n; var m = samples(x[1], x[2] - x[1]); puts += m; gran += m;
+    });
+    page(put, 4, gran + pre); return bits;
+  }
+  /* What a shortened recording is once it is really cut: { blob, dur, startedAt, pauses }. A part that was taken out is to the clock what a pause is: the file has nothing of it, the time went on. */
+  function soundClock(a){
+    var parts = soundParts(a), pauses = (a.pauses || []).filter(function(p){ return p && p.ms > 0; }).slice().sort(function(x, y){ return x.at - y.at; }), out = [];
+    function clock(sec, before){ var t = a.startedAt + sec * 1000; pauses.forEach(function(p){ if (before ? p.at < t - .5 : p.at <= t + .5) t += p.ms; }); return t; }
+    if (!parts.length) return { dur: 0, startedAt: a.startedAt, pauses: [] };
+    parts.forEach(function(k, i){
+      var s = clock(k[0], false), e = clock(k[1], true);
+      if (i){ var was = clock(parts[i - 1][1], true); out.push({ at: Math.round(was), ms: Math.round(s - was) }); }
+      pauses.forEach(function(p){ if (p.at > s + .5 && p.at < e - .5) out.push({ at: p.at, ms: p.ms }); });
+    });
+    return { dur: soundKept(a), startedAt: Math.round(clock(parts[0][0], false)), pauses: out };
+  }
+  function soundMade(a, ogg){
+    return a.blob.arrayBuffer().then(function(buf){
+      var f = soundParse(new Uint8Array(buf)), parts = soundParts(a); if (!parts.length) throw new Error("nothing is left of it");
+      if (parts[parts.length - 1][1] > a.dur - .05) parts[parts.length - 1][1] = 1e9;                /* up to the end of the file: the clock that measured it may be a little short */
+      var c = soundClock(a); c.blob = ogg ? new Blob(soundOgg(f, parts), { type: "audio/ogg" }) : new Blob(soundWebm(f, parts), { type: a.blob.type || "audio/webm" }); return c;
+    });
+  }
+
   /* and the reverse: which recording covers this instant */
   function audioAt(list, whenMs){
     for (var i = 0; i < (list || []).length; i++){
       var o = offsetInAudio(list[i], whenMs);
-      if (o !== null) return { audio: list[i], at: o };
+      if (o !== null && !soundGone(list[i], o)) return { audio: list[i], at: o };
     }
     return null;
   }
@@ -10120,7 +10251,9 @@ var MarginCore = (function(){
           return each(snd, function(a){
             var c = Object.assign({}, a, { editedOn: by, pages: (a.pages || []).filter(function(p){ return p && here[p.noteId]; }) });
             if (!here[c.noteId]){ if (!c.pages.length) return; c.noteId = c.pages[0].noteId; }
-            return add(c);
+            if (!soundCuts(a).length) return add(c);
+            /* what he cut away stays here; a recording that cannot be cut really does not go */
+            return soundMade(a).then(function(m){ Object.assign(c, m); delete c.cut; if (!m.pauses.length) delete c.pauses; return add(c); }, function(e){ console.warn("a shortened recording was left out", e); info.mute = (info.mute || 0) + 1; });
           });
         });
       });
@@ -10229,6 +10362,7 @@ var MarginCore = (function(){
       /* a recording's page track is plain JSON, so it survives the backup
          round-trip on its own; this only fixes up an older file that has none */
       if (r.kind === "audio" && !Array.isArray(r.pages)) r.pages = [];
+      if (r.cut != null && !Array.isArray(r.cut)) delete r.cut;
       /* bytes that are damaged are bytes that are missing: the record comes in without them, as from a file that left them out */
       var bytes = function(d){ try { return dataToBlob(d); } catch (e) { return null; } };
       if (r.data && !r.blob){
@@ -10889,7 +11023,7 @@ var MarginCore = (function(){
     imageRevision:imageRevision,
     createImage:createImage, imagesFor:imagesFor, blobToData:blobToData, dataToBlob:dataToBlob,
     createFile:createFile, filesFor:filesFor, createAudio:createAudio, audioFor:audioFor,
-    offsetInAudio:offsetInAudio, audioAt:audioAt,
+    offsetInAudio:offsetInAudio, audioAt:audioAt, soundCuts:soundCuts, soundParts:soundParts, soundKept:soundKept, soundShown:soundShown, soundPlace:soundPlace, soundGone:soundGone, soundParse:soundParse, soundWebm:soundWebm, soundOgg:soundOgg, soundClock:soundClock, soundMade:soundMade,
     movePages:movePages, moveToNotebook:moveToNotebook, putMoves:putMoves, planPageMove:planPageMove, lookNotes:lookNotes, lookLive:lookLive, forgetRead:forgetRead, pageMarks:pageMarks, audioIndex:audioIndex, audioTouching:audioTouching, audioOver:audioOver, momentInAudio:momentInAudio, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
     practiceAll:practiceAll, weakNotes:weakNotes,
     snippet:snippet, search:search, practicePages:practicePages,
@@ -19900,6 +20034,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* kbit/s asked of the recorder; 0 leaves it to the browser (b211) */
     recKbps: 32,
     recFar: true,        /* a voice some metres away; off: a mouth close to the tablet (b226) */
+    recAlone: 40,        /* minutes without a touch after which it says that it is still recording; 0: never (b253) */
     tapHear: true,       /* a finger on a word offers what was said when it was written (b226) */
     pinchZoom: true,
     /* A single tap used to put the caret down and raise the keyboard, which
@@ -20418,7 +20553,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("setLassoKeep")) $("setLassoKeep").checked = !!cfg.lassoKeep;
     $("setWake").checked = cfg.wakeLock;
     if ($("setRecKbps")) $("setRecKbps").value = String(cfg.recKbps == null ? 32 : cfg.recKbps);
-    $("setRecFar").value = cfg.recFar === false ? "near" : "far"; $("setTapHear").checked = cfg.tapHear !== false;
+    $("setRecFar").value = cfg.recFar === false ? "near" : "far"; $("setRecAlone").value = String([0, 90].indexOf(cfg.recAlone) >= 0 ? cfg.recAlone : 40); $("setTapHear").checked = cfg.tapHear !== false;
     $("setPinch").checked = cfg.pinchZoom;
     if (typeof paintInkPin === "function") paintInkPin();
     $("setPageFlow").checked = cfg.pageFlow !== false;
@@ -20871,6 +21006,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       cfg.recKbps = Number(this.value) || 0; saveCfg();
     });
     $("setRecFar").addEventListener("change", function(){ cfg.recFar = this.value !== "near"; saveCfg(); });
+    $("setRecAlone").addEventListener("change", function(){ cfg.recAlone = Number(this.value) || 0; saveCfg(); });
     bindCheck("setTapHear", "tapHear");
     $("setPenAway").addEventListener("input", function(){
       cfg.penAway = Number(this.value);
@@ -27853,7 +27989,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         rec.waits.push(w);
         function put(){
           noteId = noteId || (state.note && state.note.id);
-          return (noteId ? recHome(noteId, pages).then(function(id){ noteId = id; return C.createAudio(noteId, w.blob, startedAt, dur, pages, { pauses: pauses }); }) : Promise.reject()).then(function(){
+          return (noteId ? recHome(noteId, pages).then(function(id){ noteId = id; return C.createAudio(noteId, w.blob, startedAt, dur, pages, { pauses: pauses }); }) : Promise.reject()).then(function(made){
             /* saved the ordinary way: the pieces have done their job */
             owed.list = []; rec.waits.splice(rec.waits.indexOf(w), 1);
             owed.run.then(function(){ return recStore.drop(sid); }).catch(function(){}).then(letGo);
@@ -27861,6 +27997,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             playTrack({ pages: pages, noteId: noteId }, null).forEach(function(p){ if (state.audNotes) state.audNotes[p.noteId] = 1; });      /* the small microphone in the page list */
             paintNotes();
             return loadAudio().then(function(){
+              if (rec.cutAfter){ rec.cutAfter = false; return cutOpen(made, true); }
               if (asked && !tries) hint("Saved: " + fmtTime(dur) + ". Tap a word you wrote to hear it, or the sound waves at the top to play it all.");
             });
           }, function(){
@@ -27994,7 +28131,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var d = new Date(a.startedAt), h = d.getHours(), m = d.getMinutes();
     return a.name || d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()) + ", " + (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
   }
-  function soundOut(a){ download(a.blob, soundName(a).replace(/:/g, ".").replace(/[^\w\- .,\u0900-\u097f]+/g, "") + (/webm/.test(a.blob.type) ? ".webm" : /wav/.test(a.blob.type) ? ".wav" : /mp4|m4a/.test(a.blob.type) ? ".m4a" : ".ogg")); }
+  /* A recording as a file for others: what he cut away is not in it, and it is in the box that WhatsApp, phones and Windows play (Ogg). What cannot be taken apart goes as it is, unless something was cut away. */
+  function soundFile(a){
+    var name = soundName(a).replace(/:/g, ".").replace(/[^\w\- .,\u0900-\u097f]+/g, "").trim() || "Recording", as = function(b, end){ return new File([b], name + end, { type: b.type }); };
+    return C.soundMade(a, true).then(function(m){ return as(m.blob, ".ogg"); }).catch(function(e){
+      if (C.soundCuts(a).length) throw new Error("this recording cannot be shortened on this device, and as a whole it does not go out. Bring the whole recording back first");
+      return as(a.blob, /webm/.test(a.blob.type) ? ".webm" : /wav/.test(a.blob.type) ? ".wav" : /mp4|m4a/.test(a.blob.type) ? ".m4a" : ".ogg");
+    });
+  }
+  function soundOut(a){ return soundFile(a).then(function(f){ download(f, f.name); hint("Saved in Downloads: " + f.name); }).catch(function(e){ console.error("recording", e); say("The recording could not be saved: " + ffWhy(e) + "."); }); }
+  function soundSend(a){
+    ffHow("The recording is made ready\u2026");
+    return soundFile(a).then(function(f){
+      ffHow(""); var d = { files: [f], title: soundName(a) }, go1 = function(){ return navigator.share(d).catch(function(e){ if (e && e.name === "NotAllowedError") return say("It is ready.", "Send it", go1, true); if (e && e.name === "AbortError") return; console.error("send a recording", e); say("This device would not hand it over. \u201cSave as a file\u201d, and send it from the other app."); }); };
+      if (!navigator.canShare || !navigator.canShare(d)) return say("This device cannot hand it to another app. \u201cSave as a file\u201d, and send it from there.");
+      return navigator.userActivation && !navigator.userActivation.isActive ? say("It is ready.", "Send it", go1, true) : go1();
+    }).catch(function(e){ ffHow(""); console.error("send a recording", e); say("The recording could not be sent: " + ffWhy(e) + "."); });
+  }
   function soundPages(a){
     var l = playTrack(a, null).map(function(p){ var n = pageById(p.noteId) || (state.notes || []).filter(function(x){ return x.id === p.noteId; })[0]; return n ? C.displayTitle(n) : ""; }).filter(Boolean), u = l.filter(function(x, i){ return l.indexOf(x) === i; });
     return u.length > 2 ? u[0] + " to " + u[u.length - 1] : u.join(", ");
@@ -28011,10 +28164,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         b.type = "button"; b.setAttribute("data-rec", a.id); b.classList.toggle("on", !!on);
         b.style.setProperty("--ico", "var(--i-" + (a.blob ? "play" : "download") + ")");
         s.appendChild(m5El("b", "", soundName(a)));
-        s.appendChild(m5El("small", "", [fmtTime(a.dur), soundPages(a)].filter(Boolean).join(" \u00b7 ") + (a.blob ? "" : farAway(a) || " \u00b7 not on this device")));
+        s.appendChild(m5El("small", "", [fmtTime(C.soundKept(a)) + (C.soundCuts(a).length ? " of " + fmtTime(a.dur) : ""), soundPages(a)].filter(Boolean).join(" \u00b7 ") + (a.blob ? "" : farAway(a) || " \u00b7 not on this device")));
         b.appendChild(s); b.addEventListener("click", function(){ m5Close(); playAudio(a, 0); });
         r.appendChild(b);
-        r.appendChild(m5Btn("ellipsis", "Rename, save as a file, delete", function(){ soundMore(r, a, m); }));
+        r.appendChild(m5Btn("ellipsis", "Shorten, send, rename, delete", function(){ soundMore(r, a, m); }));
         m.appendChild(r);
       });
     });
@@ -28024,19 +28177,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var again = function(){ return loadAudio(); };
     r.textContent = ""; r.classList.add("open");
     function item(words, icon, fn, cls){ var b = m5El("button", "m5item" + (cls || ""), words); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", fn); r.appendChild(b); return b; }
+    var cut = C.soundCuts(a).length;
+    if (a.blob) item("Shorten", "scissors", function(){ m5Close(); cutOpen(a); });
+    if (cut) item("The whole recording again", "undo-2", function(){ m5Close(); cutSave(a, null).then(function(){ hint("All " + fmtTime(a.dur) + " are there again."); }); });
+    if (a.blob && navigator.share) item("Send\u2026", "share-2", function(){ m5Close(); soundSend(a); });
     item("Rename", "pencil", function(){
       r.textContent = "";
       var f = m5El("form", "soundname"), i = m5El("input"); i.value = a.name || ""; i.placeholder = soundName(a); i.maxLength = 80; i.setAttribute("aria-label", "Name of the recording");
       var ok = m5El("button", "", "Save"); f.appendChild(i); f.appendChild(ok); r.appendChild(f); i.focus();
-      f.addEventListener("submit", function(e){ e.preventDefault(); C.saveAsset(a.id, { name: i.value.trim() }).then(again); });
+      f.addEventListener("submit", function(e){ e.preventDefault(); a.name = i.value.trim(); C.saveAsset(a.id, { name: a.name }).then(function(){ if (m === r) m5Close(); return again(); }); });
     });
     if (a.blob) item("Save as a file", "download", function(){ m5Close(); soundOut(a); });
+    /* it stays in storage for thirty days like everything thrown away, so Undo can bring it back (until b252 it said "cannot be brought back", and that was so) */
     item("Delete", "trash-2", function(){
-      if (!confirm("Delete this recording? It cannot be brought back.")) return;
-      if (play.asset && play.asset.id === a.id) stopAudio();
-      C.tombstoneAssets([a.id]).then(function(){ indexAssets(); return again(); });
+      var bin = function(){ if (play.asset && play.asset.id === a.id) stopAudio(); return C.tombstoneAssets([a.id]).then(function(){ indexAssets(); return again(); }); },
+          op = { label: "the recording", undo: function(){ return C.saveAsset(a.id, { deletedAt: null }).then(function(){ indexAssets(); return again(); }); }, redo: bin };
+      m5Close(); bin().then(function(){ pushBigOp(op); say("\u201c" + soundName(a) + "\u201d is deleted.", "Undo", function(){ var k = bigOps.indexOf(op); if (k >= 0){ bigOps.splice(k, 1); paintGlobalUndo(); } op.undo(); }, true); }).catch(dbFail("The recording could not be deleted"));
     }, " warn");
-    item("Back", "arrow-left", function(){ soundFill(m); });
+    if (m !== r) item("Back", "arrow-left", function(){ soundFill(m); });
   }
 
   /* ---- 3. playing ---- */
@@ -28068,10 +28226,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     hearOffer(null);
     if (play.audio && play.asset.id === asset.id){                 /* the same one: only another place in it */
-      play.audio.currentTime = at || 0; play.audio.play().catch(function(){});
+      play.audio.currentTime = C.soundGone(asset, at || 0) || at || 0; play.audio.play().catch(function(){});
       followAudio("go"); paintPlayer();
       return;
     }
+    at = C.soundGone(asset, at || 0) || at || 0; if (at >= (asset.dur || 1e9)) at = C.soundPlace(asset, 0);
     playOff();
     play.url = URL.createObjectURL(asset.blob);
     var au = new Audio(play.url);
@@ -28087,7 +28246,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (play.audio !== au) return;
       if (n === "play"){ requestWake(); playLoop(); }
       if ((n === "pause" || n === "ended") && !rec.mr && !cfg.wakeLock) releaseWake();
-      if (n === "timeupdate") followAudio();
+      if (n === "timeupdate"){ playSkip(); followAudio(); }
       paintPlayer();
     }); });
     au.addEventListener("error", function(){ if (play.audio === au){ stopAudio(); say("This recording cannot be played on this device. It is still there; “Save as a file” in the list of recordings takes it to another player."); } });
@@ -28114,13 +28273,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!rec.mr && !cfg.wakeLock) releaseWake();
   }
   $("audioStop").addEventListener("click", stopAudio);
+  $("playMore").addEventListener("click", function(){ var a = play.asset; if (a) m5Open($("playMore"), function(m){ m.appendChild(m5El("h4", "", soundName(a))); var r = m5El("div", "soundrow"); m.appendChild(r); soundMore(r, a, r); }); });
   $("playPause").addEventListener("click", function(){
     var au = play.audio; if (!au) return;
-    if (au.paused){ follow.away = false; au.play().catch(function(){}); } else au.pause();
+    if (au.paused){
+      follow.away = false; if (C.soundCuts(play.asset).length && C.soundShown(play.asset, au.currentTime) > C.soundKept(play.asset) - .3) au.currentTime = C.soundPlace(play.asset, 0);      /* at its end: from the beginning again */
+      au.play().catch(function(){});
+    } else au.pause();
   });
+  /* the sound has come to a part that is cut away: on behind it, or it is over */
+  function playSkip(){
+    var au = play.audio, a = play.asset, e = au && a && a.cut ? C.soundGone(a, au.currentTime) : 0, l; if (!e) return false;
+    if (e < a.dur - .05){ au.currentTime = e; return true; }
+    l = C.soundParts(a); au.pause(); au.currentTime = l.length ? Math.max(0, l[l.length - 1][1] - .02) : 0; return true;
+  }
   function skipAudio(sec){
     if (!play.audio) return;
-    play.audio.currentTime = Math.max(0, Math.min((play.asset.dur || 1e9), play.audio.currentTime + sec));
+    var sa = play.asset, st = C.soundShown(sa, play.audio.currentTime) + sec; play.audio.currentTime = Math.max(0, Math.min((sa.dur || 1e9), C.soundPlace(sa, Math.max(0, Math.min(C.soundKept(sa) || 1e9, st)))));
     followAudio("go"); paintPlayer();
   }
   $("playBack10").addEventListener("click", function(){ skipAudio(-10); });
@@ -28128,7 +28297,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("playFollow").addEventListener("click", function(){ followAudio("go"); });
   $("playPos").addEventListener("input", function(){
     if (!play.audio) return;
-    play.audio.currentTime = Number(this.value);
+    play.audio.currentTime = C.soundPlace(play.asset, Number(this.value));
     if (!play.raf) play.raf = requestAnimationFrame(function(){ play.raf = 0; followAudio("go"); paintPlayer(); });
   });
   $("playSpeed").addEventListener("click", function(){
@@ -28156,9 +28325,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var au = play.audio;
     playRow(!!au);
     if (!au) return;
-    var b = $("playPause"), on = !au.paused && !au.ended, dur = play.asset.dur || 1, t = fmtTime(au.currentTime) + " / " + fmtTime(dur);
+    var b = $("playPause"), on = !au.paused && !au.ended, dur = C.soundKept(play.asset) || 1, at = C.soundShown(play.asset, au.currentTime), t = fmtTime(at) + " / " + fmtTime(dur);
     if (b.title !== (on ? "Pause" : "Play")){ b.title = on ? "Pause" : "Play"; b.setAttribute("aria-label", b.title); m5Ico(b, on ? "pause" : "play"); }
-    $("playPos").max = dur; $("playPos").value = au.currentTime;
+    $("playPos").max = dur; $("playPos").value = at;
     if ($("playTime").textContent !== t) $("playTime").textContent = t;
     $("playSpeed").textContent = play.speed + "\u00d7";
     playMarks();
@@ -28166,35 +28335,39 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* When he wrote, page by page: from the strokes' own times and the typed lines' stamps. The slider shows it,
      and a page that was open for a moment only counts if something was written there. */
   function playRead(a){
-    var ids = [], wrote = {}, to = play.end;
-    (a.pages || []).concat([{ noteId: a.noteId }]).forEach(function(p){ if (p && p.noteId && ids.indexOf(p.noteId) < 0) ids.push(p.noteId); });
-    ids.reduce(function(go, id){ return go.then(function(){
+    soundWrote(a, function(){ return play.asset !== a; }).then(function(wrote){
       if (play.asset !== a) return;
+      play.wrote = wrote; play.track = playTrack(a, wrote); play.bins = null; paintPlayer();
+    }).catch(function(){});
+  }
+  /* { page: [moments] }: when something was written while this recording ran */
+  function soundWrote(a, off){
+    var ids = [], wrote = {}, to = C.momentInAudio(a, a.dur || 1e7) + 1500;
+    (a.pages || []).concat([{ noteId: a.noteId }]).forEach(function(p){ if (p && p.noteId && ids.indexOf(p.noteId) < 0) ids.push(p.noteId); });
+    return ids.reduce(function(go, id){ return go.then(function(){
+      if (off && off()) return;
       return Promise.all([id === noteSurface.owner && !noteSurface.loading ? noteSurface : warmInkNow(id) || C.getPageInk(id), C.getNote(id)]).then(function(r){
         var l = [], m, re = /data-at="(\d{12,14})"/g, html = r[1] && r[1].html || "";
         ((r[0] && r[0].strokes) || []).forEach(function(s){ if (s.t >= a.startedAt && s.t <= to) l.push(s.t); });
         while ((m = re.exec(html))) if (+m[1] >= a.startedAt && +m[1] <= to) l.push(+m[1]);
         wrote[id] = l;
       });
-    }); }, Promise.resolve()).then(function(){
-      if (play.asset !== a) return;
-      play.wrote = wrote; play.track = playTrack(a, wrote); play.bins = null; paintPlayer();
-    }).catch(function(){});
+    }); }, Promise.resolve()).then(function(){ return wrote; });
   }
   /* the slider is a picture of the lecture: a bar where he wrote, taller where he wrote more, a line where he turned the page */
   function playMarks(){
-    var cv = $("playMarks"), a = play.asset, w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1, dur = a.dur || 1;
+    var cv = $("playMarks"), a = play.asset, w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1, dur = C.soundKept(a) || 1, spot = function(t){ var o = C.offsetInAudio(a, t); return o == null || C.soundGone(a, o) ? null : C.soundShown(a, o); };
     if (!w || !h) return;
     if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); play.bins = null; }
     var n = Math.max(1, Math.floor(w / 4)), x = cv.getContext("2d");
     if (!play.bins){
       play.bins = []; for (var i = 0; i < n; i++) play.bins.push(0);
-      Object.keys(play.wrote || {}).forEach(function(id){ play.wrote[id].forEach(function(t){ var o = C.offsetInAudio(a, t); if (o != null) play.bins[Math.min(n - 1, Math.floor(o / dur * n))]++; }); });
+      Object.keys(play.wrote || {}).forEach(function(id){ play.wrote[id].forEach(function(t){ var o = spot(t); if (o != null) play.bins[Math.min(n - 1, Math.floor(o / dur * n))]++; }); });
     }
-    var css = getComputedStyle(cv), done = play.audio.currentTime / dur * n;
+    var css = getComputedStyle(cv), done = C.soundShown(a, play.audio.currentTime) / dur * n;
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
     x.fillStyle = css.color; x.globalAlpha = .3;
-    play.track.slice(1).forEach(function(p){ var o = C.offsetInAudio(a, p.at); if (o != null) x.fillRect(Math.round(o / dur * w) - .5, 1, 1, h - 2); });
+    play.track.slice(1).forEach(function(p){ var o = spot(p.at); if (o != null) x.fillRect(Math.round(o / dur * w) - .5, 1, 1, h - 2); });
     play.bins.forEach(function(k, i){
       var b = k ? Math.min(h - 8, 7 + k * 2.5) : 3;
       x.fillStyle = i < done ? css.getPropertyValue("--live") : css.color; x.globalAlpha = i < done ? 1 : .4;
@@ -28228,7 +28401,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (play.loop) return;
     (function tick(){ play.loop = requestAnimationFrame(function(){
       play.loop = 0; if (!playing()) return;
-      var t = nowMs(); if (t - play.tick > 90){ play.tick = t; followAudio(); }
+      var t = nowMs(); if (t - play.tick > 90){ play.tick = t; playSkip(); followAudio(); }
       tick();
     }); })();
   }
@@ -28395,6 +28568,115 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     hear.timer = setTimeout(function(){ hearOffer(null); }, 6000);
   }
   $("hearHere").addEventListener("click", function(){ var w = hear.word; hearOffer(null); if (w) playAudio(w.audio, w.at); });
+
+  /* ---- 6. shorter (b253) ----
+     The sound as a picture, over the whole length that is left; two handles; below it blue where he wrote. "Keep this part" or "Take this part out". Two places are offered with one tap: where he
+     wrote last, and where the talking stops. What is chosen can be heard before it is done, and nothing is lost by it: `cut` in the record only says what is passed over. */
+  var ct = { dlg: null, body: null, a: null, lev: {}, run: 0 };
+  function cutSave(a, cut){
+    var was = a.cut || null, put = function(v){ return C.saveAsset(a.id, { cut: v }).then(function(x){
+      if (play.asset && play.asset.id === a.id){ play.asset.cut = v; play.bins = null; playSkip(); paintPlayer(); } if (typeof scheduleSync === "function") scheduleSync(1500); return loadAudio(); }); };
+    return put(cut).then(function(){ pushBigOp({ label: "the length of the recording", undo: function(){ return put(was); }, redo: function(){ return put(cut); } }); }).catch(dbFail("The recording could not be shortened"));
+  }
+  /* how loud it is, in quarter seconds of the file. A minute at a time is decoded, at a low rate: the whole of a lecture at once would be more than a gigabyte */
+  function cutLevels(a, tell){
+    var key = a.id + ":" + a.blob.size, have = ct.lev[key], run = ct.run; if (have) return Promise.resolve(have);
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return Promise.reject(new Error("no sound here"));
+    return a.blob.arrayBuffer().then(function(buf){
+      var cx = new OC(1, 8000, 8000), f = null, all, out, at = 0, n; try { f = C.soundParse(new Uint8Array(buf)); } catch (e) { if (a.dur > 1200) throw e; }
+      all = f ? f.list[f.list.length - 1][0] + .06 : a.dur || 1; n = Math.ceil(all * 4); out = new Float32Array(n);
+      function take(d, from){ var x = d.getChannelData(0), step = d.sampleRate / 4, i, j, q, e; for (i = 0; i * step < x.length; i++){ q = 0; e = Math.min(x.length, (i + 1) * step) | 0; for (j = (i * step) | 0; j < e; j++) q += x[j] * x[j]; j = Math.round(from * 4) + i; if (j < n) out[j] = Math.sqrt(q / step); } }
+      if (!f) return cx.decodeAudioData(buf).then(function(d){ take(d, 0); return ct.lev[key] = out; });
+      return (function next(){
+        if (run !== ct.run) throw new Error("stopped"); if (at >= all) return ct.lev[key] = out;
+        var from = at; at += 60;
+        return new Blob(C.soundWebm(f, [[from, at]])).arrayBuffer().then(function(b){ return cx.decodeAudioData(b); }).then(function(d){ take(d, from); }, function(){}).then(function(){ if (tell) tell(out, Math.min(1, at / all)); return next(); });
+      })();
+    });
+  }
+  /* Where the talking stops: the end of the last talk before the longest quiet, if that quiet is long. l: quarter seconds. Seconds, or 0. */
+  function cutQuiet(l){
+    var W = 80, w = [], s = Array.prototype.slice.call(l).filter(function(v){ return v > 0; }).sort(function(x, y){ return x - y; }), floor = s[Math.floor(s.length * .15)] || 0, loud = s[Math.floor(s.length * .97)] || 0, th = Math.max(floor * 3, loud * .12, .0015), i, j, n, best = 0, at = 0, from = 0;
+    for (i = 0; i + W / 2 <= l.length; i += W){ n = 0; for (j = i; j < Math.min(l.length, i + W); j++) if (l[j] > th) n++; w.push(n / W > .12); }       /* twenty seconds with talk in them, or without */
+    for (i = 0; i <= w.length; i++) if (i === w.length || w[i]){ if (i - from > best){ best = i - from; at = from; } from = i + 1; }
+    if (!at || best * 20 < Math.max(180, l.length / 4 * .1)) return 0;
+    for (j = at * W; j > (at - 1) * W && !(l[j] > th); j--); return j / 4 + 1.5;                                                             /* to the last loud quarter of a second, and a breath */
+  }
+  function cutOpen(a, ask){
+    if (!a || !a.blob || !ff.on) return Promise.resolve();
+    if (!ct.dlg){
+      var D0 = ct.dlg = document.createElement("dialog"), x0 = m5Btn("x", "Close", function(){ D0.close(); }); D0.id = "cutDlg"; D0.className = "ffdlg"; D0.setAttribute("aria-label", "Shorten the recording"); x0.classList.add("ffx"); ct.body = m5El("div", "ffbody"); D0.appendChild(x0); D0.appendChild(ct.body); document.body.appendChild(D0);
+      D0.addEventListener("click", function(e){ if (e.target === D0) D0.close(); }); D0.addEventListener("close", function(){ ct.run++; if (ct.au){ ct.au.pause(); URL.revokeObjectURL(ct.url); ct.au = null; } ct.body.textContent = ""; ct.a = null; });
+    }
+    var D = ct.dlg, body = ct.body, K = C.soundKept(a), parts = C.soundParts(a), s = 0, e = K, now = "e", out = false, view = null, wrote = [], last = 0, run = ++ct.run, busy = "Listening through it\u2026", drag = null; if (!(K > 2)) return Promise.resolve(); if (playing()) play.audio.pause(); ct.a = a;
+    body.textContent = ""; body.appendChild(m5El("h3", "", "Shorten \u201c" + soundName(a) + "\u201d")); body.appendChild(m5El("p", "ffsum", fmtTime(K) + " long. Drag the two handles. Nothing is lost by it: the whole recording can be brought back."));
+    var seg = m5El("div", "tcwhat"), box = m5El("div", "ctbox"), cv = document.createElement("canvas"), ends = m5El("div", "ctends"), fine = m5El("div", "ctfine"), offer = m5El("div", "ctoffer"), foot = m5El("div", "tcfoot"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "The recording as a picture"); box.appendChild(cv);
+    [["", "Keep this part", "what is outside goes"], ["1", "Take this part out", "what is outside stays"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.out = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ if (out === !!c[0]) return; out = !!c[0]; if (out && e - s > K - 1){ s = K * .4; e = K * .6; } else if (!out){ s = 0; e = K; } paint(); }); seg.appendChild(q); });
+    [box, ends, fine, offer, seg, foot].forEach(function(q){ body.appendChild(q); });
+    ["s", "e"].forEach(function(k){ var q = m5El("button", "ctend"); q.type = "button"; q.dataset.k = k; q.addEventListener("click", function(){ now = k; paint(); }); ends.appendChild(q); });
+    [[-60, "\u22121 min"], [-10, "\u221210 s"], [-1, "\u22121 s"], [0, "Hear it"], [1, "+1 s"], [10, "+10 s"], [60, "+1 min"]].forEach(function(c){ var q = m5El("button", c[0] ? "ctstep" : "ctstep cthear", c[1]); q.type = "button"; q.addEventListener("click", function(){ if (c[0]) move((now === "s" ? s : e) + c[0]); else hear1(); }); fine.appendChild(q); });
+    var go1 = m5El("button", "tcgo"); go1.type = "button"; go1.addEventListener("click", done); foot.appendChild(go1);
+    function move(t){ t = Math.max(0, Math.min(K, t)); if (now === "s") s = Math.min(t, e - 1); else e = Math.max(t, s + 1); paint(); }
+    function place(t, end){ return end && t >= K - .01 ? a.dur : C.soundPlace(a, t); }
+    function cuts(){ var l = C.soundCuts(a); if (out) l.push([place(s), place(e, true)]); else { if (s > .05) l.push([0, place(s)]); if (e < K - .05) l.push([place(e, true), a.dur]); } return C.soundCuts({ dur: a.dur, cut: l }); }
+    function left(){ return out ? K - (e - s) : e - s; }
+    function paint(){
+      Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(!!q.dataset.out === out)); });
+      Array.prototype.forEach.call(ends.children, function(q){ var k = q.dataset.k; q.textContent = (k === "s" ? "from " : "to ") + fmtTime(k === "s" ? s : e); q.setAttribute("aria-pressed", String(now === k)); });
+      go1.disabled = left() > K - .5 || left() < 1; go1.textContent = go1.disabled ? (left() < 1 ? "Nothing would be left" : "Choose what goes") : "Leave " + fmtTime(left()) + ", " + fmtTime(K - left()) + " goes"; draw();
+    }
+    /* the levels of what is left, one after the other */
+    function look(l){ var o = []; parts.forEach(function(p){ for (var i = Math.floor(p[0] * 4); i < Math.min(l.length, Math.floor(p[1] * 4)); i++) o.push(l[i]); }); return o; }
+    function draw(){
+      var w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1, x = cv.getContext("2d"), css = getComputedStyle(cv), live = css.getPropertyValue("--live"), n = Math.floor(w / 4), i, j, m, top = 0; if (!w || !h) return;
+      if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); } x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+      var X = function(t){ return t / K * w; }, a0 = X(s), a1 = X(e), mid = (h - 14) / 2, bars = [];
+      if (view && view.length){ for (i = 0; i < n; i++){ m = 0; for (j = Math.floor(i / n * view.length); j < Math.max(Math.floor(i / n * view.length) + 1, Math.floor((i + 1) / n * view.length)); j++) m = Math.max(m, view[j] || 0); bars.push(m); } top = bars.slice().sort(function(p, q){ return q - p; })[Math.floor(n * .04)] || 0; }
+      x.fillStyle = css.getPropertyValue("--m5-soft"); if (out) x.fillRect(a0, 0, a1 - a0, h - 12); else { x.fillRect(0, 0, a0, h - 12); x.fillRect(a1, 0, w - a1, h - 12); }
+      for (i = 0; i < n; i++){ var q = (i + .5) * 4, stays = (q >= a0 && q <= a1) !== out, b = bars.length && top ? Math.max(2, Math.min(1, Math.pow(bars[i] / top, .7)) * (h - 24)) : 2; x.globalAlpha = stays ? .9 : .28; x.fillStyle = css.color; x.fillRect(i * 4 + .5, mid - b / 2, 3, b); }
+      x.globalAlpha = 1; x.fillStyle = live; wrote.forEach(function(t){ x.fillRect(X(t) - 1, h - 9, 2.5, 7); });
+      [["s", a0], ["e", a1]].forEach(function(k){ var c = Math.max(1.5, Math.min(w - 1.5, k[1])); x.fillStyle = live; x.fillRect(c - 1.5, 0, 3, h - 12); x.beginPath(); x.arc(Math.max(12, Math.min(w - 12, k[1])), mid, now === k[0] ? 12 : 9, 0, 7); x.fill(); x.fillStyle = css.getPropertyValue("--panel"); x.fillRect(Math.max(12, Math.min(w - 12, k[1])) - 3, mid - 5, 2, 10); x.fillRect(Math.max(12, Math.min(w - 12, k[1])) + 1, mid - 5, 2, 10); });
+    }
+    function at(ev1){ var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(K, (ev1.clientX - r.left) / r.width * K)); }
+    cv.addEventListener("pointerdown", function(ev1){ ev1.preventDefault(); var t = at(ev1); now = Math.abs(t - s) < Math.abs(t - e) || (s === e && t < s) ? "s" : "e"; drag = ev1.pointerId; try { cv.setPointerCapture(drag); } catch (x1) {} move(t); });
+    cv.addEventListener("pointermove", function(ev1){ if (drag === ev1.pointerId) move(at(ev1)); }); ["pointerup", "pointercancel"].forEach(function(k){ cv.addEventListener(k, function(ev1){ if (drag === ev1.pointerId) drag = null; }); });
+    /* the four seconds that matter: before the end, after the beginning, or over the join */
+    function hear1(){
+      if (!ct.au){ ct.url = URL.createObjectURL(a.blob); ct.au = new Audio(ct.url); }
+      var au = ct.au, p = out ? [[Math.max(0, s - 2.5), s], [e, Math.min(K, e + 2.5)]] : now === "s" ? [[s, Math.min(e, s + 4)]] : [[Math.max(s, e - 4), e]], k = 0; p = p.filter(function(q){ return q[1] - q[0] > .1; }); if (!p.length) return; clearInterval(ct.t);
+      au.currentTime = place(p[0][0]); au.play().catch(function(){}); ct.t = setInterval(function(){ if (!ct.au) return clearInterval(ct.t); if (C.soundShown(a, au.currentTime) < p[k][1] - .03 && !au.ended){ var g = C.soundGone(a, au.currentTime); if (g) au.currentTime = g; return; } if (++k < p.length) au.currentTime = place(p[k][0]); else { au.pause(); clearInterval(ct.t); } }, 60);
+    }
+    function offers(q){
+      offer.textContent = ""; var l = []; if (last && last < K - 90) l.push(["End where I wrote last", last + 2]); if (q && q < K - 60) l.push(["End where the talking stops", q]);
+      l.forEach(function(c){ var b = m5El("button", "ctchip", c[0] + " \u00b7 " + fmtTime(c[1])); b.type = "button"; b.addEventListener("click", function(){ out = false; now = "e"; s = Math.min(s, c[1] - 1); e = Math.min(K, c[1]); paint(); }); offer.appendChild(b); });
+      if (busy) offer.appendChild(m5El("span", "ctbusy", busy)); if (ask && q && q < K - 60 && e === K){ out = false; now = "e"; e = q; } else if (ask && !busy && last && last < K - 90 && e === K){ out = false; now = "e"; e = Math.min(K, last + 60); }
+    }
+    function done(){ var c = cuts(), k = left(); D.close(); cutSave(a, c.length ? c : null).then(function(){ hint(fmtTime(k) + " is left. \u201cThe whole recording again\u201d brings the rest back."); }); }
+    offers(0); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(paint);
+    var gone = function(){ return run !== ct.run; }, shown = function(t){ var o = C.offsetInAudio(a, t); return o == null || C.soundGone(a, o) ? null : C.soundShown(a, o); };
+    soundWrote(a, gone).then(function(w){ if (gone()) return; Object.keys(w).forEach(function(id){ w[id].forEach(function(t){ var o = shown(t); if (o != null) wrote.push(o); }); }); wrote.sort(function(x, y){ return x - y; }); last = wrote.length ? wrote[wrote.length - 1] : 0; offers(0); paint(); }).catch(function(){});
+    return cutLevels(a, function(l, p){ if (gone()) return; view = look(l); busy = "Listening through it\u2026 " + Math.round(p * 100) + " %"; var b = offer.querySelector(".ctbusy"); if (b) b.textContent = busy; draw(); })
+      .then(function(l){ if (gone()) return; view = look(l); busy = ""; offers(cutQuiet(view)); paint(); }).catch(function(er){ if (gone()) return; busy = ""; if (!/stopped/.test(er && er.message)) console.warn("a recording as a picture", er); offers(0); paint(); });
+  }
+
+  /* ---- it runs on without him ----
+     "Many times I forget to pause it or stop it." Margin never stops a recording by itself: a lecture during which nobody touches the tablet would lose its end. But when nobody has touched it for a
+     long time, it says so and gives a short buzz, and at the first touch after that it offers to stop and to shorten in one go. */
+  var alone = { hand: Date.now(), said: 0 };
+  function recAlone(){ var m = Number(cfg.recAlone); return cfg.recAlone == null || !isFinite(m) ? 40 : m; }
+  function recAsk(){
+    alone.said = Date.now(); var t = fmtTime(recLen());
+    say("Still recording: " + t + ". Is that right?", "Stop and shorten", function(){ rec.cutAfter = true; stopRecording(); }, true);
+  }
+  function recHand(){
+    var gap = Date.now() - alone.hand; alone.hand = Date.now(); if (!rec.mr || rec.pausedAt || !recAlone()) return;
+    if (gap > recAlone() * 60000 && Date.now() - rec.startedAt > gap - 60000 && $("notice").hidden) recAsk();
+  }
+  ["pointerdown", "keydown", "wheel"].forEach(function(n){ window.addEventListener(n, recHand, { passive: true, capture: true }); });
+  setInterval(function(){
+    if (!rec.mr || rec.pausedAt || !recAlone()) return; var since = Math.max(alone.hand, rec.startedAt), late = Date.now() - since;
+    if (late > recAlone() * 60000 && Date.now() - Math.max(alone.said, since) > (alone.said > since ? 30 : recAlone()) * 60000){ recAsk(); try { navigator.vibrate([220, 140, 220]); } catch (e) {} }
+  }, 20000);
   try { window.MarginRec.play = function(id, at){ return C.getAsset(id).then(function(a){ playAudio(a, at || 0); return !!play.audio; }); }; } catch (e) {}
   /* ================= the recording, end ================= */
 
@@ -36299,6 +36581,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["ch", "setRecKbps", "Size of a recording", "For recordings from now on. Old ones stay as they are.", [["32", "Small and clear, about 14 MB an hour"], ["24", "Smallest, about 11 MB an hour"], ["64", "Fuller sound, about 29 MB an hour"], ["0", "As the browser chooses (largest)"]], "list"],
       ["ch", "setRecFar", "What you record", "For a lecture nothing is filtered out, so a distant voice stays whole. For your own voice, echo and noise are taken out.", [["far", "A lecture: the voice is some metres away"], ["near", "My own voice, close to the tablet"]], "list"],
       "Hearing it again",
+      ["ch", "setRecAlone", "When it runs on without you", "Forgotten to stop it: Margin says that it is still recording, with a short buzz, and offers to stop and to shorten it. It never stops by itself.", [["40", "Ask after 40 minutes without a touch"], ["90", "Ask after an hour and a half"], ["0", "Never ask"]], "list"],
       ["sw", "setTapHear", "Tap a word with a finger to hear it", "A small button with the time appears beside the word. Nothing plays before you press it."],
       ["note", "With the screen off, or another app in front, the tablet may give Margin no sound. For a lecture, leave Margin open."]
     ] },
@@ -36320,7 +36603,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* other words he may look for */
   var SX_WORDS = { setStabilise: "shaky tremble stabiliser straight neat handwriting", setSmooth: "neat handwriting beautiful", setCurve: "curve corner", setTheme: "night black white mode appearance colour", setTemplate: "background template ruled lines squares page style",
     setJoinGap: "page gap separator thickness", setInput: "finger draw touch palm", setPenAway: "palm rejection hand", setPenBtnErase: "s pen side button barrel air actions", setGlide: "momentum speed scroll", setWake: "sleep awake lock", setUIScale: "bigger smaller interface zoom",
-    setPenTwice: "double tap nib window popup menu last tool previous", exportBtn: "backup data export json", importBtn: "restore import data", syncNow: "cloud server laptop", setRecFar: "audio mic microphone lecture noise echo", setTapHear: "audio recording play word", setRecKbps: "audio mic sound class lecture", setHints: "pop-up toast notification", setReset: "reset default", setLeft: "left hand mirror", setLassoContain: "select partly selection",
+    setPenTwice: "double tap nib window popup menu last tool previous", exportBtn: "backup data export json", importBtn: "restore import data", syncNow: "cloud server laptop", setRecFar: "audio mic microphone lecture noise echo", setTapHear: "audio recording play word", setRecAlone: "forgot stop recording long audio remind vibrate", setRecKbps: "audio mic sound class lecture", setHints: "pop-up toast notification", setReset: "reset default", setLeft: "left hand mirror", setLassoContain: "select partly selection",
     setPenHelp: "hover help tooltip hint", setKeepFoot: "footer details", setTagRow: "labels", setInkPin: "shift slide pin", setHoldErase: "long press eraser", setShapeMode: "straight line circle square auto fix", setMarkdown: "bold italic code", setDblType: "keyboard text type", btnHideList: "remove hide button" };
 
   function sxSyncNow(){
@@ -39071,7 +39354,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return tcPack(cv).then(function(img){ return { img: img, text: text, pt: 595, title: "How to write on it", link: link }; });
   }
   function nsOpen(books){
-    var D = tc.dlg, body = tc.body, one = books.length === 1, as = "margin", o = { show: true, sound: false, extra: true }, sounds = [], names = books.map(function(b){ return b.name; }), can = false;
+    var D = tc.dlg, body = tc.body, one = books.length === 1, as = "margin", o = { show: true, sound: false, extra: true }, mute = 0, sounds = [], names = books.map(function(b){ return b.name; }), can = false;
     if (!tc.on || tc.busy || !D || !books.length) return Promise.resolve();
     try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(["%PDF"], "a.pdf", { type: "application/pdf" })] })); } catch (e) {}
     var ids = {}; (state.allNotes || []).forEach(function(n){ if (!n.deletedAt && books.some(function(b){ return b.id === n.notebookId; })) ids[n.id] = 1; });
@@ -39100,7 +39383,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           return tcWith(book, flat, extra).then(function(all){ list = all; if (!all.length) throw new Error("there is no page in \u201c" + nb.name + "\u201d yet"); says = some(flat.length, "page") + (extra && all.length > flat.length ? " and " + some(all.length - flat.length, "short note or working page", "short notes and working pages") : ""); });
         }).then(function(){
           if (as === "pdf") return tcMake({ list: list, book: nb.name, title: nb.name, name: nb.name, claude: false }, tell);
-          return C.shareNotebook(nb.id, { sound: o.sound, tell: o.show ? null : tell }).then(function(r){ return nsFlow(r.file, new CompressionStream("deflate")); }).then(function(inside){
+          return C.shareNotebook(nb.id, { sound: o.sound, tell: o.show ? null : tell }).then(function(r){ mute += r.info.mute || 0; return nsFlow(r.file, new CompressionStream("deflate")); }).then(function(inside){
             var file = nb.name + " - Margin notebook", cover = { name: nb.name, show: o.show, says: "A notebook made with Margin \u00b7 " + says + " \u00b7 " + new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) };
             return nsCover(cover).then(function(c){
               if (o.show) return tcMake({ list: list, book: nb.name, title: nb.name, name: file, claude: false, inside: inside, cover: c }, tell);
@@ -39110,13 +39393,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         });
       }
       function run(then){
-        tc.busy = true; tc.stop = false; [seg, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
+        tc.busy = true; tc.stop = false; mute = 0; [seg, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
         var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt); sum.textContent = "One moment\u2026";
         books.reduce(function(ch, nb, k){
           return ch.then(function(out){ if (tc.stop) throw new Error("stopped"); return make(nb, function(i, n){ sum.textContent = (one ? "Page " : nb.name + ": page ") + (i + 1) + " of " + n + "\u2026"; fill.style.width = Math.round(100 * (k + i / n) / books.length) + "%"; }).then(function(f){ return out.concat(Array.prototype.slice.call(f)); }); });
         }, Promise.resolve([])).then(function(files){
           if (tc.stop) throw new Error("stopped"); tc.busy = false; tc.files = files; var size = files.reduce(function(q, f){ return q + f.size; }, 0);
-          sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + nsSize(size) + (size > 24e6 ? ". Too large for an e-mail (25 MB); WhatsApp and Drive take it." : ".");
+          sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + nsSize(size) + (size > 24e6 ? ". Too large for an e-mail (25 MB); WhatsApp and Drive take it." : ".") + (mute ? " " + some(mute, "shortened recording") + " not in it: this device cannot cut that kind of file." : "");
           function keep(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, files.length > 1 ? 500 : 60); }); }); }, Promise.resolve()).then(function(){ done(files.length === 1 ? "Saved in Downloads: " + files[0].name : "Saved in Downloads: " + files.length + " files"); }); }
           function send(){
             /* only the file: its first sheet says everything, and there are apps that take the words and leave the file behind */
