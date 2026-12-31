@@ -1933,7 +1933,11 @@
     function spanned(l) { var t = [], i, a; for (i = 0; i < l.length; i++) { a = l[i]; while (l[i + 1] === l[i] + 1) i++; t.push(l[i] > a ? a + "-" + l[i] : String(a)); } return t.join(","); }
     function skeys(n, from) { return tx([n], "readonly", function (t, out) { var g = t.objectStore(n).getAllKeys(o.range(from, from + "\uffff")); g.onsuccess = function () { out.v = g.result || []; }; }); }
     function byItself(a) { return a.kind === "audio" || a.kind === "file"; }             /* pictures travel as rows of the table */
-    function paid(n) { return n > 5 * PIECE && !!(o.metered && o.metered()); }
+    function paid(n, last) { return (last || n > 5 * PIECE) && !!(o.metered && o.metered()); }
+    /* The file that pages were made from (a PDF, `role`, b254) comes along behind all else. The pages are whole without it, and it can be sixty megabytes: put ready ahead like a
+       recording, one such file would fill the tray for days, and the lecture he records after it would not get through. So it is never offered ahead, goes on Wi-Fi only, comes
+       after every recording and attached file, says nothing when there is no room for it, and never more than eight megabytes of all such files lie on the tray at once. */
+    var LAST = 16;
     function pace() { return Math.min(120000, 9000 * Math.pow(1.6, trayDry)); }          /* the longer nothing has come, the rarer the look */
 
     /* what is missing here, the ones asked for by hand first, then the newest */
@@ -1945,12 +1949,12 @@
           return C.getAsset(f.k).then(function (a) {
             if (!a || a.deletedAt || !byItself(a) || hasBytes(a.blob)) return;
             if (!urgent[f.k] && a.kind === "audio" && num(a.createdAt) < from) return;
-            l2.push({ id: f.k, note: a.noteId, kind: a.kind, name: a.name || (a.kind === "audio" ? "recording" : "file"), want: f.want, h: f.want.blob.h, n: f.want.blob.n, at: (urgent[f.k] ? 1e15 : 0) + num(a.createdAt) });
+            l2.push({ id: f.k, note: a.noteId, kind: a.kind, name: a.name || (a.kind === "audio" ? "recording" : "file"), want: f.want, h: f.want.blob.h, n: f.want.blob.n, last: !!a.role, at: (urgent[f.k] ? 1e15 : 0) + num(a.createdAt) - (a.role ? 1e14 : 0) });
           });
         });
       }).then(function () { return l2.length && o.free ? o.free() : Infinity; }).then(function (free) {
         /* each is here twice for a moment: its pieces, and what they are put together to. And some room is left for the notes */
-        st.noRoom = false; l2 = l2.filter(function (w) { if (w.n * 2 + 300 * PIECE < free) return true; st.noRoom = true; return false; });
+        st.noRoom = false; l2 = l2.filter(function (w) { if (w.n * 2 + 300 * PIECE < free) return true; if (!w.last) st.noRoom = true; return false; });
       }).then(function () { lacks = l2.sort(function (x, y) { return y.at - x.at; }); lacksAt = now(); return lacks; });
     }
     /* what is here, by the names of its bytes */
@@ -1976,7 +1980,7 @@
           var ids = to.filter(function (id) { return !(f.ahead && f.ahead[id]); }); if (!ids.length) return;
           if (out.length >= 4) { later = true; return; }
           return C.getAsset(f.k).then(function (a) {
-            if (a && !a.deletedAt && byItself(a) && now() - num(a.createdAt) < 2 * A_DAY) {
+            if (a && !a.deletedAt && byItself(a) && !a.role && now() - num(a.createdAt) < 2 * A_DAY) {
               if (!hasBytes(a.blob) || a.blob.size !== num(f.is.blob.n)) return;
               if (paid(a.blob.size)) { st.waitWifi = later = true; return; }
               out.push({ id: f.k, h: f.is.blob.h, n: num(f.is.blob.n), to: ids }); return;
@@ -2011,7 +2015,7 @@
       var ready, off; st.waitWifi = false;
       return offers().then(function (x) { off = x; return misses(); }).then(function (l) {
         ready = l;
-        var W = l.filter(function (w) { if (!urgent[w.id] && paid(w.n)) { st.waitWifi = true; return false; } return true; })
+        var W = l.filter(function (w) { if (!urgent[w.id] && paid(w.n, w.last)) { if (!w.last) st.waitWifi = true; return false; } return true; })
           .sort(function (x, y) { return (sooner[y.h] && !urgent[x.id] ? 1 : 0) - (sooner[x.h] && !urgent[y.id] ? 1 : 0) || (urgent[y.id] ? 1 : 0) - (urgent[x.id] ? 1 : 0) || turn(x) - turn(y) || y.at - x.at; }).slice(0, 3);
         /* asked for by hand, then what lies ready, then the newest; but one that nobody had to give for three rounds goes behind the others: three recordings that are nowhere any more kept all older ones away */
         return each(W, function (w) {
@@ -2076,20 +2080,23 @@
         if (now() - ownAt < 2000 || !asks.some(function (q) { return !ids[q.h]; })) return ids;
         own = null; return mine();                                    /* a recording that has just been made */
       }).then(function (ids) {
+        var late = [], lie = 0;
         return each(asks, function (q) {
-          var id = ids[q.h], has = {}; if (!id || stopped) return; listOf(q.has).forEach(function (i) { has[i] = 1; });
-          if (paid(num(q.n))) { st.waitWifi = true; return; }
+          var id = ids[q.h]; if (!id || stopped) return;
+          return C.getAsset(id).then(function (a) { if (!a || !a.role) return put(q, a, id, false); late.push([q, a, id]); lie += listOf(q.has).length; });
+        }).then(function () { return each(late, function (x) { return put(x[0], x[1], x[2], true); }); });
+        function put(q, a, id, last) {
+          var has = {}; if (stopped) return; listOf(q.has).forEach(function (i) { has[i] = 1; });
+          if (paid(num(q.n), last)) { if (!last) st.waitWifi = true; return; }
           if (!q.early && serverNow() - num(q.seen) < 660000) more = true;                    /* it is waiting just now */
-          var todo = listOf(q.need).filter(function (i) { return !has[i]; }); if (!todo.length) return;
-          return C.getAsset(id).then(function (a) {
-            var b = a && a.blob; if (!hasBytes(b) || b.size !== num(q.n)) return;
-            return each(todo, function (i) {
-              var s = b.slice(i * HALF, (i + 1) * HALF); if (stopped || (q.early ? Math.min(room, early) : room) < s.size * 1.35 || dayGiven.n >= MOST_A_DAY) return;
-              return C.blobToData(s).then(function (d) { d = d.slice(d.indexOf(",") + 1); return o.fetch("/tray/" + q.h + "/" + i, { method: "PUT", text: d }).then(function () { room -= d.length; early -= d.length; sent++; dayGiven.n++; st.moving = { way: "up", id: id, name: a.name || (a.kind === "audio" ? "recording" : "file"), at: Math.floor(i / 2), of: Math.ceil(num(q.n) / PIECE) }; changed(); }); })
-                .catch(function (e) { if (e && e.status === 507) { if (q.early) early = 0; else room = 0; return; } if (e && e.status === 410) return; throw e; });
-            });
+          var todo = listOf(q.need).filter(function (i) { return !has[i]; }); if (last) { todo = todo.slice(0, Math.max(0, LAST - lie)); lie += todo.length; } if (!todo.length) return;
+          var b = a && a.blob; if (!hasBytes(b) || b.size !== num(q.n)) return;
+          return each(todo, function (i) {
+            var s = b.slice(i * HALF, (i + 1) * HALF); if (stopped || (q.early ? Math.min(room, early) : room) < s.size * 1.35 || dayGiven.n >= MOST_A_DAY) return;
+            return C.blobToData(s).then(function (d) { d = d.slice(d.indexOf(",") + 1); return o.fetch("/tray/" + q.h + "/" + i, { method: "PUT", text: d }).then(function () { room -= d.length; early -= d.length; sent++; dayGiven.n++; st.moving = { way: "up", id: id, name: a.name || (a.kind === "audio" ? "recording" : "file"), at: Math.floor(i / 2), of: Math.ceil(num(q.n) / PIECE) }; changed(); }); })
+              .catch(function (e) { if (e && e.status === 507) { if (q.early) early = 0; else room = 0; return; } if (e && e.status === 410) return; throw e; });
           });
-        });
+        }
       }).then(function () { return { sent: sent, more: more }; });
     }
 

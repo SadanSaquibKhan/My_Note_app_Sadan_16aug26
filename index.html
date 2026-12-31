@@ -4884,7 +4884,7 @@ var MarginCore = (function(){
                 _markOf[v.id] = id;
                 if (v.deletedAt) return;
                 if ((v.kind === "page" && v.strokes && v.strokes.length) || v.kind === "ink") m.ink = 1;
-                else if (v.kind === "image" || v.kind === "file") m.att = 1;
+                else if (v.kind === "image" || (v.kind === "file" && !v.role)) m.att = 1;
               });
               _marks[id] = m; one();
             };
@@ -8885,14 +8885,14 @@ var MarginCore = (function(){
   /* Images live as Blobs in their own records, never inlined into the note's
      markup. They only become base64 at the moment a backup file is written,
      because a JSON file cannot carry a Blob. */
-  function createImage(noteId, blob, w, h){
+  function createImage(noteId, blob, w, h, src){
     var now = Date.now();
     return open().then(function(){
-      return putOne("assets", {
+      return putOne("assets", Object.assign({
         id: newId("img"), noteId: noteId, kind: "image",
         blob: blob, w: w || 0, h: h || 0, pct: 70,
         createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device
-      });
+      }, src ? { "src": src } : {}));      /* what it was made from: only where that is kept (b254) */
     });
   }
   /* any attachment: a pdf, a scan, whatever. Same record shape as an image. */
@@ -8904,6 +8904,75 @@ var MarginCore = (function(){
         blob: blob, name: name || "attachment", mime: mime || (blob && blob.type) || "",
         size: (blob && blob.size) || 0,
         createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device
+      });
+    });
+  }
+
+  /* ================= what pages were made from (b254) =================
+     A page of a PDF comes in as a picture, 2,000 points across, and its words. All else that is in the file (sharp at any size, words that can be marked, links, a PDF
+     that goes out as good as it came in) went away with the file, for ever. So the file itself is kept, once, however many of its pages are here:
+       the file      a record like that of an attached file, with role: "source" and n, how many pages it has
+       each picture  src: { f: the file, p: which page of it }, and with room beside the PDF { …, x, w }: where in the picture the page begins and how wide it is (1 = all of it)
+     It stands on no page and is named in no page's text, so whatever shows, copies or gives away "the files of a page" passes over it (isSource, goesAlong). It hangs on the first page made from
+     it. When that page is thrown away the file is NOT touched, not even its date: with a Blob in it a record is written anew as a whole, and handing sixty megabytes on from page
+     to page while two hundred pages are taken out again would write twelve gigabytes. Only when its page is erased for good it goes to the next one that has a picture made from it
+     (purge), and with the last of them it goes too.
+     An older Margin on the other device keeps it like an attached file. Never give it to somebody else with a page: it still holds the pages that were left out or erased. */
+  var SOURCE_MOST = 60e6, SOURCE_SPARE = 300e6;      /* how large it may be, and how much must be left for what he writes */
+  function isSource(a){ return !!a && a.kind === "file" && !!a.role; }
+  /* every file that was attached or kept: their names begin alike, so no handwriting and no picture is touched for this */
+  function allFiles(){
+    return ask(function(db){ return wrap(db.transaction(["assets"], "readonly").objectStore("assets").getAll(IDBKeyRange.bound("file_", "file_\uffff"))); });
+  }
+  function sources(){ return allFiles().then(function(l){ return l.filter(function(a){ return isSource(a) && live(a) && a.blob; }); }); }
+  function sameBytes(a, b){
+    var STEP = 4194304, at = 0;
+    function step(){
+      if (at >= a.size) return true;
+      return Promise.all([a.slice(at, at + STEP).arrayBuffer(), b.slice(at, at + STEP).arrayBuffer()]).then(function(r){
+        var x = new Uint8Array(r[0]), y = new Uint8Array(r[1]), i; if (x.length !== y.length) return false;
+        for (i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+        at += STEP; return step();
+      });
+    }
+    return a.size === b.size ? Promise.resolve().then(step) : Promise.resolve(false);
+  }
+  /* The name under which this file is kept, or will be; null: not to be kept, because it is too large or would take the room that his writing needs. A book comes in two hundred pages
+     at a time, and who takes an import back brings it in again: the same file is never kept twice. */
+  function sourceFor(file){
+    if (!file || !file.size || file.size > SOURCE_MOST) return Promise.resolve(null);
+    return sources().then(function(l){
+      return l.reduce(function(ch, a){ return ch.then(function(got){ return got || sameBytes(a.blob, file).then(function(y){ return y ? { id: a.id, here: true } : null; }); }); }, Promise.resolve(null));
+    }).then(function(got){
+      if (got) return got;
+      return (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve({})).then(function(e){
+        return e.quota && e.quota - (e.usage || 0) < file.size + SOURCE_SPARE ? null : { id: newId("file"), here: false };
+      });
+    }).catch(function(e){ console.warn("the file will not be kept", e); return null; });
+  }
+  /* When its pages are in: they matter more, and one that cannot be written down is no fault of theirs. */
+  function keepSource(id, noteId, file, name, mime, n){
+    var now = Date.now(), row = { id: id, noteId: noteId, kind: "file", role: "source", blob: file, name: name || "file", mime: mime || file.type || "", size: file.size, n: n || 0,
+      createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device };
+    return open().then(function(){ return putOne("assets", row); }).catch(function(e){ console.warn("the file itself was not kept", e); return null; });
+  }
+  /* Pages are erased for good. A file that hangs on one of them goes to a page that stays and has a picture made from it, to one that is not in the trash if there is one.
+     heir: who takes over what, as far as it is known; it is filled in here. The pictures are only looked through when there is such a file. */
+  function sourceHeirs(going, stay, heir){
+    return allFiles().then(function(l){
+      var of = {}, any = false; l.forEach(function(a){ if (isSource(a) && going[a.noteId]) any = of[a.id] = true; });
+      if (!any) return;
+      return ask(function(db){
+        return new Promise(function(res, rej){
+          var t = db.transaction(["assets"], "readonly"), q = t.objectStore("assets").openCursor(IDBKeyRange.bound("img_", "img_\uffff"));
+          q.onsuccess = function(){
+            var c = q.result, a = c && c.value, f, n; if (!c) return;
+            f = a.src && a.src.f; n = f && of[f] && (stay[a.noteId] || heir[a.id]);
+            if (n && (!heir[f] || (!n.deletedAt && heir[f].deletedAt))) heir[f] = n;
+            c["continue"]();
+          };
+          t.oncomplete = function(){ res(); }; t.onabort = t.onerror = function(){ rej(t.error || new Error("The storage could not be read.")); };
+        });
       });
     });
   }
@@ -8989,7 +9058,7 @@ var MarginCore = (function(){
   }
   function filesFor(noteId){
     return assetsFor(noteId).then(function(l){
-      return l.filter(function(a){ return a.kind === "file"; });
+      return l.filter(function(a){ return a.kind === "file" && !a.role; });
     });
   }
 
@@ -9245,7 +9314,7 @@ var MarginCore = (function(){
          on both */
       var html = src.html || "";
       var newAssets = [];
-      r[2].filter(live).forEach(function(a){
+      r[2].filter(goesAlong).forEach(function(a){
         var na = cloneAsset(a, null);
         html = html.split(a.id).join(na.id);
         newAssets.push(na);
@@ -9290,7 +9359,7 @@ var MarginCore = (function(){
           kc.createdAt = now; kc.lastEdited = now;
           kc.deletedAt = null; kc.deletedVia = null; kc.editedOn = _device;
           var kh = kc.html || "";
-          (kidAssets[i] || []).filter(live).forEach(function(a){
+          (kidAssets[i] || []).filter(goesAlong).forEach(function(a){
             var na = cloneAsset(a, kc.id);
             kh = kh.split(a.id).join(na.id);
             newAssets.push(na);
@@ -9342,6 +9411,9 @@ var MarginCore = (function(){
     if (a.restored) na.restored = JSON.parse(JSON.stringify(a.restored));
     return na;
   }
+
+  /* what a copy of a page takes along. The file its pictures were made from is there once for all of them (b254) */
+  function goesAlong(a){ return live(a) && !isSource(a); }
 
   /* the same clone, stored, for callers outside the bulk paths */
   function copyAsset(a, noteId){ return putOne("assets", cloneAsset(a, noteId)); }
@@ -9419,7 +9491,7 @@ var MarginCore = (function(){
           copy.deletedAt = null; copy.deletedVia = null; copy.editedOn = _device;
           if (n.worksFor) copy.worksFor = idMap[n.worksFor] || null;
           var h = copy.html || "";
-          (assetLists[i] || []).filter(live).forEach(function(a){
+          (assetLists[i] || []).filter(goesAlong).forEach(function(a){
             var na = cloneAsset(a, copy.id);
             h = h.split(a.id).join(na.id);
             newAssets.push(na);
@@ -9475,7 +9547,7 @@ var MarginCore = (function(){
       var now = Date.now();
       function kill(x){ x.deletedAt = now; x.editedOn = _device; x.lastEdited = now; return x; }
       var jobs = [["notes", id, kill]];
-      r[1].filter(live).forEach(function(a){
+      r[1].filter(goesAlong).forEach(function(a){
         var to = r[2][a.id];
         jobs.push(["assets", a.id, function(x){ if (x.deletedAt) return null; if (!to) return kill(x); x.noteId = to; return touch(x); }]);
       });
@@ -9590,7 +9662,7 @@ var MarginCore = (function(){
         if (!n || going[n.id] || going[n.notebookId] || !n.html) return;
         String(n.html).replace(/data-(?:img|file)="([^"]+)"/g, function(m, a){ if (!heir[a] || (!n.deletedAt && heir[a].deletedAt)) heir[a] = n; return m; });
       });
-      return beforePurge(ids, all).then(function(){ return heir; });
+      return beforePurge(ids, all).then(function(){ return sourceHeirs(going, stay, heir); }).then(function(){ return heir; });
     }).then(function(heir){ return ask(function(db){
       var t = db.transaction(["notebooks","notes","practices","assets","sections","chunks"], "readwrite");
       var nb = t.objectStore("notebooks"), nt = t.objectStore("notes");
@@ -9616,7 +9688,7 @@ var MarginCore = (function(){
             if (!cur) return;
             /* a recording begun here that went on over a page that stays: to that one, and out of the trash if that page is not in it */
             var on = a.kind === "audio" ? (a.pages || []).map(function(p){ return p && stay[p.noteId]; }).filter(Boolean) : [], to = heir[a.id] || on.filter(live)[0] || on[0];
-            if (to){ a.noteId = to.id; if (a.kind === "audio" && live(to)) a.deletedAt = null; touch(a); cur.update(a); handed.push(a); } else cur.delete();
+            if (to){ a.noteId = to.id; if ((a.kind === "audio" || isSource(a)) && live(to)) a.deletedAt = null; touch(a); cur.update(a); handed.push(a); } else cur.delete();
             cur.continue();
           };
         });
@@ -10310,7 +10382,7 @@ var MarginCore = (function(){
     }).then(add).then(function(){
       return readBackupFile(o.file, function(lot){
         return Promise.all(lot.filter(function(a){ return a && typeof a === "object" && typeof a.id === "string" && !a.deletedAt; }).map(function(a){
-          a = rec(a); if (!ok[a.noteId] || !/^(page|ink|image|file|audio)$/.test(a.kind)){ left++; return null; }
+          a = rec(a); if (!ok[a.noteId] || !/^(page|ink|image|file|audio)$/.test(a.kind) || isSource(a)){ left++; return null; }      /* a file that stands on no page would lie here without his knowing */
           return getAsset(a.id).then(function(mine){
             if (mine && (mine.noteId !== a.noteId || mine.kind !== a.kind) && !(mine.kind === "audio" && a.kind === "audio")){ left++; return null; }
             if (Array.isArray(a.strokes)) a.strokes = a.strokes.filter(function(s){ return s && typeof s === "object" && typeof s.id === "string" && Array.isArray(s.pts) && (s.width === undefined || (s.width > 0 && s.width < 1000)) && (s.colour === undefined || (typeof s.colour === "string" && s.colour.length < 40)); });
@@ -10363,6 +10435,8 @@ var MarginCore = (function(){
          round-trip on its own; this only fixes up an older file that has none */
       if (r.kind === "audio" && !Array.isArray(r.pages)) r.pages = [];
       if (r.cut != null && !Array.isArray(r.cut)) delete r.cut;
+      if (r.src != null && !(typeof r.src === "object" && isText(r.src.f) && number(r.src.p))) delete r.src;
+      if (r.role != null && !isText(r.role)) delete r.role;
       /* bytes that are damaged are bytes that are missing: the record comes in without them, as from a file that left them out */
       var bytes = function(d){ try { return dataToBlob(d); } catch (e) { return null; } };
       if (r.data && !r.blob){
@@ -11022,7 +11096,7 @@ var MarginCore = (function(){
     joinImageSlot:joinImageSlot, imageChunkId:imageChunkId,
     imageRevision:imageRevision,
     createImage:createImage, imagesFor:imagesFor, blobToData:blobToData, dataToBlob:dataToBlob,
-    createFile:createFile, filesFor:filesFor, createAudio:createAudio, audioFor:audioFor,
+    createFile:createFile, filesFor:filesFor, sources:sources, sourceFor:sourceFor, keepSource:keepSource, goesAlong:goesAlong, createAudio:createAudio, audioFor:audioFor,
     offsetInAudio:offsetInAudio, audioAt:audioAt, soundCuts:soundCuts, soundParts:soundParts, soundKept:soundKept, soundShown:soundShown, soundPlace:soundPlace, soundGone:soundGone, soundParse:soundParse, soundWebm:soundWebm, soundOgg:soundOgg, soundClock:soundClock, soundMade:soundMade,
     movePages:movePages, moveToNotebook:moveToNotebook, putMoves:putMoves, planPageMove:planPageMove, lookNotes:lookNotes, lookLive:lookLive, forgetRead:forgetRead, pageMarks:pageMarks, audioIndex:audioIndex, audioTouching:audioTouching, audioOver:audioOver, momentInAudio:momentInAudio, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
     practiceAll:practiceAll, weakNotes:weakNotes,
@@ -17378,7 +17452,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function imgKeep(id, a){
     var old = warm.img[id];
-    var k = { url: URL.createObjectURL(a.blob), w: a.w, h: a.h, at: Date.now() };
+    var k = { url: URL.createObjectURL(a.blob), w: a.w, h: a.h, at: Date.now() }; if (a.src) k.src = a.src;
     warm.img[id] = k;
     /* the address it replaces may still be loading into a picture somewhere */
     if (old && old.url) setTimeout(function(){ try { URL.revokeObjectURL(old.url); } catch (e) {} }, 5000);
@@ -24689,12 +24763,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var out = document.createElement("canvas"), g, left = document.body.classList.contains("lefty"), w = Math.round(cv.width / PDF_ROOM), at = left ? w - cv.width : 0;
     out.width = w; out.height = cv.height; g = out.getContext("2d"); if (!g) return cv;
     g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, out.height); g.drawImage(cv, at, 0); g.fillStyle = "#d5dbd6"; g.fillRect(left ? at - 2 : cv.width, 0, 2, out.height);
+    out.part = { x: at / w, w: cv.width / w };                            /* nobody could tell later on which side it was */
     cv.width = cv.height = 0; return out;
   }
   function pdfPageToBlob(page, room){
     return pdfDraw(page, room ? PDF_WIDTH * PDF_ROOM : PDF_WIDTH).then(function(cv){ return room ? pdfRoom(cv) : cv; }).then(function(cv){
       return cvBlob(cv, .82, .85).then(function(b){
-        var r = { blob: b, w: cv.width, h: cv.height }; cv.width = cv.height = 0; return r;
+        var r = { blob: b, w: cv.width, h: cv.height, part: cv.part }; cv.width = cv.height = 0; return r;
       });
     });
   }
@@ -24729,8 +24804,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pdfPut(list, to, room){
     var jobs = [], names = [], q = to.name ? C.splitSecPage(to.name) : null;
-    list.forEach(function(p){ var stem = ffStem(p.name).slice(0, 40); (p.pages || pdfWhich("", p.n)).forEach(function(k, i){ jobs.push({ doc: p.doc, k: k, name: p.name }); names.push(!i ? stem : q || to.end || to.first ? "" : stem + " (" + (i + 1) + ")"); }); });
+    list.forEach(function(p){ var stem = ffStem(p.name).slice(0, 40); p.at = jobs.length; (p.pages || pdfWhich("", p.n)).forEach(function(k, i){ jobs.push({ doc: p.doc, k: k, name: p.name, of: p }); names.push(!i ? stem : q || to.end || to.first ? "" : stem + " (" + (i + 1) + ")"); }); });
     if (!jobs.length) return Promise.resolve([]);
+    /* The file itself is kept too, from now on (b254): under which name, or whether it is here already, is asked first, because each picture says what it was made from. */
+    return list.reduce(function(ch, p){ return ch.then(function(){ return C.sourceFor(p.file); }).then(function(f){ p.src = f; }); }, Promise.resolve()).then(function(){
     /* one page after the other: all of them at once would hold every picture in memory, which a tablet does not survive with a long file */
     return pagesPut(names, to, function(i, id, run){
       return run.until(jobs[i].doc.getPage(jobs[i].k).then(function(page){
@@ -24740,15 +24817,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         console.error("page", jobs[i].k, e);
         throw ffPlain("Page " + jobs[i].k + " of \u201c" + jobs[i].name + "\u201d is damaged and cannot be drawn. Nothing was added; under \u201cOnly some of the pages\u201d you can leave it out.");
       }).then(function(r){
-          var pic = r[0], words = r[1];
-          return C.createImage(id, pic.blob, pic.w, pic.h).then(function(a){
+          var pic = r[0], words = r[1], src = jobs[i].of.src; if (i === jobs[i].of.at) jobs[i].of.on = id;
+          return C.createImage(id, pic.blob, pic.w, pic.h, src ? Object.assign({ f: src.id, p: jobs[i].k }, pic.part) : null).then(function(a){
             /* data-pdfpage gives the page the shape of the sheet it came from and marks it as one to be left alone: locked, no grips, no large view
                on a tap. One is here to write on it. */
             var html = '<figure class="imgblock pdfpage" contenteditable="false" data-img="' + a.id + '" data-pct="100" data-lock="1" data-pdfpage="1" data-ratio="' + (pic.h / pic.w).toFixed(4) + '"></figure><p><br></p>';
             return words ? { html: html, words: words } : { html: html };
           });
       });
-    }, (jobs.length === 1 ? "a page" : jobs.length + " pages") + " from " + (list.length === 1 ? ffStem(list[0].name) : list.length + " PDFs"), { name: list.length === 1 ? list[0].name : list.length + " PDFs", nums: list.length === 1 ? jobs.map(function(j){ return j.k; }) : null });
+    }, (jobs.length === 1 ? "a page" : jobs.length + " pages") + " from " + (list.length === 1 ? ffStem(list[0].name) : list.length + " PDFs"), { name: list.length === 1 ? list[0].name : list.length + " PDFs", nums: list.length === 1 ? jobs.map(function(j){ return j.k; }) : null,
+      last: function(){ return list.reduce(function(ch, p){ return ch.then(function(){ return p.src && !p.src.here && p.on ? C.keepSource(p.src.id, p.on, p.file, p.name, "application/pdf", p.n) : null; }); }, Promise.resolve()); } });
+    });
   }
 
   /* ---- images ---- */
@@ -32748,7 +32827,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           restored: JSON.parse(JSON.stringify(pracSurface.restored || {}))
         };
         return C.assetsFor(src.id).then(function(list){
-          var pics = list.filter(function(a){ return a.kind !== "page" && !a.deletedAt; });
+          var pics = list.filter(function(a){ return a.kind !== "page" && C.goesAlong(a); });
           return Promise.all(pics.map(function(a){
             var na = C.cloneAsset(a, p.id);
             html = html.split(a.id).join(na.id);
@@ -34266,13 +34345,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         : "No backup saved yet.";
     });
     if (navigator.storage && navigator.storage.estimate){
-      navigator.storage.estimate().then(function(e){
-        var used = (e.usage || 0) / 1048576;
-        navigator.storage.persisted ? navigator.storage.persisted().then(function(p){
-          $("storeStat").textContent = used.toFixed(1) + " MB used. " +
-            (p ? "The browser has promised not to clear it."
-               : "The browser has not promised to keep it \u2014 keep backups.");
-        }) : ($("storeStat").textContent = used.toFixed(1) + " MB used.");
+      Promise.all([navigator.storage.estimate(), navigator.storage.persisted ? navigator.storage.persisted() : null, C.sources().catch(function(){ return []; })]).then(function(r){
+        var used = (r[0].usage || 0) / 1048576, l = r[2], kept = l.reduce(function(n, a){ return n + (a.size || 0); }, 0) / 1048576;
+        $("storeStat").textContent = used.toFixed(1) + " MB used." + (l.length ? " " + (kept < 1 ? "Less than 1" : Math.round(kept)) + " MB of it " + (l.length === 1 ? "is the PDF your pages were made from" : "are the " + l.length + " PDFs your pages were made from") + ", kept as " + (l.length === 1 ? "it" : "they") + " came." : "") +
+          (r[1] === null ? "" : r[1] ? " The browser has promised not to clear it." : " The browser has not promised to keep it \u2014 keep backups.");
       });
     } else {
       $("storeStat").textContent = "This browser does not report storage usage.";
@@ -35688,7 +35764,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (page){
       var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
       rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
-      m5Items(m, "This page", [rd, "tcBtn", tcPdfItem(), paperItem(), "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
+      m5Items(m, "This page", [rd, "tcBtn", tcPdfItem(), srcItem(), paperItem(), "starBtn", "markBtn", "pinBtn", "outlineBtn", "findBtn", "replayBtn", "jumpTop", "jumpBottom", m5Item("srcBadge", $("srcBadge").textContent)]);
       m.appendChild(m5El("h4", "", "Zoom"));
       var z = m5El("div", "m5seg"), num;
       [["zoomOut", "\u2212"], ["zoomLabel", ""], ["zoomIn", "+"]].forEach(function(p){
@@ -35717,6 +35793,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5Insert(m){ m5Items(m, "Put on the page", [spaceItem(), "imgBtn", "camBtn", "fileBtn", "pdfPagesBtn", "ffBtn", "mathBtn", "linkBtn", "calloutBtn", "quoteBtn", "codeBtn", "ruleBtn", "foldBtn", "tagBtn"]); }
   function m5Style(m){ m5Items(m, "Size of the words", ["fmtH1", "fmtH2", "fmtH3", "fmtBody"]); }
   function m5TypeMore(m){ m5Items(m, "Words", ["fmtStrike", "fmtSup", "fmtSub", "fmtClear"]); m5Items(m, "Save or print", ["tcBtn", tcPdfItem(), "mdBtn", "pngBtn", m5Item("printBtn", "Print this page")]); }
+  /* The PDF that this page came from, as it was (b254): only where it was kept. It opens like a file that hangs on a page. */
+  function srcItem(){
+    var fig = $("body").querySelector("figure.pdfpage[data-img]"), k = fig && imgKept(fig.getAttribute("data-img")); if (!k || !k.src) return null;
+    var b = m5El("button", "m5item", "The PDF as it came"); b.type = "button"; b.id = "srcBtn"; b.style.setProperty("--ico", "var(--i-file-text)"); b.addEventListener("click", function(){ m5Close(); srcOpen(k.src.f); }); return b;
+  }
+  function srcOpen(id){
+    return C.getAsset(id).then(function(a){
+      if (a && a.blob){ window.open(fileUrls[id] || (fileUrls[id] = URL.createObjectURL(quietFile(a.blob))), "_blank"); return; }
+      if (a && farAway(a)) return bringBytes(a, function(){ srcOpen(id); });
+      say(a ? "\u201c" + a.name + "\u201d itself is on the device on which it was opened. Its pages are all here." : "The PDF itself is not kept on this device. Its pages are all here.");
+    });
+  }
   function tcPdfItem(){
     if (!tc.on) return null;
     var b = m5El("button", "m5item", "Save as a PDF"); b.type = "button"; b.id = "pdfOut"; b.style.setProperty("--ico", "var(--i-file-down)"); b.addEventListener("click", function(){ m5Close(); tcOpen({ pdf: true }); }); return b;
@@ -38627,7 +38715,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           return names.reduce(function(ch, name, i){ return ch.then(function(){ return page(i, C.secPageName(q.s, q.p + i, " " + name), s.id); }); }, Promise.resolve());
         });
       });
-    }).then(function(){ return note(null); }).then(function(){
+    }).then(function(){ return note(null); }).then(function(){ return about.last ? about.last() : null; }).then(function(){
       ffHow("");
       var ids = made.map(function(n){ return n.id; });
       pagesStep({ label: label, nbId: nbId, ids: ids, moved: moved, fresh: fresh, back: back, book: !!to.first });
