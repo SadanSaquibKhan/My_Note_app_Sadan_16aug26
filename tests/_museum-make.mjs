@@ -35,8 +35,11 @@ for (const h of process.argv.slice(2).filter(a => a !== "--files")){
     if (pic && pic.id) await C.saveNote(p3.id, { html: '<p>Above the picture.</p><figure class="imgblock" contenteditable="false" data-img="' + pic.id + '" data-pct="70"></figure><p>Below the picture.</p>' });
     const p4 = await page(b, "In the second notebook", "<p>Something short.</p>", null);
     if (has("getPractice")) try { const pr = await C.getPractice(p1.id, { create: true }); if (pr && has("savePractice")){ const q = C.newStroke("pen", "red", 3); q.pts = [100, 100, .5, 200, 150, .6, 300, 120, .5]; await C.savePractice(pr.id, { strokes: [q] }); w.sheets.push({ note: p1.id, n: 1 }); } } catch (e) {}
+    /* a page of a PDF, and the PDF itself beside it (b254) */
+    let p5 = null; if (has("keepSource")){ const f = new File([Uint8Array.from({ length: 3000 }, (_, i) => i * 7 % 251)], "old paper.pdf", { type: "application/pdf" }), src = await C.sourceFor(f); p5 = await page(b, "Page of a PDF", "", null); const im = await C.createImage(p5.id, blob, 320, 180, { f: src.id, p: 3, x: 0, w: .68 });
+      await C.saveNote(p5.id, { html: '<figure class="imgblock pdfpage" contenteditable="false" data-img="' + im.id + '" data-pct="100" data-lock="1" data-pdfpage="1" data-ratio="0.5625"></figure><p>Written under the PDF.</p>', words: "what the PDF says" }); await C.keepSource(src.id, p5.id, f, f.name, f.type, 9); w.source = { note: p5.id, id: src.id, pic: im.id, bytes: f.size }; }
     await C.setMeta("museum", { made: "by this build" });
-    for (const p of [p1, p2, p3, p4]){ const n = await C.getNote(p.id), k = await C.getPageInk(p.id); w.pages.push({ id: p.id, nb: n.notebookId, title: n.title, text: (function(h){ const d = document.createElement("div"); d.innerHTML = h; return d.textContent.replace(/\s+/g, " ").trim(); })(n.html), strokes: k ? k.strokes.map(q => ({ tool: q.tool, colour: q.colour, width: q.width, pts: Array.from(q.pts) })) : [] }); }
+    for (const p of [p1, p2, p3, p4].concat(p5 || [])){ const n = await C.getNote(p.id), k = await C.getPageInk(p.id); w.pages.push({ id: p.id, nb: n.notebookId, title: n.title, text: (function(h){ const d = document.createElement("div"); d.innerHTML = h; return d.textContent.replace(/\s+/g, " ").trim(); })(n.html), strokes: k ? k.strokes.map(q => ({ tool: q.tool, colour: q.colour, width: q.width, pts: Array.from(q.pts) })) : [] }); }
     w.picture = pic && pic.id ? { note: p3.id, id: pic.id, bytes: blob.size } : null; return w;
   });
   await sleep(700);

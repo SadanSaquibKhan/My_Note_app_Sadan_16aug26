@@ -4537,7 +4537,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b253";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b254";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -8950,11 +8950,11 @@ var MarginCore = (function(){
       });
     }).catch(function(e){ console.warn("the file will not be kept", e); return null; });
   }
-  /* When its pages are in: they matter more, and one that cannot be written down is no fault of theirs. */
+  /* When its pages are in: they matter more, and one that cannot be written down is no fault of theirs. (Also asked for a file that was here when they began: the trash may have been emptied since.) */
   function keepSource(id, noteId, file, name, mime, n){
     var now = Date.now(), row = { id: id, noteId: noteId, kind: "file", role: "source", blob: file, name: name || "file", mime: mime || file.type || "", size: file.size, n: n || 0,
       createdAt: now, lastEdited: now, deletedAt: null, editedOn: _device };
-    return open().then(function(){ return putOne("assets", row); }).catch(function(e){ console.warn("the file itself was not kept", e); return null; });
+    return open().then(function(){ return modify("assets", id, function(cur){ return cur && cur.blob && !cur.deletedAt ? null : row; }); }).catch(function(e){ console.warn("the file itself was not kept", e); return null; });
   }
   /* Pages are erased for good. A file that hangs on one of them goes to a page that stays and has a picture made from it, to one that is not in the trash if there is one.
      heir: who takes over what, as far as it is known; it is filled in here. The pictures are only looked through when there is such a file. */
@@ -11096,7 +11096,7 @@ var MarginCore = (function(){
     joinImageSlot:joinImageSlot, imageChunkId:imageChunkId,
     imageRevision:imageRevision,
     createImage:createImage, imagesFor:imagesFor, blobToData:blobToData, dataToBlob:dataToBlob,
-    createFile:createFile, filesFor:filesFor, sources:sources, sourceFor:sourceFor, keepSource:keepSource, goesAlong:goesAlong, createAudio:createAudio, audioFor:audioFor,
+    createFile:createFile, filesFor:filesFor, sources:sources, sourceFor:sourceFor, keepSource:keepSource, SOURCE_MOST:SOURCE_MOST, goesAlong:goesAlong, createAudio:createAudio, audioFor:audioFor,
     offsetInAudio:offsetInAudio, audioAt:audioAt, soundCuts:soundCuts, soundParts:soundParts, soundKept:soundKept, soundShown:soundShown, soundPlace:soundPlace, soundGone:soundGone, soundParse:soundParse, soundWebm:soundWebm, soundOgg:soundOgg, soundClock:soundClock, soundMade:soundMade,
     movePages:movePages, moveToNotebook:moveToNotebook, putMoves:putMoves, planPageMove:planPageMove, lookNotes:lookNotes, lookLive:lookLive, forgetRead:forgetRead, pageMarks:pageMarks, audioIndex:audioIndex, audioTouching:audioTouching, audioOver:audioOver, momentInAudio:momentInAudio, dropAudioIndex:dropAudioIndex, pageAtMoment:pageAtMoment,
     practiceAll:practiceAll, weakNotes:weakNotes,
@@ -20761,7 +20761,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "imgBtn", icon: "image-plus", name: "Pictures", brief: "Paste, drop or choose one. Tap it, then drag it anywhere.",
         more: "Its bar: crop, turn, copy, lock, caption, delete. You can write on it." },
       { id: "pdfPagesBtn", icon: "file-text", name: "A PDF to write on", brief: "Each of its pages becomes a page of your notebook.",
-        more: "Tick \u201cRoom beside it for my notes\u201d, and the PDF takes two thirds of the page. Or hang it on the page as a small sign that opens it." },
+        more: "Tick \u201cRoom beside it for my notes\u201d, and the PDF takes two thirds of the page. The PDF itself is kept too: three dots, \u201cThe PDF as it came\u201d. Or hang it on the page as a small sign that opens it." },
       { id: "ffBtn", icon: "file-input", name: "Files as pages", brief: "Word, Markdown, web pages, tables, LaTeX, drawings, a .zip of them.",
         more: "Formulas, tables and drawings keep their shape. You can also drop a file on Margin, or share it to Margin from another app." },
       { id: null, icon: "file-down", name: "Save as a PDF", brief: "Three dots: this page, a section, or the whole notebook.",
@@ -24826,7 +24826,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           });
       });
     }, (jobs.length === 1 ? "a page" : jobs.length + " pages") + " from " + (list.length === 1 ? ffStem(list[0].name) : list.length + " PDFs"), { name: list.length === 1 ? list[0].name : list.length + " PDFs", nums: list.length === 1 ? jobs.map(function(j){ return j.k; }) : null,
-      last: function(){ return list.reduce(function(ch, p){ return ch.then(function(){ return p.src && !p.src.here && p.on ? C.keepSource(p.src.id, p.on, p.file, p.name, "application/pdf", p.n) : null; }); }, Promise.resolve()); } });
+      last: function(){ return list.reduce(function(ch, p){ return ch.then(function(){ return p.src && p.on ? C.keepSource(p.src.id, p.on, p.file, p.name, "application/pdf", p.n) : null; }); }, Promise.resolve()); } });
     });
   }
 
@@ -38828,6 +38828,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     body.textContent = "";
     body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf.length === 1 ? job.pdf[0].name : job.pdf.length + " PDFs"));
     job.pdf.forEach(function(p){ if (p.doc) p.pages = pdfWhich(p.from ? p.from + "-" : "", p.n); else if (p.why) notes.push(p.why); });
+    if (pdfs.some(function(p){ return p.file.size > C.SOURCE_MOST; })) notes.push((pdfs.length === 1 ? "This PDF is" : "One of the PDFs is") + " larger than " + Math.round(C.SOURCE_MOST / 1e6) + " MB. Its pages come in, but Margin does not keep the file itself beside them: do not throw it away.");
     if (pdfs.some(function(p){ return p.n > PDF_MAX_PAGES; })) notes.push("Only the first " + PDF_MAX_PAGES + " pages can come in at once." + (pdfs.length === 1 && only ? " For others write their numbers below, for example " + (PDF_MAX_PAGES + 1) + "-" + Math.min(2 * PDF_MAX_PAGES, pdfs[0].n) + "." : ""));
     body.appendChild(m5El("p", "ffsum", (only ? [some(pdfs.reduce(function(a, p){ return a + p.n; }, 0), "page")] : [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")]).filter(Boolean).join(" \u00b7 ")));
     if (pages.length) body.appendChild(ffStrip(pages)); else if (pdfs.length) body.appendChild(pdfStrip(pdfs[0]));

@@ -23,6 +23,7 @@ for (const [f, way] of list.flatMap(f => [[f, "storage"], [f, "file"]])){
       const C = MarginCore, o = { books: (await C.allNotebooks()).map(b => b.name), pages: [], order: {} }, txt = h => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent.replace(/\s+/g, " ").trim(); };
       for (const p of w.pages){ const n = await C.getNote(p.id), k = await C.getPageInk(p.id); o.pages.push(n ? { title: n.title, nb: n.notebookId, gone: !!n.deletedAt, text: txt(n.html), tags: (n.tags || []).join(), strokes: k ? k.strokes.map(q => ({ tool: q.tool, colour: q.colour, width: q.width, pts: Array.from(q.pts) })) : [] } : null); if (!o.order[p.nb]) o.order[p.nb] = C.sortPages((await C.notesIn(p.nb)).filter(x => !x.deletedAt)).map(x => x.id); }
       const pic = w.picture ? await C.getAsset(w.picture.id) : null; o.pic = pic && pic.blob ? [pic.blob.size, pic.w, pic.h] : null; o.sheets = []; for (const s of w.sheets){ const pr = await C.getPractice(s.note, { create: false }), k = pr ? (pr.strokes && pr.strokes.length ? pr.strokes : ((await C.getPageInk(pr.id)) || { strokes: [] }).strokes) : []; o.sheets.push(k.length); }
+      if (w.source){ const f = await C.getAsset(w.source.id), im = await C.getAsset(w.source.pic), b = f && f.blob ? new Uint8Array(await f.blob.arrayBuffer()) : []; o.source = { size: b.length, whole: b.length > 0 && b.every((v, i) => v === i * 7 % 251), role: f && f.role, n: f && f.n, on: f && f.noteId, src: im && im.src }; }
       o.mus = await C.getMeta("museum", null); return o;
     }, m.want);
     T.eq("both notebooks, by their names", m.want.books.every(b => now.books.includes(b)), now.books);
@@ -31,6 +32,7 @@ for (const [f, way] of list.flatMap(f => [[f, "storage"], [f, "file"]])){
     const same = (a, b) => a.length === b.length && a.every((s, i) => s.tool === b[i].tool && s.colour === b[i].colour && Math.abs(s.width - b[i].width) < 1e-6 && s.pts.length === b[i].pts.length && s.pts.every((v, n) => Math.abs(v - b[i].pts[n]) < 0.011));
     T.eq("every stroke, to the point: tool, colour, width", now.pages.every((p, i) => p && same(m.want.pages[i].strokes, p.strokes)) && now.pages[1].strokes.length === 5, now.pages.map(p => p && p.strokes.length));
     if (m.want.picture) T.eq("the picture, byte for byte", !!now.pic && now.pic[0] === m.want.picture.bytes, [now.pic, m.want.picture]);
+    if (m.want.source) T.eq("the PDF that a page was made from, byte for byte, and the page that knows it", now.source.size === m.want.source.bytes && now.source.whole && now.source.role === "source" && now.source.n === 9 && now.source.on === m.want.source.note && JSON.stringify(now.source.src) === JSON.stringify({ f: m.want.source.id, p: 3, x: 0, w: .68 }), now.source);
     if (m.want.sheets.length) T.eq("the working sheet with its line", now.sheets.every((n, i) => n === m.want.sheets[i].n), now.sheets);
     if (!saved) T.eq("what it had noted for itself", !!now.mus && now.mus.made === "by this build", now.mus);
     const h = m.want.pages[1]; await openNote(cdp, { nbId: h.nb, pages: [{ id: h.id }] }, 0, { immerse: false }); await sleep(900);

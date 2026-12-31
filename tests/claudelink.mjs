@@ -246,6 +246,12 @@ console.log("a new page from Claude:");
   eq("signed in for reading only: no such tool, and calling it does nothing", (await tools()).join() === "list,read" && /error/.test(JSON.stringify((await rpc("tools/call", { name: "add_page", arguments: { notebook: "Optics", title: "x", content: "y" } })).j)) && fresh().length === 0); slip = all2;
 }
 
+console.log("the PDF that a page was made from (b254):");
+{
+  await push([["notes", "nt_pdf", { notebookId: "nb_o", sectionId: "sc_1", title: "S1P77", html: "<p>a sheet of a paper</p>" }, T(4)], ["assets", "file_src", { noteId: "nt_pdf", kind: "file", role: "source", name: "whole paper.pdf", mime: "application/pdf", size: 9, n: 12 }, T(4)], ["assets", "file_own", { noteId: "nt_pdf", kind: "file", name: "data sheet.pdf", mime: "application/pdf", size: 9 }, T(4)]]);
+  const t = JSON.stringify((await rpc("tools/call", { name: "read", arguments: { notebook: "Optics", pages: "S1P77" } })).j); eq("it is not named as something on the page; a file he attached is", /a sheet of a paper/.test(t) && /the file data sheet\.pdf/.test(t) && !/whole paper/.test(t), t.slice(0, 400));
+}
+
 console.log("switching off:");
 {
   const w = await go("/", { method: "POST", body: new URLSearchParams({ password: "no" }) }); eq("only with the password", (await rpc("ping", {})).status === 200 && w.status === 200);

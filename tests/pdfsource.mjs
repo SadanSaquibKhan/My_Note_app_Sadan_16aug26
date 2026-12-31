@@ -47,6 +47,9 @@ console.log("\npages are thrown away and come back:");
   await C.emptyTrash(); }
 { const b = await bring(nb, pdf(13), [1, 2]); await C.deleteNote(b.p[0].id); await C.modify("assets", b.s.id, a => { a.deletedAt = Date.now(); a.lastEdited = a.deletedAt; return a; });
   await C.emptyTrash(); const r = await get(b.s.id); eq("an older Margin on the other device threw it away with the first page: it is back when that page is erased", r && !r.deletedAt && r.noteId === b.p[1].id, r && [r.deletedAt, r.noteId]); }
+{ const b = await bring(nb, pdf(29), [1, 2]); for (const p of b.p) await C.deleteNote(p.id); const c = await bring(nb, pdf(29), [2]); eq("taken back, then brought in again: the same file serves the new pages", c.s.here && c.s.id === b.s.id, c.s);
+  await C.emptyTrash(); const r = await get(b.s.id); eq("and stays with them when the old ones are erased", r && !r.deletedAt && r.noteId === c.p[0].id, r && r.noteId);
+  const old = await C.sourceFor(pdf(29)); await C.deleteNote(c.p[0].id); await C.emptyTrash(); const n = await C.createNote(nb, "", null); await C.keepSource(old.id, n.id, pdf(29), "paper 29.pdf", "", 9); eq("erased while an import that counted on it was on its way: it is written down anew", !!(await get(old.id)) && (await get(old.id)).noteId === n.id); await C.deleteNote(n.id); await C.emptyTrash(); }
 
 console.log("\ncopies:");
 { const b = await bring(nb, pdf(17), [1, 2]), n0 = (await all()).length, c = await C.duplicateNote(b.p[0].id), a = (await C.assetsFor(c.id)).filter(x => x.kind === "image")[0];

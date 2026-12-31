@@ -1910,7 +1910,7 @@ async function openPage(env, id, books, o){
     DB.prepare("SELECT id, deleted, body FROM records WHERE store = 'notes' AND id = ?").bind(id),
     DB.prepare(`SELECT m.id, m.kind, a.updated_at AS at, octet_length(a.body) AS size, CASE WHEN m.kind IN ('page', 'ink') THEN NULL ELSE json_extract(a.body, '$.name') END AS name,
       CASE WHEN m.kind = 'audio' THEN json_extract(a.body, '$.dur') END AS dur, CASE WHEN m.kind = 'image' THEN json_extract(a.body, '$._f') END AS f
-      FROM claude_map m JOIN records a ON a.store = 'assets' AND a.id = m.id WHERE m.note = ? AND a.deleted = 0 ORDER BY a.rowid`).bind(id),
+      FROM claude_map m JOIN records a ON a.store = 'assets' AND a.id = m.id WHERE m.note = ? AND a.deleted = 0 AND NOT (m.kind = 'file' AND json_extract(a.body, '$.role') IS NOT NULL) ORDER BY a.rowid`).bind(id),      /* the PDF that pages were made from stands on none of them (b254) */
     DB.prepare("SELECT stamp, text, at FROM claude_text WHERE id = ?").bind(id),
     DB.prepare("SELECT a.id, json_extract(a.body, '$.html') AS html FROM claude_map m JOIN records a ON a.store = 'assets' AND a.id = m.id WHERE m.note = ? AND m.kind = 'addition' AND a.deleted = 0 AND json_extract(a.body, '$.done') IS NULL AND json_extract(a.body, '$.deletedAt') IS NULL ORDER BY a.rowid").bind(id),
   ]);

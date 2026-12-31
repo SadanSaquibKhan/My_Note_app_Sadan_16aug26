@@ -90,6 +90,9 @@ try {
   await call(cdp, () => { IDBObjectStore.prototype.put = window.__put; }); m = await menu(); const msg = await call(cdp, async () => { const b = document.getElementById("srcBtn"); if (!b) return "no line"; b.click(); await new Promise(r => setTimeout(r, 500)); return [...document.querySelectorAll("#say, #notice, .say, [role=status], [role=alert]")].map(e => e.textContent).join(" ").slice(0, 300) || document.body.innerText.match(/The PDF itself is not kept[^.]*\./)?.[0] || ""; });
   T.eq("its line in the three dots says so in plain words", /The PDF itself is not kept on this device/.test(msg), msg);
 
+  await quiet(); await call(cdp, () => { window.__most = MarginCore.SOURCE_MOST; MarginCore.SOURCE_MOST = 100; }); await give([["scan.pdf", OTHER]]); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`);
+  const warned = await ev(cdp, `[...document.querySelectorAll("#ffDlg .ffwarn")].map(e => e.textContent).join(" ")`); await snap("large"); T.eq("a file too large to be kept: said before, in the window", /larger than \d+ MB\. Its pages come in, but Margin does not keep the file itself/.test(warned), warned); await call(cdp, () => { MarginCore.SOURCE_MOST = window.__most; document.getElementById("ffDlg").close(); }); await sleep(300);
+
   T.head("stopped in the middle:");
   await wipe(); fx = await fixture(); await open(fx, 0); await quiet(); const LONG = makePdf(Array.from({ length: 40 }, () => A4), "Long"); await give([["long.pdf", LONG]]); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`); await rowTap("As pages to write on"); await until(`/Page [3-9] of 40/.test(document.body.innerText)`, 20000);
   const stop = await call(cdp, () => { const b = [...document.querySelectorAll("button")].filter(b => /^Stop$/.test(b.textContent.trim()) && b.getBoundingClientRect().width)[0]; if (b) b.click(); return !!b; }); await sleep(2500);
