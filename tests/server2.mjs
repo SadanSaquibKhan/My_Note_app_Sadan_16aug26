@@ -135,6 +135,15 @@ gives = async () => { throw new Error("4006: you have used up your daily free al
 q = await say({ lang: "en" }, "UklGRg=="); eq("the free amount used up: 429, and until when", q.s === 429 && q.j.until > Date.now() && q.j.until % 864e5 === 0 && q.j.until - Date.now() <= 864e5, q);
 gives = async () => { throw new Error("3040: Capacity temporarily exceeded, please try again."); }; eq("busy: 503, try again", (await say({ lang: "en" }, "UklGRg==")).s === 503);
 eq("nothing of it is kept", srv.db.prepare("SELECT COUNT(*) AS n FROM records WHERE body LIKE '%UklGR%' OR body LIKE '%eraser works%'").get().n === 0);
+console.log("\nan app that is too old:");
+{ const env = srv.env, h = async p => { const r = await fetch(srv.url + p, { headers: { "x-margin-key": KEY() } }); return { s: r.status, j: await r.json() }; };
+  eq("as long as nothing is asked for, every build may copy", (await h("/hello")).s === 200 && (await h("/hello?app=251")).s === 200 && (await h("/pull?since=0")).s === 200);
+  env.OLDEST_APP = "300"; const no = await h("/hello?app=299"), mute = await h("/hello"), was = srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n;
+  eq("build 300 asked for: 299 is turned away, with words that help", no.s === 426 && no.j.needs === 300 && /Close it and open it again/.test(no.j.error), no);
+  eq("so is one that does not say its number", mute.s === 426, mute); eq("300 and newer copy on", (await h("/hello?app=300")).s === 200 && (await h("/hello?app=412")).s === 200);
+  const op = await fetch(srv.url + "/push", { method: "POST", headers: { "x-margin-key": KEY() }, body: JSON.stringify({ records: [{ store: "notes", id: "tooold", updated_at: 9e12, body: "{}" }] }) });
+  eq("the builds up to b210 can neither read nor write", (await h("/pull?since=0")).s === 426 && op.status === 426 && srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n === was, op.status);
+  delete env.OLDEST_APP; eq("taken back: all as before", (await h("/hello")).s === 200); }
 if (SHELF) {
   eq("the owner's own table stayed empty all the time", srv.owner.db.prepare("SELECT COUNT(*) AS n FROM records").get().n === 0);
   const cols = d => ["records", "files", "info", "tray", "asks"].map(t => t + ":" + d.prepare("SELECT group_concat(name || type || pk) AS c FROM pragma_table_info('" + t + "')").get().c).join(" "), idx = d => d.prepare("SELECT group_concat(name) AS c FROM (SELECT name FROM sqlite_master WHERE type IN ('index','trigger') AND tbl_name='records' AND name NOT LIKE 'sqlite%' ORDER BY name)").get().c;

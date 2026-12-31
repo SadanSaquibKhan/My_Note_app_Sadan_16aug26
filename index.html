@@ -15355,6 +15355,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         S.strokes = S.strokes.filter(function(x){ return x.id !== st.id; });
         return;
       }
+      /* How long the pen was down. Nothing uses it today; what was not written down can never be made up later, and playing the writing back or
+         turning it into words by its movement needs it (b251). */
+      var took = Date.now() - st.t; if (took >= 0 && took < 600000) st.ms = took;
       /* Two quick taps of the nib near the foot add half a sheet, instead
          of growing the page as you write. Same dots as the eraser double
          tap, so this wins when you are in the bottom band. */
@@ -34028,7 +34031,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       locks: navigator.locks || null, name: deviceName(), fetch: syncFetch, place: function(){ return ppPlace(sync.url) || sync.url; },
       applied: function(info){ return syncApplied(info, false); }, state: paintSync, wake: function(){ syncSoon(1500); }, resting: syncResting,
       metered: function(){ var c = navigator.connection; return !!(c && (c.saveData || c.type === "cellular")); },
-      soundFrom: soundFrom, born: cfgBorn,
+      soundFrom: soundFrom, born: cfgBorn, app: Number((/\bb(\d+)\b/.exec(C.BUILD) || [])[1]) || 0,
       free: function(){ return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().then(function(e){ return e.quota ? e.quota - (e.usage || 0) : Infinity; }, function(){ return Infinity; }) : Promise.resolve(Infinity); }
     });
     C.onWrote(function(store, recs){ if (syncReady()) sync.eng.mark(store, recs); });
@@ -34041,6 +34044,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (s === 401) return guest ? "the server does not take the link of this device any more. Ask the person who invited you for a new one, and open it here"
       : "the server does not take the password. Look at it in Settings, Sync and backup, Address and password";
     if (s === 429 && st.errWait) return "too many wrong passwords were tried from this internet connection, so the server lets nobody in who is new. It goes on by itself in " + (st.errWait > 90000 ? "about " + Math.ceil(st.errWait / 60000) + " minutes" : "a minute");
+    if (s === 426) return "this Margin is older than your notes on the server need. Close it and open it again, the new one comes by itself. Nothing is lost, what you write waits here";
     if (s === 404) return "there is no Margin server at this address. Look at it in Settings, Sync and backup, Address and password";
     if (!s && /failed to fetch|networkerror|load failed|did not answer/i.test(m)) return "the server could not be reached";
     return m;

@@ -1435,7 +1435,8 @@
     function ask(path, opts) { var t0 = now(); return o.fetch(path, opts).then(function (a) { return heard(a, t0); }); }
     function hello() {
       if (helloAt && !since(helloAt, 1800000)) return Promise.resolve();
-      return ask("/hello").then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
+      /* It says which build it is: a server that has something an older app would damage can turn that one away (426), before anything is copied (b251) */
+      return ask("/hello" + (num(o.app) ? "?app=" + num(o.app) : "")).then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
         /* Whose notes lie behind this password? The server says it since it has room for several people. A device keeps to the
            place it once copied with: with the password of somebody else (typed, or a link opened on the wrong device) nothing
            goes out and nothing comes in, or two people's notes would lie in one heap, on both sides, and nobody could part them. */

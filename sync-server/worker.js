@@ -306,6 +306,8 @@ async function answer(req, env) {
     const arg = (k) => Number(url.searchParams.get(k) || 0) || 0;
 
     try {
+      const must = oldest(env);
+      if (must && (path === "/hello" ? arg("app") < must : must > 210 && (path === "/pull" || path === "/push"))) return tooOld(must);
       if (path === "/words" && req.method === "POST") return await words(req, env);       // needs no table
 
       /* ---------------- builds up to b210 ---------------- */
@@ -465,6 +467,13 @@ async function full(env, rows, device, takes) {
   }
   return more > (o <= 1.1 ? 20000 : o <= 1.25 ? 2000 : o <= 1.5 ? 200 : 0);
 }
+/* ---- an app that is too old (31 Dec 2026) ----
+   One day something will be stored in a way that an older Margin would damage by handing it on. Then OLDEST goes up to the first build that knows it (here, or as the
+   variable OLDEST_APP in the dashboard), and every older one is told to update before it copies anything. Nothing is lost by it: such a device keeps its notes and what it
+   has not sent yet. A build says its number in /hello since b251; one that says none is older. 0: every build may copy. */
+const OLDEST = 0;
+const oldest = (env) => Math.max(OLDEST, Number(env.OLDEST_APP) || 0);
+const tooOld = (n) => json({ error: "this Margin is too old for your notes on the server. Close it and open it again: the new one comes by itself. Nothing is lost", needs: n }, 426);
 const tooFull = () => json({ error: "the room for your notes on the server is full", full: true }, 507);
 
 /* ---------------- speech, written down (b231) ----------------
