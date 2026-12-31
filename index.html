@@ -4452,7 +4452,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b247";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b248";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -19374,7 +19374,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ul.appendChild(li);
     var sel = window.getSelection();
     if (sel && sel.rangeCount && host.contains(sel.anchorNode)){
-      var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(ul);
+      var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(ul); lineAfter(li, true);
     } else { host.appendChild(ul); }
     if (host.id === "pracText") flushPractice(); else markDirty();
     paintFoot();
@@ -22871,7 +22871,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var body = document.createElement("div"); body.className = "cobody";
     body.appendChild(document.createElement("br"));
     d.appendChild(h); d.appendChild(body);
-    insertBlock(d);
+    insertBlock(d, body);
   }
   $("calloutBtn").addEventListener("click", function(){ buildCallouts(); $("calloutDlg").showModal(); });
   $("calloutCancel").addEventListener("click", function(){ $("calloutDlg").close(); });
@@ -22881,7 +22881,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pre.appendChild(document.createTextNode(String(window.getSelection() || "") || " "));
     var sel = window.getSelection();
     if (sel && sel.rangeCount && host.contains(sel.anchorNode)){
-      var r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(pre);
+      var r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(pre); lineAfter(pre, true);
     } else host.appendChild(pre);
     saveHost(host);
   });
@@ -24326,6 +24326,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
     }).catch(picFail);
   }
+  /* ---- the typing line goes on behind what came in ----
+     Where something is put in at the typing line, the browser's range grows around it: it counts as marked, and the next letter he types takes its
+     place. A picture pasted and a word typed at once, and the picture was gone; the same with a line across the page, a quote, a checklist, a block of
+     code (31 Dec 2026. With pictures it did not show up to b246: a paste put the picture in twice, and one of the two was left).
+     So the typing line is set anew: into it (`into`: what is still empty waits for his words), or behind it. */
+  function lineAfter(node, into){
+    var s = window.getSelection(), r = document.createRange();
+    if (!s || !node || !node.isConnected) return;
+    if (into){ r.selectNodeContents(node); r.collapse(!(node.textContent || "").trim()); }
+    else { r.setStartAfter(node); r.collapse(true); }
+    s.removeAllRanges(); s.addRange(r);
+  }
   function insertAtCaret(file){
     var noteId = activeNoteId();
     if (!noteId) return Promise.resolve();
@@ -24357,6 +24369,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           var rr = sel.getRangeAt(0); rr.collapse(false);
           rr.insertNode(tail); rr.insertNode(fig);
         }
+        lineAfter(tail, true);
       } else { host.appendChild(fig); host.appendChild(tail); }
       return hydrateImages().then(function(){
         if (host.id === "pracText"){
@@ -25519,17 +25532,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
 
   /* ---- quote, rule, collapsible ---- */
-  function insertBlock(el){
+  /* into: the part of it that waits for his words; without one (a line across the page) they go into a line of their own behind it */
+  function insertBlock(el, into){
     var sel = window.getSelection(), host = activeTextHost();
     if (sel && sel.rangeCount && host.contains(sel.anchorNode)){
-      var r = sel.getRangeAt(0); r.collapse(false); r.insertNode(el);
+      var r = sel.getRangeAt(0), tail = null; r.collapse(false);
+      if (!into){ tail = document.createElement("p"); tail.appendChild(document.createElement("br")); r.insertNode(tail); }
+      r.insertNode(el); lineAfter(into || tail, true);
     } else host.appendChild(el);
     saveHost(host);
   }
   $("quoteBtn").addEventListener("click", function(){
     var q = document.createElement("blockquote");
     q.appendChild(document.createElement("br"));
-    insertBlock(q);
+    insertBlock(q, q);
   });
   $("ruleBtn").addEventListener("click", function(){ insertBlock(document.createElement("hr")); });
   $("foldBtn").addEventListener("click", function(){
@@ -25540,7 +25556,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var body = document.createElement("div");
     body.appendChild(document.createElement("br"));
     d.appendChild(s); d.appendChild(body);
-    insertBlock(d);
+    insertBlock(d, body);
   });
 
   /* ---- global practice view and weak topics ---- */
@@ -26899,7 +26915,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (!chip.parentNode){
           var sel = window.getSelection();
           if (!to && sel && sel.rangeCount && host.contains(sel.anchorNode)){
-            var rr = sel.getRangeAt(0); rr.collapse(false); rr.insertNode(chip);
+            var rr = sel.getRangeAt(0); rr.collapse(false); rr.insertNode(chip); lineAfter(chip);
           } else host.appendChild(chip);
         }
         return hydrateFiles().then(function(){

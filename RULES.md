@@ -953,6 +953,8 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - `imgBar`: seven buttons, everything else under More; the old buttons are still there, hidden, because the shortcuts and the tests press them. Lifting the finger that opened a hold menu is not a tap on it (`menuUnderFinger`).
 - **One name, one thing.** Nearly everything lives in one function; a second `var x` or `function x` silently takes the first one's place. `tests/names.mjs` finds it. That is how the lists came to be read after every word from b226 to b239 (`handsBusy`, now `followBusy` for the player).
 - Tests: `picmove-browser.mjs`, `quiet-browser.mjs`, `names.mjs`.
+- **Whatever is put in at the typing line: `lineAfter(node, into)` right after `insertNode` (b248).** The live range grows around what comes in, so it counts as marked, and the next letter he types takes its place. `into`: the part that waits for his words (the
+  empty line behind a picture, the first box of a checklist, the inside of a quote); without it the line stands behind the thing. A line across the page brings an empty line along (`insertBlock`). Watched by `typeon-browser.mjs`.
 
 ### A PDF, two ways; pages that come and go (b241)
 

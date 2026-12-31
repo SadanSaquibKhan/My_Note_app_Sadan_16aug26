@@ -23,7 +23,7 @@ const CLAUDE = ["fromclaude-browser.mjs", "claudelive-browser.mjs"];     /* page
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 /* sync, backup, never losing a note (MG-04) */
-const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "swupdate-browser.mjs", "backup-browser.mjs", "askless-browser.mjs"];
+const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "swupdate-browser.mjs", "typeon-browser.mjs", "backup-browser.mjs", "askless-browser.mjs"];
 const SOUND = ["recfollow-browser.mjs", "recplayer-browser.mjs"];        /* the recording and its player (MG-03) */
 const CHANGES = ["changes-browser.mjs", "speaking-browser.mjs"];         /* what he wants changed: the icon (b227); every word he says into it (b231) */
 const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.mjs"];         /* pictures under the finger; every page where it was left (b228) */
