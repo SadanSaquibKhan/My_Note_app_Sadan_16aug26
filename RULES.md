@@ -1245,6 +1245,34 @@ to a user-chosen subset of tools. All bars:
   bookmark). It minimises to a dot that can be dragged, same as the
   favourites dot. Default is on (`cfg.jumpBar`).
 
+### Beside the page: the strip (b251)
+
+- **`#sideStrip` is a child of `.shell`**, so lists and page are laid out next to it and nothing in the code reckons with its width. What is fixed to the window keeps off it by `--side-l` / `--side-r` (sheets, chips, tabs at the foot, "+ page"). A new thing with `position:fixed; left:0` needs them too.
+- `sideNow()` puts `edgeStack`, `favBar`, `jumpBar` into it (always in this order) or back to `body`, from `cfg.favSide`, `cfg.jumpSide`, `cfg.sideAt` ("" = by the hand he writes with), only where the shorter side of the window has 600 points. It shows by CSS (`body.side[data-view="note"]`), so it is there in the same breath as the page; never tie it to `state.note`, or the page is laid out twice.
+- **The width never changes by itself** (`cfg.sideSize`): the page beside it would jump. `sideFit()` only makes the rows flatter, first leaves out the open notebooks where the tabs show them (`.short`), and then lets it scroll.
+- A bar that is pulled out stays a child of the strip until it is let go (`.pulled`, `position:fixed`): taken out of its parent under a finger, it loses the finger. `sideDrop` decides by the finger, not by the bar.
+- `sideIn(el)` is the question "does it stand in the strip?"; everything that moves floating things aside asks it (`barsApart`, `clearHead`, `m5Clear`, `placeFavBar`, `placeJumpBar`). In the strip a bar is up whatever is open: **`favBar.hidden` is no sign any more that the lists are open**, `body.panelsoff` is.
+- No swipe from the edge opens the lists where the strip stands (09-2: the ball of the hand did it).
+- Tests: `sidestrip-browser`. `openTab({ float: true })` for a suite about bars that float. In the others the page begins 45 points further in: places on the page are asked, never counted from the edge of the window.
+
+### What must outlive every change (31 Dec 2026)
+
+- **The museum.** `tests/museum/*.json` is the storage of old builds as they left it, made by those builds themselves (`tests/_museum-make.mjs <commit>`), from the first commit on. `museum-browser` puts each into an empty browser and opens today's app on it. A build that stores something new gets a sample of its own. Never change a sample.
+- **A stroke's `ms`** is how long the pen was down; pieces cut by the eraser keep the number of the whole. Nothing reads it yet.
+- **An app that is too old.** `/hello?app=<build>` since b251. `OLDEST` (or the variable `OLDEST_APP` in the dashboard) turns older ones away with 426 before anything is copied, those of b210 and before at `/pull` and `/push` too. To be raised only together with something an older app would damage, and some days after the build that knows it. Tests: `server2`, `syncwhy`.
+
+### A push, one Paste, made small (b250)
+
+- **The run after a push** is Android's own (OverScroller): distance 194.3·v^1.7364 points, time 458.2·v^0.7364 ms, v in points per ms, taken from the last 60 ms of the finger **by the events' own time** (`trackVel`), never by the clock of the code: on a busy tablet that made pushes half as strong. `glide` holds one run; it may be cut at a page turn and goes on there
+  (`glideMore` waits up to 500 ms for the next page, then 0.85 of the speed). One push at most 8 points a ms, several quick ones add up to 14. `cfg.scrollRun` in hundredths, null = 100; the old `glideSpeed` 0 still means none.
+- **While the finger moves the ink is drawn in the same frame** (`fingerPanMove` calls `S.redraw()`), or it lags one to three frames behind the words.
+- **A new page by a pull:** the slow pull as before (100 points past the end); the quick one (`pullQuick`: 20 past the end and faster than 0.35) only if the finger came down at the end with the page at rest (`pan.calm`). A push that merely arrives there makes none: that would be a page for every fast scroll.
+- **One Paste.** `pasteHere(x, y)` and the page's own `paste` event both go through `clipPut`. What the lasso copies is also given to the system's clipboard (`clipOut`), and `clipMark` keeps a fingerprint of it on this device: if what comes back is the same, the handwriting itself is pasted, not its picture. The fingerprint of a picture is always taken from the
+  finished picture (`clipLook`): a canvas and a picture are made small differently. Never bring back a second Paste in the menu; "Paste what the lasso copied" stands there only where the system's clipboard did not take it.
+- `body.zoomout` (`madeSmall()`, below 0.97) is set in `applyZoom` **and** in `pinchCommit`. With the lists folded the room under the last page is smaller there, but never so small that this page could not come past 40 % of the screen (`pageHandover`). With the lists open it stays as large as ever: the last page has to come all the way up, or it is not the one in hand when they fold.
+- **A new width never turns the page:** if the page above is still in sight at the top, `refitZoom` keeps the join where it is on the screen, not a point of the page above. Test: `samehand-browser`.
+- Tests: `onepaste-browser`, `push-browser`, `pullnew-browser`, `glide.js`.
+
 ### A very large library: the lists look, they do not read (31 Dec 2026)
 
 He expects 30 notebooks with thousands of pages. Until b246 one opened page read every page of the library five times and one saved word three times more, and after both a
