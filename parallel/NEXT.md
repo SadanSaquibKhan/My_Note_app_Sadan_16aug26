@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 31 Dec 2026, noon, written by chat MG-01. `main` is **b248** (b247 is the build of the night of 30 to 31 Dec). Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 31 Dec 2026, noon, written by chat MG-01. `main` is **b249** (b247 is the build of the night of 30 to 31 Dec). Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -37,8 +37,8 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 ## Part B: the app
 
-- [ ] **B0. Suites for a wide screen** (level: should, he uses the laptop too). All suites were run on their side (1400 x 827) on 31 Dec: 92 of 107 pass. What fails in the other 15 are places given for an upright screen: six old ones (`penline`, `pencut`, `penlasso`, `pentidy`, `sidebutton`, `pinned`)
-  fail as on b246, the rest passes at 1400 x 1351 or could not even set itself up. One real fault came out of it (b248). Let the pen's places follow the page and the window, then they are worth something on their side.
+- [ ] **B0. Suites for a wide screen** (level: consider). Run on their side (1400 x 827) with `--side`. What fails there was looked at one by one on 31 Dec: b248 and b249 came out of it, two real faults (a picture that vanished with the next letter; handwriting of a new person that slid when the tablet was turned).
+  What is left are places given for an upright screen: `penlasso` 4 and `pencut` 1 (below the foot of the screen), `pentidy` 11 (letters 28 units tall are 49 pixels there, that is a shape by the app's own rule), `askless` 4 (five strokes begin on the favourites bar), `recfollow` 2 (a lower window has to move more often), `keyboard` 1 (see `OPEN.md`, "the very foot").
 
 - [ ] **B1. What he finds on the tablet with b247** comes before everything else here.
 - [ ] **B2. The small faults that are left:** `parallel/OPEN.md`, one line each. The first ones could lose something. One or two in an evening, each with a test that fails before.
@@ -72,6 +72,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 31 Dec 2026 · MG-01 · b249 (the first handwriting of somebody new).
 - 31 Dec 2026, 14:10 · MG-01 · b248 (what comes in at the typing line stays); `claude/leave-account` is ready; the run on its side looked through.
 - 31 Dec 2026 · MG-01 · b247: the night's work of three chats joined and released. This list written anew; `parallel/OPEN.md` is new.
 - 30 Dec 2026, 23:00 · MG-01 · the plan for the night; the tests run in a folder with a space in its name, on Windows line ends, on a copy, several at once, and have a set `core`; `.gitattributes`.
