@@ -2983,7 +2983,7 @@
   /* people (accounts) ==== begin */
   body.ppguest .cgbtn{ display:none !important }                              /* what goes to the owner's builder chat is not there for somebody he has invited */
   .ppwho{ margin:0 auto 14px; padding:0 18px; font-size:15px; color:var(--ink-2); overflow-wrap:anywhere } .ppwho b{ color:var(--ink); font-weight:650 } .ppwho[hidden]{ display:none }
-  .sxput:has(> #ppBox){ padding:0 !important } #ppBox .sxnote{ overflow-wrap:anywhere } #ppBox .sxname{ overflow-wrap:anywhere }
+  .sxput:has(> #ppBox), .sxput:has(> #ppMine){ padding:0 !important } #ppMine .sxname, #ppMine .sxnow, #ppMine .sxnote{ overflow-wrap:anywhere } #ppBox .sxnote{ overflow-wrap:anywhere } #ppBox .sxname{ overflow-wrap:anywhere }
   .ppadd{ flex-wrap:wrap; gap:10px 16px; padding-bottom:16px } .ppadd .sxtxt{ flex:1 1 100% }
   .ppadd input, .pplink input{ flex:1 1 200px; min-width:0; min-height:46px; box-sizing:border-box; padding:10px 14px; border:1px solid var(--sx-soft2); border-radius:12px; background:var(--sx-bg); color:var(--ink); font:inherit }
   .ppadd .sxbtn, .pplink .sxbtn{ min-height:46px; border-radius:23px }
@@ -4078,6 +4078,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
           </select>
           <p class="hint" id="soundStat"></p>
           <div id="ppBox" hidden></div>
+          <div id="ppMine" hidden></div>
         </div>
         <div class="field">
           <label for="setHold">How long a press opens the spot menu <b id="holdOut"></b></label>
@@ -34225,6 +34226,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       : "the server does not take the password. Look at it in Settings, Sync and backup, Address and password";
     if (s === 429 && st.errWait) return "too many wrong passwords were tried from this internet connection, so the server lets nobody in who is new. It goes on by itself in " + (st.errWait > 90000 ? "about " + Math.ceil(st.errWait / 60000) + " minutes" : "a minute");
     if (s === 426) return "this Margin is older than your notes on the server need. Close it and open it again, the new one comes by itself. Nothing is lost, what you write waits here";
+    if (s === 410) return "this account is marked as deleted. You can take that back in Settings, Sync and backup, Your account";
     if (s === 404) return "there is no Margin server at this address. Look at it in Settings, Sync and backup, Address and password";
     if (!s && /failed to fetch|networkerror|load failed|did not answer/i.test(m)) return "the server could not be reached";
     return m;
@@ -35991,6 +35993,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["do", "syncNow", "Copy now", "It also copies by itself while the app is open.", "Copy"],
       ["go", "syncpw"],
       ["go", "people"],
+      ["go", "mine"],
       ["ch", "setSoundSync", "Recordings of the other device", "Their names, and what was written while they ran, are always here.", [["new", "Bring the new ones by themselves, older ones when I tap them"], ["all", "Bring all of them by themselves"], ["off", "Bring one only when I tap it"]], "list"],
       ["put", "soundStat"],
       "Save your notes to a file",
@@ -36019,6 +36022,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["say", function(){ return $("syncStat").textContent; }]
     ] },
     people: { name: "People", up: "sync", there: function(){ return ppOwner(); }, now: function(){ return ppNow(); }, rows: ["", ["put", "ppBox"]] },
+    mine: { name: "Your account", up: "sync", there: function(){ return ppGuest(); }, now: function(){ return pp.gone ? "Marked as deleted" : (ppMe() || {}).name || ""; }, rows: ["", ["put", "ppMine"]] },
     writing: { name: "Writing", icon: "pen", now: function(){ return (cfg.smooth ? "Smoothing " + cfg.smooth + "%" : "No smoothing") + " \u00b7 " + ({ hold: "shapes tidy when the nib rests", always: "shapes always tidy", off: "shapes stay as drawn" })[shapeMode()]; }, rows: [
       "How your writing looks",
       ["note", "Leave these as they are, unless something bothers you."],
@@ -39735,7 +39739,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var g = ppGuest();
     document.body.classList.toggle("ppguest", ppGuest()); cg.on = pp.cg && !ppGuest();
     pp.who.hidden = !g; pp.who.textContent = g ? "You use Margin as " : ""; if (g) pp.who.appendChild(m5El("b", "", ppMe().name));
-    if (sx.on && $("setDlg").open && sx.page === "people" && !ppOwner()) sxGo("sync");
+    if (sx.on && $("setDlg").open && ((sx.page === "people" && !ppOwner()) || (sx.page === "mine" && !g))) sxGo("sync");
     sxPaintSoon();
   }
 
@@ -39771,6 +39775,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return m < 2 ? "just now" : m < 60 ? some(m, "minute") : h < 24 ? some(h, "hour") : d < 2 ? "yesterday" : d < 45 ? some(d, "day") : some(Math.round(d / 30.4), "month");
   }
   function ppHow(p){
+    if (p.gone) return "Has deleted the account. The place on your server empties itself on " + ppDay(p.gone + 30 * 864e5) + "; until then it can be taken back there.";
     var size = Number(p.size) || 0, room = size ? (size < 1048576 ? "less than 1" : Math.round(size / 1048576)) + (p.mb ? " of " + p.mb : "") + " MB" : "";
     return [p.off ? "Switched off" : "", p.seen ? (p.off ? "last" : "Last") + " seen " + ppAgo(pp.at - p.seen) : p.off ? "" : "Has not opened the link yet", room].filter(Boolean).join(" \u00b7 ");
   }
@@ -39807,7 +39812,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var name = ppName(p.name) || "Nameless", r = sxEl("div", "sxrow pprow" + (p.off ? " off" : "")), t = sxText(name), k = sxEl("div", "ppbtns");
       var but = function(words, fn){ var b = sxEl("button", "sxbtn", words); b.setAttribute("aria-label", words + ": " + name); b.addEventListener("click", function(){ fn(p, name); }); k.appendChild(b); };
       r.dataset.n = p.n; t.appendChild(sxEl("span", "sxnow", ppHow(p)));
-      if (!p.off) but("New link", ppAnew); but(p.off ? "Switch on" : "Switch off", ppOff);
+      if (!p.off && !p.gone) but("New link", ppAnew); but(p.off ? "Switch on" : "Switch off", ppOff);
       r.appendChild(t); r.appendChild(k); pp.rows.appendChild(r);
     });
   }
@@ -39933,6 +39938,31 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- somebody who was invited ----
      The speech bubble, its notebook "Margin changes" and the builder chat are between the owner and Claude, and so is the owner's
      link to Claude. cg.on is the bubble's own switch: off, nothing asks for it and nothing is made. */
+  /* ---- Settings, "Your account": only for somebody who was invited ----
+     Taking the notes along is the ordinary file with everything in it. Deleting asks twice and only marks: the server stops copying at once,
+     for thirty days one tap brings everything back, then his place on the server empties itself. What is on his devices is his and stays. */
+  function ppDay(t){ return new Date(t).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }); }
+  function ppMineLoad(){ ppMine(null); return syncFetch("/account").then(ppMine, function(e){ ppMine(null, ppWhyMine(e)); }); }
+  function ppWhyMine(e){ return e && e.status === 404 ? "The server cannot do this yet." : e && e.status ? "The server says: " + (e.message || e.status) + "." : "The server could not be reached just now."; }
+  function ppMine(a, words){
+    var box = $("ppMine"), row = function(name, say, btn, main, fn){ var r = sxEl("div", "sxrow"), b = sxEl("button", "sxbtn" + (main ? " main" : ""), btn); r.appendChild(sxText(name, say)); b.addEventListener("click", fn); r.appendChild(b); box.appendChild(r); return b; };
+    pp.gone = a ? a.gone : pp.gone; box.textContent = "";
+    box.appendChild(sxEl("p", "sxnote", "You use Margin as " + ((ppMe() || {}).name || "") + ". Your notes are on your devices, and in a closed place of your own on the server of the person who invited you."));
+    row("Take my notes with me", "One file with everything: pages, handwriting, pictures, recordings.", "Save", false, function(){ $("exportFullBtn").click(); }).id = "ppTake";
+    if (a && a.gone) row("Your account is marked as deleted", "Nothing is copied. On " + ppDay(a.until) + " your place on the server is emptied; until then you can take it back. The notes on this device stay in any case.", "Keep my account", true, function(){ ppLeave(false); }).id = "ppKeep";
+    else if (a) row("Delete my account", "Copying stops at once, and after 30 days your place on the server is emptied. The notes on your devices stay.", "Delete\u2026", false, function(){
+      ppSure("Delete your account?", ["Your devices no longer copy with each other from now on. For 30 days you can take it back here; then your place on the server is emptied for good.", "The notes on this device stay. Recordings that are only on another device are not here: save a file there as well."], "Go on", "Keep it").then(function(yes){
+        return yes && ppSure("Have you saved your notes to a file?", ["After 30 days nobody can bring back what was only on the server."], "Delete my account", "Keep it").then(function(sure){ if (sure) return ppLeave(true); });
+      });
+    }).id = "ppGo";
+    var m = sxEl("p", "sxnote ppmsg", words || (a ? "" : "One moment\u2026")); m.setAttribute("role", "status"); box.appendChild(m); sxPaintSoon();
+  }
+  function ppLeave(leave){
+    if (pp.busy) return Promise.resolve(); pp.busy = true;
+    return Promise.resolve(leave ? syncOnce(true) : null).catch(function(){}).then(function(){ return syncFetch("/account", { method: "POST", body: { leave: leave } }); }).then(ppMine, function(e){ return ppMineLoad().then(function(){ ppMine(null, ppWhyMine(e) + " Nothing was changed."); }); })
+      .then(function(){ pp.busy = false; return syncOnce(true); });      /* so that the sign of the copying says at once how it stands */
+  }
+
   function ppNews(list){
     return list.filter(function(e){ return !/builder chat|speech bubble|margin changes|your own server|are connected|claude can add/i.test(JSON.stringify(e)); }).map(function(e){ var c = Object.assign({}, e); c.a = ""; return c; });      /* a: "You asked:", the owner's own words */
   }
@@ -39945,10 +39975,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     window.addEventListener("keydown", function(e){ if (e.key !== "Escape" || !D.open) return; e.preventDefault(); e.stopImmediatePropagation(); if (pp.end) pp.end(false); }, true);
     var paint = paintSync; paintSync = function(){ paint(); ppHeard(); };      /* called whenever the copying has something new to say */
     if (sx.on){                                            /* the page can only be reached where people are possible */
-      $("ppBox").hidden = false;
+      $("ppBox").hidden = false; $("ppMine").hidden = false;
       var turn = sxGo; sxGo = function(key, quiet){
-        var was = sx.page; turn(key === "people" && !ppOwner() ? "sync" : key, quiet);
+        var was = sx.page; turn((key === "people" && !ppOwner()) || (key === "mine" && !ppGuest()) ? "sync" : key, quiet);
         if (sx.page === "people" && was !== "people") ppLoad();
+        if (sx.page === "mine" && was !== "mine") ppMineLoad();
       };
       $("setDlg").addEventListener("close", function(){ pp.link = null; ppCard(); });
     }

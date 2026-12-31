@@ -231,8 +231,10 @@ function fakeShelves(Shelf, env, files) {
         return { toArray: () => rows, rowsRead: rows.length, rowsWritten: written };
       },
     };
-    const storage = { sql, transactionSync(fn) { db.exec("BEGIN"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } } };
-    me.object = new Shelf({ storage, id: { name: room } }, env);
+    const storage = { sql, transactionSync(fn) { db.exec("BEGIN"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } },
+      alarm: null, async setAlarm(t) { this.alarm = +t; }, async getAlarm() { return this.alarm; }, async deleteAlarm() { this.alarm = null; },
+      async deleteAll() { for (const t of db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('trigger','table') AND name NOT LIKE 'sqlite%' ORDER BY type DESC").all()) db.exec("DROP " + t.type + " " + t.name); } };
+    me.storage = storage; me.object = new Shelf({ storage, id: { name: room } }, env);
     all.set(room, me);
     return me;
   };
