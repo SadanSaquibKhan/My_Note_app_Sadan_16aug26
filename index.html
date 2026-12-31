@@ -35801,7 +35801,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function srcOpen(id){
     return C.getAsset(id).then(function(a){
       if (a && a.blob){ window.open(fileUrls[id] || (fileUrls[id] = URL.createObjectURL(quietFile(a.blob))), "_blank"); return; }
-      if (a && farAway(a)) return bringBytes(a, function(){ srcOpen(id); });
+      if (a && farAway(a)) return bringBytes(a, function(){ hint("\u201c" + a.name + "\u201d is here now. Tap \u201cThe PDF as it came\u201d once more."); });      /* a window that opens by itself so long after the tap is stopped by the browser */
       say(a ? "\u201c" + a.name + "\u201d itself is on the device on which it was opened. Its pages are all here." : "The PDF itself is not kept on this device. Its pages are all here.");
     });
   }
