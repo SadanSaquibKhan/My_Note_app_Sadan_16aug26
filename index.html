@@ -4526,7 +4526,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b251";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b252";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -10143,7 +10143,7 @@ var MarginCore = (function(){
      A file from somebody else is not trusted. It may only touch the notebook it is about; a page, a section or a drawing whose name is taken by something in another notebook is left
      out; it cannot rub anything out; its clock cannot run ahead of ours, or it would win over everything that is written here from now on. */
   function takeShared(o, how, tell){
-    var b = o.words, now = Date.now(), OK = /^[A-Za-z]{1,6}_[\w-]{1,110}$/, to = Object.create(null), ok = Object.create(null), had = Object.create(null), secs = Object.create(null), left = 0, sum = null, by = 0, nbId = b.notebooks[0].id, copy = how === "copy";
+    var b = o.words, now = Date.now(), OK = /^[A-Za-z]{1,6}_[\w-]{1,110}$/, to = Object.create(null), ok = Object.create(null), had = Object.create(null), secs = Object.create(null), left = 0, away = 0, sum = null, by = 0, nbId = b.notebooks[0].id, copy = how === "copy";
     function fresh(id){ return to[id] || (to[id] = newId((/^([A-Za-z]{1,6})_/.exec(id) || [0, "nt"])[1])); }
     function swap(v){ return typeof v === "string" && to[v] ? to[v] : v; }
     function list(k){ return (Array.isArray(b[k]) ? b[k] : []).filter(function(x){ return x && typeof x === "object" && typeof x.id === "string" && x.id && !x.deletedAt; }).map(function(x){ return rec(x); }); }
@@ -10165,7 +10165,7 @@ var MarginCore = (function(){
       c.sections = c.sections.filter(function(x, i){ var mine = r[1][i], good = x.notebookId === nbId && (!mine || mine.notebookId === nbId); if (good) secs[x.id] = 1; else left++; return good; });
       c.chunks = c.chunks.filter(function(x, i){ var mine = r[2][i]; return x.notebookId === nbId && (!mine || mine.notebookId === nbId); });
       c.notes = c.notes.filter(function(n, i){
-        var mine = r[0][i]; if (n.notebookId !== nbId || (mine && mine.notebookId !== nbId)){ left++; return false; }
+        var mine = r[0][i]; if (n.notebookId !== nbId || (mine && mine.notebookId !== nbId)){ left++; if (mine) away++; return false; }
         ok[n.id] = 1; if (mine) had[n.id] = 1; if (n.sectionId && !secs[n.sectionId]) n.sectionId = null;
         if (mine){ n.covers = mine.covers; if (n.covers === undefined) delete n.covers; n.starred = !!mine.starred; n.pinned = !!mine.pinned; n.bookmark = mine.bookmark || null; if (mine.revisedAt) n.revisedAt = mine.revisedAt; }
         return true;
@@ -10180,6 +10180,7 @@ var MarginCore = (function(){
           a = rec(a); if (!ok[a.noteId] || !/^(page|ink|image|file|audio)$/.test(a.kind)){ left++; return null; }
           return getAsset(a.id).then(function(mine){
             if (mine && (mine.noteId !== a.noteId || mine.kind !== a.kind) && !(mine.kind === "audio" && a.kind === "audio")){ left++; return null; }
+            if (Array.isArray(a.strokes)) a.strokes = a.strokes.filter(function(s){ return s && typeof s === "object" && typeof s.id === "string" && Array.isArray(s.pts) && (s.width === undefined || (s.width > 0 && s.width < 1000)) && (s.colour === undefined || (typeof s.colour === "string" && s.colour.length < 40)); });
             a.removed = {}; a.restored = {}; if (a.kind !== "page" && a.kind !== "ink"){ delete a.removed; delete a.restored; delete a.strokes; }
             if (Array.isArray(a.pages)) a.pages = a.pages.filter(function(p){ return p && typeof p === "object" && ok[swap(p.noteId)]; }).map(function(p){ return Object.assign({}, p, { noteId: swap(p.noteId) }); });
             if (a.kind === "page" && Math.abs(by) > .005 && Array.isArray(a.strokes)){                    /* where page x = 0 is differs in very old libraries. What went out and came back is the same stroke, not one that was moved by a hundredth */
@@ -10190,7 +10191,7 @@ var MarginCore = (function(){
           });
         })).then(function(l){ l = l.filter(Boolean); return l.length ? importBundle({ app: "margin", notebooks: [], notes: [], assets: l }, { mode: "both" }).then(add) : null; });
       }, tell).catch(function(e){ e.some = true; throw e; });
-    }).then(function(){ sum.nbId = nbId; sum.left = left; sum.newPages = Object.keys(ok).filter(function(k){ return !had[k]; }).length; return sum; });
+    }).then(function(){ sum.nbId = nbId; sum.left = left; sum.away = away; sum.newPages = Object.keys(ok).filter(function(k){ return !had[k]; }).length; return sum; });
   }
 
   function validBundle(b){
@@ -38963,7 +38964,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- the window ---- */
   function tcOpen(pre){
     if (!state.nbId || tc.busy) return Promise.resolve(); var D = tc.dlg, body = tc.body;
-    return flush().then(tcBook).then(function(book){
+    return flush().then(function(){ return tcBook(); }).then(function(book){
       var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0] || { name: "Notebook" }, here = state.view === "note" && state.note ? state.note : null, flat = book.flat.map(function(x){ return x.n; }), at = here && book.place[here.id] != null ? book.place[here.id] : -1, sec = at >= 0 ? book.flat[at].sec : currentSectionId && currentSectionId(), inSec = book.flat.filter(function(x){ return x.sec === sec; }).map(function(x){ return x.n; });
       if (!flat.length && !here) return say("There is no page in this notebook yet.");
       var ids = pre && pre.ids && pre.ids.length ? pre.ids : null, pdf = !!(pre && pre.pdf), how = ids ? "ids" : pre && pre.book ? "book" : here ? "page" : "book", a = Math.max(0, at), b = Math.min(flat.length - 1, a + 9), o = { extra: pdf, claude: !pdf && tc.forClaude !== false }, T = function(n){ return C.displayTitle(n); };
@@ -39104,8 +39105,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + nsSize(size) + (size > 24e6 ? ". Too large for an e-mail (25 MB); WhatsApp and Drive take it." : ".");
           function keep(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, files.length > 1 ? 500 : 60); }); }); }, Promise.resolve()).then(function(){ done(files.length === 1 ? "Saved in Downloads: " + files[0].name : "Saved in Downloads: " + files.length + " files"); }); }
           function send(){
-            var d = { files: files, title: one ? names[0] : names.join(", ") }; if (as === "margin") d.text = (one ? "\u201c" + names[0] + "\u201d is a notebook" : "These are notebooks") + " made with Margin. To write on " + (one ? "it" : "them") + ", open the file in Margin: " + nsHome();
-            return navigator.share(d).then(function(){ done(""); }).catch(function(e){ if (e && /^(Abort|NotAllowed|InvalidState)Error$/.test(e.name)) return; console.error("share", e); say("This device would not hand it over. Save the file and send it from the other app."); });
+            /* only the file: its first sheet says everything, and there are apps that take the words and leave the file behind */
+            return navigator.share({ files: files, title: one ? names[0] : names.join(", ") }).then(function(){ done(""); }).catch(function(e){ if (e && /^(Abort|NotAllowed|InvalidState)Error$/.test(e.name)) return; console.error("share", e); say("This device would not hand it over. Save the file and send it from the other app."); });
           }
           function done(words){ if (D.open) D.close(); if (sh.on) shPick(false); if (words) hint(words); }
           foot.textContent = ""; two(send, keep, "Send it\u2026");
@@ -39134,10 +39135,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           var own = {}; if (how !== "join" && dir) own.groupId = dir.id; if (how === "copy" && here === "here") own.name = name + " (second)";
           return (Object.keys(own).length ? C.updateNotebook(res.nbId, own) : Promise.resolve()).then(refreshLists).then(function(){
             ffHow(""); ff.busy = false; if (typeof warmDropAll === "function") warmDropAll(); if (typeof scheduleSync === "function") scheduleSync(1500);
-            if (how !== "join") pushBigOp({ label: "the notebook \u201c" + name + "\u201d", undo: function(){ return C.deleteNotebook(res.nbId).then(function(){ if (state.nbId === res.nbId) go({}); return refreshLists(); }); }, redo: function(){ return C.restoreNotebook(res.nbId).then(refreshLists); } });
+            var op = { label: "the notebook \u201c" + name + "\u201d", undo: function(){ return C.deleteNotebook(res.nbId).then(function(){ if (state.nbId === res.nbId) go({}); return refreshLists(); }); }, redo: function(){ return C.restoreNotebook(res.nbId).then(refreshLists); } };
+            if (how !== "join") pushBigOp(op);
             go({ nbId: res.nbId });
-            var l = [res.newPages ? some(res.newPages, "new page") : "", res.joined ? "handwriting of both on " + some(res.joined, "page") : "", res.conflicts ? some(res.conflicts, "page") + " with other words, beside yours" : "", !res.newPages && !res.joined && !res.conflicts && res.updated ? some(res.updated, "page") + " brought up to date" : "", res.older ? some(res.older, "page") + " of yours stayed as they are: they were changed later" : ""].filter(Boolean);
-            say(how !== "join" ? "\u201c" + name + "\u201d is yours now: " + some(main, "page") + (n > main ? " and what belongs to them" : "") + ". Write on it as you like." : "\u201c" + name + "\u201d: " + (l.length ? l.join(", ") : "there was nothing new in the file") + ".");
+            var l = [res.newPages ? some(res.newPages, "new page") : "", res.joined ? "handwriting of both on " + some(res.joined, "page") : "", res.conflicts ? some(res.conflicts, "page") + " with other words, beside yours" : "", !res.newPages && !res.joined && !res.conflicts && res.updated ? some(res.updated, "page") + " brought up to date" : "", res.older ? some(res.older, "page") + " of yours stayed as " + (res.older === 1 ? "it is: it was" : "they are: they were") + " changed later" : "", res.away ? some(res.away, "page") + " left out: in another notebook here" : ""].filter(Boolean);
+            if (how === "join") return say("\u201c" + name + "\u201d: " + (l.length ? l.join(", ") : "there was nothing new in the file") + ".");
+            /* no page is open yet, so no Undo stands anywhere else */
+            say("\u201c" + name + "\u201d is yours now: " + some(main, "page") + (n > main ? " and what belongs to them" : "") + ". Write on it as you like.", "Undo", function(){ var k = bigOps.indexOf(op); if (k < 0) return; bigOps.splice(k, 1); paintGlobalUndo(); op.undo().then(function(){ hint("\u201c" + name + "\u201d is in Recently deleted."); }); });
           });
         }).catch(function(e){ ffHow(""); ff.busy = false; console.error("notebook in a file", e); refreshLists(); say(e && e.some ? "The pages are in, but not all pictures and drawings: " + whyNot(e) + " Open the file once more and bring in what is new." : "The notebook could not be taken in: " + whyNot(e) + " Nothing was changed."); }).then(next);
       }

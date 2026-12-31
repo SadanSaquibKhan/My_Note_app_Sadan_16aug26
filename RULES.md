@@ -691,6 +691,18 @@ The plan and the design: `parallel/ACCOUNTS.md`. What must never be undone:
 - **Opening a backup:** the typed pages first (`onWords`), before any attachment; whole attachments one by one after a damaged place or without room; the report says what is missing. A file
   that is refused has written nothing. Backup files have handwriting before pictures before sound: what is cut off is cut off at the end.
 
+### Packed handwriting on its way, and how a form of the data is changed (b252)
+
+A written page is 700 KB as it was sent until now; packed it is 190 KB, and the server's free space and the largest row both count.
+- **`packInk` / `unpackInk`** (`sync-client.js`): `strokes` becomes `pk: { v: 1, n, k, c, s, x }`: `s` the numbers as steps to the one before, two decimals, six bits a letter; `k` the kinds of stroke that occur; `c` a sum; `x` whatever does not fit the form,
+  as it is. Every stroke comes out letter by letter as it went in, or the page is sent unpacked. Only on the way and on the server: **in storage on the device nothing is packed.** `readBody` opens it, so everything behind it never sees a `pk`.
+- **Reading is in every program since b252 (app, server tests, Claude link); sending is OFF** (`packs` is not set in `SyncCore.makeEngine({…})`). To switch it on: when all his devices have run b252 or later for some days, `packs: true` there. `mayPack()` then still
+  waits until no device below `PACKS` (252) was seen for 26 hours (the `syncSeen:` rows carry `a`, the number of the build).
+- **This is the way to change any form of the data** when several devices, or many people, are not on the same build: (1) every program learns to read the new form; (2) some builds later one starts to write it, and says so with `min=N` to `/hello`; (3) the server keeps the
+  highest `min` (`needOf`, row `oldest` of the table `info`) and tells an older app to load itself anew (426) instead of giving it what it cannot read. The number never goes down. From (2) on the way back leads only to a build that can read the form.
+- A damaged packed row is replaced by the page as it is on the device (`damaged(row, info)`), never the other way round.
+- Tests: `packed.mjs`, `packgate.mjs`; `MARGIN_PACKS=1` before `syncsim`, `syncfaults`, `joint`, `disaster`, `big-12-sync` runs them with packing on.
+
 ### Asking the server less often (B3)
 
 100,000 requests and 100,000 written rows a day are free, for all people together. `tests/askless.mjs` counts a made-up day with the app's own rule: until b246 32,000
@@ -727,6 +739,18 @@ His changes 20, 22, 23. Block "The shelf", names `sh…` and `wn…`.
 - A folder cannot go into itself or into what is in it (`C.wouldCycle`). A copy in another folder keeps its name; a folder is copied with everything in it.
 - **`news.json`** is a file of its own, kept by the worker (`EXTRA`), fetched when he opens the list; after an update one line says what has come, once, never while he writes (`wnTell`, `margin.build` in `localStorage`).
 - Tests: `shelf-browser.mjs`, `news.mjs`.
+
+### A notebook for somebody else, and one that comes back (b252, his change 26)
+
+- **The button** Share stands in the bar of the selection (`#shBar`) and behind the dots (`shFavItem`): `nsOpen(books)`. "Margin notebook" or "PDF"; "Send…" makes the file and opens the list of apps if his tap still counts (`userActivation`), else it asks for one more; "Save on this device".
+- **A Margin notebook travels inside a PDF**: Chrome hands other apps only kinds of files it knows. The first object is `<</Type/MarginNotebook/V 1/Length n/Filter/FlateDecode>>`, so `nsInside` finds it in the first line; then the sheet that says how to open it (`nsCover`), then the
+  pages for whoever has no Margin. Another form of the inside is `V 2`: an older app then says "made with a newer Margin".
+- **What is in it** (`C.shareNotebook`): a backup of one notebook with `shared: { v, name, pages, all, sound, at }`, written one attachment at a time. **Never in it:** deleted pages, rubbed-out strokes and the list of them, `orig` (what a crop cut away), pictures on no page, kept
+  versions, stars, bookmarks, revision dates, the folder, the name of the device, the sound unless he says so. A new field that is private has to be taken out there (and in `share-browser.mjs`).
+- **Opening it** (`ffRead` → `nsAsk` → `C.openShared`, `C.takeShared`): the file is read to its end before anything is asked. Not here: "new". Here already: "join" (`importBundle`, "both"; a safety copy first) or "copy" (new names for everything, links and all).
+  In the trash, or "Margin changes": always a copy. Undo takes a taken-in notebook away again.
+- **A file from somebody else is not trusted.** It may only touch the notebook it is about; it rubs nothing out (`removed` is emptied); its clock is cut to ours; `safeHtml` before it is stored; a name of another form gets a new one; what swells beyond 3 GB is refused.
+- Test: `share-browser.mjs` (`SHOT=<folder>` keeps the files too: `qpdf --check` them after a change of `tcPdf`).
 
 ### The tray: recordings and files without a file store (b244)
 
@@ -841,6 +865,7 @@ The block after the Settings one (`The lists and home`), style and script. The r
 `paintRecent`, `paintHomeBoard`); `lhList`, `lhRecent`, `lhHome` dress them right afterwards, in the same task, so the list keeps
 its scroll. They find a row's page by `data-note` (home: `data-nb`, `data-group`): **a new kind of row that should get a picture
 needs that one attribute.** If the block throws, the lists are what they were.
+- **The order of the pages** (`sort` in `meta`): somebody new gets "pages", the order of the notebook (b252, asked once at the first start). A library from before has what it had: the last written first, unless he chose.
 - **A picture** (`lhPic(id, big, far)`): a box whose size comes from the style alone. `lhDraw` reads `getPageInk` and the page's words
   and pictures from storage, one page at a time, only when `handsBusy()` says no and no list slides, only for boxes in sight, and
   keeps it in memory under `lastEdited` + light or dark + paper. **It only reads. Never call `getPageInk(id, {create:true})` here,
@@ -937,6 +962,20 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - **Signs are not text:** `button` and the bars (`header.top`, `.chrometabs`, `.inktools`, `.favbar`, `.fmtbar`, `.lassobar`, `.trashbar`) carry `user-select: none`. A new bar gets it too: a drag that begins on it would mark its signs and the words of the page. Fields inside stay usable (Chrome lets what one types in be marked).
 - Test: `paper-browser.mjs`.
 
+### The look of a page: the same letters and lines on every device (b252)
+
+Until b251 typed words stood in whatever font the device had, 16 px, and "Size of the words" never reached the page in hand. So a line broke at another word on the laptop than on the tablet, and handwriting beside
+the words stood beside other words. Since b252 a page says itself how it looks.
+- **`look` in the page's record** (`{ f, s, l }`, optional): `f` 1 = the letters that are in the file itself; none = the device's own font, as before. `s` size of the words, `l` height of the lines: written down with the first stroke that is
+  saved on the page (`bumpNote`, `_lookFor`), because from then on they must not move any more. `bornLook()` gives it to every new page, short note and working page; `LOOKS = 1` is the number of today's letters.
+  **A page without `look` is never changed by the app itself.** He can: Settings, Paper and text, `#lookHere` ("Same lines on every device"), one step of Undo.
+- **The letters** are in `<script type="text/plain" id="pagefont">`: lines `key|family|weight|style|base64` (Roboto, cut down; Noto for signs; OFL, see `licences.html`). `fontIn(keys)` makes `FontFace`s out of bytes: they are there at once. As a
+  `data:` address in the CSS they came one painted picture late, and every page jumped. `fontNeeds(html)` says which are needed. Other letters (Hindi, emoji) come from the device as always.
+  **Never change these letters or their widths.** Another font is `f: 2` with keys of its own, or every line on every page breaks anew under its handwriting.
+- **`lookOn(box, record, lines)`** dresses whatever shows a page (class `look1`, `--body-size`, `--lead`), and has to be called BEFORE the words are put in: page in hand, both bands (`bandIs.*.look`), working sheet, short strip, small pictures, PDF
+  and pictures (`tcLay`, `tcSheet`), `ffStage`. `leadOf(host)` is the height of a line of that page; never read `--lead` of the root for a page. Pages from Claude get `f: 1` (`claude-link/worker.js`).
+- Test: `onefont-browser.mjs` (line breaks at 251 zooms and six densities).
+
 ### A button that repeats, and a tap of two fingers (b239)
 - `holdRepeat(el, fn)` watches the end of the press at the **window**. Never at the button alone: bars are rebuilt (`buildFavBar` on every page, `paintEdge`, `setMode`), a removed element gets no `pointerup` and no `lostpointercapture`, and Undo then went on for ever: the whole session, and every new stroke 0.28 seconds after it was written. Any other thing that goes on while something is pressed has to end the same five ways: lifted, cancelled, seen hovering (`pointermove` without `buttons`), another press, window out of sight.
 - `globalUndo` / `globalRedo` answer `false` when there is nothing to go on with or the page is being changed; the repeating stops there. While the page Undo asked for is on its way (`jumpPending`), further presses do nothing.
@@ -1001,7 +1040,9 @@ The block "people (accounts)" in `index.html`, names `pp…`, before "boot"; the
 - **What a member does not see** hangs on `ppGuest()`: `body.ppguest .cgbtn`, `cg.on` off, `ppNews`, the words of `syncWords`. Something new that is between the owner and Claude has to ask it too.
 - `localStorage["margin-people"]` is a print of what /hello said (`ppHeard`), right before the first paint and without the net. An older server says nothing of people: then it is empty and nothing is different.
 - Names go in with `textContent` only. Questions come from `ppSure`/`ppSay` (a window of its own, Escape is "no"), not from `confirm()`.
-- Tests: `people-browser.mjs`, `whose.mjs`, `server2.mjs`, `settings-browser.mjs`.
+- **"Delete my account"** (`ppMine`, `ppLeave`, `/account`; b252, with his yes of 31 Dec 2026): it only marks (`people.gone`), the app asks twice, and nothing is copied from then on (410). For thirty days one tap brings everything back;
+  then the shelf empties itself by its own alarm (`EMPTY`). The shelf is told first, then the list, so that nothing can be emptied while the door is still open. The notes on the devices are never touched. The owner has no such button.
+- Tests: `people-browser.mjs`, `whose.mjs`, `server2.mjs`, `settings-browser.mjs`, `leaving.mjs`, `leaving-browser.mjs`.
 
 ### Settings: a short first page (b215)
 

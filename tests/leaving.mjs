@@ -1,5 +1,5 @@
 /* "Delete my account" for somebody who was invited (night of 30 Dec 2026, point 7). It only marks; thirty days later the shelf empties itself;
-   nobody else's things are touched, and nothing on his devices. NOT released: it deletes, so it waits for the owner's yes. Run: node tests/leaving.mjs */
+   nobody else's things are touched, and nothing on his devices. Released with b252, after the owner's yes of 31 Dec 2026. Run: node tests/leaving.mjs */
 import path from "node:path"; import { fileURLToPath } from "node:url"; import { startSyncServer } from "./_syncserver.mjs"; import { makeDevice } from "./syncsim.mjs";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."); let ok = 0, bad = 0;
 const eq = (l, c, d) => { if (c) { ok++; console.log("  ok   " + l); } else { bad++; console.log("  FAIL " + l + (d === undefined ? "" : "   <- " + JSON.stringify(d).slice(0, 400))); } };

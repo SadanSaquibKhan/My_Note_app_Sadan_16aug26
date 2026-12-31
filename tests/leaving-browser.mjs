@@ -1,6 +1,6 @@
 /* "Your account" for somebody who was invited (night of 30 Dec 2026, point 7): the notes in one file, and "Delete my account", which asks twice,
    only marks, can be taken back for thirty days, and leaves the notes on the device alone. The server's half is tests/leaving.mjs.
-   NOT released: it deletes in the end, so it waits for the owner's yes.   Run: node tests/browser-run.mjs leaving     (SHOT=<folder>: pictures) */
+   Released with b252, after the owner's yes of 31 Dec 2026.   Run: node tests/browser-run.mjs leaving     (SHOT=<folder>: pictures) */
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { APP, kit, sleep } from "./_browser.mjs";
