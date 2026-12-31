@@ -2499,6 +2499,45 @@
   @media (prefers-reduced-motion:no-preference){ body.m5 .favbar, body.m5 .favdot, body.m5 .edgestack, body.m5 .endkit, body.m5 .immerseout{ transition:opacity .18s ease } }
   /* only the opacity: a bar the pen falls through could never be reached again */
   body.m5.pennear .favbar:not(:hover), body.m5.pennear .favdot:not(:hover), body.m5.pennear .edgestack:not(:hover), body.m5.pennear .endkit:not(:hover), body.m5.pennear .immerseout:not(:hover){ opacity:min(.22, var(--op, 1)) }
+  /* ---- beside the page, not over it (his change 25, b251) ----
+     "Those two shortcut bars and the three icons take up the left side writing space, even at 100 %. Samsung Notes solves this better." One slim strip at the edge carries
+     them, and lists and page begin beside it: it is a child of .shell, so nothing in the code has to reckon with it. What is fixed to the window (the sheets, the chips)
+     keeps off it by --side-l and --side-r. Pulled out by its dots a bar floats as before; let go at an edge it stands in the strip again. */
+  body{ --side-l:0px; --side-r:0px }
+  .sidestrip{ display:none }
+  body.side[data-view="note"]{ --side-l:calc(var(--side-size, 40px) + 5px) } body.side.sideright[data-view="note"]{ --side-l:0px; --side-r:calc(var(--side-size, 40px) + 5px) }
+  body.side[data-view="note"] .sidestrip{
+    display:block; flex:none; position:relative; z-index:41; box-sizing:border-box; width:calc(var(--side-size, 40px) + 5px); height:100%; padding:2px 0 6px;
+    overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; touch-action:pan-y; background:var(--panel); border-right:1px solid var(--m5-line);
+  }
+  .sidestrip::-webkit-scrollbar{ display:none }
+  body.side.sideright .sidestrip{ order:9; border-right:0; border-left:1px solid var(--m5-line) }
+  /* more below than fits: the last button is seen to go on */
+  .sidestrip.more{ -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 22px), transparent) }
+  body.m5 .sidestrip .edgestack{ position:static; transform:none; gap:0; opacity:1 !important; margin:0 !important }
+  body.m5 .sidestrip .edgestack .edgetab{ width:auto; margin:0 3px; height:var(--side-h, 40px); border-radius:11px !important; background:transparent; box-shadow:none; color:var(--ink) }
+  body.m5 .sidestrip .edgestack .edgetab.on{ background:var(--m5-on); color:var(--live) } body.m5 .sidestrip .edgestack .edgetab::before{ width:calc(var(--side-h, 40px) * .5) !important; height:calc(var(--side-h, 40px) * .5) !important }
+  body.m5 .sidestrip .favbar:not(.pulled){ position:static; width:auto; max-height:none; overflow:visible; margin:0 !important; padding:0; gap:0; border:0; border-radius:0; background:none; box-shadow:none !important; opacity:1 !important; touch-action:pan-y; --fav-size:var(--side-h, 40px) }
+  body.m5 .sidestrip .favbar:not(.pulled) button{ display:flex; align-items:center; justify-content:center; width:auto; min-width:0; margin:0 2px; align-self:stretch }
+  body.m5 .sidestrip .favbar:not(.pulled) button:not(.favpen) > svg{ width:calc(var(--side-h, 40px) * .5); height:calc(var(--side-h, 40px) * .5) }
+  body.m5 .sidestrip .favbar:not(.pulled) button[hidden], body.m5 .sidestrip .favbar:not(.pulled) :is(.favmini, .favsize){ display:none }
+  body.m5 .sidestrip .favbar:not(.pulled) button.favgrip{ min-height:17px !important; height:17px; margin:5px 6px 1px; border-radius:0; border-top:1px solid var(--m5-line); font-size:0; touch-action:none }
+  .sidestrip .favbar:not(.pulled) .favgrip::before{ content:""; width:16px; height:4px; background:radial-gradient(circle, currentColor 1.4px, transparent 1.7px) 0 0 / 5.33px 4px; opacity:.75 }
+  body.m5 .sidestrip .favbar:not(.pulled) button.favedit{ min-height:calc(var(--side-h, 40px) * .8) !important; margin-bottom:0; border:0; order:2 }
+  /* its pens lie with the tip to the page; there is no room to pull one out, so the others are pushed in a little */
+  body.m5 .sidestrip .favbar:not(.pulled) button.favpen{ overflow:hidden } body.m5 .sidestrip .favbar:not(.pulled) button.favpen svg{ flex:none; width:calc(var(--side-size, 40px) * 1.02); height:calc(var(--side-h, 40px) * .6); margin:0; transform:translateX(-17%) }
+  body.m5 .sidestrip .favbar:not(.pulled) button.favpen[aria-pressed="true"] svg{ transform:translateX(-3%) scale(1.05) }
+  body.m5 .sidestrip .favbar.toleft:not(.pulled) button.favpen svg{ transform:translateX(17%) scaleX(-1) } body.m5 .sidestrip .favbar.toleft:not(.pulled) button.favpen[aria-pressed="true"] svg{ transform:translateX(3%) scale(-1.05, 1.05) }
+  body.m5 .sidestrip .jumpnb{ transform:none; width:calc(var(--side-h, 40px) * .8) !important; min-height:calc(var(--side-h, 40px) * .8) !important; height:calc(var(--side-h, 40px) * .8); margin:calc(var(--side-h, 40px) * .1) auto !important; align-self:center !important }
+  body.m5.m5nopage .sidestrip #favBar{ display:none }
+  .sidestrip .favbar.pulled{ position:fixed; z-index:92 }
+  /* let go here, and it stands beside the page */
+  body[data-sidehere]::after{ content:""; position:fixed; top:0; bottom:0; width:7px; z-index:96; background:var(--live); pointer-events:none } body[data-sidehere="left"]::after{ left:0 } body[data-sidehere="right"]::after{ right:0 }
+  body.side[data-view="note"] :is(.pracsheet, .shortstrip){ left:var(--side-l); right:var(--side-r) } body.side[data-view="note"] .dockrail{ left:calc(12px + var(--side-l)) }
+  body.side.sideright[data-view="note"]:not(.lefty) .secchip{ right:calc(40px + var(--side-r)) } body.side.sideright[data-view="note"]:not(.lefty) .bookchip{ right:calc(8px + var(--side-r)) }
+  body.side.lefty:not(.sideright)[data-view="note"] .secchip{ left:calc(40px + var(--side-l)) } body.side.lefty:not(.sideright)[data-view="note"] .bookchip{ left:calc(8px + var(--side-l)) }
+  body.m5.side.sideright[data-view="note"] :is(.endkit, .immerseout){ right:calc(12px + var(--side-r)) }
+  @media print{ .sidestrip{ display:none !important } }
   body.m5 .coverband:empty{ display:none }
   /* A page drawn small because the lists are open is shorter than the screen. While nothing
      lies below it (the last page of a notebook; any page, for the moment before the look at
@@ -3111,6 +3150,9 @@
 <div class="hint" id="hint" hidden></div>
 <div class="viewer" id="viewer" hidden><img id="viewerImg" alt=""></div>
 <main class="shell">
+
+  <!-- What used to float over the page: the three lists, the favourites and the shortcuts, beside it (b251). sideNow() puts them in and takes them out. -->
+  <div class="sidestrip" id="sideStrip" role="group" aria-label="Tools beside the page"></div>
 
   <aside class="pane rail" id="railPane" aria-label="Notebooks">
     <div class="panehead">
@@ -3874,7 +3916,10 @@
       <details class="setgroup" data-group="jump">
         <summary>The shortcuts bar</summary>
         <div class="field">
-          <label class="check"><input type="checkbox" id="setJumpBar"> Show the floating shortcuts bar</label>
+          <label class="check"><input type="checkbox" id="setSide"> Both bars beside the page, in a slim strip at the edge</label>
+          <label for="setSideSize">Size of the strip <b id="sideSizeOut"></b></label>
+          <input type="range" id="setSideSize" min="28" max="64" step="2">
+          <label class="check"><input type="checkbox" id="setJumpBar"> Show the shortcuts bar</label>
           <label for="setJumpSize">Button size <b id="jumpSizeOut"></b></label>
           <input type="range" id="setJumpSize" min="10" max="72" step="2">
           <label for="setJumpSee">See-through <b id="jumpSeeOut"></b></label>
@@ -3894,7 +3939,7 @@
       <details class="setgroup" data-group="fav">
         <summary>The favourites bar</summary>
         <div class="field">
-          <label class="check"><input type="checkbox" id="setFavBar"> Show the floating favourites bar (drag it where you like)</label>
+          <label class="check"><input type="checkbox" id="setFavBar"> Show the favourites bar</label>
           <label class="check"><input type="checkbox" id="setPenHelp"> Rest the pen over any button to see its name</label>
           <label for="setFavSize">Button size <b id="favSizeOut"></b></label>
           <input type="range" id="setFavSize" min="10" max="72" step="2">
@@ -4234,14 +4279,14 @@
 <input type="file" id="pdfFile" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="anyFile" multiple hidden>
 <div class="favbar" id="favBar" hidden>
-  <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move. Tap: size and see-through" data-help="Drag to move the bar. Tap: how large it is, and how far the page shows through.">&#8942;&#8942;</button>
+  <button type="button" class="favgrip" id="favGrip" aria-label="Move the favourites bar" title="Drag to move. Tap: where it stands, and its size" data-help="Drag it out and the bar floats over the page; let it go at the edge of the screen and it stands beside the page. Tap: the size.">&#8942;&#8942;</button>
   <button type="button" class="favmini" id="favMini" aria-label="Minimise the favourites bar" title="Minimise" data-help="Shrinks the bar to a single button. Hold that button still for a moment to bring the bar back. Drag it to move it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="favedit" id="favEdit" aria-label="Choose what is on the bar" title="Choose what is on the bar" data-help="Shows what the bar carries: tap a tool to put it on or take it off, drag to change the order."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7.5h9M19 7.5h1M4 16.5h1M11 16.5h9M16 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="favsize" id="favSizeGrip" aria-label="Size of the favourites bar" title="Drag to resize" data-help="Drag to make this bar larger or smaller. Two taps: the usual size."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 20h6v-6M10 4H4v6M20 20l-6.5-6.5M4 4l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <button type="button" class="favdot" id="favDot" hidden aria-label="Show the favourites bar" title="Favourites">&#9670;</button>
 <div class="favbar jumpbar" id="jumpBar" hidden>
-  <button type="button" class="favgrip" id="jumpGrip" aria-label="Move the shortcuts bar" title="Drag to move. Tap: size and see-through" data-help="Drag to move the bar. Tap: how large it is, and how far the page shows through.">&#8942;&#8942;</button>
+  <button type="button" class="favgrip" id="jumpGrip" aria-label="Move the shortcuts bar" title="Drag to move. Tap: where it stands, and its size" data-help="Drag it out and the bar floats over the page; let it go at the edge of the screen and it stands beside the page. Tap: the size.">&#8942;&#8942;</button>
   <button type="button" class="favmini" id="jumpMini" aria-label="Minimise the shortcuts bar" title="Minimise" data-help="Shrinks the bar to a single button. Hold that button still for a moment to bring the bar back. Drag it to move it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" id="jumpHome" aria-label="Home" title="Home — open another notebook, keep this one open" data-help="Goes to the notebook list. This notebook stays open, so you can open another beside it."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7M6.2 9.6v9.9h11.6V9.6M10 19.5v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" class="jumpnb" id="jumpNb0" hidden aria-label="Open notebook 1"></button>
@@ -17961,7 +18006,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var foot = top + (on ? $("pracGrip").offsetHeight + head.offsetHeight : 0);
     LOOSE_BARS.forEach(function(id){
       var el = $(id);
-      if (!el) return;
+      if (!el || sideIn(el)) return;
       if (el.style.marginTop) el.style.marginTop = "";
       if (el.style.marginLeft) el.style.marginLeft = "";
       if (!on || el.hidden) return;
@@ -19763,6 +19808,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     edgeSee: 0,
     dockTabs: false,   /* the last working sheet and short note as small tabs at the foot of the page, always (b242) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
+    favSide: true,     /* the two bars stand beside the page, in the strip; false: they float over it (b251) */
+    jumpSide: true,
+    sideAt: "",        /* the strip's edge: "" by the hand he writes with, "left", "right" */
+    sideSize: 40,      /* and how wide its buttons are */
     glideSpeed: 100,   /* up to b249; of it only 0 (no run at all) still counts */
     glideStop: 50,
     scrollRun: null,   /* how far the page runs on after a push, in hundredths of what other apps do; null: 100 */
@@ -19857,7 +19906,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      share, so shrinking or hiding a bar on the laptop took it off the tablet at
      the next sync, which looked as if a new build had lost it. The first time a
      device comes here both are up; from then on only your hand changes that. */
-  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize", "edgeSize", "favSee", "jumpSee", "edgeSee"];
+  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize", "edgeSize", "favSee", "jumpSee", "edgeSee", "favSide", "jumpSide", "sideAt", "sideSize"];
   function keepBars(){
     var b = {};
     BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
@@ -20076,6 +20125,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setPageFlow").checked = cfg.pageFlow !== false;
     $("setHints").checked = cfg.hints !== false;
     $("setFavBar").checked = cfg.favBar === true;
+    if ($("setSide")) $("setSide").checked = cfg.favSide !== false || cfg.jumpSide !== false;
     if ($("setJumpBar")) $("setJumpBar").checked = cfg.jumpBar !== false;
     $("setPenHelp").checked = cfg.penHelp !== false;
     if ($("setJumpSize")){ $("setJumpSize").value = Number(cfg.jumpSize) || 42; $("jumpSizeOut").textContent = (Number(cfg.jumpSize) || 42) + " px"; }
@@ -20442,6 +20492,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     [["setFavSee", "fav"], ["setJumpSee", "jump"], ["setEdgeSee", "edge"]].forEach(function(q){ if ($(q[0])) $(q[0]).addEventListener("input", function(){ barLookSet(q[1], "see", Number(this.value)); }); });
     if ($("setEdgeSize")) $("setEdgeSize").addEventListener("input", function(){ barLookSet("edge", "size", Number(this.value)); });
+    if ($("setSide")) $("setSide").addEventListener("change", function(){ cfg.jumpSide = this.checked; sideSet("fav", this.checked); });
+    if ($("setSideSize")) $("setSideSize").addEventListener("input", function(){ sideSize(Number(this.value)); });
     if ($("setDockTabs")) $("setDockTabs").addEventListener("change", function(){ cfg.dockTabs = this.checked; saveCfg(); paintDockRail(); });
     bindCheck("setHoldErase", "holdErase");
     $("setSpringErase").addEventListener("change", function(){
@@ -20849,8 +20901,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var el = $("favBar");
     var w = (el && el.offsetWidth) || 54, h = (el && el.offsetHeight) || 220;
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
-    return { x: Math.max(4, Math.min(x, vw - w - 4)),
+    return { x: Math.max(sideKeep("left"), Math.min(x, vw - w - sideKeep("right"))),
              y: Math.max(4, Math.min(y, vh - h - 4)) };
+  }
+  /* a bar that floats keeps off the strip, unless a hand is just bringing it there */
+  function sideKeep(edge){
+    var c = document.body.classList; if (!c.contains("side") || c.contains("sideright") !== (edge === "right") || (favDrag && !favDrag.tap)) return 4;
+    return sideWide() + 9;
   }
   /* Never moved by hand yet: at the left edge, above the three arrows, where it
      hides the least of a line's beginning. Too little height for that (held
@@ -20860,6 +20917,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var top = p ? p.getBoundingClientRect().top + 6 : 48, vh = window.innerHeight || 768;
     /* a notice above the page comes and goes; the bar's place is reckoned without it, or the bar jumps from above the arrows to below them (b234) */
     Array.prototype.forEach.call(document.querySelectorAll(".notice"), function(n){ top -= n.offsetHeight || 0; });
+    if (sideIn(a)) return { x: 4, y: Math.round(top) };                       /* the arrows stand in the strip: at its side, up at the page's head (b251) */
     var r = a && !a.hidden ? a.getBoundingClientRect() : null;
     if (!r || !r.height) r = { top: vh / 2 - 82, bottom: vh / 2 + 82, right: 28 };
     var over = r.top - h - 8 >= top, under = r.bottom + 8 + h <= vh - 56;
@@ -20868,9 +20926,58 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (under) return { x: 4, y: Math.round(r.bottom + 8), at: "under" };                                                     /* below them */
     return { x: Math.max(34, Math.round(r.right) + 4), y: Math.round(Math.max(top, vh * 0.28)) };   /* beside them */
   }
+  /* ---- the strip beside the page (b251) ----
+     Both bars and the three list buttons stand in it, in this order, as long as he has not pulled a bar out. On a phone there is no width to give away: there the bars
+     stay the small round buttons they were. */
+  function sideRoomy(){ return Math.min(window.innerWidth || 1024, window.innerHeight || 768) >= 600; }
+  function sideHas(k){
+    if (!$("sideStrip") || !sideRoomy()) return false;
+    return k === "fav" ? cfg.favBar === true && cfg.favMin !== true && cfg.favSide !== false : cfg.jumpBar !== false && cfg.jumpMin !== true && cfg.jumpSide !== false;
+  }
+  function sideIn(el){ return !!(el && $("sideStrip") && el.parentNode === $("sideStrip") && !el.classList.contains("pulled")); }
+  function sideRight(){ return cfg.sideAt === "right" || (cfg.sideAt !== "left" && cfg.leftHand === true); }
+  function sideWide(){ return Math.max(28, Math.min(64, Math.round(Number(cfg.sideSize) || 40))); }
+  function sideNow(){
+    var strip = $("sideStrip"), c = document.body.classList; if (!strip || (favDrag && !favDrag.tap)) return;
+    var f = sideHas("fav"), j = sideHas("jump"), on = f || j, n = 0;
+    [["edgeStack", on], ["favBar", f], ["jumpBar", j]].forEach(function(p){
+      var el = $(p[0]), was = el.parentNode === strip;
+      if (p[1]){ if (!was) el.style.left = el.style.top = el.style.marginTop = el.style.marginLeft = ""; if (strip.children[n] !== el) strip.insertBefore(el, strip.children[n] || null); n++; }
+      else if (was) document.body.appendChild(el);
+    });
+    document.body.style.setProperty("--side-size", sideWide() + "px");
+    var before = c.contains("side") + "" + c.contains("sideright");
+    c.toggle("sideright", on && sideRight()); c.toggle("side", on);
+    if (before !== c.contains("side") + "" + c.contains("sideright") && $("bookChip")) setTimeout(function(){ applyChipXform($("secChip")); applyChipXform($("bookChip")); }, 0);
+    if (on) $("favBar").classList.toggle("toleft", sideRight());
+    sideFit();
+  }
+  /* As tall as they are wide, unless not all of them fit (the tablet on its side): then a little flatter, and only what is still too much is scrolled. The width never
+     changes by itself: the page beside it would jump each time a notebook is opened. */
+  function sideFit(){
+    var strip = $("sideStrip"), H = strip ? strip.clientHeight : 0, want = sideWide(); if (!H || !strip.lastElementChild) return;
+    var key = [want, H, strip.children.length, strip.querySelectorAll("button:not([hidden])").length].join(); if (key === sideFit.key) return; sideFit.key = key;
+    function tall(h){ strip.style.setProperty("--side-h", h + "px"); var a = strip.firstElementChild.getBoundingClientRect(), b = strip.lastElementChild.getBoundingClientRect(); return b.bottom - a.top + 10; }
+    var t = tall(want), low = Math.min(want, 31);
+    if (t > H && low < want){ var l = tall(low); if (l < H) tall(Math.max(low, Math.floor(low + (H - l) / (t - l) * (want - low)))); }
+    sideMore();
+  }
+  function sideMore(){ var s = $("sideStrip"); if (s) s.classList.toggle("more", s.scrollHeight - s.clientHeight - s.scrollTop > 6); }
+  $("sideStrip").addEventListener("scroll", sideMore, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(function(){ sideFit(); sideMore(); }).observe($("sideStrip"));
+  /* Which edge would it go to, let go here? The strip itself, or the last bit of the screen. */
+  function sideEdge(x){
+    var vw = window.innerWidth || 1024; if (!sideRoomy()) return "";
+    var s = $("sideStrip"), r = document.body.classList.contains("side") ? s.getBoundingClientRect() : null;
+    if (r && r.width && x > r.left - 14 && x < r.right + 14) return r.left > vw / 2 ? "right" : "left";
+    return x < 26 ? "left" : x > vw - 26 ? "right" : "";
+  }
+  function sideSet(k, on, at){
+    cfg[k + "Side"] = !!on; if (at !== undefined) cfg.sideAt = at; saveCfg(); buildFavBar(); buildJumpBar(); if ($("setSide")) $("setSide").checked = cfg.favSide !== false || cfg.jumpSide !== false; barLooks();
+  }
   function placeFavBar(){
     var el = $("favBar");
-    if (!el || el.hidden) return;
+    if (!el || el.hidden || sideIn(el)) return;
     var p = cfg.favPos || defaultFavPos();
     if (p.at) defaultFavPos.was = p.at;                            /* only what was really shown counts */
     /* always re-clamped: a position saved on the laptop would otherwise land
@@ -20886,7 +20993,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      tools of the one lay under the other (seen in his picture of 28 Dec 2026). Each keeps the place he gave it; only as far as
      they are in each other's way one of them moves aside, by the shortest way there is on the screen. Not remembered. (b227) */
   function barsApart(){
-    var a = $("favBar"), b = $("jumpBar"); if (!a || !b || a.hidden || b.hidden || favDrag) return;
+    var a = $("favBar"), b = $("jumpBar"); if (!a || !b || a.hidden || b.hidden || favDrag || sideIn(a) || sideIn(b)) return;
     var p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), gap = 6;
     if (!p.width || !q.width || p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom) return;
     var best = null, head = $("paper").getBoundingClientRect().top + 2;            /* not up onto the rows */
@@ -20903,6 +21010,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      still be reachable. An unlocked open list is browsing, and the tools
      are already on the bars, so the floating one stays out of the way. */
   function favBarWanted(){
+    if (sideHas("fav")) return true;                       /* beside the page it hides nothing, whatever is open */
     if (!cfg.favBar) return false;
     if (!state.note || state.view !== "note") return false;
     if (typeof panelsHidden === "function" ? panelsHidden() : true) return true;
@@ -20957,14 +21065,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if ($(L.sets[0])){ $(L.sets[0]).value = s; $(L.sets[1]).textContent = s + " px"; }
       if ($(L.sets[2])){ $(L.sets[2]).value = see; $(L.sets[3]).textContent = see + " %"; }
     });
+    if ($("setSideSize")){ $("setSideSize").value = sideWide(); $("sideSizeOut").textContent = sideWide() + " px"; }
     var es = Number(cfg.edgeSize) || 46; if ($("edgeStack")) $("edgeStack").style.setProperty("--edge", es + "px");
   }
+  function sideSize(v){ cfg.sideSize = Math.max(28, Math.min(64, Math.round(v))); saveCfg(); sideNow(); barLooks(); }
   function barLookSet(k, what, v){
     var L = BAR_LOOKS[k]; cfg[L[what]] = what === "see" ? Math.max(0, Math.min(85, Math.round(v))) : Math.max(L.lo, Math.min(L.hi, Math.round(v)));
     saveCfg(); barLooks(); if (k === "jump") buildJumpBar(); else buildFavBar();              /* the favourites bar stands above the tabs: it makes room for them */
   }
   function barLookRows(host, k){
-    host.textContent = ""; host.appendChild(m5El("h4", "", "Size and see-through"));
+    host.textContent = "";
+    if (k !== "edge" && sideRoomy()){                      /* beside the page, or over it (b251) */
+      host.appendChild(m5El("h4", "", "Where this bar stands"));
+      host.appendChild(m5Seg([["side", "Beside the page"], ["over", "Over the page"]], cfg[k + "Side"] !== false ? "side" : "over", function(x){ m5Close(); sideSet(k, x === "side"); }));
+      if (sideHas(k)){
+        var sh = m5El("h4", "m5num", "Size"), sn = m5El("b"), sr = m5El("div", "m5slide"), sl2 = document.createElement("input"), a = m5El("button", "", "\u2212"), z = m5El("button", "", "+");
+        var sput = function(v){ sideSize(v); sl2.value = sideWide(); sn.textContent = sideWide() + " px"; };
+        a.type = z.type = "button"; a.setAttribute("aria-label", "Smaller"); z.setAttribute("aria-label", "Larger"); sl2.type = "range"; sl2.min = 28; sl2.max = 64; sl2.step = 2; sl2.setAttribute("aria-label", "Size of the strip");
+        a.addEventListener("click", function(){ sput(sideWide() - 2); }); z.addEventListener("click", function(){ sput(sideWide() + 2); }); sl2.addEventListener("input", function(){ sput(Number(sl2.value)); });
+        sh.appendChild(sn); host.appendChild(sh); [a, sl2, z].forEach(function(x){ sr.appendChild(x); }); host.appendChild(sr); sl2.value = sideWide(); sn.textContent = sideWide() + " px";
+        return;
+      }
+    }
+    host.appendChild(m5El("h4", "", "Size and see-through"));
     host.appendChild(m5Seg(Object.keys(BAR_LOOKS).map(function(x){ return [x, BAR_LOOKS[x].name]; }), k, function(x){ barLookRows(host, x); }));
     var L = BAR_LOOKS[k];
     [["size", "Size", L.lo, L.hi, 2, " px", "Smaller", "Larger"], ["see", "See-through", 0, 85, 5, " %", "Less", "More"]].forEach(function(q){
@@ -20990,6 +21113,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     oneLasso(); favPensOver(); undoPair();
     /* Deliberately NOT hidden in typing mode. The bar is how you get back to a
        pen, so taking it away exactly when you want it was wrong. */
+    sideNow();
     var off = !favBarWanted();
     host.hidden = off || cfg.favMin === true;
     host.style.setProperty("--fav-size", (Number(cfg.favSize) || 42) + "px");
@@ -21083,7 +21207,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     host.appendChild($("favSizeGrip"));                 /* always the last */
     placeFavBar();
-    paintFavBar();
+    paintFavBar(); sideFit();
   }
   /* which tools the bar carries — one tick box each, in Settings */
   /* What is on the bar, and in what order. The chosen ones come first, in the
@@ -21330,7 +21454,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var r = btn.getBoundingClientRect();
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
     m.hidden = false;
-    m.style.left = Math.min(Math.max(8, r.right + 8), Math.max(8, vw - m.offsetWidth - 8)) + "px";
+    m.style.left = Math.min(Math.max(8, r.left > vw / 2 ? r.left - m.offsetWidth - 8 : r.right + 8), Math.max(8, vw - m.offsetWidth - 8)) + "px";
     m.style.top = Math.min(Math.max(8, r.top), Math.max(8, vh - m.offsetHeight - 8)) + "px";
   }
   function closeFavPop(){ if ($("favPop")) $("favPop").hidden = true; }
@@ -21351,7 +21475,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   document.addEventListener("pointermove", function(e){
     if (!favDrag) return;
     if (favDrag.tap && Math.abs(e.clientX - favDrag.x) + Math.abs(e.clientY - favDrag.y) < 7) return;
+    if (favDrag.tap){                              /* pulled out of the strip: it stays its child until it is let go, or the finger would lose it */
+      var out = $(favDrag.jump ? "jumpBar" : "favBar");
+      if (sideIn(out)){ out.classList.add("pulled"); favDrag.dx = Math.min(favDrag.dx, 24); favDrag.dy = Math.min(favDrag.dy, 16); }
+    }
     favDrag.tap = false;
+    var here = sideEdge(e.clientX); if (here) document.body.dataset.sidehere = here; else delete document.body.dataset.sidehere;
     if (favDrag.jump){
       var jp = jumpClamp(e.clientX - favDrag.dx, e.clientY - favDrag.dy);
       $("jumpBar").style.left = jp.x + "px";
@@ -21362,7 +21491,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("favBar").style.left = p.x + "px";
     $("favBar").style.top = p.y + "px";
   });
-  document.addEventListener("pointercancel", function(){ if (favDrag && !favDrag.tap){ favDrag = null; saveCfg(); } else favDrag = null; });      /* taken away by the system: it stays where it is, and does not hang on the next finger (06-2) */
+  /* let go: at an edge it stands beside the page, anywhere else it floats there */
+  function sideDrop(jump, x){
+    var el = $(jump ? "jumpBar" : "favBar"), at = sideEdge(x), r = el.getBoundingClientRect(), was = cfg[jump ? "jumpSide" : "favSide"] !== false && sideRoomy(), p = { x: Math.round(r.left), y: Math.round(r.top) };
+    delete document.body.dataset.sidehere; el.classList.remove("pulled"); favDrag = null;
+    if (!at) cfg[jump ? "jumpPos" : "favPos"] = p;
+    if (at) sideSet(jump ? "jump" : "fav", true, at === (cfg.leftHand === true ? "right" : "left") ? "" : at);
+    else { sideSet(jump ? "jump" : "fav", false); if (was) hint("It floats over the page now. Pull it to the edge of the screen, and it stands beside the page again."); }
+  }
+  document.addEventListener("pointercancel", function(){ if (favDrag && !favDrag.tap) sideDrop(favDrag.jump, -99); else favDrag = null; });      /* taken away by the system: it stays where it is, and does not hang on the next finger (06-2) */
   document.addEventListener("pointerup", function(){
     if (!favDrag) return;
     if (favDrag.tap){                              /* not moved: how large, how clear */
@@ -21370,19 +21507,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (m5.on) m5Open($(jump ? "jumpGrip" : "favGrip"), function(m){ var h = m5El("div", "barlook"); m.appendChild(h); barLookRows(h, jump ? "jump" : "fav"); });
       return;
     }
-    if (favDrag.jump){
-      favDrag = null;
-      var jr = $("jumpBar").getBoundingClientRect();
-      cfg.jumpPos = { x: Math.round(jr.left), y: Math.round(jr.top) };
-      saveCfg();
-      return;
-    }
-    favDrag = null;
-    var r = $("favBar").getBoundingClientRect();
-    cfg.favPos = { x: Math.round(r.left), y: Math.round(r.top) };
-    saveCfg();
+    sideDrop(favDrag.jump, arguments[0].clientX);
   });
   window.addEventListener("resize", function(){
+    sideNow();                                     /* at once: a window made as narrow as a phone gives the strip up */
     setTimeout(function(){
       placeFavBar();
       if (typeof placeJumpBar === "function") placeJumpBar();
@@ -21485,7 +21613,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var el = $("jumpBar");
     var w = (el && el.offsetWidth) || 54, h = (el && el.offsetHeight) || 180;
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
-    return { x: Math.max(4, Math.min(x, vw - w - 4)),
+    return { x: Math.max(sideKeep("left"), Math.min(x, vw - w - sideKeep("right"))),
              y: Math.max(4, Math.min(y, vh - h - 4)) };
   }
   function defaultJumpPos(){
@@ -21493,6 +21621,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return { x: Math.max(8, vw - 62), y: Math.round((window.innerHeight || 768) * 0.28) };
   }
   function jumpBarWanted(){
+    if (sideHas("jump")) return true;
     if (cfg.jumpBar === false) return false;
     return !!state.nbId || (openNbs && openNbs.length > 0);
   }
@@ -21522,7 +21651,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function placeJumpBar(){
     var el = $("jumpBar");
-    if (!el || el.hidden) return;
+    if (!el || el.hidden || sideIn(el)) return;
     var p = jumpClamp((cfg.jumpPos || defaultJumpPos()).x, (cfg.jumpPos || defaultJumpPos()).y);
     el.style.left = p.x + "px";
     el.style.top = p.y + "px";
@@ -21532,6 +21661,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function buildJumpBar(){
     var host = $("jumpBar"), dot = $("jumpDot");
     if (!host) return;
+    sideNow();
     var off = !jumpBarWanted();
     host.hidden = off || cfg.jumpMin === true;
     host.style.setProperty("--fav-size", (Number(cfg.jumpSize) || 42) + "px");
@@ -21543,7 +21673,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       dot.style.top = Math.max(4, Math.min(p.y, vh - 52)) + "px";
     }
     if (!host.hidden) placeJumpBar();
-    paintJumpNbs(); dockSoon();
+    paintJumpNbs(); dockSoon(); sideFit();
   }
   function closeJumpPop(){ if ($("jumpPop")) $("jumpPop").hidden = true; }
   function openJumpPop(btn, kind){
@@ -21620,6 +21750,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var r = btn.getBoundingClientRect();
     var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
     m.hidden = false;
+    if (sideIn($("jumpBar"))){                     /* beside the strip, or it would lie over the buttons it came from */
+      m.style.left = Math.max(8, r.left > vw / 2 ? r.left - m.offsetWidth - 9 : r.right + 9) + "px"; m.style.top = Math.min(Math.max(8, r.top - 6), Math.max(8, vh - m.offsetHeight - 8)) + "px";
+      return;
+    }
     m.style.left = Math.min(Math.max(8, r.left - 8), Math.max(8, vw - m.offsetWidth - 8)) + "px";
     m.style.top = Math.min(Math.max(8, r.bottom + 8), Math.max(8, vh - m.offsetHeight - 8)) + "px";
   }
@@ -28944,7 +29078,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function chipTuckX(el){
     if (!el || !chipDock[chipKindOf(el)]) return 0;
     var w = el.offsetWidth || 56;
-    var lefty = document.body.classList.contains("lefty");
+    var lefty = document.body.classList.contains("lefty"), c = document.body.classList;
+    if (c.contains("side") && c.contains("sideright") !== lefty) return 0;             /* the strip stands at this edge: pushed in further it would lie on its buttons (b251) */
     /* Side by side at the same height, as on the first and the last page always: the blue one then goes only as far as
        the grey one shows, or of that one a strip of ten pixels was left to take hold of. (40 and 8: where the two stand.) */
     var g = $("bookChip");
@@ -31164,7 +31299,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        hidden in Immerse too (`&& immerse !== "1"`), which removed the only handle
        out exactly when it was needed. Show them whenever a note is open, the same
        as Focus mode already does; Immerse still hides the bars and panes via CSS. */
-    if (stack) stack.hidden = !state.note;
+    if (stack) stack.hidden = !state.note && !sideIn(stack);
     if (prac && prac.open) clearHead();
     if ($("edgeList")){
       $("edgeList").classList.toggle("on", cfg.listMin !== true && !off);
@@ -31247,6 +31382,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (e.pointerType === "pen") return;
     if (!panelsHidden()) return;
     if (e.clientX > 26) return;
+    if (e.target.closest && e.target.closest(".favgrip, .favdot")) return;            /* a bar is being pulled out of the strip, not a list (b251) */
     edgeSwipe = { x: e.clientX, y: e.clientY };
   }, true);
   document.addEventListener("pointermove", function(e){
@@ -32945,7 +33081,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   /* ---------- 15. left-handed layout, and UI text scale ---------- */
-  function applyHand(){ document.body.classList.toggle("lefty", cfg.leftHand === true); }
+  function applyHand(){ document.body.classList.toggle("lefty", cfg.leftHand === true); if (typeof sideNow === "function") sideNow(); }
   function applyUIScale(){
     document.documentElement.style.setProperty("--ui-scale", (cfg.uiScale || 100) / 100);
   }
@@ -35392,9 +35528,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* set down on top of another floating bar: above it, below it, or beside it, so that both can be reached */
   function m5Clear(){
     var bar = $("inkTools"), w = bar.offsetWidth, h = bar.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
-    ["favBar", "favDot", "jumpBar", "jumpDot", "edgeStack"].forEach(function(id){
+    ["sideStrip", "favBar", "favDot", "jumpBar", "jumpDot", "edgeStack"].forEach(function(id){
+      if (sideIn($(id))) return;                               /* the strip counts for what stands in it */
       var r = $(id) && !$(id).hidden ? $(id).getBoundingClientRect() : null, p = bar.getBoundingClientRect();
       if (!r || !r.width || p.right < r.left || p.left > r.right || p.bottom < r.top || p.top > r.bottom) return;
+      if (id === "sideStrip"){ m5At(r.left > vw / 2 ? r.left - 8 - w : r.right + 8, p.top); return; }
       if (r.bottom + 8 + h <= vh - 6) m5At(p.left, r.bottom + 8);
       else if (r.top - 8 - h >= 6) m5At(p.left, r.top - 8 - h);
       else m5At(r.left > vw / 2 ? r.left - 8 - w : r.right + 8, p.top);
@@ -35789,11 +35927,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setPenHelp", "Names of the buttons", "Rest the pen over a button, or hold a finger on it."],
       ["sw", "setKeepFoot", "Keep the strip under the page", "When it was edited, words and tags, also while you write."]
     ] },
-    bars: { name: "Bars and buttons", icon: "panel-top", now: function(){ return cfg.jumpBar !== false && cfg.favBar ? "Shortcuts and favourites are up" : cfg.jumpBar !== false ? "The shortcuts bar is up" : cfg.favBar ? "The favourites bar is up" : "No floating bar"; }, rows: [
-      "Floating bars",
-      ["sw", "setJumpBar", "Shortcuts bar", "Home, open notebooks, places, full screen. Drag it anywhere."],
-      ["sw", "setFavBar", "Favourites bar", "Your own choice of tools. Drag it anywhere."],
+    bars: { name: "Bars and buttons", icon: "panel-top", now: function(){ return cfg.jumpBar !== false && cfg.favBar ? "Shortcuts and favourites are up" : cfg.jumpBar !== false ? "The shortcuts bar is up" : cfg.favBar ? "The favourites bar is up" : "Neither bar is up"; }, rows: [
+      "The two bars",
+      ["sw", "setJumpBar", "Shortcuts bar", "Home, open notebooks, places, full screen."],
+      ["sw", "setFavBar", "Favourites bar", "Your own choice of tools."],
       ["go", "favtools"],
+      ["sw", "setSide", "Beside the page", "In a slim strip at the edge, with pages, sections and notebooks: nothing covers what you write. Pull a bar out by its dots and it floats; pull it to an edge and it is back."],
+      ["sl", "setSideSize", "sideSizeOut", "Size of the strip", ""],
+      "While they float over the page",
       ["sl", "setFavSize", "favSizeOut", "Size of the favourites bar", "Or pull the bar itself by its lower end."],
       ["sl", "setFavSee", "favSeeOut", "See-through", "How far the page shows through it. Under the finger it is there in full."],
       ["sl", "setJumpSize", "jumpSizeOut", "Size of the shortcuts bar", "A tap on the six dots of a bar brings these here too."],

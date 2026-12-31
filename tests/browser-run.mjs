@@ -41,6 +41,7 @@ const B240 = ["picmove-browser.mjs", "quiet-browser.mjs"];          /* pictures 
 const B241 = ["pdfpages-browser.mjs"];                                      /* a PDF as pages or as an icon; pages that come and go are steps for Undo (b241) */
 const B242 = ["barlook-browser.mjs"];                                       /* size and see-through of the bars and the side tabs; nothing at the foot of the page (b242) */
 const B246 = ["nibpal-browser.mjs", "onepaste-browser.mjs", "push-browser.mjs"];                                        /* two taps of the pen: a window at the nib (b246) */
+const B251 = ["sidestrip-browser.mjs", "museum-browser.mjs"];                /* the bars beside the page, not over it; the storage of old builds, opened by this one (b251) */
 const B245 = ["shelf-browser.mjs"];                                         /* favourites, several notebooks at once, what is new (b245) */
 const BADFILES = ["badfiles-browser.mjs"];                                  /* files from outside: a broken backup, a PDF of 500 pages, a picture too large or of a kind nobody can show */
 const DISASTER = ["disaster-browser.mjs"];                                  /* the server is empty, a tablet is lost, the backup is needed: the way back, tried out */
@@ -53,7 +54,7 @@ const NIGHT16 = ["faults-browser.mjs"];                                    /* th
 const BAD = ["badsave-browser.mjs"];                                          /* bad moments of saving: a full device, a connection gone, the app shut in the middle of a word, 5,000 strokes */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239, B240, B241, B242, B244, B245, B246, NIGHT_B, BADFILES, BADRUN, NIGHT16, BAD, BIG, PEOPLE, DISASTER).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239, B240, B241, B242, B244, B245, B246, B251, NIGHT_B, BADFILES, BADRUN, NIGHT16, BAD, BIG, PEOPLE, DISASTER).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };
