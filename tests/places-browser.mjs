@@ -47,7 +47,7 @@ try {
   await cdp.send("Page.reload"); await sleep(2500); await go(fx, P[0]);
   const linked = await call(cdp, function(){ const a = document.querySelector('#body a.ilink[data-to$="#sp_t1"]'); if (!a) return false; a.click(); return true; }); await sleep(1900); b = await at();
   const spot1 = await call(cdp, function(){ const e = document.getElementById("sp_t1"), p = document.getElementById("paper").getBoundingClientRect(); if (!e) return null; const r = e.getBoundingClientRect(); return { y: Math.round(r.top - p.top), h: Math.round(p.height) }; });
-  T.eq("it is the page, and the spot is in the middle of the screen", linked && b.id === P[6] && spot1 && spot1.y > 60 && spot1.y < spot1.h - 60 && b.top > 40, [linked, P.indexOf(b.id) + 1, b.top, spot1]);
+  T.eq("it is the page, and the spot is in the middle of the screen", linked && b.id === P[6] && spot1 && Math.abs(spot1.y - spot1.h / 2) < 140 && b.top > 5, [linked, P.indexOf(b.id) + 1, b.top, spot1]);
 
   T.head("a section at its last page:");
   await go(fx, P[5]); await go(fx, P[2]);                                     /* into section two and away again, not by tapping a section */

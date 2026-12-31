@@ -60,7 +60,7 @@ eq("a failed sync does not throw into boot",
    /function \(e\) \{ st\.err = \(e && e\.message\) \? e\.message : String\(e\);/.test(client));
 eq("ordinary cadence is ~45s", /if \(n <= 0\) return 45000;/.test(html));
 eq("failed tries wait longer, capped",
-   /Math\.min\(ms \* 2, 180000\)/.test(html));
+   /Math\.min\(ms \* 2, 300000\)/.test(html));
 eq("a header chip shows sync state", /id="syncChip"/.test(html));
 eq("password-only fill uses the public server address, not a baked secret",
    /if \(!url && key\) url = SYNC_HINT_URL;/.test(html) &&
@@ -73,7 +73,7 @@ eq("the new server's rows are read by number, not by time",
 eq("with the old server a stretch is read again, so nothing stamped early is skipped",
    /look = st\.first \? 6 \* 3600000 : t - deepAt > 300000 \? 900000 : t - lookAt > 60000 \? 120000 : 10000;/.test(client) &&
    /E\.at === Number\(row\.updated_at\)[^\n]*return \{ act: "skip" \};/.test(client));
-eq("once a day the two lists are compared whole", /function compare\(info\)/.test(client) && /> 86400000/.test(client));
+eq("once a day the two lists are compared whole", /function compare\(info\)/.test(client) && /since\(K\.day, 86400000\)/.test(client));
 eq("sections are applied before notes",
    /var ORDER = \{ notebooks: 0, groups: 1, sections: 2, chunks: 3, notes: 4/.test(client));
 eq("creating a section schedules a copy",
@@ -124,7 +124,7 @@ eq("where you were is device-local", A.localMetaKey("lastHash") === true &&
   eq("first failure retries in 8s", A.syncRetryWait(1) === 8000);
   eq("second failure doubles", A.syncRetryWait(2) === 16000);
   eq("success cadence is 45s", A.syncRetryWait(0) === 45000);
-  eq("wait is capped", A.syncRetryWait(20) === 180000);
+  eq("wait is capped at five minutes", A.syncRetryWait(20) === 300000);
 }
 
 if (bad) console.log("\n" + bad + " failed");

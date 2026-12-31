@@ -47,12 +47,20 @@ eq("empty input is safe", S.notesBySection([], []).length === 0);
 console.log("schema and wiring:");
 /* b168 moved to 5 to add notes.by_works, the index that answers "what working
    pages hang off this page" without walking every note in the database. */
-eq("storage version is 5", /var DB_VERSION = 5/.test(html));
+/* 6 added the chunks store. A new number means every tablet upgrades its store: it must not change by accident */
+eq("storage version is 6, the one that added chunks",
+   /var DB_VERSION = 6;/.test(html) && /createObjectStore\("chunks"/.test(html));
 eq("working pages are indexed by the page they hang off",
    /createIndex\("by_works", "worksFor"\)/.test(html));
 eq("sections store is created", /createObjectStore\("sections"/.test(html));
 eq("sections are indexed by notebook", /createIndex\("by_notebook", "notebookId"\)/.test(html));
-eq("createNote accepts a section", /function createNote\(notebookId, title, sectionId\)/.test(html));
+{
+  const fn = (html.match(/\n  function createNote\(notebookId[\s\S]*?\n  \}/) || [""])[0];
+  let put = null;
+  if (fn) new Function("open", "putOne", "newId", "_device", fn + "\nreturn createNote;")(
+    () => ({ then: f => f() }), (store, rec) => { put = rec; }, () => "nt1", "tab")("nb1", "a page", "sc1");
+  eq("createNote accepts a section", !!put && put.notebookId === "nb1" && put.sectionId === "sc1");
+}
 eq("deleting a section keeps the pages", /Deleting a section never deletes its pages/.test(html));
 eq("sections have their own column", /id="secPane"/.test(html) && /id="sectionList"/.test(html));
 eq("notebooks start collapsed", /railMin: true/.test(html));

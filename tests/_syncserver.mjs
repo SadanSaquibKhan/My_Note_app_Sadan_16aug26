@@ -24,6 +24,8 @@ async function loadWorker(workerPath) {
 }
 
 /* ---- D1 ---- */
+/* how many lists (indexes) of a table a write touches besides the row itself: Cloudflare counts each of them as a written row too */
+const INDEXES = { records: 2, tray: 1, asks: 1, files: 1, info: 1 };
 const MAX_PARAMS = 100, MAX_VALUE = 2_000_000, MAX_SQL = 100_000;
 
 function fakeD1(db, stats) {
@@ -49,6 +51,7 @@ function fakeD1(db, stats) {
   function execute(sql, args, asArrays = false) {
     try {
       check(sql, args);
+      if (stats.noWrites && /^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(sql)) throw new Error("D1_ERROR: " + stats.noWrites);      // the free writing of the day is used up
       const t = performance.now();
       const st = db.prepare(sql);
       const columns = st.columns().map((c) => c.name);
@@ -66,6 +69,7 @@ function fakeD1(db, stats) {
       // rows_read / rows_written are approximations: real D1 also counts scans and index writes
       stats.rowsRead += rows.length;
       stats.rowsWritten += changes;
+      if (changes > 0) { const m = /^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)/i.exec(sql); if (m) stats.billed += changes * (1 + (INDEXES[m[1]] || 0)); }
       return { columns, results: rows, success: true,
         meta: { changes, last_row_id: lastId, rows_read: rows.length, rows_written: changes, duration: performance.now() - t, size_after: stats.sizeAs || weight() } };
     } catch (e) { throw wrap(e); }
@@ -95,14 +99,14 @@ function fakeD1(db, stats) {
     prepare: (sql) => statement(String(sql), []),
     async batch(stmts) {
       db.exec("BEGIN");
-      const read = stats.rowsRead, written = stats.rowsWritten;
+      const read = stats.rowsRead, written = stats.rowsWritten, billed = stats.billed;
       try {
         const out = stmts.map((s) => s._run());
         db.exec("COMMIT");
         return out;
       } catch (e) {
         db.exec("ROLLBACK");
-        stats.rowsRead = read; stats.rowsWritten = written;
+        stats.rowsRead = read; stats.rowsWritten = written; stats.billed = billed;
         throw e;
       }
     },
@@ -201,20 +205,57 @@ function fakeR2(map) {
   };
 }
 
+/* ---- a Durable Object with its own SQLite: what the class Shelf uses of it ---- */
+function fakeShelves(Shelf, env, files) {
+  const all = new Map();                                        // room -> { db, object }
+  const open = (room) => {
+    if (all.has(room)) return all.get(room);
+    const db = new DatabaseSync(files ? files + "-" + crypto.createHash("sha1").update(room).digest("hex").slice(0, 12) : ":memory:");
+    const me = { db, sizeAs: 0, visits: 0, written: 0 };
+    const sql = {
+      get databaseSize() { return me.sizeAs || (db.prepare("PRAGMA page_count").get().page_count - db.prepare("PRAGMA freelist_count").get().freelist_count) * db.prepare("PRAGMA page_size").get().page_size; },
+      exec(q, ...args) {
+        if (Buffer.byteLength(q) > MAX_SQL) throw new Error("statement too long: SQLITE_TOOBIG");
+        if (args.length > MAX_PARAMS) throw new Error("too many SQL variables");
+        for (const a of args) {
+          if (!(a === null || ["string", "number"].includes(typeof a) || a instanceof ArrayBuffer)) throw new TypeError("a shelf cannot store a " + typeof a);
+          if (typeof a === "string" && Buffer.byteLength(a) > MAX_VALUE) throw new Error("string or blob too big: SQLITE_TOOBIG");
+        }
+        if (/^\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|ATTACH)/i.test(q)) throw new Error("not authorized: SQLITE_AUTH");      // the real engine refuses these too
+        const before = db.prepare("SELECT total_changes() AS n").get().n;
+        let rows = [];
+        if (!args.length && /;\s*\S/.test(q) && !/^\s*CREATE TRIGGER/i.test(q)) db.exec(q);
+        else { const st = db.prepare(q); if (st.columns().length) rows = st.all(...args).map((r) => ({ ...r })); else st.run(...args); }
+        const written = db.prepare("SELECT total_changes() AS n").get().n - before;
+        me.written += written;
+        return { toArray: () => rows, rowsRead: rows.length, rowsWritten: written };
+      },
+    };
+    const storage = { sql, transactionSync(fn) { db.exec("BEGIN"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } } };
+    me.object = new Shelf({ storage, id: { name: room } }, env);
+    all.set(room, me);
+    return me;
+  };
+  return { all, open, namespace: { idFromName: (name) => ({ name: String(name) }), get: (id) => ({ async fetch(a, b) { const s = open(id.name); s.visits++; return s.object.fetch(a instanceof Request && !b ? a : new Request(a, b)); } }) } };
+}
+
 /* ---- the server ---- */
-export async function startSyncServer({ workerPath, schemaPath, port = 0, key = "test-key", r2 = false, dbFile = ":memory:" } = {}) {
-  const worker = (await loadWorker(path.resolve(workerPath))).default;
+export async function startSyncServer({ workerPath, schemaPath, port = 0, key = "test-key", r2 = false, dbFile = ":memory:", shelf = true } = {}) {
+  const program = await loadWorker(path.resolve(workerPath)), worker = program.default;
   const db = new DatabaseSync(dbFile);
   db.exec(fs.readFileSync(schemaPath || path.join(path.dirname(path.resolve(workerPath)), "schema.sql"), "utf8"));
 
   const stats = {
     reset() {
-      Object.assign(this, { requests: 0, preflights: 0, byPath: {}, bytesIn: 0, bytesOut: 0, rowsRead: 0, rowsWritten: 0, log: [] });
+      Object.assign(this, { requests: 0, preflights: 0, byPath: {}, bytesIn: 0, bytesOut: 0, rowsRead: 0, rowsWritten: 0, billed: 0, log: [] });
     },
   };
   stats.reset();
 
-  const faults = { offline: false, delayMs: 0, failNext: 0, dropResponseNext: 0, only: null };
+  /* spent: the free requests of the day are used up, and Cloudflare answers itself, the "may I?" too: a page with the number 1027, not from our program and so without the
+     lines that let another page read it. spent = "seen": the same with them. noWrites: only the free writing of the database is used up, in the database's own words */
+  const faults = { offline: false, delayMs: 0, failNext: 0, dropResponseNext: 0, only: null, spent: false };
+  Object.defineProperty(faults, "noWrites", { enumerable: true, get: () => stats.noWrites, set: (v) => { stats.noWrites = v === true ? "Your account has exceeded D1's free tier daily row write limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue." : v; } });
   let cutAt = null, pushes = 0;
   // setting cutAfterPushes (to anything) starts the count of successful pushes again
   Object.defineProperty(faults, "cutAfterPushes", { enumerable: true, get: () => cutAt, set: (v) => { cutAt = v; pushes = 0; } });
@@ -222,6 +263,9 @@ export async function startSyncServer({ workerPath, schemaPath, port = 0, key = 
   const files = r2 ? new Map() : null;
   const env = { SYNC_KEY: key, DB: fakeD1(db, stats) };
   if (r2) env.FILES = fakeR2(files);
+  /* members, each with a closed place (`shelf: false`: a server where that is not set up) */
+  const shelves = shelf && program.Shelf ? fakeShelves(program.Shelf, env, dbFile === ":memory:" ? "" : dbFile) : null;
+  if (shelves) env.SHELF = shelves.namespace;
 
   const server = http.createServer(async (req, res) => {
     // no connection reuse: a browser silently re-sends on a reused socket that dies, which would hide a fault
@@ -246,6 +290,7 @@ export async function startSyncServer({ workerPath, schemaPath, port = 0, key = 
       for await (const c of req) chunks.push(c);
       const body = Buffer.concat(chunks);
       entry.inBytes = body.length;
+      if (req.method === "POST" && url.pathname === "/changes") entry.path += "?" + body;         // the same words as a GET has in its address
       if (!preflight) stats.bytesIn += body.length;
 
       const send = (status, headers, out) => {
@@ -256,6 +301,8 @@ export async function startSyncServer({ workerPath, schemaPath, port = 0, key = 
         res.end(out);
       };
 
+      if (faults.spent) return send(429, { "content-type": "text/html; charset=UTF-8", ...(faults.spent === "seen" ? { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-margin-key" } : {}) },
+        Buffer.from("<!DOCTYPE html><html><head><title>This website has been temporarily rate limited</title></head><body><h1>Error 1027</h1><p>This website has been temporarily rate limited</p></body></html>"));
       if (!preflight && faulty()) {
         if (faults.delayMs > 0) await new Promise((r) => setTimeout(r, faults.delayMs));
         if (faults.offline || cut()) return drop();
@@ -302,11 +349,13 @@ export async function startSyncServer({ workerPath, schemaPath, port = 0, key = 
   let closed = false;
   return {
     url: "http://127.0.0.1:" + actual, port: actual, env, db, files, stats, faults,
+    shelves: shelves ? shelves.all : new Map(), shelf: (room) => shelves.open(room).db,
     async close() {
       if (closed) return;
       closed = true;
       await new Promise((r) => { server.close(r); server.closeAllConnections(); });
       db.close();
+      if (shelves) for (const s of shelves.all.values()) s.db.close();
     },
   };
 }

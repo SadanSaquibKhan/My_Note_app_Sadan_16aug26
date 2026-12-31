@@ -94,7 +94,15 @@ eq("icons are drawn, not typed", has(/function ico\(d\)\{/) && has(/class="favic
 eq("they take the button's colour", has(/stroke="currentColor"/));
 eq("they scale with the button, not the system font", has(/\.favico\{width:58%; height:58%/));
 /* 27 Dec 2026: "these full screen options should be on one bar". It is the shortcuts bar; the favourites bar offers neither. */
-eq("both full screens are on the shortcuts bar, and not on this one", has(/id="jumpPage"[\s\S]{0,900}id="jumpFull"/) && /"insert","focus","lock"/.test(html));
+/* b235: he chooses what the favourites bar carries, and "Full screen" may be among it (the same switch as on the shortcuts bar);
+   "only the page" is offered on the shortcuts bar alone. */
+{
+  const order = (html.match(/var FAV_ORDER = [\s\S]*?\]\);/) || [""])[0];
+  eq("both full screens are on the shortcuts bar", has(/id="jumpBar"[\s\S]*?id="jumpPage"[\s\S]*?id="jumpFull"/));
+  eq("\"only the page\" is not offered on the favourites bar, and an older choice of it is dropped",
+     !!order && !/"immerse"/.test(order) && has(/cfg\.favTools = cfg\.favTools\.filter\(function\(k\)\{ return k !== "immerse"; \}\);/));
+  eq("its \"Full screen\" is the shortcuts bar's own switch", has(/full:\s*\{[^\n]*run: function\(\)\{ \$\("jumpFull"\)\.click\(\); \}/));
+}
 eq("the same button turns it off again",
    has(/setImmerse\(document\.body\.getAttribute\("data-immerse"\) !== "1"\)/));
 eq("it lights up while it is on",
@@ -121,11 +129,21 @@ eq("a neighbour's preview uses it too",
    has(/fig\.textContent = "";\s*\n      var im = reserveBox\(fig\);\s*\n      \/\* The same address the page itself uses/));
 eq("the swap re-applies its anchor while the page is still short",
    has(/\(function settle\(\)\{/) &&
-   has(/p\.scrollTop >= p\.scrollHeight - p\.clientHeight - 2/));
+   has(/p\.scrollTop >= p\.scrollHeight - usablePageViewport\(\)\.height - 2;\s*\n\s*calm = \(Math\.abs\(moved\) <= 1 && !short\) \? calm \+ 1 : 0;/));
 eq("it only re-applies when clamped, so it cannot fight your finger",
    has(/var short = p\.scrollTop < want - 2 &&/));
 eq("it gives up rather than looping for ever", has(/if \(calm < 2 && tries < 16\)\{ requestAnimationFrame\(settle\); return; \}/));
-eq("busy is cleared on every path out", has(/\}\)\(\);\s*\}\);\s*\}/) && has(/handover\.busy = false;\s*\}\)\(\);/));
+/* a lock that stays on stops page turning for good */
+{
+  const fn = n => (html.match(new RegExp("\\n  function " + n + "\\([\\s\\S]*?\\n  \\}")) || [""])[0];
+  const done = fn("finishHandover");
+  eq("busy is cleared on every path out",
+     has(/handover\.pending = null; handover\.busy = false;/) &&                       /* the swap never landed: the clock */
+     /handover\.busy = false;/.test(fn("abandonHandover")) && /handover\.busy = false;/.test(fn("settleLight")) &&
+     /if \(!p\)\{ handover\.busy = false; return; \}/.test(done) &&
+     /handover\.busy = false;\s*handover\.glideCarry = null;[^\n]*\n\s*return;/.test(done) &&      /* a finger still down */
+     /classList\.remove\("swapping"\);\s*handover\.busy = false;\s*handover\.glide = null;/.test(done));   /* the settled end */
+}
 eq("the per-scroll measuring happens once a frame",
    has(/var scrollTick = 0;/) && has(/scrollTick = requestAnimationFrame\(function\(\)\{/));
 

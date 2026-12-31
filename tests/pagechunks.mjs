@@ -32,14 +32,14 @@ eq("a chunk record is normalised like everything else", /if \(kind === "chunk"\)
 console.log("\nbackups carry them, old backups still open:");
 eq("a full backup writes them", /field\("chunks", b\.chunks \|\| \[\]\);/.test(html));
 eq("a single notebook's export carries its own", /sections: r\[2\] \|\| \[\], chunks: r\[3\] \|\| \[\], groups: \[\]/.test(html));
-eq("a file without any is not an error", /var inCk = \(b\.chunks\|\|\[\]\)\.map/.test(html));
+eq("a file without any is not an error", /var inCk = take\(b\.chunks, "chunk"\);/.test(html) && /return \(list \|\| \[\]\)\.map\(function\(x\)\{ var r = normalise/.test(html));
 /* Losing a grouping is recoverable; losing sight of the pages is not. */
 eq("a chunk whose section did not arrive loses the section, not the pages",
    /write\[6\]\.forEach\(function\(x\)\{ if \(x\.sectionId && !scIds\[x\.sectionId\]\) x\.sectionId = null; \}\);/.test(html));
 eq("a page naming a chunk that did not arrive falls back to the implicit group",
    /write\[1\]\.forEach\(function\(x\)\{ if \(x\.chunkId && !ckIds\[x\.chunkId\]\) x\.chunkId = null; \}\);/.test(html));
 eq("and they are written with everything else, in one go",
-   /putMany\(\["notebooks","notes","practices","assets","groups","sections","chunks"\]/.test(html));
+   /putCompared\(\["notebooks","notes","practices","assets","groups","sections","chunks"\]/.test(html));
 
 console.log("\nsync:");
 eq("they are published", /var SYNC_STORES = \["notebooks","notes","sections","chunks","groups","assets"\];/.test(html));

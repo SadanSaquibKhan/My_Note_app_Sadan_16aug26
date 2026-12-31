@@ -83,9 +83,9 @@ export class FakeIDB {
   deleteDatabase(name) { const r = new Req(this, null); setImmediate(() => { delete this.dbs[name]; if (r.onsuccess) r.onsuccess({ target: r }); }); return r; }
 }
 /* the app's storage code, one copy per device, with its own storage and its own clock */
-export function loadCore(html, { idb, SyncCore, skew = () => 0 }) {
+export function loadCore(html, { idb, SyncCore, skew = () => 0, Channel = undefined /* between windows of one device; Node has one of its own, which would join two made-up devices */ }) {
   const code = /<script id="core">([\s\S]*?)<\/script>/.exec(html)[1], m = { exports: {} };
   class D extends Date { constructor(...a) { if (a.length) super(...a); else super(Date.now() + skew()); } static now() { return Date.now() + skew(); } }
-  new Function("indexedDB", "IDBKeyRange", "SyncCore", "module", "Date", "FileReader", code)(idb, FakeKeyRange, SyncCore, m, D, undefined);
+  new Function("indexedDB", "IDBKeyRange", "SyncCore", "module", "Date", "FileReader", "BroadcastChannel", code)(idb, FakeKeyRange, SyncCore, m, D, undefined, Channel);
   return m.exports;
 }

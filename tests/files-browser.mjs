@@ -96,10 +96,17 @@ try {
   T.eq("a page that was ended by hand ends; what was crossed out is not there", !!last && last.title === "S1P4 What next" && /60 \u00b0C/.test(last.html) && !/gone/.test(last.html), last && last.html);
   await undo();
 
+  { const D2 = zip([["[Content_Types].xml", "<x/>"], ["word/document.xml", `<?xml version="1.0"?><w:document ${W_}><w:body>${li("First question", 0, 1)}${p(r("Some words to it."))}${li("Second question", 0, 1)}${li("Third question", 0, 1)}${li("Another list", 0, 3)}${p(r("With a note") + '<w:r><w:footnoteReference w:id="2"/></w:r>')}${p('<w:moveTo>' + r("moved here") + '</w:moveTo>')}${p('<w:r><w:pict><w:txbxContent>' + p(r("in a box")) + '</w:txbxContent></w:pict></w:r>')}</w:body></w:document>`],
+    ["word/numbering.xml", `<w:numbering ${W_}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="0"/></w:num></w:numbering>`]]);
+    await give([["Questions.docx", D2]]); const w2 = await win(); await row("Right after"); const q = await note("^S1P3 ");
+    T.eq("Word: a numbering goes on after a paragraph in between, and another list begins at 1 (11-2)", /<ol><li>First question<\/li><\/ol><p>Some words to it\.<\/p><ol start="2"><li>Second question<\/li><li>Third question<\/li><\/ol><ol><li>Another list<\/li><\/ol>/.test(q.html), q.html);
+    T.eq("moved words are there; a footnote and a text box that are left out are named (11-7)", /moved here/.test(q.html) && /One footnote is left out/.test(w2.warn) && /one text box/.test(w2.warn), [w2.warn, q.html.slice(-300)]); await undo(); }
   T.head("LaTeX, a table, a drawing, a program, several files in one .zip:");
   await give([["chopping.tex", TEX]]); await row("Right after"); a = await note("^S1P3 ");
   T.eq("LaTeX: headings, formulas, lists, table", /<h1>On chopping<\/h1>/.test(a.html) && /<h2>Idea<\/h2>/.test(a.html) && /data-tex="f_\{ch\}"/.test(a.html) && /\\begin\{aligned\} ?V &amp;= A/.test(a.html) && /<ol><li>one<\/li><li>two<ul><li><b>deep<\/b><\/li><\/ul><\/li><\/ol>/.test(a.html) && /<td class="ar"><span class="math"/.test(a.html) && /5 % of it/.test(a.html) && !/\\(cite|label|hline)/.test(a.html), a.html);
   T.eq("and a drawing in TikZ, with what the head of the file says about it", a.pics.length === 1 && /<i>The way<\/i>/.test(a.html) && !/tikz|resizebox|[{}]\s*</.test(a.html.replace(/data-tex="[^"]*"/g, "")) && /fill="#[0-9a-f]{6}"[^>]*stroke/.test(await call(cdp, async function(id){ return (await (await MarginCore.getAsset(id)).blob.text()); }, a.pics[0].id)), [a.pics, a.html.slice(-700)]);
+  await undo(); await give([["prog.tex", "\\documentclass{article}\n\\begin{document}\nIt prints a number. % a remark\n\\begin{lstlisting}[language=C]\nprintf(\"%d\\n\", x); % kept\nreturn 5 % 2;\n\\end{lstlisting}\nDone at 5\\,\\%.\n\\end{document}"]]); await row("Right after"); a = await note("^S1P3 ");
+  T.eq("a program keeps everything behind its % signs, a remark in the text goes (11-4)", /printf\((&quot;|")%d\\n(&quot;|"), x\); % kept/.test(a.html) && /return 5 % 2;/.test(a.html) && !/a remark/.test(a.html) && /5 %\./.test(a.html), a.html);
   await undo(); await give([["drift.csv", "t,v,note\n" + Array.from({ length: 90 }, (_, i) => `${i},${(i / 7).toFixed(2)},"p ${i}, ok"`).join("\n")]]); await row("Right after"); now = await titles(); a = await note("^S1P4 ");
   T.eq("a long table goes over several pages, each with its head", now.length >= was.length + 2 && /<thead><tr><th class="ar">t<\/th>/.test(a.html) && /<td>p \d+, ok<\/td>/.test(a.html), [now, a && a.html.slice(0, 200)]);
   await undo(); await give([["loop.svg", SVG], ["blink.ino", "void setup(){ pinMode(13, OUTPUT); }"]]); w = await win(); T.eq("two files at once", w.head === "2 files" && /2 pages/.test(w.sum), w); await row("Right after"); a = await note("blink"); T.eq("a program stays a program", /<pre>void setup\(\)\{ pinMode\(13, OUTPUT\); \}<\/pre>/.test(a.html), a.html); await undo();
@@ -108,6 +115,8 @@ try {
   await undo();
 
   T.head("what cannot be opened:");
+{ const S1 = SVG.replace("Sensor", "first week"), S2 = SVG.replace("Sensor", "second week").replace("640", "320"); await give([["weeks.zip", zip([["week1/notes.md", "# Week one\n\n![a](images/a.svg)\n"], ["week1/images/a.svg", S1], ["week2/notes.md", "# Week two\n\n![a](./images/a.svg)\n"], ["week2/images/a.svg", S2]])]]); await row("Right after"); const x1 = await note("Week one"), x2 = await note("Week two"), txt = id => call(cdp, async id => await (await MarginCore.getAsset(id)).blob.text(), id);
+    T.eq("two folders with a picture of the same name: each document shows its own (11-1)", x1 && x2 && x1.pics.length === 1 && x2.pics.length === 1 && /first week/.test(await txt(x1.pics[0].id)) && /second week/.test(await txt(x2.pics[0].id)) && !(await titles()).some(t => /Pictures/.test(t)), [await titles(), x1 && x1.html]); await undo(); }
   await give([["broken.docx", "not a zip at all"]], ""); await sleep(900); T.eq("a broken file: one sentence, and nothing has changed", !(await win()).open && /Could not open broken\.docx/.test(await ev(cdp, `document.body.innerText`)) && same(await titles(), was), await titles());
   await ev(cdp, `[...document.querySelectorAll("dialog[open]")].forEach(d => d.close()); 1`);
 

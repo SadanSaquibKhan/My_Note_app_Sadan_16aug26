@@ -5,7 +5,7 @@
    cached — the build number never moved on the tablet even though sync worked.
    Static assets (icons, the on-demand PDF reader) stay cache-first below.
    bump.py bumps CACHE to match index.html's BUILD on every build. */
-const CACHE = "margin-2026-08-16-v246";
+const CACHE = "margin-2026-08-16-v247";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
                "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 /* The PDF reader is 1.4MB and only matters the first time you import a PDF,
@@ -13,7 +13,7 @@ const SHELL = ["./", "./index.html", "./manifest.webmanifest",
    it IS cached once fetched, so importing works with no network afterwards.
    Kept out of SHELL deliberately: a failed fetch of these would otherwise
    fail addAll() and leave the whole app uninstalled. */
-const EXTRA = ["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js", "./news.json"];
+const EXTRA = ["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js", "./news.json", "./privacy.html", "./licences.html"];
 
 /* What another app shares with Margin (a file from Claude, a picture, a text) comes in as a form.
    It is laid into a box of its own, on this device only, and the app is opened: it takes the box
@@ -50,11 +50,23 @@ self.addEventListener("install", e => {
       .then(() => self.skipWaiting())
   );
 });
+/* Only Margin's own old boxes: another web app at the same address keeps its own. */
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== BOX).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== BOX && k.startsWith("margin-")).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+const PATIENCE = 4000;       // how long the network may take before the copy on the device opens
+let slowTill = 0;            // it has just been slow: the next parts of the same page do not wait as long again
+/* Kept without what stands behind the "#": an invitation (#join=…) is the key to somebody's notes, and a cache keeps the whole address. */
+function keep(e, res){
+  if (res.ok){
+    const copy = res.clone();
+    e.waitUntil(caches.open(CACHE).then(c => c.put(e.request.url.split("#")[0], copy)).catch(() => {}));
+/* Kept without what stands behind the "#": an invitation (#join=...) is the key to the notes of somebody, and a cache keeps the whole address. */
+  }
+  return res;
+}
 self.addEventListener("fetch", e => {
   if (e.request.method === "POST" && /\/share$/.test(new URL(e.request.url).pathname) && new URL(e.request.url).origin === self.location.origin){
     e.respondWith(takeShared(e.request)); return;
@@ -79,22 +91,25 @@ self.addEventListener("fetch", e => {
                 p.endsWith("/index.html") ||
                 p.endsWith("/sync-client.js") ||
                 p.endsWith("/manifest.webmanifest");
+  /* An answer that is an error (GitHub has a bad minute) is never kept, and never shown while a good copy
+     lies here. And a network that is there but brings nothing is waited for a few seconds only: everything
+     Margin needs is on the device. The answer that comes later is kept for the next time. */
+  const here = () => caches.match(e.request, { ignoreSearch: true });
+  const page = e.request.mode === "navigate" || p.endsWith("/") || p.endsWith("/index.html");
   if (shell){
-    e.respondWith(
-      fetch(e.request).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-        return res;
-      }).catch(() => caches.match(e.request, { ignoreSearch: true })
-                          .then(hit => hit || caches.match("./index.html")))
-    );
+    const net = fetch(e.request).then(res => keep(e, res));
+    const last = () => here().then(hit => hit || (page ? caches.match("./index.html") : null)).then(hit => hit || Response.error());
+    e.waitUntil(net.catch(() => {}));                 // an answer that comes late is still kept
+    const late = new Promise(go => setTimeout(go, Date.now() < slowTill ? 700 : PATIENCE, null));
+    e.respondWith(Promise.race([net, late]).then(res => {
+      if (res && (res.ok || res.type === "opaqueredirect")){ slowTill = 0; return res; }
+      if (!res) slowTill = Date.now() + 20000;
+      return here().then(hit => hit || res || net);
+    }).catch(last));
     return;
   }
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match("./index.html")))
+    caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => keep(e, res)))
+      .catch(() => Response.error())
   );
 });

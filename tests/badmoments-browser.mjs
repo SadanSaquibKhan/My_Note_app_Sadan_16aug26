@@ -28,7 +28,7 @@ try {
     const p = await book("Evening"); const t = [];
     for (let i = 0; i < 3; i++) { await A.caret("line " + (3 + i) + " the quick brown fox"); await A.type(" word" + i + "x", 5); const t0 = Date.now(); const ok = await until(() => sees(B, "word" + i + "x"), 20000); t.push(ok ? (Date.now() - t0) / 1000 : 99); await sleep(700); }
     T.eq("a word typed on the tablet is on the laptop's screen within seconds (" + t.map(x => x.toFixed(1)).join(", ") + " s)", Math.max(...t) < 8, t);
-    T.eq("both say so in plain words", await until(async () => /saved on both/.test(await word(A)) && /saved on both/.test(await word(B)), 15000), [await word(A), await word(B)]);
+    T.eq("both say so in plain words", await until(async () => /saved on both/.test(await word(A)) && /saved on both/.test(await word(B)), 30000), [await word(A), await word(B)]);      // "I have everything" is told at most every twenty seconds (B3)
     await A.offline(true); await A.ev(`window.dispatchEvent(new Event("offline"))`);
     await A.caret("line 9 the quick brown fox"); await A.type(" offlineword", 5); await sleep(3600);
     T.eq("cut off, the tablet says how many changes are waiting", /1 change waiting/.test(await word(A)), await word(A));
@@ -136,7 +136,7 @@ try {
     await A.close(); A = await openDevice("tablet"); await A.syncOn(srv.url); await settle(2); await A.open(p.nb, p.n);
     T.eq("the tablet updated: everything is there", await has(A, p.n, "NEWBUILD") && await has(A, p.n, "OLDBUILD"));
   }
-  const errs = A.errors.concat(B.errors).filter(e => !/did not accept the write/.test(e));      /* those are the full disk above, refused on purpose */
+  const errs = A.errors.concat(B.errors).filter(e => !/did not accept the write|did not take the change/.test(e));      /* those are the full disk above, refused on purpose */
   T.eq("no errors in either window", !errs.length, errs.slice(0, 3));
 } catch (e) { T.eq("the suite ran to its end", false, e.stack || String(e)); }
 finally { try { if (A) await A.close(); if (B) await B.close(); } catch {} await srv.close(); T.done(); process.exit(process.exitCode || 0); }

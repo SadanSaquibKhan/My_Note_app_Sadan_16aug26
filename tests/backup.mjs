@@ -60,7 +60,7 @@ console.log("packAssetForExport:");
 console.log("bundleJsonParts (streamed, not one giant stringify):");
 {
   const b = {
-    app: "margin", format: 8, schema: 4,
+    app: "margin", format: 9, schema: 4,
     exportedAt: 50, exportedBy: "tablet",
     audioOmitted: true,
     notebooks: [{ id: "nb1", name: "Chem" }],
@@ -84,7 +84,7 @@ console.log("bundleJsonParts (streamed, not one giant stringify):");
   eq("audio record is in the file without bytes",
      parsed && parsed.assets[0].id === "aud1" && parsed.assets[0].blobOmitted === true &&
      parsed.assets[0].data == null);
-  eq("format stays 8", parsed && parsed.format === 8);
+  eq("the format number is written as it is given", parsed && parsed.format === 9);
 }
 
 console.log("keepLocalBytes (restore must not wipe local audio):");
@@ -127,12 +127,14 @@ eq("missing audio does not crash play",
    /function playAudio\(asset, at\)\{[\s\S]{0,220}!asset \|\| !asset\.blob/.test(html));
 
 const enc = grab("encodeAsset");
-eq("encodeAsset exists", /function encodeAsset\(a, skipAudio\)/.test(enc));
+eq("encodeAsset exists", /function encodeAsset\(a, skipAudio, miss\)/.test(enc));
 eq("audio skip happens before any base64",
    enc.indexOf('a.kind === "audio"') < enc.indexOf("blobToData") &&
    enc.indexOf("packAssetForExport(a, null, null, true)") < enc.indexOf("blobToData"));
-eq("FORMAT is still 8 (same backup schema, audio just omitted)",
-   /var FORMAT\s*=\s*8;/.test(html));
+/* 9 added recordings kept in chunks; leaving the sound out needs no number of its own */
+eq("one format number, 9, for every file that is written",
+   /var FORMAT\s*=\s*9;/.test(html) && (html.match(/app: "margin", format: FORMAT,/g) || []).length >= 3 &&
+   !/app: "margin", format: \d/.test(html));
 
 if (bad) console.log("\n" + bad + " failed");
 process.exitCode = bad ? 1 : 0;

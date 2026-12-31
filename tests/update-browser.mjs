@@ -8,7 +8,8 @@
    other one stored.
    Needs a folder with the older build:
      MARGIN_OLDDIR=<folder with index.html, sync-client.js> node tests/browser-run.mjs update
-     MARGIN_SYNCSRV=<folder> for another server */
+     MARGIN_SYNCSRV=<folder> for another server
+   31 Dec 2026: from b246 to b247, back to b246, used there, and forward again: nothing lost. */
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 import { startSyncServer } from "./_syncserver.mjs"; import { openDevice } from "./_twodev.mjs"; import { kit, sleep } from "./_browser.mjs";
 const T = kit(), here = path.dirname(fileURLToPath(import.meta.url)), NEW = path.join(here, ".."), OLD = process.env.MARGIN_OLDDIR;
@@ -25,7 +26,8 @@ const onPage = async (d, id, w) => { const n = await d.note(id); return !!n && !
 const all = async (d, list) => { const miss = []; for (const [id, w] of list) if (!(await onPage(d, id, w)) && !(await where(d, w)).some(k => /^assets\/ver_/.test(k))) miss.push(w); return miss; };
 const tags = (d, id) => d.call(async function (id) { const a = await MarginCore.getPageInk(id); return (a ? a.strokes : []).map(s => s.tag).filter(Boolean).sort().join(); }, id);
 const pic = (d, id) => d.call(async function (id) { const a = await MarginCore.getAsset(id); return a && a.blob ? [a.w, a.blob.size, a.orig ? a.orig.size : 0].join() : null; }, id);
-const build = d => d.ev(`typeof SyncCore === "object" && SyncCore.REV ? "new" : "old"`);
+const number = dir => (/BUILD\s*=\s*"[^"]*\b(b\d+)"/.exec(fs.readFileSync(path.join(dir, "index.html"), "utf8")) || [])[1], WAS = number(OLD);      /* by the number of the build: since b225 both have the new sync */
+const build = d => d.ev(`MarginCore.BUILD.indexOf(${JSON.stringify(WAS)}) >= 0 ? "old" : "new"`);
 try {
   A = await openDevice("tablet", { url }); B = await openDevice("laptop", { url }); await A.syncOn(srv.url); await B.syncOn(srv.url);
   T.head("on the live build, with sync:");

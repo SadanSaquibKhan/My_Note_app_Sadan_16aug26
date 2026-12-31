@@ -1,7 +1,11 @@
 {
+  "id": "/My_Note_app_Sadan_16aug26/index.html",
   "name": "Margin — study notes",
   "short_name": "Margin",
-  "description": "Offline notebooks with a practice space attached to every note.",
+  "description": "A notebook for handwriting, typing, pictures, PDF pages and recordings. Works without the internet.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

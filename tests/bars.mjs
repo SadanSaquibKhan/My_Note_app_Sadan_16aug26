@@ -52,7 +52,11 @@ console.log("");
 console.log("the scroll-back fix is still in place and now settles over frames:");
 eq("the anchor is tracked until the page stops moving", has(/calm = \(Math\.abs\(moved\) <= 1 && !short\) \? calm \+ 1 : 0;/));
 eq("it stops once two calm frames pass", has(/if \(calm < 2 && tries < 16\)\{ requestAnimationFrame\(settle\); return; \}/));
-eq("the swap no longer waits on the database", has(/try \{ flush\(\); \} catch \(e\) \{\}\s*\n    go\(\{ nbId: nbId, noteId: id \}\);/));
+/* the leaving page is handed to storage and the next one is opened at once: nothing is waited for in between */
+{
+  const turn = (html.match(/if \(!light\)\{ try \{ flush\(\); \} catch \(e\) \{\} \}[\s\S]{0,200}?else go\(\{ nbId: nbId, noteId: id \}, true\);/) || [""])[0];
+  eq("the swap no longer waits on the database", !!turn && !/\.then\(|await /.test(turn));
+}
 eq("the anchor residual is tightly bounded now the preview matches", has(/if \(Math\.abs\(d\) > 1 && Math\.abs\(d\) < 400\)\{/));
 
 process.exitCode = bad ? 1 : 0;

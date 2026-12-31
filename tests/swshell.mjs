@@ -21,6 +21,8 @@ eq("offline still falls back to the cached shell",
    /if \(shell\)\{[\s\S]{0,420}caches\.match\("\.\/index\.html"\)/.test(sw));
 eq("big assets (icons, PDF reader) stay cache-first, not re-downloaded",
    /caches\.match\(e\.request, \{ ignoreSearch: true \}\)\.then\(hit => hit \|\| fetch/.test(sw));
+eq("an error page of the server is never kept in place of the app (behaviour: big-12-offline.mjs; badrun-browser.mjs, offline)",
+   /function keep\(e, res\)\{\s*if \(res\.ok\)\{/.test(sw) && (sw.match(/\.put\(e\.request/g) || []).length === 1);
 eq("a new worker still skips waiting, claims, and deletes old caches",
    /self\.skipWaiting\(\)/.test(sw) && /self\.clients\.claim\(\)/.test(sw) && /caches\.delete\(k\)/.test(sw));
 eq("install fetches the shell bypassing the HTTP cache (no stale HTML baked in)",
@@ -28,7 +30,7 @@ eq("install fetches the shell bypassing the HTTP cache (no stale HTML baked in)"
 
 console.log("\nindex.html — the app forces update checks:");
 eq("it calls reg.update() on load",
-   /try \{ reg\.update\(\); \} catch/.test(html));
+   /try \{ reg\.update\(\)\.catch\(function\(\)\{\}\); \} catch/.test(html));
 eq("it re-checks whenever the app returns to the front",
    /visibilitychange[\s\S]{0,140}reg\.update\(\)/.test(html));
 eq("it still shows the 'newer version ready' notice",

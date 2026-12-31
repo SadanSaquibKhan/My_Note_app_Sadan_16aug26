@@ -37,11 +37,16 @@ eq("FEATURE_GUIDE parses", Array.isArray(guide) && guide.length > 0);
 eq("at least 6 groups", guide.length >= 6);
 
 const groups = guide.map(g => g.group);
-["The page", "Writing with the S Pen", "Selecting with lasso", "Typing",
- "Pictures and files", "Bars and lists", "Moving around", "Settings and data"
+["Begin here", "Writing with the pen", "Changing what is there",
+ "Pictures, PDFs and files", "Studying", "Pages and notebooks", "Your notes are safe"
 ].forEach(name => eq("group: " + name, groups.includes(name)));
 
 const items = guide.flatMap(g => g.items || []);
+/* 31 Dec 2026: every row has its small picture, and it exists */
+const drawn = Object.keys(Function("return " + /var GUIDE_DRAW = (\{[\s\S]*?\n  \});/.exec(html)[1])());
+eq("every row has a small picture that exists", items.every(it => it.icon && (it.icon[0] === "~" ? drawn.includes(it.icon.slice(1)) : html.includes("--i-" + it.icon + ":url("))));
+eq("it speaks of what came since b210", ["nib", "Move pages", "Paper", "Record", "Room beside it", "Finger too", "Only read"].every(w => JSON.stringify(guide).includes(w)));
+eq("and no longer of modes that nobody can choose", !/Auto|Immerse|Write mode/.test(JSON.stringify(guide)));
 eq("at least 30 feature rows", items.length >= 30);
 
 const ids = [];
@@ -68,12 +73,12 @@ ids.forEach(id => {
 
 const names = items.map(it => it.name.toLowerCase());
 eq("covers lasso", names.some(n => n.includes("lasso")));
-eq("covers hover", names.some(n => n.includes("hover")));
-eq("covers side button", names.some(n => n.includes("side button")));
-eq("covers favourites", names.some(n => n.includes("favourite")));
-eq("covers shortcuts bar", names.some(n => n.includes("shortcut")));
+eq("covers hover", /Hold the pen just above a button/.test(html));
+eq("covers side button", items.some(it => /button on the side of the pen/.test(it.more)));
+eq("covers favourites", items.some(it => /favourite/i.test(it.brief + it.more)));
+eq("covers shortcuts bar", items.some(it => /shortcuts bar/.test(it.brief + it.more)));
 eq("covers undo", names.some(n => n.includes("undo")));
-eq("covers crop", names.some(n => n.includes("crop")));
+eq("covers crop", items.some(it => /crop/.test(it.more)));
 
 eq("tap a row toggles .on", /classList\.contains\("on"\)/.test(paint ? paint[0] : ""));
 eq("only one row open at a time", /querySelectorAll\("\.featrow"\)/.test(html));

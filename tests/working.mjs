@@ -78,8 +78,23 @@ eq("working HTML goes through the same runtime-markup scrubber as a normal note"
    /figure\.imgblock|\.lit|span\.math/.test(span("function serializeHost", "function serializeBody") +
                                                span("function serialiseHost", "function serializeBody") +
                                                span("function serializeEditor", "function serializeBody")));
-eq("the all-working view orders by parent page, then sheet number, with orphans last",
-   /parentOrder|pageOrder|sourceOrder|orphan/i.test(practiceAll) && /workOrder/.test(practiceAll));
+/* run the real list: by notebook, by where the page stands (not by its name), then by sheet number; a sheet whose page is gone goes last */
+{
+  const fn = (html.match(/\n  function practiceAll\(\)\{[\s\S]*?\n  \}/) || [""])[0];
+  const now = v => ({ then: f => { const r = f(v); return r && r.then ? r : now(r); } });
+  const page = (id, nb, at) => ({ id, notebookId: nb, at });
+  const sheet = (id, on, k) => ({ id, notebookId: "n1", worksFor: on, workOrder: k, html: "written" });
+  const notes = [page("p2", "n1", 2), page("p1", "n1", 1), page("q1", "n2", 1),
+    sheet("lost", "nowhere", 0), sheet("q1w", "q1", 0), sheet("p2w", "p2", 0), sheet("p1w2", "p1", 1), sheet("p1w1", "p1", 0)];
+  let got = "";
+  if (fn) new Function("Promise", "lookNotes", "getAll", "inkOfWorking", "ordinaryPages", "live", "notesBySection", "isDrawer",
+    "isWorkingPage", "plainText", "displayTitle", fn + "\nreturn practiceAll;")(
+    { all: l => now(l.map(x => { let v = x; if (x && x.then) x.then(y => v = y); return v; })) },
+    () => now(notes), store => now(store === "notebooks" ? [{ id: "n2", order: 2 }, { id: "n1", order: 1 }] : []),
+    () => now([]), l => l.filter(n => !n.worksFor), () => true, pages => [{ notes: pages.slice().sort((a, b) => a.at - b.at) }], () => false,
+    n => !!n.worksFor, h => h || "", n => n.id)().then(l => { got = l.map(x => x.practice.id).join(); });
+  eq("the all-working view orders by parent page, then sheet number, with orphans last", got === "p1w1,p1w2,p2w,q1w,lost");
+}
 
 console.log("duplicate, delete and restore never cross the old-store boundary:");
 eq("duplicating a page creates child notes and remaps worksFor to the copied parent",

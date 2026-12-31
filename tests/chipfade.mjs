@@ -33,7 +33,7 @@ eq("it inserts after the page you have open", /return C\.insertPagesAfter\(nbId,
 eq("and the new page belongs to whatever it was put between",
    /var join = \{ chunkId: \(after && after\.chunkId\) \|\| null \};/.test(html));
 eq("on the one path there is since b222, whatever the page is called",
-   /return createNote\(nbId, t, sec, join\)\.then/.test(html) && !/createNote\(nbId, "", sec\)/.test(html));
+   /: createNote\(nbId, t, sec, join\)\)\.then/.test(html) && !/createNote\(nbId, "", sec\)/.test(html));
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exitCode = fail ? 1 : 0;

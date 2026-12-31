@@ -1,0 +1,39 @@
+/* Pages moved by hand in the list (31 Dec 2026, B4 in NEXT.md). Held with the finger and dragged, or dragged with the mouse; one or several;
+   as rows and as large pictures; the line shows where they will lie; Undo brings them back; a list that is only scrolled moves nothing.
+   What the names become is tried at random in tests/movepages.mjs. Run: node tests/browser-run.mjs movepages */
+import { openTab, makeFixture, openNote, call, ev, sleep, waitFor, kit } from "./_browser.mjs"; import { writeFileSync } from "node:fs";
+const T = kit(), tab = await openTab({ width: 876, height: 1300 }), cdp = tab.cdp;
+const row = id => call(cdp, function(id){ const b = [...document.querySelectorAll("#noteList button.row[data-note]")].find(b => b.dataset.note === id); if (!b) return null; const r = b.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
+const order = () => call(cdp, () => [...document.querySelectorAll("#noteList button.row[data-note]")].map(b => b.dataset.note));
+const names = ids => call(cdp, async ids => { const o = []; for (const i of ids) o.push((await MarginCore.getNote(i)).title); return o; }, ids);
+const hint = () => ev(cdp, `[...document.querySelectorAll("#hint, .hint, #toast")].map(e => e.textContent).join(" ")`), said = () => ev(cdp, `document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`);
+const touch = (type, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
+const drag = async (a, b, { hold = 600, steps = 12, shot = "" } = {}) => { await touch("touchStart", { x: a.x, y: a.y }); await sleep(hold); for (let i = 1; i <= steps; i++) { await touch("touchMove", { x: a.x + (b.x - a.x) * i / steps, y: a.y + (b.y - a.y) * i / steps }); await sleep(20); } if (shot) writeFileSync(shot, Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64")); await touch("touchEnd"); await sleep(900); };
+const mouse = async (a, b) => { const m = (type, p, x = {}) => cdp.send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", buttons: 1, clickCount: 1, ...x }); await m("mouseMoved", a, { buttons: 0, button: "none" }); await m("mousePressed", a); for (let i = 1; i <= 10; i++) { await m("mouseMoved", { x: a.x + (b.x - a.x) * i / 10, y: a.y + (b.y - a.y) * i / 10 }); await sleep(16); } await m("mouseReleased", b, { buttons: 0 }); await sleep(900); };
+const undo = async (redo = false) => { await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: redo ? "y" : "z", code: redo ? "KeyY" : "KeyZ", windowsVirtualKeyCode: redo ? 89 : 90, modifiers: 2 }); await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: redo ? "y" : "z", code: redo ? "KeyY" : "KeyZ", windowsVirtualKeyCode: redo ? 89 : 90, modifiers: 2 }); await sleep(1000); };
+try {
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__asked = 0; window.prompt = function(){ window.__asked++; return null; };` });
+  const fx = await makeFixture(cdp, { pages: 6, lines: 10 }), P = fx.pages.map(p => p.id); await openNote(cdp, fx, 1, { immerse: false, settle: 1200 });
+  T.head("a list that does not stand in page order:");
+  await call(cdp, function(){ const s = document.getElementById("sortSel"); s.value = "edited"; s.dispatchEvent(new Event("change")); }); await sleep(500);
+  { const o = await order(), a = await row(o[0]), b = await row(o[2]); await drag(a, { x: b.x, y: b.y + b.h * .4 }); T.eq("nothing is moved, and he is told why", /page order/.test(await said()) && (await names(P)).join() === "S1P1,S1P2,S1P3,S1P4,S1P5,S1P6", await said()); await ev(cdp, `document.getElementById("noticeOk").click()`); await sleep(500); T.eq("one press, and it stands in page order", (await order()).join() === P.join(), await names(await order())); }
+
+  T.head("held with the finger and dragged:");
+  { const a = await row(P[3]), b = await row(P[0]); await drag(a, { x: b.x, y: b.y + b.h * .4 }, { shot: process.env.MARGIN_SHOT }); const want = [P[0], P[3], P[1], P[2], P[4], P[5]]; T.eq("page 4 lies behind page 1", (await order()).join() === want.join(), await names(await order())); T.eq("and the numbers go through", (await names(want)).join() === "S1P1,S1P2,S1P3,S1P4,S1P5,S1P6", await names(want));
+    const live = await ev(cdp, `document.getElementById("body").dataset.noteId`), t = await ev(cdp, `document.getElementById("noteTitle").value`); T.eq("the page that is open is still the same one, under its new number", live === P[1] && t === "S1P3", [live === P[1], t]);
+    T.eq("no name was asked for", (await ev(cdp, "window.__asked")) === 0); T.eq("the line and the little label are gone", await ev(cdp, `!document.querySelector(".mvmark, .mvghost, .mvup")`));
+    await undo(); T.eq("Undo: as it was", (await order()).join() === P.join() && (await names(P)).join() === "S1P1,S1P2,S1P3,S1P4,S1P5,S1P6", await names(P)); await undo(true); T.eq("Redo: moved again", (await order()).join() === want.join(), await names(P)); await undo(); }
+  { const a = await row(P[2]); await touch("touchStart", { x: a.x, y: a.y }); await sleep(700); await touch("touchEnd"); await sleep(400); T.eq("held and let go: a new name is asked for, as ever", (await ev(cdp, "window.__asked")) === 1, await ev(cdp, "window.__asked")); }
+  { const a = await row(P[4]), b = await row(P[1]); await drag(a, b, { hold: 30 }); T.eq("a quick stroke over the list scrolls it and moves nothing", (await names(P)).join() === "S1P1,S1P2,S1P3,S1P4,S1P5,S1P6", await names(P)); }
+
+  T.head("with the mouse, and several at once:");
+  { const a = await row(P[0]), b = await row(P[5]); await mouse(a, { x: b.x, y: b.y + b.h * .4 }); T.eq("the first page dragged to the end", (await order()).join() === [...P.slice(1), P[0]].join(), await names(await order())); T.eq("the page was moved, not opened", (await ev(cdp, `document.getElementById("body").dataset.noteId`)) === P[1]); await undo(); }
+  { await ev(cdp, `document.getElementById("pickBtn").click()`); await sleep(400); for (const i of [4, 5]) { const r = await row(P[i]); await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: r.x, y: r.y, button: "left", clickCount: 1 }); await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: r.x, y: r.y, button: "left", clickCount: 1 }); await sleep(250); }
+    const a = await row(P[5]), b = await row(P[1]); await drag(a, { x: b.x, y: b.y - b.h * .4 }); T.eq("two ticked pages go together", (await order()).join() === [P[0], P[4], P[5], P[1], P[2], P[3]].join(), await names(await order())); await undo(); T.eq("one Undo for both", (await order()).join() === P.join(), await names(await order())); }
+
+  T.head("the large pictures:");
+  await call(cdp, function(){ const b = [...document.querySelectorAll(".filterwrap button")].find(b => /Pictures or names/.test(b.title + b.getAttribute("aria-label"))); b.click(); }); await sleep(300); await call(cdp, function(){ [...document.querySelectorAll(".m5item")].find(b => /Large pictures/.test(b.textContent)).click(); }); await sleep(900);
+  { const a = await row(P[4]), b = await row(P[1]); await drag(a, { x: b.l + 6, y: b.y }, { shot: process.env.MARGIN_SHOT && process.env.MARGIN_SHOT.replace(".png", "2.png") }); T.eq("dragged to the left side of page 2", (await order()).join() === [P[0], P[4], P[1], P[2], P[3], P[5]].join(), await names(await order())); await undo(); }
+  T.eq("afterwards every page still has its own handwriting", (await call(cdp, async ids => { const o = []; for (const i of ids) { const a = await MarginCore.getPageInk(i); o.push(a.strokes[0].pts[1]); } return o; }, P)).join() === fx.pages.map(p => p.barY).join());
+} catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 600)); }
+finally { await tab.close(); T.done(); }

@@ -150,7 +150,7 @@ eq("and added to, not replaced",
    has(/el\.setAttribute\("data-lasso-x", Math\.round\(\(rec\.ox \+ dx\) \* 100\) \/ 100\);/) &&      /* b237: measured on the words themselves, from where the block stood */
    has(/el\.style\.left = rec\.ox \+ "px"; el\.style\.top = rec\.oy \+ "px";/));
 eq("deleting typed blocks is recorded for Undo, before and after",
-   has(/var hitBody = !!\(lasso\.pickedEls && lasso\.pickedEls\.length\) && S\.name !== "practice";/) &&
+   has(/var hitBody = !!\(lasso\.pickedEls && lasso\.pickedEls\.length\) && wordsNoted\(S\);/) &&      /* big reading 06: on a sheet too, in the sheet's own history */
    (html.match(/if \(hitBody && typeof snapText === "function"\) snapText\(\);/g) || []).length === 2);
 eq("only the newest page load is allowed to finish",
    has(/var renderSeq = 0;/) && has(/var mine = \+\+renderSeq;/) &&

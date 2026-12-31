@@ -29,11 +29,11 @@ const STORES = ["notebooks", "notes", "sections", "chunks", "groups", "assets"];
 /* what the app had written is there after it is killed, and nothing else */
 export function copyOf(idb) { const c = new FakeIDB(); for (const [n, b] of Object.entries(idb.dbs)) { const e = c.dbs[n] = { name: n, version: b.version, stores: {}, line: [] }; for (const [s, t] of Object.entries(b.stores)) e.stores[s] = { name: s, keyPath: t.keyPath, map: new Map([...t.map].map(([k, v]) => [k, structuredClone(v)])), ix: structuredClone(t.ix), sorted: null }; } return c; }
 export async function makeDevice(name, srv, o = {}) {
-  const d = { name, idb: new FakeIDB(), offline: false, skew: o.skew || 0, log: [] };
+  const d = { name, idb: new FakeIDB(), offline: false, skew: o.skew || 0, log: [], key: o.key };
   const now = () => Date.now() + d.skew;
   const f = async (p, q = {}) => {
     if (d.offline) throw new Error("Failed to fetch");
-    const r = await fetch((d.url || srv.url) + p, { method: q.method || "GET", headers: { "x-margin-key": "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
+    const r = await fetch((d.url || srv.url) + p, { method: q.method || "GET", headers: { "x-margin-key": d.key || "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
     if (q.bytes && r.ok) return r.arrayBuffer();
     const t = await r.text(); let j = {}; try { j = S.readAnswer(t); } catch (e) { if (r.ok) throw e; }
     if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { status: r.status });
@@ -42,7 +42,7 @@ export async function makeDevice(name, srv, o = {}) {
   d.start = async () => {
     d.C = loadCore(html, { idb: d.idb, SyncCore: S, skew: () => d.skew });
     await d.C.open();
-    d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part });
+    d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, place: () => d.url || srv.url, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part });
     d.C.onWrote(d.E.mark); d.C.onPurge(d.E.bury);
     await d.E.start();
   };

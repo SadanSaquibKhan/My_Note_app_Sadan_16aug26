@@ -46,7 +46,7 @@ try {
   T.eq("and still says which page comes next", l[1].text.length > 2, l[1].text);
   await openNote(cdp, fx, 1);
   const slide = v => call(cdp, function(v){ const s = document.getElementById("setJoinGap"); if (!s) return false; s.value = v; s.dispatchEvent(new Event("input", { bubbles: true })); return true; }, v);
-  const head = () => call(cdp, function(){ return Math.round(document.querySelector("#paper .sheet").getBoundingClientRect().top); });
+  const head = () => call(cdp, function(){ return Math.round(document.querySelector("#paper .sheet").getBoundingClientRect().top) + 0; });      /* + 0: a -0 comes back from the browser as nothing */
   await ev(cdp, `document.getElementById("paper").scrollTop += 0`); const y0 = await head();
   const can = await slide(34); await sleep(300); l = await lines(); const y1 = await head();
   T.eq("Settings make it as thick as he likes, on both sides of a page", can && l[0].h === 34 && l[1].h === 34, l.map(x => x.h));

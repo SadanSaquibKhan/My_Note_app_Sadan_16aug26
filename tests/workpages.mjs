@@ -211,7 +211,10 @@ eq("sections are numbered among the ordinary ones only",
 
 console.log("looking one up does not walk the whole database:");
 eq("there is an index for it", /createIndex\("by_works", "worksFor"\)/.test(html));
-eq("the schema moved up for it", /var DB_VERSION = 5/.test(html));
+/* the index came with version 5; a store that was there before it gets it added at the upgrade */
+eq("the schema moved up for it",
+   +(/var DB_VERSION = (\d+);/.exec(html) || [0, 0])[1] >= 5 &&
+   /if \(oldVersion >= 1 && oldVersion < 5 && tx[^\n]*\{\s*var nn = tx\.objectStore\("notes"\);\s*if \(!nn\.indexNames\.contains\("by_works"\)\) nn\.createIndex\("by_works", "worksFor"\);/.test(html));
 eq("an existing database has the index added rather than created",
    /oldVersion >= 1 && oldVersion < 5[\s\S]*?createIndex\("by_works"/.test(html));
 eq("the lookup uses the index", /byIndex\("notes", "by_works", noteId\)/.test(html));

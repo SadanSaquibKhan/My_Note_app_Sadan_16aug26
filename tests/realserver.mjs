@@ -12,11 +12,11 @@ const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "sync
 let Miniflare; try { ({ Miniflare } = createRequire(path.resolve(process.env.MINIFLARE || "../mini", "x.js"))("miniflare")); } catch (e) {}
 if (!Miniflare || !process.env.OLDWORKER){ console.log("skipped: needs MINIFLARE and OLDWORKER, see the head of this file"); process.exit(0); }
 const NEW = path.join(HERE, "worker.js"), OLD = process.env.OLDWORKER, SCHEMA = path.join(HERE, "schema.sql"), D1 = path.join(os.tmpdir(), "margin-d1-" + process.pid);
-fs.rmSync(D1,{recursive:true,force:true});
+for(const d of [D1,D1+"-shelves"]) fs.rmSync(d,{recursive:true,force:true});
 let ok=0,bad=0; const c=(w,b,x="")=>{ if(b){ok++;console.log("  OK   "+w+(x!==""?"  ["+x+"]":""));}else{bad++;console.log("  BAD  "+w+"  "+x);} };
-const start=async(p)=>{ const mf=new Miniflare({modules:true,script:fs.readFileSync(p,"utf8"),compatibilityDate:"2026-08-06",bindings:{SYNC_KEY:"k"},d1Databases:{DB:"margin"},d1Persist:D1}); await mf.ready; return mf; };
-const H={"x-margin-key":"k","content-type":"application/json"};
-const call=async(mf,m,path,body,txt)=>{ const t=Date.now(); const r=await mf.dispatchFetch("http://s"+path,{method:m,headers:H,body:body==null?undefined:(typeof body==="string"?body:JSON.stringify(body))}); const s=await r.text(); return {st:r.status,t:Date.now()-t,s,j:txt?null:JSON.parse(s)}; };
+const start=async(p,shelf)=>{ const mf=new Miniflare({modules:true,script:fs.readFileSync(p,"utf8"),compatibilityDate:"2026-08-06",bindings:{SYNC_KEY:"k"},d1Databases:{DB:"margin"},d1Persist:D1,...(shelf?{durableObjects:{SHELF:{className:"Shelf",useSQLite:true}},durableObjectsPersist:D1+"-shelves"}:{})}); await mf.ready; return mf; };
+const OWN={"x-margin-key":"k","content-type":"application/json"};
+const call=async(mf,m,path,body,txt,H=OWN)=>{ const t=Date.now(); const r=await mf.dispatchFetch("http://s"+path,{method:m,headers:H,body:body==null?undefined:(typeof body==="string"?body:JSON.stringify(body))}); const s=await r.text(); return {st:r.status,t:Date.now()-t,s,j:txt?null:JSON.parse(s)}; };
 const env=(o,rows)=>{ const l=JSON.stringify({...o,rows:rows.map(({body,...r})=>({...r,n:body.length}))}); return l.length+"\n"+l+rows.map(r=>r.body).join(""); };
 const un=(t)=>{ const i=t.indexOf("\n"),n=+t.slice(0,i),h=JSON.parse(t.slice(i+1,i+1+n)); let p=i+1+n; for(const r of h.rows){r.body=t.slice(p,(p+=r.n));} if(p!==t.length) throw new Error("envelope"); return h; };
 
@@ -54,6 +54,12 @@ r=await call(mf,"POST","/get",{keys:["notes/nt_2","assets/ink_nt_7"]},true); h=u
 const many=[]; for(let i=0;i<100;i++) many.push({store:"assets",id:"ink_nt_"+i,was:-1,deleted:0,body:JSON.stringify({id:"ink_nt_"+i,strokes:"z".repeat(9000)})});
 r=await call(mf,"POST","/rows",env({device:"neu"},many),true); c("a hundred pieces in one go",r.st===200&&un(r.s).took.length===100,r.t+" ms");
 r=await call(mf,"GET","/files/"+"a".repeat(64)+"?n=5"); c("no file store connected: says so",r.st===501);
+/* is there anybody at the other end (B3), and what Cloudflare's own counting says about the written rows askless.mjs reckons with */
+{ const ask=async(d,o="")=>un((await call(mf,"POST","/changes","after=99999999&device="+d+o,true)).s).other, said=[await ask("tab","&rest=1"),await ask("one"),await ask("two"),await ask("one")];
+  c("how long ago the other device was there, also as a POST",said[1]>=0&&said[2]>=0&&said[2]<5000&&said[3]>=0&&said[3]<5000,said.join(", "));
+  const visit=(at)=>db.prepare("INSERT INTO visits (device, at) VALUES (?, ?) ON CONFLICT(device) DO UPDATE SET at = excluded.at WHERE excluded.at >= visits.at + 60000").bind("one",at).run(), now=Date.now(), w=[(await visit(now+1000)).meta.rows_written,(await visit(now+61000)).meta.rows_written];
+  c("a visit costs one written row, and none within the minute",w[0]===0&&w[1]===1,w.join(", "));
+  const page=(await db.prepare("UPDATE records SET updated_at = updated_at + 1, seq = (SELECT MAX(seq)+1 FROM records) WHERE id = 'nt_2'").run()).meta.rows_written; c("a page written again costs three: itself and two indexes",page===3,page); }
 /* the tray (b244): recordings passed on in pieces of half a megabyte */
 { const name="7".repeat(64), text="A".repeat(699052), post=(device,o={})=>call(mf,"POST","/tray",{device,want:[],...o}), put=async(i,t)=>{ const t0=Date.now(), q=await mf.dispatchFetch("http://s/tray/"+name+"/"+i,{method:"PUT",headers:{"x-margin-key":"k"},body:t}); await q.text(); return {st:q.status,t:Date.now()-t0}; };
   r=await call(mf,"GET","/hello"); c("the tray: hello says that there is one, and how much the database weighs",r.j.tray===true&&r.j.size>1000000,r.j.size);
@@ -66,6 +72,30 @@ r=await call(mf,"GET","/files/"+"a".repeat(64)+"?n=5"); c("no file store connect
   await post("lap"); l=(await db.prepare("SELECT (SELECT COUNT(*) FROM tray)+(SELECT COUNT(*) FROM asks) AS n").all()).results[0].n; c("the tray: empty at the end",l===0); for(let k=0;k<3;k++){ await post("lap",{want:[{h:name,n:5*524288,need:"0-4"}]}); for(let i=0;i<5;i++) await put(i,text); await post("lap"); }
   const later=(await call(mf,"GET","/hello")).j.size; c("the tray: its room is used again and again, the database does not grow",later<=before+800000,before+" -> "+later); }
 r=await mf.dispatchFetch("http://s/changes",{method:"OPTIONS"}); c("the browser may ask first",r.status===200&&/PUT/.test(r.headers.get("access-control-allow-methods"))); await r.text();
+r=await call(mf,"GET","/people"); c("without the place for shelves: no people, and it says so",r.st===501,r.s);
+await mf.dispose();
+
+/* the shelves of the people he invites: Durable Objects with a database of their own */
+mf=await start(NEW,true); db=await mf.getD1Database("DB");
+const dump=async()=>JSON.stringify((await db.prepare("SELECT store,id,updated_at,device,seq,LENGTH(body) n FROM records ORDER BY store,id").all()).results), whole=await dump();
+{ const A=(await call(mf,"POST","/people",{name:"Aña 😀"})).j, B=(await call(mf,"POST","/people",{name:"Bo"})).j, as=k=>({"x-margin-key":k,"content-type":"application/json"});
+  c("people: two are invited",/^[\w-]{43}$/.test(A.key)&&A.key!==B.key,A.name+", "+B.name);
+  r=await call(mf,"GET","/hello",null,false,as(A.key)); c("a shelf: made at the first visit, in "+r.t+" ms",r.st===200&&r.j.owner===false&&r.j.name==="Aña 😀"&&r.j.v===2&&r.j.files===false,r.s);
+  const start0=Date.now(); let t=0,ok_=true; for(let i=0;i<recs.length;i+=40){ const q=await call(mf,"POST","/rows",env({device:"a"},recs.slice(i,i+40).map(x=>({store:x.store,id:x.id,was:0,deleted:0,body:JSON.stringify(x.body)}))),true,as(A.key)); ok_=ok_&&q.st===200&&un(q.s).took.length===Math.min(40,recs.length-i); t=Math.max(t,q.t); }
+  c("a shelf: takes a whole library",ok_,recs.length+" rows, "+(Date.now()-start0)+" ms, slowest "+t+" ms");
+  let after=0,all=0,seqs=[]; for(;;){ const h=un((await call(mf,"GET","/changes?after="+after+"&device=neu",null,true,as(A.key))).s); all+=h.rows.length; after=h.next; if(!h.more) break; } c("a shelf: everything comes back, numbered from 1",all===recs.length&&after===recs.length,all+", last number "+after);
+  const l=(await call(mf,"GET","/index?after=0",null,false,as(A.key))).j.list; c("a shelf: the list",l.length===recs.length);
+  r=await call(mf,"POST","/push",{records:[{store:"notes",id:"nt_1",updated_at:Date.now()+9,deleted:0,device:"x",body:{html:"alt"}}]},false,as(A.key)); c("a shelf: an old build writes too",r.st===200&&r.j.count===1);
+  r=await call(mf,"GET","/changes?after=0&device=neu",null,true,as(B.key)); c("the other one's shelf is empty",un(r.s).rows.length===0&&un(r.s).next===0,r.s.slice(0,80));
+  const text="A".repeat(699052), nm="8".repeat(64); await call(mf,"POST","/tray",{device:"a",want:[{h:nm,n:9e5,need:"0-1"}]},false,as(A.key)); const put=await mf.dispatchFetch("http://s/tray/"+nm+"/0",{method:"PUT",headers:{"x-margin-key":A.key},body:text}); await put.text(); const got=await(await mf.dispatchFetch("http://s/tray/"+nm+"/0",{headers:{"x-margin-key":A.key}})).text();
+  const other=await mf.dispatchFetch("http://s/tray/"+nm+"/0",{headers:{"x-margin-key":B.key}}); await other.text(); c("a shelf: a piece of a recording goes through, and not to the other one",put.status===200&&got===text&&other.status===404);
+  const say=await mf.dispatchFetch("http://s/changes?after=0&device=q",{headers:{"x-margin-key":A.key,"x-margin-who":encodeURIComponent('{"n":2,"name":"Bo"}'),origin:"http://localhost:8080"}}); const st=await say.text(); c("a header from outside changes nothing, none of the inner ones gets out",un(st).rows.length>0&&!say.headers.get("x-margin-weight")&&!say.headers.get("x-margin-who")&&say.headers.get("access-control-allow-origin")==="http://localhost:8080",[...say.headers.keys()].join());
+  await new Promise(z=>setTimeout(z,300)); r=await call(mf,"GET","/people"); c("the list: who was here, and how much lies there",r.j.people.length===2&&r.j.people[0].seen>0&&r.j.people[0].size>10000&&!/"k"|room|key/.test(r.s),r.s);
+  r=await call(mf,"POST","/people/"+A.n,{off:true}); r=await call(mf,"GET","/hello",null,false,as(A.key)); c("switched off: the door is closed",r.st===401);
+  await call(mf,"POST","/people/"+A.n,{off:false}); const N=(await call(mf,"POST","/people/"+A.n,{newkey:true})).j; r=await call(mf,"GET","/hello",null,false,as(A.key)); const r2=await call(mf,"GET","/index?after=0",null,false,as(N.key)); c("a new key: the old one is dead, the shelf is whole",r.st===401&&r2.j.list.length===recs.length);
+  const bad=[]; for(let i=0;i<13;i++){ const q=await mf.dispatchFetch("http://s/hello",{headers:{"x-margin-key":"guess"+i,"cf-connecting-ip":"203.0.113.9"}}); await q.text(); bad.push(q.status); } c("eleven wrong keys: a pause",bad.filter(x=>x===401).length===10&&bad.slice(10).every(x=>x===429),bad.join());
+  await mf.dispose(); mf=await start(NEW,true); db=await mf.getD1Database("DB"); r=await call(mf,"GET","/index?after=0",null,false,as(N.key)); c("started anew: the shelf is still there",r.st===200&&r.j.list.length===recs.length);
+  c("the owner's own table is as it was",await dump()===whole); }
 await mf.dispose();
 
 mf=await start(OLD); db=await mf.getD1Database("DB");

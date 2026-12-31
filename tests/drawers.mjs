@@ -61,7 +61,7 @@ eq("a built-in drawer cannot be deleted through the ordinary section dialog",
 eq("deleting a source page keeps linked Working/Summary pages",
    !/practicesFor\(id/.test(deleteNote) && !/by_works/.test(deleteNote));
 eq("a kept child has an explicit Source missing state and Relink action",
-   /Source missing/i.test(html) && /Relink/i.test(html));
+   /Source missing/i.test(html) && /join again/i.test(html));
 
 console.log("chip maths remains page-relative after filtering:");
 /* gone with the old chip (b229): stickiness is a fraction of the current page share, not the whole track */

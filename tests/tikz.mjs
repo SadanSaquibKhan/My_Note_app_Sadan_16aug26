@@ -8,6 +8,8 @@ let pass = 0, fail = 0; const eq = (name, ok, got) => { if (ok) pass++; else fai
 const block = (t, n) => { const a = t.indexOf("/* " + n + ": begin */"), b = t.indexOf("/* " + n + ": end */"); return a < 0 || b < 0 ? "" : t.slice(a, b); };
 eq("the block stands in the app and in the link, letter for letter the same", block(app, "MG-01 drawings").length > 1000 && block(app, "MG-01 drawings") === block(link, "MG-01 drawings"));
 const { Tikz, Md } = new Function(block(app, "MG-07 words") + "\n" + block(app, "MG-01 drawings") + "\nreturn { Tikz: Tikz, Md: Md };")(), draw = t => Tikz.svg("%tikz\n" + t), ok = t => { const r = draw(t); return !r.error && r.w > 10 && r.h > 10 && !/NaN|undefined|Infinity/.test(r.s) && !r.left.length; }, why = t => draw(t).error || draw(t).left;
+/* a distance between the marks of an axis that never comes to an end (03-2): it is drawn with marks of its own choice, at once */
+{ const t0 = Date.now(), o = Tikz.svg("%tikz\n\\begin{tikzpicture}\\begin{axis}[ytick distance=-1, xtick distance=0.0000001]\\addplot coordinates {(0,0) (1,5)};\\end{axis}\\end{tikzpicture}"); eq("marks at a distance of -1 or of nothing: drawn, and at once", !!o && Date.now() - t0 < 1500, Date.now() - t0); }
 const R = String.raw;
 /* whether it is flawless XML: every tag closes */
 const xml = s => { const up = []; for (const m of s.matchAll(/<(\/?)([a-zA-Z]+)((?:"[^"]*"|[^"<>])*?)(\/?)>/g)){ if (m[1]){ if (up.pop() !== m[2]) return false; } else if (!m[4]) up.push(m[2]); } return !up.length && !/<[^a-zA-Z\/]|&(?!amp;|lt;|gt;|quot;)/.test(s); };

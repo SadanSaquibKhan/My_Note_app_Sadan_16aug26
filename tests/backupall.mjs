@@ -87,8 +87,8 @@ if (!OLD) {
   const raw = new Uint8Array(await big.arrayBuffer()); let good = true;
   for (const step of [1, 7, 64, 1001]) { const slim = raw.slice(0); const fake = { size: slim.length, slice(p, q) { return { arrayBuffer: async () => slim.slice(p, q).buffer }; } }; if (step === 1 && slim.length > 4e6) continue; const src = E.readBackupFile.toString(); void src; let got = []; const F = await fresh(); const h = await F.readBackupFile(Object.assign(fake, { slice: (p, q) => ({ arrayBuffer: async () => slim.slice(p, q).buffer }) }), l => { got = got.concat(l); }); good = good && got.length === n && JSON.stringify(h.notes) === JSON.stringify(head.notes); }
   eq("read back the same whatever the stretches", good);
-  const cut = big.slice(0, Math.floor(big.size * .6)); let msg = ""; const G = await fresh(); try { await G.importFile(cut, { mode: "both" }); } catch (e) { msg = e.message; }
-  eq("a file that is cut off says so", /cut off/.test(msg), msg);
+  const cut = big.slice(0, Math.floor(big.size * .6)); let msg = ""; const G = await fresh(), half = await G.importFile(cut, { mode: "both" });
+  eq("a file that is cut off says so, and all its pages are here (the attachments come last; tests/disaster.mjs cuts it everywhere)", half.cut === true && (await G.allNotes()).length === (await E.allNotes()).length, half);
   msg = ""; try { await G.importFile(new Blob(['{"app":"other","assets":[{"id":"x"}]}']), { mode: "both" }); } catch (e) { msg = e.message; } eq("a file of another app is refused, nothing is written", /isn't a Margin backup/.test(msg) && Object.keys(await dump(G)).filter(k => k === "assets/x").length === 0, msg);
   const light = await E.exportFile({ bytes: "none" }), H = await fresh(); await H.importFile(light, { mode: "both" }); const h = await dump(H);
   eq("the small daily file has words and handwriting, and knows which pictures it left out", light.size < 20000 && Object.values(h).some(r => r.kind === "image" && r.blobOmitted && !r.blob) && Object.values(h).some(r => r.kind === "page" && r.strokes.length === 2), light.size);

@@ -24,6 +24,10 @@ for (const how of ["the page", "its notebook"]) for (const first of ["the deleti
 }
 { const { T, L, p, end } = await two(); await draw(T, p.id, strokes("old", 3)); await settle([T, L], 2); await L.C.deleteNote(p.id); await settle([L, T]); eq("deleted and nothing written: it goes to the trash on both", !!(await T.C.getNote(p.id)).deletedAt && !!(await L.C.getNote(p.id)).deletedAt); await end(); }
 
+/* both began to write by hand on a page while they were apart, so nobody knows of a common beginning (random world 9003, 31 Dec 2026) */
+{ const { T, L, p, end } = await two(); await settle([T, L], 2); T.offline = L.offline = true; await draw(T, p.id, strokes("tab", 9)); await new Promise(r => setTimeout(r, 15)); await draw(L, p.id, strokes("lap", 1)); await L.C.deleteNote(p.id); T.offline = false; await T.sync(); L.offline = false; await settle([L, T], 3);
+  const t = await T.C.getNote(p.id), l = await L.C.getNote(p.id); eq("deleted by one who had not seen the other's first strokes on it: the page stays, with the strokes of both", !t.deletedAt && !l.deletedAt && await ink(T, p.id) === 10 && await ink(L, p.id) === 10, [t.deletedAt, l.deletedAt, await ink(T, p.id), await ink(L, p.id)]); await end(); }
+
 console.log("erased for good on the tablet before the laptop was told:");
 { const { T, L, p, end } = await two(); await draw(T, p.id, strokes("lecture", 200)); await type(T, p.id, "<p>one</p>"); const im = await T.C.createImage(p.id, new Blob([Uint8Array.from({ length: 70000 }, (_, i) => (i * 3) % 251)], { type: "image/jpeg" }), 400, 300); await settle([T, L], 2);
   T.offline = true; await T.C.deleteNote(p.id); await T.C.emptyTrash(); T.offline = false; await settle([T, L], 2);

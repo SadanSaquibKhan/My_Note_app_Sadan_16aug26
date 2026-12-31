@@ -69,7 +69,9 @@
       });
       if (s.indexOf("](") >= 0) s = s.replace(/\[((?:[^\[\]\\]|\[[^\[\]]{0,200}\]){1,600})\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+["'][^)\n]*["'])?\s*\)/g, function(m, label, u){
         var l = emph(tags(label, st), st);
-        return /^(https?:|mailto:)/i.test(u) ? put(st, link(u, l)) : l;
+        if (/^(https?:|mailto:)/i.test(u)) return put(st, link(u, l));
+        /* nothing to go to from here (a file beside the text): the address stays, as words. Not a place in the same text, and nothing that runs */
+        return l + (u === label || /^(#|data:|\w*script:)/i.test(u) ? "" : put(st, " (" + esc(u) + ")"));
       });
       s = s.replace(/<((?:https?:\/\/|mailto:)[^\s<>]+)>/gi, function(m, u){ return put(st, link(u, esc(u.replace(/^mailto:/i, "")))); });
       s = s.replace(/(^|[\s(\[*_"'])(https?:\/\/[^\s<>"'\uE000\uE001]+)/gi, function(m, p, u){
@@ -157,21 +159,29 @@
             if (buf.join("").trim()){ out.push({ h: "<p>" + maths(buf.join("\n"), true) + "</p>" }); i = j + 1; continue; }
           }
         }
-        if ((m = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(ln)) && m[2]){
-          var h = "h" + Math.min(3, m[1].length);
-          out.push({ h: "<" + h + ">" + inline(m[2], st) + "</" + h + ">" }); i++; continue;
+        if ((m = /^ {0,3}(#{1,6})\s+(\S.*)$/.exec(ln))){
+          var h = "h" + Math.min(3, m[1].length), said = m[2].trim(), z = said.length;
+          /* the signs that close a heading have a blank before them: the # of "C#" is a letter of his */
+          while (said.charAt(z - 1) === "#") z--;
+          if (z < said.length && /\s/.test(said.charAt(z - 1))) said = said.slice(0, z).trim();
+          out.push({ h: "<" + h + ">" + inline(said, st) + "</" + h + ">" }); i++; continue;
         }
         if (LINE.test(ln)){ out.push({ h: "<hr>" }); i++; continue; }
         if (isTable(L, i)){
           var head = cells(L[i]), al = cells(L[i + 1]).map(function(c){ return /^:.*:$/.test(c) ? "ac" : (/:$/.test(c) ? "ar" : ""); });
+          var wide = head.length, body = [];
+          for (j = i + 2; j < n && L[j].trim() && L[j].indexOf("|") >= 0; j++){
+            var cs = cells(L[j]); while (cs.length > head.length && !cs[cs.length - 1]) cs.pop();
+            body.push(cs); wide = Math.max(wide, cs.length);
+          }
+          /* a row longer than the head: the table gets as wide as that row, nothing of his is left out (one mad row does not widen a thousand others) */
+          if (wide > head.length && wide * body.length > 20000) wide = head.length;
           var row = function(cs, t){
-            return "<tr>" + head.map(function(x, k){
-              return "<" + t + (al[k] ? ' class="' + al[k] + '"' : "") + ">" + (inline(cs[k] || "", st) || "<br>") + "</" + t + ">";
-            }).join("") + "</tr>";
+            for (var s = "<tr>", k = 0; k < wide || k < cs.length; k++)
+              s += "<" + t + (al[k] ? ' class="' + al[k] + '"' : "") + ">" + (inline(cs[k] || "", st) || "<br>") + "</" + t + ">";
+            return s + "</tr>";
           };
-          var body = "";
-          for (j = i + 2; j < n && L[j].trim() && L[j].indexOf("|") >= 0; j++) body += row(cells(L[j]), "td");
-          out.push({ h: '<table class="mdt"><thead>' + row(head, "th") + "</thead><tbody>" + body + "</tbody></table>" });
+          out.push({ h: '<table class="mdt"><thead>' + row(head, "th") + "</thead><tbody>" + body.map(function(r){ return row(r, "td"); }).join("") + "</tbody></table>" });
           i = j; continue;
         }
         if (/^ {0,3}>/.test(ln)){
@@ -253,11 +263,14 @@
         }).join("") + (num ? "</ol>" : "</ul>") });
       return i;
     }
+    /* the head of a LaTeX file up to its first \begin. Every line can be read in one way only: a head with
+       two ways for each remark (24 packages) would be tried for longer than anybody waits */
+    var HEAD = /^\s*((\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset)|%)[^\n]*\n\s*)*(\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset)[^\n]*)?\\begin\s*\{(tikzpicture|circuitikz|document)\}/;
     function fence(code, info, st){
       var lang = (/^\S*/.exec(info) || [""])[0].toLowerCase(), more = info.slice(lang.length).trim();
       if (lang === "math" || lang === "katex") return "<p>" + maths(code, true) + "</p>";
-      if (/^(tikz|circuitikz|pgfplots|tikzpicture)$/.test(lang) || (/^(latex|tex|)$/.test(lang) && /^\s*(\\(documentclass|usepackage|usetikzlibrary|tikzset|pgfplotsset)[^\n]*\s*|%[^\n]*\n)*\\begin\s*\{(tikzpicture|circuitikz|document)\}/.test(code) && /\\begin\s*\{(tikzpicture|circuitikz)\}/.test(code))) return figure("%tikz\n" + code, more, st);
-      if (lang === "svg" && /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(code)) return figure(code, more, st);
+      if (/^(tikz|circuitikz|pgfplots|tikzpicture)$/.test(lang) || (/^(latex|tex|)$/.test(lang) && HEAD.test(code) && /\\begin\s*\{(tikzpicture|circuitikz)\}/.test(code))) return figure("%tikz\n" + code, more, st);
+      if (lang === "svg" && /^\s*(<\?xml[^>]*>\s*)?(<!--((?!-->)[\s\S])*-->\s*)*<svg[\s>]/i.test(code)) return figure(code, more, st);
       return "<pre>" + esc(code) + "</pre>";
     }
     /* A drawing or a picture. Whoever calls says what becomes of it (opt.figure

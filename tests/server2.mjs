@@ -3,21 +3,34 @@
    itself: nobody types SQL. It must go on answering the old builds exactly as before,
    never write over a row the device has not seen, and lose nothing when it is set back
    to its old code for a while (the dashboard's "Rollback") and forward again.
-   Run: node tests/server2.mjs */
-import path from "node:path"; import fs from "node:fs"; import os from "node:os"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module"; import { startSyncServer } from "./_syncserver.mjs";
+   All of it is done twice (accounts, step 1c): over the owner's table, and over the shelf of
+   somebody he has invited, which is another kind of database behind the same program.
+   Run: node tests/server2.mjs   (SHELF=1: only over the shelf) */
+import path from "node:path"; import fs from "node:fs"; import os from "node:os"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module"; import { spawnSync } from "node:child_process"; import { startSyncServer } from "./_syncserver.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = path.join(here, "../sync-server"), S = createRequire(import.meta.url)("../sync-client.js");
 let ok = 0, bad = 0; const eq = (l, c, d) => { if (c) { ok++; console.log("  ok   " + l); } else { bad++; console.log("  FAIL " + l + (d === undefined ? "" : "   <- " + JSON.stringify(d).slice(0, 300))); } };
-const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "margin-srv-")), "db.sqlite"), run = o => startSyncServer({ workerPath: path.join(dir, "worker.js"), schemaPath: path.join(dir, "schema.sql"), dbFile: file, r2: true, ...o });
-const ask = async (srv, p, o = {}) => { const r = await fetch(srv.url + p, { method: o.method || (o.body || o.text || o.raw ? "POST" : "GET"), headers: { "x-margin-key": o.key || "test-key" }, body: o.raw || o.text || (o.body ? JSON.stringify(o.body) : undefined) }); const t = await r.text(); let j; try { j = S.readAnswer(t); } catch { j = t; } return { s: r.status, j, h: r.headers }; };
+const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "margin-srv-")), "db.sqlite"), start = o => startSyncServer({ workerPath: path.join(dir, "worker.js"), schemaPath: path.join(dir, "schema.sql"), dbFile: file, r2: true, ...o });
+/* over a shelf: the same questions with the key of a member, and a look into his database instead of the owner's */
+const SHELF = process.env.SHELF === "1"; let mine = null;
+const run = async o => {
+  const srv = await start(o); if (!SHELF) return srv;
+  const own = (p, body) => fetch(srv.url + p, { method: body ? "POST" : "GET", headers: { "x-margin-key": "test-key" }, body: body && JSON.stringify(body) }).then(r => r.json());
+  if (!mine) { mine = await own("/people", { name: "Somebody" }); await own("/people/" + mine.n, { mb: 900 }); }
+  const room = srv.db.prepare("SELECT room FROM people").get().room, db = srv.shelf(room), me = srv.shelves.get(room);
+  return { url: srv.url, db, env: me.object.env, stats: { set sizeAs(n) { me.sizeAs = n; }, get billed() { return me.written; } }, faults: srv.faults, close: () => srv.close(), owner: srv };
+};
+const ask = async (srv, p, o = {}) => { const r = await fetch(srv.url + p, { method: o.method || (o.body || o.text || o.raw ? "POST" : "GET"), headers: { "x-margin-key": o.key || KEY() }, body: o.raw || o.text || (o.body ? JSON.stringify(o.body) : undefined) }); const t = await r.text(); let j; try { j = S.readAnswer(t); } catch { j = t; } return { s: r.status, j, h: r.headers }; };
+const KEY = () => mine ? mine.key : "test-key";
 const rows = (srv, device, list) => ask(srv, "/rows", { text: S.frame({ device }, list.map(r => ({ deleted: 0, was: 0, ...r, body: typeof r.body === "string" ? r.body : JSON.stringify(r.body) }))) });
 /* exactly what the present server does on /push */
 const oldPush = (srv, r) => srv.db.prepare("INSERT INTO records (store,id,updated_at,deleted,device,body) VALUES (?,?,?,?,?,?) ON CONFLICT(store,id) DO UPDATE SET updated_at=excluded.updated_at, deleted=excluded.deleted, device=excluded.device, body=excluded.body WHERE excluded.updated_at > records.updated_at").run(r.store, r.id, r.updated_at, 0, r.device, JSON.stringify(r.body));
 
 let srv = await run();
+console.log(SHELF ? "\n==== over the shelf of a member ====" : "\n==== over the owner's table ====");
 console.log("\na table the present server filled:");
 for (let i = 0; i < 12; i++) oldPush(srv, { store: "notes", id: "n" + i, updated_at: 1000 - i * 10, device: i % 2 ? "tab" : "lap", body: { id: "n" + i, html: "old " + i } });
 eq("without the password nothing is answered", (await ask(srv, "/hello", { key: "wrong" })).s === 401);
-const h = await ask(srv, "/hello"); eq("the first question brings the table up to date", h.s === 200 && h.j.v === 2 && h.j.files === true && srv.db.prepare("SELECT COUNT(*) AS n FROM records WHERE seq IS NULL").get().n === 0, h);
+const h = await ask(srv, "/hello"); eq("the first question brings the table up to date", h.s === 200 && h.j.v === 2 && h.j.files === !SHELF && srv.db.prepare("SELECT COUNT(*) AS n FROM records WHERE seq IS NULL").get().n === 0, h);
 eq("the browser is told to ask \"may I?\" only once a day", h.h.get("access-control-max-age") === "86400");
 let c = await ask(srv, "/changes?after=0&device=lap"); eq("a device gets everything that is not its own, whatever the clocks said", c.j.rows.length === 6 && c.j.rows.every(r => r.device === "tab" && JSON.parse(r.body).html), c.j.rows.length);
 eq("and nothing the second time", (await ask(srv, "/changes?after=" + c.j.next + "&device=lap")).j.rows.length === 0);
@@ -37,7 +50,7 @@ const seen = c.j.next; c = await ask(srv, "/changes?after=" + seen + "&device=la
 
 console.log("\nmany and large rows:");
 await rows(srv, "tab", Array.from({ length: 30 }, (_, i) => ({ store: "assets", id: "big" + i, body: JSON.stringify({ id: "big" + i, pad: "x".repeat(90000) }) })));
-let after = c.j.next, n = 0, turns = 0, most = 0; for (;;) { const r = await fetch(srv.url + "/changes?after=" + after + "&device=lap", { headers: { "x-margin-key": "test-key" } }), t = await r.text(); most = Math.max(most, t.length); const j = S.readAnswer(t); n += j.rows.length; after = j.next; turns++; if (!j.more) break; }
+let after = c.j.next, n = 0, turns = 0, most = 0; for (;;) { const r = await fetch(srv.url + "/changes?after=" + after + "&device=lap", { headers: { "x-margin-key": KEY() } }), t = await r.text(); most = Math.max(most, t.length); const j = S.readAnswer(t); n += j.rows.length; after = j.next; turns++; if (!j.more) break; }
 eq("they come in stretches of at most 700 KB, each once (" + turns + " stretches)", n === 30 && most < 700000 && turns >= 4, [n, most, turns]);
 const g = await ask(srv, "/get", { body: { keys: Array.from({ length: 30 }, (_, i) => "assets/big" + i).concat("assets/nothere") } }); eq("asked for by name: what does not fit is named", g.j.rows.length + g.j.rest.length === 30 && g.j.rest.length > 0, [g.j.rows.length, g.j.rest.length]);
 const ix = await ask(srv, "/index?after=0"); eq("the list of everything has no contents in it", ix.j.list.length === srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n && !JSON.stringify(ix.j).includes("xxxx"));
@@ -49,16 +62,19 @@ await srv.close(); srv = await run(); c = await ask(srv, "/changes?after=" + las
 eq("what the old code wrote meanwhile is not overlooked", c.j.rows.map(r => r.id).sort().join() === "n9,while-old", c.j.rows.map(r => r.id));
 
 console.log("\nthe file store:");
+if (SHELF) eq("a member has no file store: it says so, and notes go on", (await ask(srv, "/files/" + "a".repeat(64) + "?n=5")).s === 501);
+else {
 const bytes = new Uint8Array(2500000).map((_, i) => i * 7), name = "a".repeat(64), piece = i => bytes.slice(i * 1048576, (i + 1) * 1048576);
 eq("a new file: nothing here yet", (await ask(srv, `/files/${name}?n=${bytes.length}`)).j.done === false);
 await ask(srv, `/files/${name}/0`, { method: "PUT", raw: piece(0) }); await ask(srv, `/files/${name}/2`, { method: "PUT", raw: piece(2) });
 eq("after a break it says which pieces it has", JSON.stringify((await ask(srv, `/files/${name}?n=${bytes.length}`)).j.have) === "[0,2]");
 eq("it is not called complete while one is missing", (await ask(srv, `/files/${name}`, { body: { n: bytes.length, t: "audio/webm", pieces: 3 } })).s === 409);
 await ask(srv, `/files/${name}/1`, { method: "PUT", raw: piece(1) }); eq("with all of them it is", (await ask(srv, `/files/${name}`, { body: { n: bytes.length, t: "audio/webm", pieces: 3 } })).j.done === true && (await ask(srv, `/files/${name}?n=1`)).j.done === true);
-const got = new Uint8Array(await (await fetch(srv.url + `/files/${name}/1`, { headers: { "x-margin-key": "test-key" } })).arrayBuffer()); eq("a piece comes back as it went", Buffer.compare(Buffer.from(got), Buffer.from(piece(1))) === 0);
+const got = new Uint8Array(await (await fetch(srv.url + `/files/${name}/1`, { headers: { "x-margin-key": KEY() } })).arrayBuffer()); eq("a piece comes back as it went", Buffer.compare(Buffer.from(got), Buffer.from(piece(1))) === 0);
 eq("a piece that is not there is a plain 404", (await ask(srv, `/files/${"b".repeat(64)}/0`)).s === 404); eq("a strange name is refused", (await ask(srv, "/files/..%2f..%2fx")).s === 400);
 eq("the room used is counted", (await ask(srv, "/hello")).j.used === bytes.length); srv.env.FILES_LIMIT_GB = 0.001; eq("before the free part is full it says stop", (await ask(srv, `/files/${"c".repeat(64)}?n=900000`)).s === 507);
 delete srv.env.FILES; eq("without a file store it says so, and notes go on", (await ask(srv, "/hello")).j.files === false && (await ask(srv, `/files/${name}/0`)).s === 501);
+}
 
 console.log("\nthe tray (b244): recordings passed on in pieces, none of them kept:");
 const H = "d".repeat(64), G = "e".repeat(64), tray = (device, want = []) => ask(srv, "/tray", { body: { device, want } }), put = (h, i, t) => ask(srv, `/tray/${h}/${i}`, { method: "PUT", text: t }), lie = () => srv.db.prepare("SELECT h, i FROM tray ORDER BY h, i").all().map(r => r.h[0] + r.i).join(" ");
@@ -68,7 +84,7 @@ await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); let y = await tray("tab"
 eq("the ordinary question says it too, but not to the one who asks", (await ask(srv, "/changes?after=99999999&device=tab")).j.asks === 1 && (await ask(srv, "/changes?after=99999999&device=lap")).j.asks === 0);
 eq("a piece that is asked for is taken, another one is not", (await put(H, 0, "QUFB")).s === 200 && (await put(H, 2, "QkJC")).s === 200 && (await put(H, 9, "QkJC")).s === 410 && lie() === "d0 d2");
 y = await tray("lap", [{ h: H, n: 1800000, need: "0-3" }]); eq("the first one is told what lies ready", JSON.stringify(y.j.here) === JSON.stringify([[H, 0], [H, 2]]) && y.j.asks.length === 0, y.j);
-const back = await fetch(srv.url + `/tray/${H}/2`, { headers: { "x-margin-key": "test-key" } }); eq("a piece comes back as it went", await back.text() === "QkJC");
+const back = await fetch(srv.url + `/tray/${H}/2`, { headers: { "x-margin-key": KEY() } }); eq("a piece comes back as it went", await back.text() === "QkJC");
 await tray("third", [{ h: H, n: 1800000, need: "2-3" }]); await tray("lap", [{ h: H, n: 1800000, need: "1,3" }]); eq("what has arrived goes, unless somebody else still needs it", lie() === "d2", lie());
 await tray("third", []); eq("and then that goes too", lie() === "", lie());
 srv.env.TRAY_MB = 1; await tray("lap", [{ h: G, n: 9e6, need: "0-17" }]); const one = "A".repeat(600000); eq("no more than the tray holds", (await put(G, 0, one)).s === 200 && (await put(G, 1, one)).s === 507 && lie() === "e0"); delete srv.env.TRAY_MB;
@@ -90,6 +106,19 @@ srv.stats.sizeAs = 470 * 1048576; await tray("third", [{ h: G, n: 9e6, need: "0-
 eq("without the password nobody gets near it", (await ask(srv, "/tray", { body: { device: "x", want: [] }, key: "wrong" })).s === 401);
 eq("all this time no note was touched", srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n > 6);
 
+console.log("\nis there anybody at the other end? (so that a device alone asks less often)");
+const there = async (device, more = "", post) => (post ? await ask(srv, "/changes", { text: "after=99999999&device=" + device + more }) : await ask(srv, "/changes?after=99999999&device=" + device + more)).j.other;
+const visits = () => srv.db.prepare("SELECT device, at FROM visits ORDER BY device").all(), ago = (d, ms) => srv.db.prepare("UPDATE visits SET at = ? WHERE device = ?").run(Date.now() - ms, d); srv.db.exec("DELETE FROM visits");
+eq("a device alone: -1, never", (await there("tab")) === -1 && (await there("tab")) === -1);
+let o1 = await there("lap"); eq("another one comes: it hears that the first was just here", o1 >= 0 && o1 < 5000, o1); o1 = await there("tab"); eq("and the first one hears of it with its next question", o1 >= 0 && o1 < 5000, o1);
+ago("lap", 1234567); o1 = await there("tab"); eq("how long ago, in milliseconds", o1 >= 1234567 && o1 < 1239000, o1);
+eq("one that is hidden or lies there untouched is told too, but does not count as being there", (o1 = await there("lap", "&rest=1")) >= 0 && o1 < 5000 && (await there("tab")) > 1200000 && (await there("third", "&rest=1")) >= 0 && visits().length === 2, visits());
+ago("tab", 30000); const at30 = visits()[1].at, bill = srv.stats.billed; await there("tab"); eq("seen half a minute ago: nothing is written, a written row costs too", visits()[1].at === at30 && srv.stats.billed === bill);
+ago("tab", 61000); await there("tab"); eq("after a minute it is written down again, one row", visits()[1].at > at30 && srv.stats.billed === bill + 1, srv.stats.billed - bill);
+eq("the same question as a POST: the same answer", (o1 = await there("lap", "", true)) >= 0 && o1 < 5000 && (await ask(srv, "/changes", { text: "after=0&device=zzz" })).j.rows.length === (await ask(srv, "/changes?after=0&device=zzz")).j.rows.length);
+eq("without a name nobody is written down", (await ask(srv, "/changes?after=99999999")).j.other >= 0 && !visits().some(v => !v.device));
+ago("tab", 61000); srv.faults.noWrites = true; const poor = await ask(srv, "/changes?after=0&device=tab"); const hi = await ask(srv, "/hello"), who = SHELF ? null : await ask(srv, "/hello", { key: "somebody's guess" }); srv.faults.noWrites = false; eq("the free writing of the day is used up: the greeting still comes, and a stranger still stays outside", hi.s === 200 && (SHELF || who.s >= 400), [hi.s, who && who.s]); eq("the free writing of the day is used up: what is new can still be read", poor.s === 200 && poor.j.rows.length > 0 && poor.j.other >= 0, poor.s);
+
 console.log("\nspeech, written down (b231):");
 const say = (head, sound, o = {}) => ask(srv, "/words", { ...o, text: (typeof head === "string" ? head : JSON.stringify(head)) + "\n" + sound });
 eq("without a speech model it says so, and hello says so too", (await say({ lang: "en" }, "AAAA")).s === 501 && (await ask(srv, "/hello")).j.words === false);
@@ -106,4 +135,12 @@ gives = async () => { throw new Error("4006: you have used up your daily free al
 q = await say({ lang: "en" }, "UklGRg=="); eq("the free amount used up: 429, and until when", q.s === 429 && q.j.until > Date.now() && q.j.until % 864e5 === 0 && q.j.until - Date.now() <= 864e5, q);
 gives = async () => { throw new Error("3040: Capacity temporarily exceeded, please try again."); }; eq("busy: 503, try again", (await say({ lang: "en" }, "UklGRg==")).s === 503);
 eq("nothing of it is kept", srv.db.prepare("SELECT COUNT(*) AS n FROM records WHERE body LIKE '%UklGR%' OR body LIKE '%eraser works%'").get().n === 0);
-await srv.close(); console.log("\n" + ok + " passed, " + bad + " failed"); process.exitCode = bad ? 1 : 0;
+if (SHELF) {
+  eq("the owner's own table stayed empty all the time", srv.owner.db.prepare("SELECT COUNT(*) AS n FROM records").get().n === 0);
+  const cols = d => ["records", "files", "info", "tray", "asks"].map(t => t + ":" + d.prepare("SELECT group_concat(name || type || pk) AS c FROM pragma_table_info('" + t + "')").get().c).join(" "), idx = d => d.prepare("SELECT group_concat(name) AS c FROM (SELECT name FROM sqlite_master WHERE type IN ('index','trigger') AND tbl_name='records' AND name NOT LIKE 'sqlite%' ORDER BY name)").get().c;
+  await fetch(srv.url + "/hello", { headers: { "x-margin-key": "test-key" } });
+  eq("a shelf has the very tables the owner's database has", cols(srv.db) === cols(srv.owner.db) && idx(srv.db) === idx(srv.owner.db), [idx(srv.db), idx(srv.owner.db)]);
+}
+await srv.close(); console.log("\n" + ok + " passed, " + bad + " failed");
+if (!SHELF) { const r = spawnSync(process.execPath, ["--no-warnings", fileURLToPath(import.meta.url)], { env: { ...process.env, SHELF: "1" }, encoding: "utf8" }); console.log(r.stdout + r.stderr); if (r.status) bad++; }
+process.exitCode = bad ? 1 : 0;

@@ -23,7 +23,7 @@ const CLAUDE = ["fromclaude-browser.mjs", "claudelive-browser.mjs"];     /* page
 const root = normalize(join(here, ".."));
 const PORT = Number(process.env.MARGIN_PORT || 8770), DBG = 9222;
 /* sync, backup, never losing a note (MG-04) */
-const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "backup-browser.mjs"];
+const SYNC = ["twodevices-browser.mjs", "syncfiles-browser.mjs", "badmoments-browser.mjs", "update-browser.mjs", "swupdate-browser.mjs", "backup-browser.mjs", "askless-browser.mjs"];
 const SOUND = ["recfollow-browser.mjs", "recplayer-browser.mjs"];        /* the recording and its player (MG-03) */
 const CHANGES = ["changes-browser.mjs", "speaking-browser.mjs"];         /* what he wants changed: the icon (b227); every word he says into it (b231) */
 const PLACES = ["pictures-browser.mjs", "places-browser.mjs", "keyboard-browser.mjs"];         /* pictures under the finger; every page where it was left (b228) */
@@ -42,10 +42,18 @@ const B241 = ["pdfpages-browser.mjs"];                                      /* a
 const B242 = ["barlook-browser.mjs"];                                       /* size and see-through of the bars and the side tabs; nothing at the foot of the page (b242) */
 const B246 = ["nibpal-browser.mjs"];                                        /* two taps of the pen: a window at the nib (b246) */
 const B245 = ["shelf-browser.mjs"];                                         /* favourites, several notebooks at once, what is new (b245) */
+const BADFILES = ["badfiles-browser.mjs"];                                  /* files from outside: a broken backup, a PDF of 500 pages, a picture too large or of a kind nobody can show */
+const DISASTER = ["disaster-browser.mjs"];                                  /* the server is empty, a tablet is lost, the backup is needed: the way back, tried out */
+const PEOPLE = ["people-browser.mjs"];                                       /* several people, each with a closed place: the window, the link, what a member sees */
 const B244 = ["tray-browser.mjs"];                                          /* a recording passes from one device to the other in small pieces (b244) */
+const NIGHT_B = ["nightjoin-browser.mjs", "joint-browser.mjs", "large-browser.mjs", "install-browser.mjs", "hand-browser.mjs", "movepages-browser.mjs", "welcome-browser.mjs", "smallrepairs-browser.mjs", "print-browser.mjs", "smallrepairs2-browser.mjs", "footer-browser.mjs"];   /* the night of 30 Dec 2026, lane B: a very large library; the app as an app; without a pen */
+const BADRUN = ["badrun-browser.mjs", "badrun-mic-browser.mjs"];                                      /* two windows, the microphone, an update, a week offline: bad moments while the app runs */
+const BIG = ["big-01-coverband-browser.mjs", "big-01-enter-browser.mjs", "big-04-typed-browser.mjs", "big-05-kept-browser.mjs", "big-06-undo-browser.mjs", "big-06-wake-browser.mjs", "big-07-pictures-browser.mjs", "big-07-recpause-browser.mjs", "big-08-carryfail-browser.mjs", "big-08-movepages-browser.mjs", "big-08-recfull-browser.mjs", "big-09-notice-browser.mjs", "big-10-nibtap-browser.mjs", "big-10-ownpens-browser.mjs", "big-10-readundo-browser.mjs", "big-11-addition-browser.mjs", "big-11-changes-browser.mjs", "big-12-offline-browser.mjs", "big-14-ink-browser.mjs", "big-14-words-browser.mjs", "big-16-undo-browser.mjs", "big-19-nothingruns-browser.mjs", "big-20-files-browser.mjs", "big-22-names-browser.mjs", "big-22-quick-browser.mjs", "big-23-firststart-browser.mjs", "big-dsave-browser.mjs"];   /* the big reading of 30 Dec 2026: every one of them fails on b246 */
+const NIGHT16 = ["faults-browser.mjs"];                                    /* the app's own faults, and "Report a problem" (night of 30 Dec) */
+const BAD = ["badsave-browser.mjs"];                                          /* bad moments of saving: a full device, a connection gone, the app shut in the middle of a word, 5,000 strokes */
 const SUITES = ["lightturn-browser.mjs", "inksafe-browser.mjs", "bandink-browser.mjs", "openpage-browser.mjs", "sheetink-browser.mjs", "sheetrun-browser.mjs", "joins-browser.mjs", "recsafe-browser.mjs", "penhold-browser.mjs", "zoom-browser.mjs", "scrollfeel-browser.mjs"];
 const want = process.argv.slice(2).filter(a => !a.startsWith("--"));
-const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239, B240, B241, B242, B244, B245, B246).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
+const suites = SUITES.concat(PEN, LOOK, CLAUDE, SYNC, SOUND, CHANGES, PLACES, CHIP, B230, SEEN, B233, B234, B235, B236, B237, B238, B239, B240, B241, B242, B244, B245, B246, NIGHT_B, BADFILES, BADRUN, NIGHT16, BAD, BIG, PEOPLE, DISASTER).filter(s => existsSync(join(here, s)) && (!want.length || want.some(w => s.includes(w))));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
                 ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".txt": "text/plain" };

@@ -23,23 +23,24 @@ console.log("\nthe app does not reload itself under your hands:");
 /* A new build taking over used to reload the page at once: mid-sentence, and
    at the cost of a whole recording, which lives in memory until Stop. */
 const safe = (html.match(/function reloadIsSafe\(\)\{[\s\S]*?\n    \}\n/) || [""])[0];
-eq("never while something is being recorded", /rec\.mr\) return false/.test(safe));
-eq("or written, saved or played", /state\.dirty \|\| state\.saving/.test(safe) && /Sk\.dirty \|\| Sk\.drawing \|\| Sk\.loading/.test(safe) && /play\.audio\.paused/.test(safe));
+eq("never while something is being recorded", /rec\.mr\) return false/.test(safe) && has(/function notYetIn\(\)\{[^\n]*recOnlyHere\(\)/));
+eq("or written, saved or played", /if \(notYetIn\(\)\) return false/.test(safe) && has(/function notYetIn\(\)\{ return !!\(state\.dirty \|\| state\.saving \|\| /) && /Sk\.dirty \|\| Sk\.drawing \|\| Sk\.loading/.test(safe) && /play\.audio\.paused/.test(safe));
 eq("only once you have left the app or stopped touching it", /visibilityState !== "visible" \|\| \(Date\.now\(\) - lastTouchAt\) > 20000/.test(safe));
 eq("the reload waits for that instead of firing at once", has(/if \(!reloadIsSafe\(\)\)\{ setTimeout\(waitToReload, 1500\); return; \}/));
-eq("and the Reload button will not throw a recording away either", has(/Stop the recording first — reloading now would lose it\./));
+eq("and the Reload button will not throw a recording away either", has(/The recording goes on\. The new version comes by itself after you have stopped it\./));
 
 console.log("\na recording is kept on disk as it goes (behaviour: recsafe-browser.mjs):");
 eq("the recorder hands over a piece every few seconds", has(/rec\.mr\.start\(REC_SLICE_MS\);/));
-eq("each piece is written at once, to a database of its own", has(/indexedDB\.open\("margin-rec", 1\)/) && has(/recStore\.put\("parts", \{ sid: sid, seq: seq, blob: e\.data/));
-eq("Stop clears the pieces only after the recording is saved", has(/C\.createAudio\(noteId, b2, startedAt, dur, pages, \{ pauses: pauses \}\);\s*\}\)\.then\(function\(\)\{[\s\S]{0,160}recStore\.drop\(sid\)/));
-eq("a save that fails says so and keeps the pieces", has(/The recording could not be saved here/));
+eq("each piece is written at once, to a database of its own", has(/indexedDB\.open\("margin-rec", 1\)/) && has(/owed\.list\.push\(\{ sid: rec\.sid, seq: rec\.seq\+\+, blob: e\.data/) && has(/recStore\.put\("parts", o\.list\[0\]\)/));
+eq("and a piece that was refused is offered again before the next one (badrun-browser.mjs)", has(/recStore\.put\("parts", o\.list\[0\]\)\.then\(function\(\)\{ o\.list\.shift\(\); return step\(\); \}/));
+eq("Stop clears the pieces only after the recording is saved", has(/C\.createAudio\(noteId, w\.blob, startedAt, dur, pages, \{ pauses: pauses \}\); \}\) : Promise\.reject\(\)\)\.then\(function\(\)\{[\s\S]{0,260}recStore\.drop\(sid\)/));
+eq("a save that fails says so, keeps the recording and tries again", has(/This device is full, and the recording is not saved yet\. Do not close Margin/) && has(/setTimeout\(put, 6000\)/));
 eq("a cut-off recording is looked for at start-up", has(/setTimeout\(function\(\)\{ if \(typeof recoverRecordings === "function"\) recoverRecordings\(\); \}, 2500\);/));
 eq("pieces still arriving belong to a recording being made, and are left alone", has(/if \(Date\.now\(\) - lastAt < 15000\)\{ again = true; return; \}/));
 eq("the screen lock is asked for again after the system took it back", has(/w\.addEventListener\("release", function\(\)\{ if \(wakeRef === w\) wakeRef = null; \}\)/));
 
 console.log("\na working sheet's handwriting is not written out while it is still being read (behaviour: sheetink-browser.mjs):");
-eq("the ink goes out only when it is this sheet's own and has arrived", has(/if \(S && S\.dirty && !S\.loading && S\.owner === id\)\{\s*clearTimeout\(S\.saveTimer\); S\.dirty = false;\s*what\.strokes = S\.strokes;/));
+eq("the ink goes out only when it is this sheet's own and has arrived", has(/if \(S && S\.dirty && !S\.loading && S\.owner === id\)\{\s*clearTimeout\(S\.saveTimer\); S\.dirty = false;\s*what\.strokes = S\.strokes(\.slice\(\))?;/));
 eq("a failed read no longer opens the sheet with an empty list", !has(/a failed fetch must not leave the sheet permanently unwritable/));
 eq("a short note opens from its marker and its tab", has(/if \(!rec \|\| rec\.deletedAt \|\| \(!rec\.worksFor && !C\.isSummaryPage\(rec\)\)\)/) && has(/\(n\.worksFor \|\| C\.isSummaryPage\(n\)\)/));
 

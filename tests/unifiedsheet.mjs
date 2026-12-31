@@ -116,7 +116,16 @@ console.log("a short note is not named like a working sheet:");
 /* S2P3w1 says exactly what a working sheet is for. For a note written about
    pages 2 to 4 it was a lie — it read S1P5w2. */
 eq("it is named as a short note", /"Short note " \+ \(i \+ 1\)/.test(html));
-eq("and says which pages it is about", /return \{ home: order\[span\.from\], words: words, has:/.test(html));
+{
+  const fn = (html.match(/\n  function sheetAbout\(rec\)\{[\s\S]*?\n  \}/) || [""])[0];
+  const order = [{ id: "a" }, { id: "b", bookmark: "Ray_optics" }, { id: "c" }, { id: "d" }];
+  let about = null;
+  if (fn) about = new Function("prac", "sheetMap", "C", "spanWords", "mainPage", fn + "\nreturn sheetAbout;")(
+    { pages: [{ id: "s1" }] }, () => ({ order, spans: [{ from: 1, to: 2, at: [1, 2] }] }), {}, (f, t) => f.id + "-" + t.id, () => null)({ id: "s1" });
+  eq("and says which pages it is about",
+     !!about && about.words === "for b-c" && about.home.id === "b" && about.has("c") && !about.has("d") && about.topics.join() === "Ray optics" &&
+     /about\.words \? "" : "  \\u00B7  " \+ about\.words/.test(html));
+}
 eq("the way there is the header itself, and the sheet stays open",
    /el\.classList\.add\(on \? "here" : "goback"\);/.test(html) && /pushBackTrail\(\);\s*\n\s*mainTo\(about\.home\.id\);/.test(html));
 

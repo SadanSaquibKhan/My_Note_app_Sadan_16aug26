@@ -68,8 +68,17 @@ try {
   await ev(cdp, `(function(){ const s = document.getElementById("setPenTwice"); s.value = "none"; s.dispatchEvent(new Event("change")); })()`); await ev(cdp, `document.querySelector("#favBar [data-pen]").click()`); await taps(X, Y + 160); T.eq("set to nothing: two dots", !(await pal())); await ev(cdp, `(function(){ const s = document.getElementById("setPenTwice"); s.value = "window"; s.dispatchEvent(new Event("change")); })()`);
 
   T.head("on a short note:");
+  await sleep(500);      /* the choice "window" has to reach the storage before the page is loaded anew: without this wait "nothing" was still set now and then, and the two taps rightly opened nothing (10-7) */
   await openNote(cdp, fx, 0, { immerse: false }); await sleep(500); await ev(cdp, `document.getElementById("sumBtn").click()`); await sleep(1400); const sh = await call(cdp, () => { const r = document.getElementById("pracPaper").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: r.width }; });
   await ev(cdp, `(document.querySelectorAll("#favBar [data-pen]")[1] || document.querySelector('.m5fav[data-pen="1"]')).click()`); await sleep(150); await taps(sh.x, sh.y); p = await pal(); T.eq("it comes there too", !!p && p.l >= 0 && p.r <= W, p); await tap(sh.x, sh.y); await sleep(300); T.eq("and the third tap works", (await mine()) !== 1 && !(await pal()), await mine()); await snap("3");
+  T.head("the app is busy while he taps (10-7):");
+  { await openNote(cdp, fx, 2); await sleep(1500);
+    await ev(cdp, `window.__slow = 1; window.addEventListener("pointerdown", function(){ if (window.__slow-- > 0){ const t = performance.now(); while (performance.now() - t < 600); } }); 0`);
+    /* the pen does not wait for the app: all four are sent without looking at the answers */
+    T.eq("(setup) the nib is over the page", await ev(cdp, `!!document.elementFromPoint(${X}, ${Y + 40}).closest("#paper")`), await ev(cdp, `(e => e.id || e.className)(document.elementFromPoint(${X}, ${Y + 40}))`));
+    const t0 = Date.now() / 1000, at = (type, t, more) => cdp.send("Input.dispatchMouseEvent", { type, x: X, y: Y + 40, pointerType: "pen", timestamp: t0 + t, ...more });
+    await pen("mouseMoved", X, Y + 40); await Promise.all([at("mousePressed", 0, P), at("mouseReleased", .05, { ...P, buttons: 0 }), at("mousePressed", .2, P), at("mouseReleased", .25, { ...P, buttons: 0 })]); await sleep(900);
+    T.eq("two quick taps open the window all the same", !!(await pal())); await clean(); }
   const errs = await ev(cdp, "(window.__errs || []).slice(0, 3)"); T.eq("no error on the way", errs.length === 0, errs);
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e)); }
 finally { await tab.close(); }

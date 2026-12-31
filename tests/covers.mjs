@@ -72,7 +72,7 @@ eq("Back is runtime navigation, not an automatic permanent return-link edit",
 console.log("Covers UI survives reorder, deletion and multiple sources:");
 eq("main pages can show a summaries badge", /summar(?:y|ies)[^\n]{0,100}badge|badge[^\n]{0,100}summar/i.test(html));
 eq("a missing source is shown without deleting the summary", /Source missing/i.test(html));
-eq("the missing source can be relinked", /Relink/i.test(html));
+eq("the missing source can be relinked", /join again/i.test(html));
 eq("Go to main keeps a Strip open", /Go to main/i.test(html) && /strip/i.test(html));
 eq("Strip links remain interactive even though peek links are sanitised",
    /previewHtml\([^)]*(?:mode|interactive|links)|strip[\s\S]{0,500}(?:data-to|ilink|href)/i.test(html));

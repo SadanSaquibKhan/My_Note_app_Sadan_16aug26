@@ -33,7 +33,7 @@ console.log("the promise in the code:");
 {
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/CREATE TABLE[^`"]*/g, "");
   eq("no UPDATE, REPLACE or DELETE of the notes' table", !/UPDATE\s+records|REPLACE\s+INTO\s+records|DELETE\s+FROM\s+records|DROP|ALTER|INTO\s+records[\s\S]{0,400}?ON\s+CONFLICT/i.test(code));
-  const ins = code.match(/INSERT[^`"]*?INTO\s+(\w+)/gi) || []; eq("what is written goes into its own three tables, or is a new row", ins.every(x => /claude_(info|map|text)$/.test(x) || /^INSERT INTO records$/i.test(x)), ins);
+  const ins = code.match(/INSERT[^`"]*?INTO\s+(\w+)/gi) || []; eq("what is written goes into its own three tables and the count of wrong tries, or is a new row", ins.every(x => /claude_(info|map|text)$|^INSERT INTO tries$/.test(x) || /^INSERT INTO records$/i.test(x)), ins);
 }
 
 /* ---------------- a library ---------------- */
@@ -79,9 +79,16 @@ console.log("the door:");
   eq("a refresh pass is not a pass", (await go("/mcp", { method: "POST", headers: { authorization: "Bearer " + t.refresh_token }, body: "{}" })).status === 401);
   const x = slip.split("."), forged = Buffer.from(JSON.stringify({ t: "access", e: now + 9e9, m: "ra" })).toString("base64url") + "." + x[1];
   eq("a forged pass is refused", (await go("/mcp", { method: "POST", headers: { authorization: "Bearer " + forged }, body: "{}" })).status === 401);
-  for (let i = 0; i < 9; i++) await go("/authorize", { method: "POST", body: await form({ password: "guess" + i }) });
-  const shut = await go("/authorize", { method: "POST", body: await form() }); eq("after eight wrong tries even the right one must wait", shut.status === 401 && /ten minutes/.test(await shut.text()));
-  link.db.prepare("DELETE FROM claude_info WHERE k = 'tries'").run();
+  const from = ip => ({ "cf-connecting-ip": ip }), guess = async (ip, o) => { const r = await go("/authorize", { method: "POST", headers: from(ip), body: await form(o) }); return [r.status, await r.text()]; };
+  for (let i = 0; i < 10; i++) await guess("203.0.113.5", { password: "guess" + i });
+  const eleven = await guess("203.0.113.5", { password: "guess11" }), shut = await guess("203.0.113.5"); eq("ten wrong tries are forgiven, after the eleventh even the right one must wait", eleven[0] === 401 && /Wait a minute/.test(eleven[1]) && shut[0] === 401 && /Wait a minute/.test(shut[1]), shut[0]);
+  eq("nobody else has to wait for that: the right one from another address goes in", (await guess("203.0.113.77"))[0] === 302);
+  link.db.prepare("UPDATE tries SET until = 1").run(); const again = await guess("203.0.113.5", { password: "guess12" }); eq("the next pause is twice as long", /Wait 2 minutes/.test(again[1]), again[1].slice(-300));
+  link.db.prepare("UPDATE tries SET until = 1").run(); eq("when it is over, the right one goes in, and all is forgotten", (await guess("203.0.113.5"))[0] === 302 && link.db.prepare("SELECT COUNT(*) AS n FROM tries").get().n === 0);
+  const crowd = await Promise.all(Array.from({ length: 60 }, (_, i) => guess("198.51.100.8", { password: "all at once " + i }))); eq("sixty at the same moment: only the first ten or eleven are looked at", crowd.filter(r => /not the password/.test(r[1])).length <= 10 && crowd.every(r => r[0] === 401), crowd.filter(r => /not the password/.test(r[1])).length);
+  eq("the sync server knows of it: one count for both doors", (await fetch(sync.url + "/hello", { headers: { "x-margin-key": "wrong too", ...from("198.51.100.8") } })).status === 429 && (await fetch(sync.url + "/hello", { headers: { "x-margin-key": "wrong too", ...from("198.51.100.9") } })).status === 401);
+  eq("no address is written down", !JSON.stringify(link.db.prepare("SELECT * FROM tries").all()).includes("198.51"));
+  link.db.prepare("DELETE FROM tries").run();
 }
 
 console.log("both ways of asking:");
@@ -199,6 +206,7 @@ console.log("a new page from Claude:");
   const pk = await call("add_page", { notebook: "Optics", title: "Packed", content: "![Packed](data:image/svg+xml;base64," + Buffer.from('<svg viewBox="0 0 9 9"><g/><script>x()</script></svg>').toString("base64") + ")" }), pf = fresh(); eq("a drawing packed as data is cleaned like any other", !pk.isError && pf.some(x => x.store === "imgdata" && !Buffer.from(x.body.data.split(",")[1], "base64").toString().includes("script")), said(pk)); settle();
   await no("nothing to add", { notebook: "Optics", title: "t", content: "  " }, /content is empty/); await no("no title", { notebook: "Optics", title: " ", content: "x" }, /needs a title/);
   const nb = await call("add_page", { notebook: "Chemistry", make_new: true, title: "First", content: "x" }), f3 = fresh(); eq("a new notebook, when he asked for one", !nb.isError && f3.map(x => x.store).sort().join() === "notebooks,notes,sections" && f3.find(x => x.store === "sections").body.isDefault === true && /Chemistry/.test(said(await call("list"))), said(nb)); settle();
+  const nb1 = await call("add_page", { notebook: "Chemistry", make_new: true, title: "First", content: "x" }); eq("... the same again, because the answer was lost: nothing a second time", !nb1.isError && !fresh().length && /already there/.test(said(nb1)), said(nb1));
   const nb2 = await call("add_page", { notebook: "chemistry", make_new: true, section: "Acids", title: "Next", content: "x" }), f4 = fresh(); eq("asked for again, it is the same one; a new section in it", !nb2.isError && f4.map(x => x.store).sort().join() === "notes,sections" && f4[0].body.notebookId === f3.find(x => x.store === "notebooks").id, said(nb2)); settle();
   /* the notebook in which the app collects what he wants changed (b227): the same names of records as in the app */
   const mc = await call("add_page", { notebook: "Margin changes", section: "Done", make_new: true, title: "Builder chat", content: "https://claude.ai/chat/abc" }), f5 = fresh(), mcs = f5.filter(x => x.store === "sections");

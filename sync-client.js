@@ -180,7 +180,7 @@
   /* =====================================================================
      MG-04, part 1: three-way merging
      ===================================================================== */
-  var REV = 2;                         /* index.html refuses to sync with an older helper */
+  var REV = 3;                         /* index.html refuses to sync with an older helper (3 since b247) */
 
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function plain(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
@@ -279,7 +279,19 @@
   /* the words on a file's or a working sheet's label are put there when the page is
      shown ("missing file" on a device that does not have it): not something written */
   var LABEL = /(<span\b[^>]*\bclass="[^"]*\b(?:filechip|pracpin)\b[^"]*"[^>]*>)[^<]*(<\/span>)/g;
-  function normBlock(b) { return tokens(b.replace(LABEL, "$1$2")).map(norm).join("").replace(/ +/g, " "); }
+  function normBlock(b) {
+    if (/<pre\b/i.test(b)) return b.split(/(<pre\b[\s\S]*?<\/pre>)/i).map(function (x, i) { return i % 2 ? norms(tokens(x)).join("") : x && plainNorm(x); }).join("");
+    return plainNorm(b);
+  }
+  function plainNorm(b) { return tokens(b.replace(LABEL, "$1$2")).map(norm).join("").replace(/ +/g, " "); }
+  /* In a block of code each space and each line end says something: an indented line of Python is another program. */
+  function norms(toks) {
+    var code = 0;
+    return toks.map(function (t) {
+      var g = tagOf(t); if (g && g.name === "pre") code = Math.max(0, code + (g.close ? -1 : 1));
+      return code && t.charAt(0) !== "<" ? t.replace(/&nbsp;|\u00a0/g, " ").replace(/\u200b/g, "") : norm(t);
+    });
+  }
   function normHtml(h) { return splitBlocks(h).map(normBlock).join("\n"); }
 
   /* longest common subsequence: for each item of `a`, where it is in `b`, or -1 */
@@ -356,11 +368,24 @@
     return cp && cp === cq ? Math.max(s, .6) : s;
   }
   /* which block of `b` each block of `a` became, in order; -1 if none is alike */
+  /* The same for a page of hundreds of lines, where every line against every line would take too long: what is equal is a fixed point, and between two of
+     those the lines are gone through in order, each against the next dozen. (Without partners all lines of both sides counted as new, and the page stood there twice.) */
+  function pairLong(a, b, least, map) {
+    var eq = match(a, b), i = 0, j = 0, n = a.length, m = b.length;
+    while (i < n) {
+      if (eq[i] >= 0) { map[i] = eq[i]; j = eq[i] + 1; i++; continue; }
+      var end = i, stop = m; while (end < n && eq[end] < 0) end++; if (end < n) stop = eq[end];
+      if ((end - i) * (stop - j) <= 40000) { var i0 = i, j0 = j; pair(a.slice(i, end), b.slice(j, stop), least).forEach(function (x, k) { if (x >= 0) map[i0 + k] = j0 + x; }); i = end; j = stop; continue; }
+      for (; i < end; i++) { var best = -1, how = 0; for (var q = j; q < stop && q < j + 12; q++) { var k = alike(a[i], b[q]); if (k >= least && k > how + 1e-9) { how = k; best = q; } } if (best >= 0) { map[i] = best; j = best + 1; } }
+    }
+    return map;
+  }
   function pair(a, b, least) {
     least = least || .34;
     var n = a.length, m = b.length, map = [], i, j, W = m + 1;
     for (i = 0; i < n; i++) map[i] = -1;
-    if (!n || !m || n * m > 40000) return map;
+    if (!n || !m) return map;
+    if (n * m > 40000) return pairLong(a, b, least, map);
     var L = new Float64Array((n + 1) * W), A = new Float64Array(n * m);
     for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
       var k = alike(a[i], b[j]); if (k < least) k = 0; A[i * m + j] = k;
@@ -423,7 +448,7 @@
     function words(o, x) {
       var to = tokens(o), ta = tokens(x.a), tb = tokens(x.b), bad = false, out = [];
       if (to.length * Math.max(ta.length, tb.length) > 6e6) return null;
-      diff3(to, ta, tb, to.map(norm), ta.map(norm), tb.map(norm)).forEach(function (w) {
+      diff3(to, ta, tb, norms(to), norms(ta), norms(tb)).forEach(function (w) {
         if (w.ok) { out.push(w[N]); return; }
         if (eqList(w.ka, w.kb)) { out.push.apply(out, w[N]); return; }
         if (eqList(w.ka, w.ko)) { out.push.apply(out, w.b); return; }
@@ -597,6 +622,11 @@
     return (base.name || "") !== (r.name || "");
   }
 
+  /* does this one hold strokes or words that the other knows nothing of? */
+  function unseen(store, r, other) {
+    if (isInk(r) && isInk(other)) { var of = {}; (other.strokes || []).forEach(function (s) { if (s) of[s.id] = 1; }); return (r.strokes || []).some(function (s) { return s && !of[s.id] && !has(other.removed || {}, s.id); }); }
+    return store === "notes" && typeof r.html === "string" && typeof other.html === "string" && !says(tokens(other.html), tokens(r.html));
+  }
   /* base may be null (nobody knows what the two last agreed on).
      Returns { rec, clash, other, kept }:
        other — the older side's record, when some of its words are not in rec
@@ -645,8 +675,11 @@
     if (da && db) { var last = da > db || (da === db && newer === "a") ? a : b; out.deletedAt = last.deletedAt; if (last.deletedVia !== undefined) out.deletedVia = last.deletedVia; }
     else if (da || db) {
       var dead = da ? a : b, alive = da ? b : a, stays;
-      if (base) stays = !!base.deletedAt || wrote(store, base, alive);      /* taken out of the trash there, or written on */
-      else stays = clock(alive) >= clock(dead);
+      if (base) stays = !!base.deletedAt || wrote(store, base, alive)       /* taken out of the trash there, or written on */
+        || (store === "notes" && !!dead.deletedVia && dead.deletedVia === base.notebookId && !!alive.notebookId && alive.notebookId !== base.notebookId);      /* or put into another notebook, before the old one was thrown away with what was still in it */
+      /* Nobody knows what the two last agreed on (both began to write on this page while they were apart): then what stands there decides, and only if the
+         deleted one holds all of it, the clock. He threw away a page without having seen the lines that were being written on it over there. */
+      else stays = unseen(store, alive, dead) || clock(alive) >= clock(dead);
       if (stays) kept = num(dead.deletedAt);
       else { out.deletedAt = dead.deletedAt; if (dead.deletedVia !== undefined) out.deletedVia = dead.deletedVia; }
     }
@@ -656,8 +689,12 @@
   }
 
   /* ---- 4. whose version is this built on? ----
-     A counter per device, one step for each time that device sent this record.
+     A counter per device, higher each time that device sent this record.
      A version that has my newest number was made knowing my newest change. */
+  /* Under which name it counts: the device's own, with a mark added that nobody else has. A record gets one when it is sent for the first time, and a new one
+     when the server has lost it. For a device that has gone back to an older copy of its data does not know that it once was further on; "higher than all I have
+     seen of that device" would then be said of a page that knows nothing of the last ones, and those went. */
+  function forked(me) { return me + "~" + Math.random().toString(36).slice(2, 7); }
   function covers(v, w) { for (var d in (w || {})) if (has(w, d) && num(v && v[d]) < num(w[d])) return false; return true; }
   function most(v, w) { var o = {}, d; for (d in (v || {})) if (has(v, d)) o[d] = num(v[d]); for (d in (w || {})) if (has(w, d)) o[d] = Math.max(num(o[d]), num(w[d])); return o; }
 
@@ -687,6 +724,8 @@
          gone     1: the record it speaks of was erased for good here. Whatever comes under its name later is
                   something else: "it is not here" never means "its contents were taken out"
          tl       the rows its later parts stand in, if it was too big for one
+       f        the name under which this device counts its sendings of it
+       re       the server has lost it: its print as it was agreed on. Sent again unchanged, it is the same version as before
        mine:  the record here (or null)
        files: which bytes belong to it here { blob, orig } (or undefined: not known)
      Returns { act: "skip" | "same" | "put", rec, entry, other, quiet, kept, files, dirty } */
@@ -697,15 +736,19 @@
     if (E && E.gone) E = goneOf(E, me);
     var body = readBody(row), s = body._s, theirs = clean(body);
     var tv = (s && s.v) || {}, old = !s || s.c !== clock(theirs);       /* written, or written over, by an old build */
+    /* The server gives every writing a later stamp than the one before. A row with an earlier stamp than the one known here is what stood there
+       before: the server's database has been put back to an earlier day. There is nothing to join: what is here has grown out of it, and goes there again. */
+    if (E && !E.gone && !E.sd && E.b && mine && !old && num(row.updated_at) < num(E.at) && covers(E.v, tv))
+      return { act: "same", past: true, rec: mine, entry: Object.assign({}, E, { at: num(row.updated_at), dev: row.device || null, clk: -1, h: "", re: E.h || E.re, f: forked(me), m: most(E.m, E.pe && E.pe.v), pe: undefined }), files: o.files, dirty: true };
     /* a sending of mine that was cut off did arrive after all */
-    if (E && E.pe && num(tv[me]) >= num(E.pe.v && E.pe.v[me])) E = E.pe;
+    if (E && E.pe && covers(tv, E.pe.v)) E = E.pe;
     /* An old build may have taken for sent what the server had turned down without a word.
        Of handwriting nothing would be left to show it: so the strokes of both are kept. */
     if (E && E.sd && (isInk(theirs) || (mine && isInk(mine)))) E = null;
     var tf = body._f && body._f.c === clock(theirs) ? body._f.is : undefined, mf = o.files;
     var th = print(store, theirs), bt = essence(store, theirs);
     if (tf !== undefined) bt._f = tf; else if (E && E.b && E.b._f !== undefined) bt._f = E.b._f;
-    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: bt, v: tv, m: most(E && E.m, tv), hs: before(E) };
+    var next = { at: Number(row.updated_at) || 0, dev: row.device || null, clk: 0, h: th, b: bt, v: tv, m: most(E && E.m, tv), hs: before(E), f: E && E.f };
     if (!mine) { next.clk = clock(theirs); return { act: "put", rec: theirs, entry: next, fresh: true, files: tf }; }
     var mh = print(store, mine), knows = E ? covers(tv, E.v) : false;
     /* the bytes of a picture or a recording: a field of their own, decided the same way */
@@ -731,6 +774,9 @@
     var base = null;
     if (E && knows) base = E.b;
     else if (E) (E.hs || []).some(function (x) { if (x.b && covers(tv, x.v)) { base = x.b; return true; } return false; });
+    /* The settings of two devices that have never met: both began with the ones the app is born with. A new tablet writes itself a full set of those at its
+       first start, newer by the clock than everything he has ever chosen; without this they went over his own, on every device. */
+    if (!base && o.born && isCfg(store, mine) && isCfg(store, theirs)) base = { v: o.born };
     var m = merge3(store, base, mine, theirs), rec = m.rec, other = m.other, quiet = !E || !!E.sd;
     if (files !== undefined && tf !== undefined && !same(tf, mf)) { var from = bytesMine ? mine : theirs; if (from.w !== undefined) { rec.w = from.w; rec.h = from.h; } }
     if (!other && (old || (E && E.sd)) && store === "notes" && mine.editedOn === me && !mine.deletedAt && !htmlWithin(mine.html, rec.html)) { other = mine; quiet = true; }
@@ -748,7 +794,8 @@
   /* A page's handwriting has the page's name. Erased for good and begun again, it is a new record under the old name. */
   function remade(E, mine) { return !E.gone && isInk(mine) && !!E.b && num(E.b.createdAt) > 0 && num(mine.createdAt) > num(E.b.createdAt); }
   function goneOf(E, me) {
-    var m = {}; m[me] = Math.max(num(E.m && E.m[me]), num(E.v && E.v[me]), num(E.pe && E.pe.v && E.pe.v[me]));      /* the own count goes on; what others had sent is no longer known here */
+    var m = {}, all = most(most(E.m, E.v), E.pe && E.pe.v); m[me] = num(all[me]);      /* the own count goes on; what others had sent is no longer known here */
+    for (var d in all) if (d.indexOf(me + "~") === 0) m[d] = all[d];
     return { k: E.k, at: num(E.at), dev: E.dev || null, clk: -1, h: "", b: null, v: {}, m: m, hs: [], p: E.p, gone: 1 };
   }
   function before(E) { return E && E.b ? [{ b: E.b, v: E.v }].concat(E.hs || []).slice(0, 4) : (E && E.hs) || []; }
@@ -758,12 +805,15 @@
   function outgoing(o) {
     var E = o.entry || null, rec = clean(lightBody(o.rec)), c = clock(rec);
     if (E && remade(E, rec)) E = goneOf(E, o.me);
-    var v = most(most(E && E.m, E && E.v), E && E.pe && E.pe.v); v[o.me] = num(v[o.me]) + 1;
+    /* The count goes up by the clock, not by one: a device that has gone back to an older copy of its data (or two that were copied from one another) would
+       give two different versions the same number, and "that one is mine, it arrived" was then said of words that nobody here had ever seen. */
+    var v = most(most(E && E.m, E && E.v), E && E.pe && E.pe.v), f = (E && E.f) || (E && !E.gone && E.b ? o.me : forked(o.me));
+    if (E && E.re && E.re === print(o.store, rec)) v = most(E.v, {}); else v[f] = Math.max(num(v[f]) + 1, Math.round(num(o.now)));
     if (o.store === "meta") rec = { id: rec.k || rec.id, k: rec.k || rec.id, v: rec.v, lastEdited: c || 1, editedOn: rec.editedOn || o.me };
     rec._s = { v: v, c: clock(rec) };
     if (o.files !== undefined) rec._f = { c: clock(rec), is: o.files };
     var at = Math.max(Math.round(o.now), E ? num(E.at) + 1 : 0);
-    var entry = { at: at, dev: o.me, clk: c, h: print(o.store, rec), b: essence(o.store, rec), v: v, m: v, hs: before(E) };
+    var entry = { at: at, dev: o.me, clk: c, h: print(o.store, rec), b: essence(o.store, rec), v: v, m: v, hs: before(E), f: f };
     if (o.files !== undefined) entry.b._f = o.files; else if (E && E.b && E.b._f !== undefined) entry.b._f = E.b._f;
     return { row: { store: o.store, id: o.id, updated_at: at, deleted: rec.deletedAt ? 1 : 0, device: o.me, body: rec }, entry: entry, was: E && !E.gone ? num(E.at) : 0 };
   }
@@ -835,6 +885,38 @@
   function voidPart(store, id, noteId, at, me) { return { store: store, id: id, updated_at: at, deleted: 1, device: me, body: { id: id, noteId: noteId, kind: "page", strokes: [], removed: {}, restored: {}, deletedAt: at, lastEdited: at, editedOn: me, _p: { x: 1, of: id.split("~")[0] } } }; }
 
   /* =====================================================================
+     When to ask the server again (B3)
+     =====================================================================
+     The free plan gives 100,000 requests a day, and one short question every four
+     seconds is 9,000 of them in ten hours. Mostly nobody is at the other end. So
+     the server says with every answer how long ago another device was in use
+     (`other`), and a device that is alone asks less often.
+     s: now; touched, near: when he last touched the app here, when something last
+     arrived; hidden; passing: a recording is on its way over the tray; other,
+     otherAt: what the server said, and when (undefined: an old server, which does
+     not say it: then as it always was; -1: never). */
+  var LONG_GONE = 600000;
+  function alone(s) {
+    if (typeof s.other !== "number" || s.passing || s.now - num(s.near) < 60000) return false;      /* something came in a moment ago: there may be more */
+    return s.other < 0 || s.other + Math.max(0, s.now - num(s.otherAt)) > LONG_GONE;
+  }
+  function askPace(s) {
+    var quiet = s.now - Math.max(num(s.touched), num(s.near));
+    if (s.hidden) return 60000;
+    if (alone(s)) return quiet < 300000 ? 30000 : 60000;
+    return quiet < 300000 ? 4000 : quiet < 1800000 ? 15000 : 45000;
+  }
+  /* Is it the free amount of the day that is used up? Then trying again soon is of no use: it begins anew at midnight UTC. Cloudflare says so in
+     three ways: its own page with the number 1027 instead of our program's answer (status 429), the database in an error of our program ("D1's free
+     tier daily row write limit"), and the same for a member's shelf ("Durable Objects free tier"). A 429 of our own program for another reason (too
+     many wrong passwords) is JSON, and not this. */
+  function usedUp(status, text) {
+    text = String(text || "");
+    if (/free tier|daily (?:row )?(?:read|write|request|usage)s? limit/i.test(text)) return true;
+    return status === 429 && (/\b1027\b/.test(text) || !/^\s*\{/.test(text));
+  }
+
+  /* =====================================================================
      MG-04, part 2: the engine
      =====================================================================
      What it is given (o):
@@ -849,7 +931,11 @@
        name       "tablet", "laptop": how the other one will call this device
        applied(info)   something arrived and has been written
        state(st)       something to show has changed
+       resting()       true when nobody is using the app here: hidden, or untouched
+                       for a while. The server then does not count this device as
+                       being there, and the other one need not hurry for its sake
        metered()       true when the connection is paid by the megabyte
+       born()          the settings as they are before anybody has chosen anything
        part            for tests: how long a row may be before it goes in parts */
   var ORDER = { notebooks: 0, groups: 1, sections: 2, chunks: 3, notes: 4, assets: 6, meta: 7, imgdata: 8 };
   /* settings that change with every tap: they go along with the next thing sent */
@@ -860,9 +946,12 @@
   function makeEngine(o) {
     var C = o.C, now = o.now || function () { return Date.now(); };
     var me = "", ahead = 0;             /* the server's clock minus this one */
-    var st = { on: false, busy: false, err: "", errAt: 0, failN: 0, lastOk: 0, waiting: 0, pages: {}, peers: {}, sent: 0, got: 0, v: 0, files: false, tray: false, stuck: {}, first: true, moving: null, near: 0 };
+    var st = { on: false, busy: false, err: "", errAt: 0, failN: 0, lastOk: 0, waiting: 0, pages: {}, peers: {}, sent: 0, got: 0, v: 0, files: false, tray: false, stuck: {}, first: true, moving: null, near: 0, owner: undefined, people: false, name: "", mb: 0, pass: 0, other: undefined, otherAt: 0, usedUp: false, shut: false, errWait: 0 };
     var K = {};                         /* the kv table, read at the start of every pass */
     var scanned = false, helloAt = 0, lookAt = 0, deepAt = 0, dayAt = 0, stopped = false;
+    var lost = false;                   /* the browser emptied the storage while the app was open: see emptied */
+    var went = false, lookedAt = 0, passed = null, set = null;      /* has the server gone back in time? See look() */
+    function since(t, ms) { return Math.abs(now() - num(t)) > ms; }      /* longer ago than that; also when the clock has been set back meanwhile */
 
     function changed() { if (o.state) try { o.state(st); } catch (e) {} }
     function each(list, fn) { return list.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }); }, Promise.resolve()); }
@@ -998,7 +1087,7 @@
         return Promise.all([nameOf(a.blob), hasBytes(a.orig) ? nameOf(a.orig) : null]).then(function (n) {
           f.is = { blob: n[0], orig: n[1] }; f.s1 = s1; f.s2 = s2; f.kind = a.kind; if (byItself(a)) { toOffer = true; quietTill = 0; }
           return sput("files", [f]).then(function () { return f.is; });
-        });
+        }, function () { return f.is || undefined; });      /* the browser cannot read these bytes any more (a damaged disk): this one goes without them, and everything else goes */
       });
     }
 
@@ -1060,17 +1149,7 @@
       var pics = own.filter(function (k) { return k.indexOf("assets/") === 0; }).map(function (k) { return k.slice(7); });
       if (st.v >= 2) {
         var get = function (l) { return !l.length ? Promise.resolve() : ask("/get", { method: "POST", body: { keys: l } }).then(function (a) { return take(a.rows).then(function () { return (a.rest || []).length ? get(a.rest) : null; }); }); };
-        return each(chunk(keys, 40), get).then(function () {
-          if (st.files || !pics.length) return;
-          /* the bytes stand in rows of text: the first row says how many there are */
-          return each(chunk(pics, 20), function (l) {
-            var first = []; l.forEach(function (id) { first.push("imgdata/" + C.imageChunkId(id, "blob", 0), "imgdata/" + C.imageChunkId(id, "orig", 0)); });
-            return ask("/get", { method: "POST", body: { keys: first } }).then(function (a) {
-              var more = (a.rest || []).slice(); (a.rows || []).forEach(function (r) { var b = readBody(r); for (var i = 1; i < num(b.n); i++) more.push("imgdata/" + C.imageChunkId(b.ownerId, b.slot, i)); });
-              return apply(a.rows, info).then(function () { return each(chunk(more, 40), get); });
-            });
-          });
-        });
+        return each(chunk(keys, 40), get).then(function () { return pictures(pics, info); });
       }
       /* the old server knows only "changed since": everything since the oldest of them, and of that only these */
       var want = {}; keys.forEach(function (k) { want[k] = 1; }); pics.forEach(function (id) { want["i/" + id] = 1; });
@@ -1083,6 +1162,22 @@
           return take((a.records || []).filter(function (r) { return want[r.store + "/" + r.id] || (r.store === "imgdata" && want["i/" + readBody(r).ownerId]); }));
         });
       });
+    }
+    /* the bytes stand in rows of text: the first row says how many there are */
+    function pictures(ids, info) {
+      function get(l) { return !l.length ? null : ask("/get", { method: "POST", body: { keys: l } }).then(function (a) { return apply(a.rows, info).then(function () { return get(a.rest || []); }); }); }
+      return st.files ? Promise.resolve() : each(chunk(ids, 20), function (l) {
+        var first = []; l.forEach(function (id) { first.push("imgdata/" + C.imageChunkId(id, "blob", 0), "imgdata/" + C.imageChunkId(id, "orig", 0)); });
+        return ask("/get", { method: "POST", body: { keys: first } }).then(function (a) {
+          var more = (a.rest || []).slice(); (a.rows || []).forEach(function (r) { var b = readBody(r); for (var i = 1; i < num(b.n); i++) more.push("imgdata/" + C.imageChunkId(b.ownerId, b.slot, i)); });
+          return apply(a.rows, info).then(function () { return each(chunk(more, 40), get); });
+        });
+      });
+    }
+    /* Pictures whose record is here and whose bytes are not. They come in rows of their own; whoever has passed their numbers without
+       getting them (the server went back in time and gave the numbers out once more; this device is itself back from an older copy) never saw them. */
+    function faceless(info) {
+      return st.files ? Promise.resolve() : sall("files").then(function (l) { return pictures(l.filter(function (f) { return f.want && f.kind === "image"; }).map(function (f) { return f.k; }), info); });
     }
     function peer(row) {
       var b = readBody(row), v = b.v || {}, id = String(row.id).slice(SEEN.length);
@@ -1140,7 +1235,7 @@
         var E = g[0]; if (E && E.tail) E = null;
         was = E;
         function look(cur) {
-          var r = reconcile({ store: store, entry: E, mine: cur && store === "meta" ? { id: cur.k, k: cur.k, v: cur.v, lastEdited: cur.lastEdited || 1, editedOn: cur.editedOn } : cur, row: row, now: now(), me: me, files: g[1], again: !cur && !!(info.force && info.force[k]) });
+          var r = reconcile({ store: store, entry: E, mine: cur && store === "meta" ? { id: cur.k, k: cur.k, v: cur.v, lastEdited: cur.lastEdited || 1, editedOn: cur.editedOn } : cur, row: row, now: now(), me: me, files: g[1], born: k === "meta/cfg" && o.born ? o.born() : null, again: !cur && !!(info.force && info.force[k]) });
           if (r.act !== "put") return r;
           var h = !cur && r.rec.deletedAt && (asset ? info.force && info.force[k] && K.kept && Math.abs(r.rec.deletedAt - num(K.kept[r.rec.noteId])) < 5000 : info.home && info.home[k]);
           if (h && (h !== "mine" || row.device === me || r.rec.editedOn === me)) { if (store === "notes") r.kept = r.rec.deletedAt; r.rec = alive(r.rec); r.entry.clk = -1; r.dirty = true; }      /* erased here, and it must live */
@@ -1170,8 +1265,9 @@
         }
         return write().then(function () {
           if (res.act === "skip") return row.deleted ? dug(k) : null;
+          if (res.past) went = true;
           res.entry.k = k; if (asset) { res.entry.p = (res.rec || {}).noteId || (E && E.p) || readBody(row).noteId; if (row.tl && row.tl.length) res.entry.tl = row.tl; }
-          return Promise.resolve(res.dirty ? mark(store, [Object.assign({ k: id }, res.rec)]) : null).then(function () {
+          return Promise.resolve(res.dirty ? mark(store, [Object.assign({ k: id }, res.rec)]) : null).then(function () { return res.past && asset ? unsent(id) : null; }).then(function () {
             if (!asset || res.files === undefined || same(res.files, g[1])) return;
             return wanted(id, res.files, info);
           }).then(function () {
@@ -1191,7 +1287,7 @@
               return (res.rec.kind !== "version" && !(E && E.sd) && (res.kept || fresh(E, readBody(row))) ? revive(n, info) : Promise.resolve()).then(function () { return isInk(res.rec) && res.rec.kind === "page" ? noteMoved(res.rec) : null; });
             } else if (store === "meta") info.meta.push(id);
             else { info.sections = true; if (res.rec.deletedAt && (store === "notebooks" || store === "sections")) info.books.push({ store: store, id: id }); }
-          }).then(function () { return dug(k); }).then(function () { return sput("entries", [res.entry]); });
+          }).then(function () { return dug(k); }).then(function () { stone(k, num(row.updated_at)); return sput("entries", [res.entry]); });
         });
       });
     }
@@ -1244,6 +1340,7 @@
        server has no file store. The name of a set is now the name of its bytes. */
     function picture(row, info) {
       var p = C.decodeImageRow({ store: row.store, id: row.id, updated_at: row.updated_at, deleted: row.deleted, device: row.device, body: readBody(row) }); if (!p) return;
+      stone("imgdata/" + row.id, num(row.updated_at));
       return sput("parts", [{ k: "i/" + p.ownerId + "/" + p.slot + "/" + p.i, row: p }]).then(function () { return glue(p, info); });
     }
     /* p: { ownerId, slot }. Puts the pieces together if they are all there. */
@@ -1278,6 +1375,8 @@
         if (a.kind === "image" && (!f.up || f.up.blob !== f.is.blob.h)) return mark("assets", [a]);
       });
     }
+    /* the server may not have the bytes of this one any more, whatever was noted here */
+    function unsent(id) { return noted(id, function (f) { f.up = {}; f.up2 = {}; }); }
     function again(id) { return C.getAsset(id).then(function (a) { if (!a) return; return sget("files", id).then(function (f) { if (f) { f.up = {}; return sput("files", [f]); } }).then(function () { return mark("assets", [a]); }); }); }
     function putBytes(id, slot, blob, info, from) {
       var rec = null;
@@ -1335,12 +1434,21 @@
     function heard(ans, t0) { if (ans && num(ans.now)) { var d = num(ans.now) - (t0 + now()) / 2; if (!st.v || Math.abs(d - ahead) > 1500 || now() - t0 < 800) ahead = d; } return ans; }
     function ask(path, opts) { var t0 = now(); return o.fetch(path, opts).then(function (a) { return heard(a, t0); }); }
     function hello() {
-      if (helloAt && now() - helloAt < 1800000) return Promise.resolve();
+      if (helloAt && !since(helloAt, 1800000)) return Promise.resolve();
       return ask("/hello").then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
+        /* Whose notes lie behind this password? The server says it since it has room for several people. A device keeps to the
+           place it once copied with: with the password of somebody else (typed, or a link opened on the wrong device) nothing
+           goes out and nothing comes in, or two people's notes would lie in one heap, on both sides, and nobody could part them. */
+        var whose = h.owner === true ? "owner" : h.owner === false && num(h.n) ? "member " + num(h.n) : "";
+        /* Another address typed: whose notes these are, and where, is not forgotten with it (`was`). Back home again is fine, and the owner may
+           move to another server of his own, that is all: "member 1" is somebody else on every server. */
+        var w0 = K.was, place = o.place ? String(o.place()) : "";
+        if (whose && (K.whose ? K.whose !== whose : w0 && !(w0.w === whose && (whose === "owner" || w0.at === place)))) { var no = new Error("this password opens the notes of somebody else, so nothing is copied"); no.status = 403; no.whose = whose; throw no; }
         helloAt = h.tray || h.files ? now() : now() - 1620000;                /* a server that has no tray yet may be getting its new program just now: asked again in three minutes */
         var turned = !!h.files && !K.files;
         st.v = num(h.v); st.files = !!h.files; st.tray = !!h.tray && !st.files; st.used = num(h.used); st.limit = num(h.limit); st.size = num(h.size);
-        return setkv("server", { v: st.v, files: st.files, tray: st.tray }).then(function () { return turned ? setkv("files", now()) : st.tray && !K.tray ? setkv("tray", now()) : null; });
+        st.owner = h.owner; st.people = !!h.people; st.name = h.owner === false ? String(h.name || "") : ""; st.mb = num(h.mb); st.pass = num(h.pass) || st.pass;
+        return (whose && !K.whose ? setkv("whose", whose).then(function () { return setkv("was", { w: whose, at: place }); }) : Promise.resolve()).then(function () { return setkv("server", { v: st.v, files: st.files, tray: st.tray, owner: st.owner, people: st.people, name: st.name, mb: st.mb, pass: st.pass }); }).then(function () { return turned ? setkv("files", now()) : st.tray && !K.tray ? setkv("tray", now()) : null; });
       });
     }
     function pull(info) { return st.v >= 2 ? pull2(info) : pull1(info); }
@@ -1348,21 +1456,32 @@
     /* New server: it numbers every change, so nothing is fetched twice and nothing is missed. */
     function pull2(info) {
       if (K.seq == null) { info.whole = true; return compare(info).then(function () { info.whole = false; }); }
-      return ask("/changes?after=" + num(K.seq) + "&" + dev()).then(function (a) {
+      return news("/changes?after=" + num(K.seq) + "&" + dev() + (o.resting && o.resting() ? "&rest=1" : "")).then(function (a) {
+        st.other = typeof a.other === "number" ? a.other : undefined; st.otherAt = now();
         if (st.tray) {                                                       /* another device misses a recording just now, or something lies ready for this one */
           var sign = num(a.asks) + "/" + num(a.here); if (sign === "0/0") trayDry = 0; else if (sign !== traySign) { trayDry = 0; quietTill = 0; } else quietTill = Math.min(quietTill, trayAt + pace());
           traySign = sign;
         }
+        if (passed === num(K.seq) && num(a.next) === passed) went = true;      /* something was sent, and yet no number after this one has been given out */
+        passed = null;
+        /* also what was known here already counts as news: the one who sent it waits to hear that it has arrived, or he reads "not yet" for hours */
+        if ((a.rows || []).some(function (r) { return !(r.store === "meta" && String(r.id).indexOf(SEEN) === 0); })) info.heard = 1;
         return apply(a.rows, info).then(function () { return num(a.next) !== num(K.seq) ? setkv("seq", num(a.next)) : null; }).then(function () { return a.more ? pull2(info) : null; });
       });
+    }
+    /* A browser asks "may I?" before it asks another server something, and that is a request of its own; the permission holds for hours, but only for one
+       address. So a server that knows it (it says `other`) gets the question as a POST, always to the same address. */
+    function news(q) {
+      if (st.other === undefined) return ask(q);
+      return ask("/changes", { method: "POST", text: q.slice(9) }).then(null, function (e) { if (!e || (e.status !== 404 && e.status !== 405)) throw e; st.other = undefined; return ask(q); });      /* the server was set back to its old program */
     }
     /* The first time, and once a day: the list of everything there, without its
        contents, against the list here. Only what differs is fetched. */
     function compare(info) {
-      var top = 0, want = [], there = {};
+      var top = 0, want = [], there = {}, last = []; info.compared = true;
       function page(after) {
         return ask("/index?after=" + after).then(function (a) {
-          top = Math.max(top, num(a.next));
+          top = Math.max(top, num(a.next)); last = stones(last, a.list, after);
           (a.list || []).forEach(function (r) { there[r[0] + "/" + r[1]] = [num(r[2]), r[3]]; });
           return a.more ? page(num(a.next)) : null;
         });
@@ -1376,19 +1495,63 @@
           });
           /* something this device believes it sent, or an old build before it did, and the server does not have */
           var lost = Object.keys(known).filter(function (k) { return !there[k] && !known[k][3] && (known[k][0] || known[k][2]); });
-          return each(lost, function (k) { return sget("entries", k).then(function (e) { if (e.tail) return sdel("entries", [k]); var i = k.indexOf("/"); e.at = 0; e.clk = -1; e.h = ""; e.sd = 0; return sput("entries", [e]).then(function () { return C.getSynced(k.slice(0, i), k.slice(i + 1)); }).then(function (r) { return r ? mark(k.slice(0, i), [r]) : null; }); }); });
+          return each(lost, function (k) { return sget("entries", k).then(function (e) { if (e.tail) return sdel("entries", [k]); var i = k.indexOf("/"); e.at = 0; e.clk = -1; e.re = e.h || e.re; e.h = ""; e.f = forked(me); e.sd = 0; return sput("entries", [e]).then(function () { return C.getSynced(k.slice(0, i), k.slice(i + 1)); }).then(function (r) { return r ? mark(k.slice(0, i), [r]) : null; }).then(function () { return k.indexOf("assets/") === 0 ? unsent(k.slice(7)) : null; }); }); }).then(function () {
+            if (!went && !(K.seq != null && top < num(K.seq))) return;
+            /* The server has gone back: sound and files, too, are offered anew. (What it has it says itself, before anything is sent twice.) */
+            went = false; soon = 0; toOffer = true; quietTill = 0;
+            return sall("files").then(function (l) { return sput("files", l.map(function (f) { f.up2 = {}; if (f.ahead && f.ahead !== 1) f.ahead = {}; return f; })); });
+          });
         });
       }).then(function () {
         /* a picture whose bytes never reached the server (they once went as empty slots) */
         if (st.files) return;
-        var bare_ = [];
-        return C.eachRecord("assets", function (a) { if (a.kind === "image" && !a.deletedAt && hasBytes(a.blob) && !there["imgdata/" + a.id + ":0"]) bare_.push(a.id); }).then(function () { return each(bare_, again); });
+        var bare_ = [], binned = [];      /* one in the trash is not sent, but when it is taken out it must be */
+        return C.eachRecord("assets", function (a) { if (a.kind === "image" && hasBytes(a.blob) && (!there["imgdata/" + a.id + ":0"] || (hasBytes(a.orig) && !there["imgdata/" + C.imageChunkId(a.id, "orig", 0)]))) (a.deletedAt ? binned : bare_).push(a.id); }).then(function () { return each(binned, unsent); }).then(function () { return each(bare_, again); });
       }).then(function () {
         var groups = []; want.sort(function (x, y) { return (ORDER[x.split("/")[0]] || 0) - (ORDER[y.split("/")[0]] || 0); });
         for (var i = 0; i < want.length; i += 40) groups.push(want.slice(i, i + 40));
         function get(keys) { return !keys.length ? null : ask("/get", { method: "POST", body: { keys: keys } }).then(function (a) { return apply(a.rows, info).then(function () { return (a.rest || []).length ? get(a.rest) : null; }); }); }
         return each(groups, get);
-      }).then(function () { return setkv("seq", Math.max(num(K.seq), top)); }).then(function () { return setkv("day", now()); });
+      }).then(function () { return faceless(info); }).then(function () { went = false; return setkv("stones", last); })      /* what it was that had gone back has just been looked at */
+        .then(function () { return setkv("seq", top); }).then(function () { return setkv("day", now()); });
+    }
+    /* ---- has the server gone back in time? ----
+       Its numbers only go up, and a row keeps its number until it is written again and gets a higher one. If somebody has made the database new, or has put
+       it back to an earlier day (Cloudflare can do that), the numbers begin again further down: this device would ask for "everything after 5000" and hear
+       nothing for weeks, or pass over what has got a number that was given out before; and what stood there meanwhile would be missing without a word.
+       Every row that came or went since the last look is noted, and the last dozen before it, like stones at the road (what the server loses by going back are
+       always the last ones). At every start, every ten minutes, and when the server had not answered, one short question: the list from the first of them on. One that is missing or has an older stamp says that
+       the server went back. One that stands as it was says that every number before it was given out before it, and is known here; and what comes after it is in this
+       list, and looked at row by row. If none stands as it was (all written again: by a day of work, or by the other device filling an empty server), nobody can
+       tell: everything is compared.
+       The same list shows what this very device has sent and knows nothing of: then it is this device that has gone back (an old copy of the browser's
+       data, or a battery that died before the last lines were on the disk), and it is told, too. The server leaves out a device's own rows otherwise. */
+    function stone(k, at) { set = K.stones = (K.stones || []).filter(function (x) { return x[0] !== k; }).concat([[k, at, num(K.seq)]]); if (set.length > 150) lookedAt = 0; }      /* its number is higher than the one this device had come to */
+    function stones(l, list, after) {
+      (list || []).forEach(function (r, i) { var k = r[0] + "/" + r[1]; if (k.indexOf("meta/" + SEEN) !== 0) l.push([k, num(r[2]), after + i]); });      /* the third: a place that is surely before it, as each number is at least one higher than the one before */
+      return l.slice(-12);
+    }
+    function look(info) {
+      if (st.v < 2 || K.seq == null || info.compared) return Promise.resolve();
+      if (went) return compare(info);
+      if (!byHand && lookedAt && !since(lookedAt, 600000)) return Promise.resolve();      /* a tap on Sync is a question, too: is it really all there? */
+      var m = K.stones && K.stones.length ? K.stones : null, from = m ? m[0][2] : Math.max(0, num(K.seq) - 40), top = from, at = {}, next = [];
+      function page(after) {
+        return ask("/index?after=" + after).then(function (a) {
+          top = Math.max(top, num(a.next)); next = stones(next, a.list, after);
+          (a.list || []).forEach(function (r) { var k = r[0] + "/" + r[1]; if (k.indexOf("meta/" + SEEN) !== 0) at[k] = num(r[2]); });
+          return a.more ? page(num(a.next)) : null;
+        });
+      }
+      return page(from).then(function () {
+        lookedAt = now();
+        if (top < num(K.seq) || (m && m.some(function (x) { return !at[x[0]] || at[x[0]] < x[1]; }))) went = true;
+        if (went || (m && !m.some(function (x) { return at[x[0]] === x[1]; }))) return compare(info);
+        var want = [];
+        return each(Object.keys(at).filter(function (k) { return k.indexOf("imgdata/") !== 0; }), function (k) { return sget("entries", k).then(function (E) { if (!E || num(E.at) < at[k]) want.push(k); }); })
+          .then(function () { return want.length ? each(chunk(want, 40), function get(l) { return !l.length ? null : ask("/get", { method: "POST", body: { keys: l } }).then(function (a) { return apply(a.rows, info).then(function () { return get(a.rest || []); }); }); }) : null; })
+          .then(function () { return faceless(info); }).then(function () { return next.length ? setkv("stones", next) : null; });
+      });
     }
     /* Old server: it only knows "changed since a time", and an old build stamps its
        rows with its own clock. So a little is asked again now and then, and what has
@@ -1430,10 +1593,20 @@
     /* A full page of handwriting is half a megabyte, and it is sent whole. While you go
        on writing on it, it goes every so often; when you pause, at once. */
     var heavy = {}, byHand = false;
-    function held(m) {
-      var h = heavy[m.k]; if (!h || byHand || now() - parseFloat(m.n) > 4000) return false;
+    function held(m) { return heldFor(m) > 0; }
+    function heldFor(m) {
+      var h = heavy[m.k], idle = Math.abs(now() - parseFloat(m.n)); if (!h || byHand || idle > 4000) return 0;
       var wait = h.size < 100000 ? 0 : h.size < 300000 ? 8000 : h.size < 800000 ? 15000 : 30000;
-      return now() - h.at < wait * (o.metered && o.metered() ? 3 : 1);
+      return Math.max(0, Math.min(4001 - idle, wait * (o.metered && o.metered() ? 3 : 1) - Math.abs(now() - h.at)));
+    }
+    /* In how many milliseconds may something that waits here be sent? 0: now; -1: nothing waits. So nobody has to ask the server only to find that it is too early. */
+    function readyIn() {
+      var best = -1;
+      Object.keys(marks).forEach(function (k) {
+        var m = marks[k], w = st.stuck[k], t; if (!loud(m)) return;
+        t = w && w.n === m.n ? Math.max(0, w.t + 1 - now()) : heldFor(m); if (best < 0 || t < best) best = t;
+      });
+      return best;
     }
     function chunk(l, n) { var out = []; for (var i = 0; i < l.length; i += n) out.push(l.slice(i, i + n)); return out; }
     function pack(jobs) { var out = [], cur = [], size = 0; jobs.forEach(function (j) { if (cur.length && size + j.size > 700000) { out.push(cur); cur = []; size = 0; } cur.push(j); size += j.size; }); if (cur.length) out.push(cur); return out; }
@@ -1446,7 +1619,7 @@
           var E = g[0], is = g[1]; if (E && E.tail) E = null;
           if (E && remade(E, rec)) E = goneOf(E, me);
           return (store === "assets" && carriesBytes(rec) ? sget("files", id) : Promise.resolve(null)).then(function (f) {
-            return (f && !st.files ? textRows(rec, f) : Promise.resolve([])).then(function (extra) {
+            return (f && !st.files ? textRows(rec, f).then(null, function () { return []; }) : Promise.resolve([])).then(function (extra) {
               if (f && st.files && !rec.deletedAt) later(rec, f);
               if (E && E.h === print(store, rec) && (is === undefined || (E.b && same(bare(E.b._f), bare(is)))) && !extra.length) {
                 E.clk = clock(rec); return sput("entries", [E]).then(function () { return dug(m.k); }).then(function () { return unmark([m]); }).then(function () { return null; });
@@ -1477,14 +1650,16 @@
       }).then(function (a) {
         var at = {}, no = {}; (a.took || []).forEach(function (t) { at[t[0] + "/" + t[1]] = num(t[2]); }); (a.rows || []).forEach(function (r) { no[r.store + "/" + r.id] = 1; }); (a.again || []).forEach(function (k) { no[k] = 1; });
         var ok = jobs.filter(function (j) { return !no[j.m.k]; });
-        var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; if (j.size > 100000) heavy[e.k] = { size: j.size, at: now() }; else delete heavy[e.k]; return e; });
+        var ents = ok.map(function (j) { var e = j.out.entry; e.k = j.m.k; if (at[e.k]) e.at = at[e.k]; stone(e.k, e.at); st.sent = Math.max(st.sent, e.at); delete st.stuck[e.k]; if (j.size > 100000) heavy[e.k] = { size: j.size, at: now() }; else delete heavy[e.k]; return e; });
         /* parts nobody needs any more: of the sending before this one, and of one that was turned down */
         var over = []; jobs.forEach(function (j) { (no[j.m.k] ? j.out.entry.tl || [] : (j.old && j.old.tl) || []).forEach(function (t) { over.push(voidPart("assets", t, j.note, serverNow(), me)); }); });
+        if (st.v >= 2 && ok.length) passed = num(K.seq);
         return sput("entries", ents).then(function () { return each(ok, function (j) { return dug(j.m.k); }); }).then(function () { return sput("files", ok.map(function (j) { return j.files; }).filter(Boolean)); }).then(function () { return setkv("sent", st.sent); })
           .then(function () { return unmark(ok.map(function (j) { return j.m; })); }).then(function () { over.forEach(function (r) { r.body = JSON.stringify(r.body); }); return whatever(over); }).then(function () { return a.rows || []; });
       }, function (e) {
-        /* 5xx or "too large": find the one that is in the way and let the others through */
-        if (!e || !(e.status === 500 || e.status === 413 || e.status === 400)) throw e;
+        /* 5xx or "too large": find the one that is in the way and let the others through. (Not when the server may write nothing more today: none is in the way then.)
+           507: a member's room on the server is full. Short things still go in, so it is the same search. */
+        if (!e || e.usedUp || !(e.status === 500 || e.status === 507 || e.status === 413 || e.status === 400)) throw e;
         if (jobs.length > 1) { var h = Math.ceil(jobs.length / 2), r = []; return send(jobs.slice(0, h)).then(function (x) { r = x; return send(jobs.slice(h)); }).then(function (x) { return r.concat(x); }); }
         var k = jobs[0].m.k, w = st.stuck[k], times = w && w.n === jobs[0].m.n ? w.times + 1 : 1;
         st.stuck[k] = { n: jobs[0].m.n, times: times, t: now() + (o.patience === 0 ? 0 : Math.min(600000, 4000 * Math.pow(3, times - 1))), e: e.message }; changed();
@@ -1496,34 +1671,42 @@
       return each(bySize(rows), function (l) {
         var t = serverNow(); l.forEach(function (r) { r.updated_at = Math.max(t, r.store === "assets" ? 0 : num(r.updated_at)); });
         return (st.v >= 2 ? ask("/rows", { method: "POST", text: frame({ device: me }, l.map(function (r) { return { store: r.store, id: r.id, was: -1, deleted: r.deleted, body: r.body }; })) }) : ask("/push", { method: "POST", body: { records: l } })).then(function (a) {
-          var at = {}; ((a && a.took) || []).forEach(function (x) { at[x[0] + "/" + x[1]] = num(x[2]); });
+          var at = {}; ((a && a.took) || []).forEach(function (x) { at[x[0] + "/" + x[1]] = num(x[2]); if (x[0] === "imgdata") stone(x[0] + "/" + x[1], num(x[2])); });
           return sput("entries", l.filter(function (r) { return r.store === "assets"; }).map(function (r) { var k = r.store + "/" + r.id; return { k: k, at: at[k] || r.updated_at, dev: me, tail: 1 }; }));
         });
       });
     }
     function bySize(rows) { return pack(rows.map(function (r) { return { r: r, size: r.body.length }; })).map(function (p) { return p.map(function (x) { return x.r; }); }); }
 
-    /* "I have everything up to here": what lets the other device say "saved on both" */
+    /* "I have everything up to here": what lets the other device say "saved on both". While he writes over there something new comes every few seconds, and
+       this is a request and three written rows each time: so it is said at once, and then not again for twenty seconds (B3; an old server: as it was). */
     function seen(info, asked) {
-      if (!info.applied && K.told && now() - num(K.told) < 6 * 3600000) return Promise.resolve();
-      if (K.told && !info.applied && st.near === 0) return Promise.resolve();
+      var since = now() - num(K.told), news = info.applied || info.heard;
+      if (!news && !K.owes && K.told && since < 6 * 3600000) return Promise.resolve();
+      if (K.told && !news && !K.owes && st.near === 0) return Promise.resolve();
+      if (st.other !== undefined && !byHand && since >= 0 && since < 20000) return K.owes ? Promise.resolve() : setkv("owes", 1);
       /* not "now": what was sent after the question was asked is not in the answer */
       var t = serverNow(), v = { n: o.name || "other device", u: Math.max(asked, Math.min(num(info.top), t + 5000)), t: t };
-      return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); });
+      return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); }).then(function () { return K.owes ? setkv("owes", 0) : null; });
     }
 
     /* ---- one round ---- */
     function pass(opts) {
       var info = {}, asked = 0; byHand = !!(opts && opts.hand);
-      return sall("kv").then(function (l) { K = {}; l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = Math.max(st.sent, num(K.sent)); if (K.server && !st.v) st.v = 0; return loadMarks(); })
+      return sall("kv").then(function (l) { K = {}; l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = Math.max(st.sent, num(K.sent)); if (K.server && !st.v) st.v = 0; if (set) K.stones = set; return loadMarks(); })
+        /* The notes' own database has been lost or made new, and this one has not (each device's name lives with its notes): what is noted here speaks of
+           another life. Kept, it would mean that every page was erased here on purpose, and none would ever be fetched again. */
+        .then(function () { var l = lost; lost = false; return l || (K.me && K.me !== me && me !== "unknown") ? forget(true) : null; }).then(function () { return K.me === me || me === "unknown" ? null : setkv("me", me); })
         .then(hello)
         .then(function () { return scanned ? null : scan(); })
         .then(function () { if (st.first) info.check = Object.keys(K.kept || {}).map(function (id) { return { id: id }; }); })          /* the app may have been gone before what belongs to them was brought back */
-        .then(function () { if (st.v >= 2 && K.seq != null && now() - num(K.day) > 86400000 && !dayAt) { dayAt = 1; return compare(info); } })
+        .then(function () { if (st.v >= 2 && K.seq != null && since(K.day, 86400000) && (!dayAt || since(dayAt, 3600000))) { dayAt = now(); return compare(info); } })
         .then(function () { asked = serverNow(); return pull(info); })
+        .then(function () { return look(info); })
         .then(function () { return homes(info); })
         .then(function () { return tell(info); })
         .then(function () { var more = {}; return push(more).then(function () { return tell(more); }).then(function () { info.applied = num(info.applied) + num(more.applied); }); })
+        .then(function () { var l = set; set = null; return l ? setkv("stones", K.stones) : null; })
         .then(function () { return seen(info, asked); })
         .then(function () { st.first = false; st.near = info.applied ? now() : st.near; if (Object.keys(st.stuck).length && !Object.keys(marks).some(function (k) { return !st.stuck[k]; }) && opts && opts.hand) { var k = Object.keys(st.stuck)[0]; st.note = st.stuck[k].e; } else st.note = ""; return info; });
     }
@@ -1538,8 +1721,8 @@
       st.busy = true; changed();
       var work = function () { return pass(opts || {}); };
       var p = o.locks ? o.locks.request("margin-sync", { ifAvailable: true }, function (l) { return l ? work() : { elsewhere: true }; }) : work();
-      going = p.then(function (info) { st.err = ""; st.failN = 0; if (info && !info.elsewhere) { st.lastOk = now(); if (st.lastOk - okAt > 60000) { okAt = st.lastOk; C.setMeta("syncLastOk", okAt).catch(function () {}); } } return info; },
-        function (e) { st.err = (e && e.message) ? e.message : String(e); st.status = e && e.status; st.errAt = now(); st.failN++; return null; })
+      going = p.then(function (info) { st.err = ""; st.failN = 0; st.usedUp = st.shut = false; if (info && !info.elsewhere) { st.lastOk = now(); if (st.lastOk - okAt > 60000) { okAt = st.lastOk; C.setMeta("syncLastOk", okAt).catch(function () {}); } } return info; },
+        function (e) { st.err = (e && e.message) ? e.message : String(e); st.status = e && e.status; st.usedUp = !!(e && e.usedUp); st.shut = !!(e && e.shut); st.errWait = num(e && e.wait) * 1000; st.errAt = now(); st.failN++; lookedAt = 0; return null; })
         .then(function (info) { going = null; st.busy = false; changed(); if (!st.err && st.files) files(); else if (!st.err && st.tray) traying(); return info; });
       return going;
     }
@@ -1641,7 +1824,9 @@
        He records on the tablet, shuts it, and opens the laptop: so what has just been made is put ready at once, for every device that was there in the
        last ten days (offers). That device takes it, or says no. */
     var HALF = PIECE / 2, quietTill = 0, trayAt = 0, trayDry = 0, traySign = "", urgent = {}, lacks = null, lacksAt = 0, own = null, ownAt = 0, named = false, dayGiven = { d: 0, n: 0 };
-    var toOffer = true, sooner = {}, noMore = {}, saidNo = {};
+    var toOffer = true, sooner = {}, noMore = {}, saidNo = {}, trayOpen = false;
+    /* a recording is on its way: somebody misses one or one lies ready, and it is not long since a piece of it moved. Then neither side asks less often */
+    function passing() { return !!st.moving || (trayDry < 4 && (trayOpen || (!!traySign && traySign !== "0/0"))); }
     var A_DAY = 86400000, MOST_A_DAY = 4000;                /* two gigabytes: the free plan has 100,000 requests a day, and the notes need some of them */
     function listOf(t) { var l = []; String(t || "").replace(/(\d+)(?:-(\d+))?/g, function (m, a, b) { for (var i = +a, z = b == null ? +a : +b; i <= z && l.length < 40000; i++) l.push(i); }); return l; }
     function spanned(l) { var t = [], i, a; for (i = 0; i < l.length; i++) { a = l[i]; while (l[i + 1] === l[i] + 1) i++; t.push(l[i] > a ? a + "-" + l[i] : String(a)); } return t.join(","); }
@@ -1716,15 +1901,18 @@
         if (stopped) return;
         if (r.moved) { trayDry = 0; return rounds(0); }
         if (r.open && idle < 6) return new Promise(function (res) { setTimeout(res, o.trayWait || 2500); }).then(function () { return rounds(idle + 1); });
-        trayDry = r.open ? trayDry + 1 : 0; trayAt = now(); quietTill = trayAt + (r.open ? pace() : 300000);      /* nothing to do: the answer to the ordinary question says when there is */
+        trayOpen = !!r.open; trayDry = r.open ? trayDry + 1 : 0; trayAt = now(); quietTill = trayAt + (r.open ? pace() : 300000);      /* nothing to do: the answer to the ordinary question says when there is */
       });
     }
+    var dry = {};
+    function turn(w) { return Math.floor(num(dry[w.h]) / 3); }
     function round() {
       var ready, off; st.waitWifi = false;
       return offers().then(function (x) { off = x; return misses(); }).then(function (l) {
         ready = l;
         var W = l.filter(function (w) { if (!urgent[w.id] && paid(w.n)) { st.waitWifi = true; return false; } return true; })
-          .sort(function (x, y) { return (sooner[y.h] && !urgent[x.id] ? 1 : 0) - (sooner[x.h] && !urgent[y.id] ? 1 : 0) || y.at - x.at; }).slice(0, 3);      /* asked for by hand, then what lies ready, then the newest */
+          .sort(function (x, y) { return (sooner[y.h] && !urgent[x.id] ? 1 : 0) - (sooner[x.h] && !urgent[y.id] ? 1 : 0) || (urgent[y.id] ? 1 : 0) - (urgent[x.id] ? 1 : 0) || turn(x) - turn(y) || y.at - x.at; }).slice(0, 3);
+        /* asked for by hand, then what lies ready, then the newest; but one that nobody had to give for three rounds goes behind the others: three recordings that are nowhere any more kept all older ones away */
         return each(W, function (w) {
           var pre = "t/" + w.h + "/"; w.of = Math.max(1, Math.ceil(w.n / HALF));
           return skeys("parts", pre).then(function (ks) { var got = {}; ks.forEach(function (k) { got[+k.slice(pre.length)] = 1; }); w.need = []; for (var i = 0; i < w.of; i++) if (!got[i]) w.need.push(i); });
@@ -1733,6 +1921,7 @@
         var by = {}, moved = 0, no = Object.keys(noMore); W.forEach(function (w) { by[w.h] = w; });
         return ask("/tray", { method: "POST", body: { device: me, want: W.filter(function (w) { return w.need.length; }).map(function (w) { return { h: w.h, n: w.n, need: spanned(w.need) }; }), ahead: off.list.map(function (x) { return { h: x.h, n: x.n, to: x.to }; }), no: no } }).then(function (a) {
           no.forEach(function (h) { delete noMore[h]; }); toOffer = off.later;
+          W.forEach(function (w) { if (w.need.length && !(a.here || []).some(function (x) { return x[0] === w.h; })) dry[w.h] = num(dry[w.h]) + 1; else delete dry[w.h]; });
           return each(off.list, function (x) { return noted(x.id, function (g) { g.ahead = g.ahead || {}; x.to.forEach(function (d) { g.ahead[d] = now(); }); }); })
             .then(function () { return heardOf((a.ready || []).filter(function (h) { return !sooner[h] && !(saidNo[h] > 2); })); }).then(function (mine) {
               /* put ready for this device: one it misses comes first now; one it has, or does not want by itself, may go; one it has not heard of yet stays */
@@ -1803,15 +1992,24 @@
       }).then(function () { return { sent: sent, more: more }; });
     }
 
+    /* a new address or password: nothing is known of what is on that server. `bytes`: nor of which pictures and recordings are here */
+    function forget(bytes, anew) {
+      var was = bytes || anew ? null : K.was;                                 /* with the notes themselves gone, or nothing on it yet, it is nobody's device again */
+      helloAt = 0; scanned = false; st.first = true;
+      return tx(["entries", "kv", "parts"].concat(bytes ? ["files"] : []), "readwrite", function (t) { ["entries", "kv", "parts"].concat(bytes ? ["files"] : []).forEach(function (n) { t.objectStore(n).clear(); }); }).then(function () { return sall("files"); })
+        .then(function (l) { l.forEach(function (f) { f.up = {}; f.up2 = {}; f.upAt = 0; }); return sput("files", l); }).then(function () { K = {}; return was ? setkv("was", was) : null; }).then(function () { return setkv("seeded", 1); });
+    }
+
     return {
-      state: st, sync: sync, mark: mark, bury: bury, files: files, fetchBytes: fetchBytes, wantOf: wantOf,
+      state: st, sync: sync, mark: mark, bury: bury, readyIn: readyIn, passing: passing, files: files, fetchBytes: fetchBytes, wantOf: wantOf,
       resend: function () { soon = 0; lacks = null; quietTill = 0; trayDry = 0; sooner = {}; saidNo = {}; },
       /* this one is wanted now, before all others, and also over mobile data */
-      wantNow: function (id) { urgent[id] = 1; lacks = null; quietTill = 0; trayDry = 0; return wantOf(id).then(function (w) { if (!w || !w.blob) return false; traying(); return true; }); },
-      start: function () { st.on = true; stopped = false; helloAt = 0; return sdb().then(loadMarks).then(function () { return sall("kv"); }).then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = num(K.sent); if (K.server) { st.files = !!K.server.files; st.tray = !!K.server.tray; } changed(); }).catch(function (e) { st.err = e && e.message || String(e); changed(); }); },
+      wantNow: function (id) { urgent[id] = 1; lacks = null; quietTill = 0; trayDry = 0; trayOpen = true; return wantOf(id).then(function (w) { if (!w || !w.blob) return false; traying(); return true; }); },
+      start: function () { st.on = true; stopped = false; helloAt = 0; return sdb().then(loadMarks).then(function () { return sall("kv"); }).then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); st.peers = K.peers || {}; st.sent = num(K.sent); if (K.server) { st.files = !!K.server.files; st.tray = !!K.server.tray; st.owner = K.server.owner; st.people = !!K.server.people; st.name = K.server.name || ""; st.mb = num(K.server.mb); st.pass = num(K.server.pass); } changed(); }).catch(function (e) { st.err = e && e.message || String(e); changed(); }); },
+      /* the same while the app is open: it goes on under its old name, so only whoever put the notes back can tell */
+      emptied: function () { lost = true; },
       stop: function () { st.on = false; stopped = true; changed(); },
-      /* a new address or password: nothing is known of what is on that server */
-      forget: function () { helloAt = 0; scanned = false; st.first = true; return tx(["entries", "kv", "parts"], "readwrite", function (t) { ["entries", "kv", "parts"].forEach(function (n) { t.objectStore(n).clear(); }); }).then(function () { return sall("files"); }).then(function (l) { l.forEach(function (f) { f.up = {}; f.up2 = {}; f.upAt = 0; }); return sput("files", l); }).then(function () { K = {}; return setkv("seeded", 1); }); },
+      forget: function (anew) { return sall("kv").then(function (l) { l.forEach(function (x) { K[x.k] = x.v; }); return forget(false, anew); }); },
       kv: function (k) { return sget("kv", k).then(function (x) { return x ? x.v : null; }); }, setkv: setkv, close: function () { stopped = true; if (dbp) dbp.then(function (d) { d.close(); }); dbp = null; }
     };
   }
@@ -1824,6 +2022,8 @@
     mergeRecord: mergeRecord,
     changedSince: changedSince,
     applyPull: applyPull,
+    /* when to ask (B3) */
+    alone: alone, pace: askPace, usedUp: usedUp,
     /* MG-04 */
     REV: REV, canon: canon, hash: hash, same: same, tokens: tokens, balanced: balanced,
     splitBlocks: splitBlocks, normBlock: normBlock, normHtml: normHtml, matchLists: match, htmlWithin: htmlWithin,

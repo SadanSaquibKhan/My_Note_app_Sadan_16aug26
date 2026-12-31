@@ -19,7 +19,7 @@ eq("the sheet runs the typing aids too",
    /if \(typeof runTypingAids === "function"\) runTypingAids\(\);/.test(html));
 eq("before its save is queued, so the save carries the finished text",
    html.indexOf("if (typeof runTypingAids === \"function\") runTypingAids();") <
-   html.indexOf("prac.saveTimer = setTimeout(flushPractice, 700);"));
+   html.indexOf("prac.saveTimer = setTimeout(flushPractice, saveWait("));
 /* Marking dirty is the note's way of queueing a save. A sheet queues its own on
    the same input event, so marking the note here would say the wrong page had
    changed. */

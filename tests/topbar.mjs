@@ -30,8 +30,8 @@ eq("the mode chip and save word have fixed widths (header height cannot change o
 /* Bug C: the "Panels folded" notice fired on every pen-arrival even when the
    panels were already folded. Now guarded by the pre-fold state. */
 eq("the 'Panels folded' notice only shows when the panels were actually open",
-   has(/var wasFolded = \(typeof panelsHidden === "function"\) \? panelsHidden\(\) : false;/) &&
-   has(/if \(allFree && !wasFolded\) hint\("Panels folded\./));
+   has(/var wasFolded = \(typeof panelsHidden === "function"\) \? panelsHidden\(\) : false;\s*if \(!wasFolded\)\{[^{}]*if \(allFree\) hint\("Lists folded\./) &&
+   (html.match(/hint\("Lists folded\. The three arrows/g) || []).length === 1);
 
 process.exitCode = bad ? 1 : 0;
 console.log(bad ? "\n" + bad + " failed" : "\nall top-bar checks passed");

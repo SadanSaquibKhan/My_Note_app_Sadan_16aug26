@@ -14,6 +14,7 @@
      --baseline       on UNTOUCHED code only: write down what fails on this kind of computer (Windows has other letters than Linux, so some measures differ), as known-win32.txt
      --list           only show what would run
 
+
    It works on a copy of the files as they are when it starts: you can go on building while it runs.
    What has passed for exactly this state of the code is kept in a folder outside the repo and not run again: after a break, call it again and it
    goes on. A browser suite that fails is run once more alone at the end, because a busy machine makes false failures.
@@ -140,7 +141,7 @@ async function server(){
   const oldDir = oldApp();
   if (!existsSync(join(mini, "node_modules", "miniflare"))) { mkdirSync(mini, { recursive: true }); if (!existsSync(join(mini, "package.json"))) writeFileSync(join(mini, "package.json"), "{\"private\":true}");
     console.log("Installing miniflare (once)"); spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--no-audit", "--no-fund", "miniflare@4"], { cwd: mini, stdio: "ignore", shell: process.platform === "win32" }); }
-  for (const f of ["server2.mjs", "syncsim.mjs", "syncfaults.mjs", "claudelink.mjs", "people.mjs", "realserver.mjs"].filter(f => existsSync(join(here, f)))) {
+  for (const f of ["server2.mjs", "syncsim.mjs", "syncfaults.mjs", "claudelink.mjs", "people.mjs", "whose.mjs", "quietservers.mjs", "realserver.mjs"].filter(f => existsSync(join(here, f)))) {
     const r = await run(process.execPath, ["--no-warnings", join("tests", f)], { MINIFLARE: mini, OLDWORKER: oldDir && join(oldDir, "sync-server", "worker.js") }, 300000), file = seen("server", f); writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n");
     news.push(...tell(f, r, file, false)); if (/^skipped/m.test(r.text)) console.log("  " + /^skipped.*/m.exec(r.text)[0]);
   }

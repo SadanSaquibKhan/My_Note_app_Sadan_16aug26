@@ -76,7 +76,7 @@ try {
   T.eq("it stands on the page he is looking at, in sight", chip && chip.in && chip.page === fx.pages[1].id && chip.text === "to look at.pdf", chip);
   const opened = await call(cdp, () => { let u = ""; const was = window.open; window.open = x => { u = x; }; document.querySelector("#body .filechip").click(); window.open = was; return u; }); T.eq("a tap opens the PDF", /^blob:/.test(opened), opened);
   await press("gUndo"); T.eq("Undo takes it off again", await ev(cdp, `document.querySelectorAll("#body .filechip").length`) === 0);
-  await give("anyFile", "broken.pdf", "%PDF-1.4 nothing"); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`); r = await rows(); T.eq("one that cannot be read: said, and only the icon is offered", r.length === 1 && r[0][0] === "As an icon on this page" && await ev(cdp, `/cannot be read/.test(document.querySelector("#ffDlg").textContent)`), [r, await ev(cdp, `document.querySelector("#ffDlg .ffbody").textContent`)]); await ev(cdp, `document.getElementById("ffDlg").close(); 1`);
+  await give("anyFile", "broken.pdf", "%PDF-1.4 nothing"); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`); r = await rows(); T.eq("one that cannot be read: said, and only the icon is offered", r.length === 1 && r[0][0] === "As an icon on this page" && await ev(cdp, `/(cannot be read|damaged)/.test(document.querySelector("#ffDlg").textContent)`), [r, await ev(cdp, `document.querySelector("#ffDlg .ffbody").textContent`)]); await ev(cdp, `document.getElementById("ffDlg").close(); 1`);
 
   T.head("pages by hand:");
   fx = await fixture(); await open(fx, 0); await ev(cdp, `document.getElementById("insertPageBtn").click(); 1`); await sleep(1500); T.eq("a page put in between", (await pages(fx.nbId)).length === 4 && (await hereName()) === "S1P2", [await pages(fx.nbId), await hereName()]);
@@ -85,5 +85,16 @@ try {
   await open(fx, 1); await ev(cdp, `document.getElementById("deleteNoteBtn").click(); 1`); await sleep(1500); T.eq("a page thrown away", (await pages(fx.nbId)).length === 2, await pages(fx.nbId));
   await press("gUndo"); const ink = await call(cdp, async id => { const a = await MarginCore.getPageInk(id); return (a && a.strokes || []).length; }, fx.pages[1].id); T.eq("Undo brings it back with its handwriting, and shows it", (await pages(fx.nbId)).length === 3 && (await here()) === fx.pages[1].id && ink === 1, [await pages(fx.nbId), await hereName(), ink]);
   T.eq("no error was thrown", (await errs()).length === 0, await errs());
+
+  T.head("with room beside it (31 Dec 2026):");
+  const before = await call(cdp, async () => (await MarginCore.search("transimpedance")).length);
+  fx = await fixture(); await open(fx, 1); await give("anyFile", "sample paper.pdf", PDF); await until(`!!document.querySelector("#ffRoom")`); await ev(cdp, `document.getElementById("ffRoom").click()`); await sleep(200); r = await rows();
+  T.eq("the window says what will happen", r[0] && /the PDF on two thirds of the page/.test(r[0][1]), r[0]); await snap("room_ask");
+  await rowTap("As pages to write on"); await until(`/pages are there/.test(document.getElementById("hint").textContent)`, 25000); await sleep(900); await snap("room");
+  const room = await call(cdp, async function(nb){ const C = MarginCore, out = []; for (const n of C.sortPages(await C.notesIn(nb)).slice(2, 6)){ const m = /data-img="([^"]+)"/.exec(n.html), a = await C.getAsset(m[1]), b = await createImageBitmap(a.blob), cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height; const g = cv.getContext("2d"); g.drawImage(b, 0, 0); let ink = 0; const d = g.getImageData(Math.round(b.width * .70), 0, Math.floor(b.width * .29), b.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) ink++; out.push({ r: a.h / a.w, w: a.w, ink, said: +/data-ratio="([^"]+)"/.exec(n.html)[1] }); } return out; }, fx.nbId);
+  T.eq("the PDF takes two thirds of the width, the page has the shape for it", room.every((x, i) => Math.abs(x.r - SIZES[i][1] / SIZES[i][0] * .68) < .02 && Math.abs(x.said - x.r) < .01 && Math.abs(x.w - 2000) < 4), room);
+  T.eq("and the rest is empty paper", room.every(x => x.ink === 0), room.map(x => x.ink));
+{ const now = await call(cdp, async () => (await MarginCore.search("transimpedance")).length); T.eq("the search finds these too", now === before + 1, [before, now]); }
+  await press("gUndo"); await sleep(900); T.eq("one Undo takes them out", JSON.stringify(await pages(fx.nbId)) === JSON.stringify(["S1P1", "S1P2", "S1P3"]), await pages(fx.nbId));
 } catch (e) { T.eq("the test runs through", false, String(e && e.stack || e).slice(0, 500)); }
 const bad = T.done(); await tab.close(); process.exit(bad ? 1 : 0);

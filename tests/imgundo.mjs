@@ -21,7 +21,7 @@ eq("remove does not ask for confirmation",
 eq("undo of text/html still hydrates pictures",
    has(/function setBodyHTML\(html, host\)\{/) && has(/hydrateImages\(\)/));
 eq("and it puts the markup back into the page it came from, not always the note",
-   has(/var el = host \|\| activeEditHost\(\)\.el;/) && has(/el\.innerHTML = html;/));
+   has(/var el = host \|\| activeEditHost\(\)\.el;/) && has(/el\.innerHTML = safeHtml\(html\);/));
 
 console.log("");
 console.log("the picture bar sits on the picture and can be dragged:");

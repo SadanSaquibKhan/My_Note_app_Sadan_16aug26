@@ -38,7 +38,8 @@ const spread = (a, b) => { const d = []; for (const [P, Q] of [[a, b], [b, a]]) 
   d.sort((x, y) => x - y); return { mean: +(d.reduce((x, y) => x + y, 0) / d.length).toFixed(3), worst: +d[Math.floor(d.length * .95)].toFixed(3) }; };
 const write = async (pts, { ms = 5, force = .5, at = null, lift = true } = {}) => { const o = await origin(), S = pts.map(([x, y]) => [o.x + x * o.z, o.y + y * o.z]);
   await hover(S[0][0], S[0][1]); await pen("mousePressed", S[0][0], S[0][1], force);
-  for (let i = 1; i < S.length; i++){ await pen("mouseMoved", S[i][0], S[i][1], force); await sleep(ms); if (at) await at(i, S); }
+  /* a pen does not wait for an answer to each point: on a busy computer it stood still for so long that the app took it, rightly, for a resting nib (the eraser) */
+  const on = []; for (let i = 1; i < S.length; i++){ on.push(pen("mouseMoved", S[i][0], S[i][1], force)); await sleep(ms); if (at) { await Promise.all(on); await at(i, S); } } await Promise.all(on);
   if (lift) await pen("mouseReleased", S[S.length - 1][0], S[S.length - 1][1]); return S; };
 
 try {
@@ -63,7 +64,14 @@ try {
   await sleep(1100);
   const now = await inkOf(P[0]), s = now[now.length - 1], off = spread(W, curve(s.pts));
   T.eq("what is kept follows the pen: half a hair at worst", now.length === was.length + 1 && off.worst < .12, { off, points: s.pts.length / 3, sent: W.length });
-  T.eq("everything that was on the page is exactly as it was", JSON.stringify(now.slice(0, was.length)) === JSON.stringify(was));
+  T.eq("everything that was on the page is exactly as it was", JSON.stringify(now.slice(0, was.length)) === JSON.stringify(was),
+    { was: was.length, now: now.length, gone: was.filter(x => !now.some(y => y.id === x.id)).length, moved: was.findIndex((x, i) => !now[i] || now[i].id !== x.id), changed: was.filter(x => now.some(y => y.id === x.id && JSON.stringify(y) !== JSON.stringify(x))).slice(0, 2).map(x => [x, now.find(y => y.id === x.id)]) });
+
+  T.head("the app stands still for a second, just as a word begins:");
+  { const old = await inkOf(P[0]), at = await origin(), x = at.x + 210 * at.z, y = at.y + 190 * at.z; await hover(x, y); await sleep(120); await pen("mousePressed", x, y);
+    const busy = ev(cdp, `(function(){ const t = performance.now(); while (performance.now() - t < 1000); return 1; })()`), on = []; for (let i = 1; i < 60; i++){ on.push(pen("mouseMoved", x + i * 3, y + (i % 8) * 2)); await sleep(8); }
+    await busy; await Promise.all(on); await pen("mouseReleased", x + 180, y); await sleep(1300); const then = await inkOf(P[0]);
+    T.eq("it is written, and does not become the eraser", then.length === old.length + 1 && old.every(o => then.some(q => q.id === o.id)), [old.length, then.length]); }
 
   T.head("a dot:");
   await snap("base"); const o2 = await origin(), dx = o2.x + 330 * o2.z, dy = o2.y + 128 * o2.z;

@@ -36,7 +36,7 @@ console.log("\nwriting to storage:");
 eq("one write at a time, in order", /sheetWrites = run\.then/.test(fn("sheetWrite")));
 eq("only what has changed", /if \(html !== prac\.base\)\{ what\.html = html; what\.was = bases\[id\]; any = true; \}/.test(fn("flushPractice")) && /if \(!any\) return sheetWrites;/.test(fn("flushPractice")));
 eq("a page is never read past a write of its own still on the way", /wait\.p = sheetWrites\.then\(function\(\)\{ return C\.workInk\(id\); \}\)/.test(fn("sheetInkLoad")));
-eq("a refused write is offered again, and then said out loud", /return sheetSave\(id, what, tries \+ 1\)/.test(fn("sheetSave")) && /say\("Could not save the sheet: "/.test(fn("sheetSave")));
+eq("a refused write is offered again, and then kept until it is in, and said out loud (owe)", /return sheetSave\(id, what, tries \+ 1\)/.test(fn("sheetSave")) && /owed\.sheets\[id\] = o && o !== what \? sheetOnTop\(o, what\) : what; owe\(e, 9\);/.test(fn("sheetSave")));
 eq("something arriving from elsewhere is taken in, not written over", /if \(typeof sheetStale === "function" && prac && prac\.open\) sheetStale\(\);/.test(html));
 
 console.log("\nthe main notes follow, and only you make them:");

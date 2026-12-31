@@ -14,5 +14,6 @@ Needs Node 22 and an installed Chrome (`CHROME=<path>` if it is not found), noth
 
 - `*-browser.mjs` drive a real Chrome (kit: `_browser.mjs`, two devices: `_twodev.mjs`, the server: `_syncserver.mjs`). A new one goes into the list in `browser-run.mjs`.
 - `check.js`, `ids.js`, `nest.js`, `names.mjs`: syntax, ids, tags, no name used twice. `news.mjs`: the list "What is new".
+- `MARGIN_FAULTS=1 node tests/all.mjs <words>`: at the end of each suite's log stands what the app itself did wrong meanwhile (errors, promises that failed, what it wrote to the console).
 - `known.txt`: lines that fail because the test is out of date.
 - `python3 tests/bump.py . <N>`: the build number (the folder that contains `index.html` and `sw.js`).

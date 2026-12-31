@@ -14,6 +14,16 @@ export const PORT = arg("port", process.env.MARGIN_PORT || "8770");
 export const APP = `http://127.0.0.1:${PORT}/index.html`;
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/* MARGIN_FAULTS=1: what the app itself does wrong while a suite runs (an error nobody caught, a promise that failed and nobody asked, an error it wrote
+   to the console), each once with how often, printed when the suite ends. The browser says it, so it works on any build. No test fails by it. */
+const faults = process.env.MARGIN_FAULTS ? new Map() : null;
+const fault = (kind, text, st) => { const f = st && st.callFrames && st.callFrames.find(c => !/^console\./.test(c.functionName)), k = kind + ": " + String(text || "").split("\n").slice(0, 3).join(" | ").replace(/https?:\/\/[^\s)]*\/([\w.-]*)(\?[^\s):]*)?/g, "$1").slice(0, 400) + (f ? "  @ " + f.functionName + " " + (f.lineNumber + 1) + ":" + (f.columnNumber + 1) : ""); faults.set(k, (faults.get(k) || 0) + 1); };
+if (faults) process.on("exit", () => { console.log("\nThe app's own faults: " + (faults.size || "none")); for (const [k, n] of faults) console.log("  " + n + " x " + k); });
+function hear(m){
+  if (m.method === "Runtime.exceptionThrown"){ const d = m.params.exceptionDetails, x = d.exception || {}; fault(d.text, x.description || JSON.stringify(x.value), d.stackTrace); }
+  else if (m.method === "Runtime.consoleAPICalled" && /^(error|warning|assert)$/.test(m.params.type)) fault("console." + m.params.type, m.params.args.map(a => a.description || String(a.value)).join(" "), m.params.stackTrace);
+}
+
 export class Cdp {
   constructor(ws){ this.ws = ws; this.seq = 0; this.pending = new Map(); }
   static async attach(u){
@@ -22,7 +32,7 @@ export class Cdp {
       ws.addEventListener("open", () => { clearTimeout(t); res(); }, { once: true });
       ws.addEventListener("error", e => { clearTimeout(t); rej(e.error || e); }, { once: true }); });
     const c = new Cdp(ws);
-    ws.addEventListener("message", e => { const m = JSON.parse(String(e.data));
+    ws.addEventListener("message", e => { const m = JSON.parse(String(e.data)); if (faults && m.method) hear(m);
       if (m.id && c.pending.has(m.id)){ const p = c.pending.get(m.id); c.pending.delete(m.id);
         m.error ? p.reject(new Error(p.method + ": " + m.error.message)) : p.resolve(m.result || {}); }
       /* "Leave this page? Something is not saved yet": asked when a suite goes on to its next page faster than the app has written. Nobody answers here, and the tab stood still for good. */
@@ -52,7 +62,7 @@ export async function waitFor(cdp, expr, label, timeout = 20000){
 /* bars: false puts the floating favourites bar away before the app starts: it is up
    by default since b213, and a suite that writes anywhere on the page would write on
    it. The joins suite looks at the bars themselves and asks for true. */
-export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, android = false } = {}){
+export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, android = false, red = true } = {}){
   if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
   if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
   if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
@@ -86,6 +96,10 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
       if (navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); }
       if (window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
     } catch (e) {} return true; })()`);
+  /* The red question about a backup has always stood over the page in these suites, and the places many of them measure begin under it. Since the app no longer
+     asks somebody who has just begun (31 Dec 2026), the last backup here is ten days old. red: false for the first minutes of somebody new. */
+  if (red) await ev(cdp, `(async () => { try { if (!await MarginCore.getMeta("lastBackup", 0)) await MarginCore.setMeta("lastBackup", Date.now() - 10 * 864e5);
+      const red = document.getElementById("backupBar"); if (red){ document.getElementById("backupText").textContent = "It has been 10 days since your last backup. Save one now?"; red.hidden = false; } } catch (e) {} return true; })()`);
   return { cdp, id: t.id, close: async () => { try { await fetch(`${CDP}/json/close/${t.id}`); } catch (_) {} } };
 }
 

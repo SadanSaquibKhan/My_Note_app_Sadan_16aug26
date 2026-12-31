@@ -27,8 +27,8 @@ eq("Settings view toggle is wired",
    /setAll"\)\.addEventListener\("click"/.test(html));
 eq("applyBars also applies the short toolbars",
    /applySimpleBars\(\)/.test(html));
-eq("feature guide mentions Simple / All",
-   /Simple \/ All toolbars/.test(html));
+eq("the button for short or all toolbars has its word for the hovering pen",
+   /simpleBarBtn: "Short toolbars, or every button\./.test(html));
 
 const groups = html.match(/var SIMPLE_GROUPS = (\[[^\]]+\])/);
 eq("SIMPLE_GROUPS parsed", !!groups);

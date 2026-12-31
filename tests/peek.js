@@ -55,7 +55,7 @@ El.prototype.querySelectorAll = function(sel){
   return out;
 };
 var doc = { createElement: function(t){ return new El(t); } };
-var previewHtml = new Function("document", m[0] + "\n return previewHtml;")(doc);
+var previewHtml = new Function("document", "safeHtml", m[0] + "\n return previewHtml;")(doc, function(h){ return String(h || ""); });      /* safeHtml: big-19-nothingruns-browser.mjs */
 
 function eq(l, cond){ console.log((cond?"  ok   ":"  FAIL ")+l); if(!cond) process.exitCode=1; }
 
@@ -65,7 +65,7 @@ var note = '<h2 id="h1">Heading</h2>' +
            '<span class="anchor" id="sp_9">flag</span>' +
            '<div class="inkblock" id="ink1"></div>' +
            '<div class="audioblock" id="au1">play</div>' +
-           '<span class="filechip" data-file="f_2">notes.pdf</span>' +
+           '<span class="filechip" data-file="f_2" title="Open notes.pdf">notes.pdf</span>' +
            '<p contenteditable="true">editable</p>';
 var out = previewHtml(note);
 console.log(out.slice(0, 200) + (out.length > 200 ? "…" : ""));
@@ -78,7 +78,8 @@ eq("no data-to survives",            out.indexOf("data-to") < 0);
    height from the page and everything lurched at the join. They keep their box. */
 eq("picture keeps its box, asset and width",
    /<figure class="imgblock" data-img="img_1" style="width:70%">\s*<\/figure>/.test(out));
-eq("attachment became a marker",     /peekstub[^>]*>attachment</.test(out));
+/* b232: a smaller label made the line move when the page came into hand, so the chip itself stays, without its hover words */
+eq("a file's chip stays the chip it is", /<span class="filechip" data-file="f_2">notes\.pdf<\/span>/.test(out));
 eq("recording became a marker",      /peekstub[^>]*>recording</.test(out));
 eq("drawing block keeps its box",    /<div class="inkblock"><\/div>/.test(out));
 eq("no <img> left to load",          out.indexOf("<img") < 0);

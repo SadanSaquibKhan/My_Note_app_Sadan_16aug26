@@ -33,16 +33,16 @@ console.log("sec0 and auto names:");
 {
   const made = [], notes = [{ id: "n1", sectionId: null }];
   const sync = v => ({ then: f => { const r = f ? f(v) : v; return r && r.then ? r : sync(r); } });
-  new Function("sectionsIn", "createSection", "notesIn", "drawerSectionIds", "isDrawerPage", "touch", "putOne", "Promise",
+  new Function("sectionsIn", "createSection", "notesIn", "drawerSectionIds", "isDrawerPage", "touch", "modifyAll", "Promise",
     fnSrc("ensureDefaultSection") + "\nreturn ensureDefaultSection;")(
     () => sync([]),
     (nb, name, colour, extra) => { const s = { id: "s1", name, isDefault: !!(extra && extra.isDefault) }; made.push(s); return sync(s); },
-    () => sync(notes), () => ({}), () => false, () => {}, () => sync(),
+    () => sync(notes), () => ({}), () => false, x => x, jobs => { jobs.forEach(j => j[2](notes.find(n => n.id === j[1]))); return sync(); },
     { resolve: sync, all: () => sync([]) })("nb");
   eq("ensureDefaultSection makes a default section", made.length === 1 && made[0].isDefault && made[0].name === "Sec1");
   eq("unfiled pages are moved into the default section", notes[0].sectionId === "s1");
 }
-eq("sec0 cannot be deleted", has(/The default section cannot be deleted/));
+eq("sec0 cannot be deleted", has(/The first section cannot be deleted/));
 {
   const suggest = list => {
     let out;
@@ -144,7 +144,10 @@ eq("7 keydown ContextMenu / Unidentified", has(/k === "ContextMenu"/));
     new Function(...Object.keys(all), "return " + code)(...Object.values(all))(e);
     return n;
   };
-  const menu = handler(/\$\("paper"\)\.addEventListener\("contextmenu", function\(e\)\{[\s\S]*?\n  \}\);/, "contextmenu");
+  /* one handler for the page and for a working sheet */
+  const menu = "(" + fnSrc("ownMenu") + ")";
+  eq("8 the page and the working sheet both listen for the menu",
+     has(/\$\("paper"\)\.addEventListener\("contextmenu", ownMenu\);/) && has(/\$\("pracPaper"\)\.addEventListener\("contextmenu", ownMenu\);/));
   eq("8 contextmenu from the pen button still counts as a press", run(menu, {}) === 1);
   eq("8 ...but not the one Android raises just after a lift", run(menu, { lastContactEnd: Date.now() }) === 0);
   const down = handler(/document\.addEventListener\("mousedown", function\(e\)\{\n    if \(e\.button !== 2\)[\s\S]*?\}, true\);/, "mousedown");
@@ -152,25 +155,43 @@ eq("7 keydown ContextMenu / Unidentified", has(/k === "ContextMenu"/));
   eq("9 ...and a real mouse right-click does not", run(down, { lastPointerKind: "mouse" }) === 0);
 }
 /* Door 10. The old bug: the eraser flashed on and straight off again, because
-   the button bit going back to zero was read as "release". */
+   the button bit going back to zero was read as "release". Since b211 there are
+   two ways (RULES.md, "The S Pen side button"): held, the eraser lasts as long
+   as the button and a touch keeps what it began as; "press on, press off"
+   counts the press and ignores the release. */
 {
   const block = between(/var barrel = \{ armed[\s\S]*?(?=\n  \/\* Listened for on the document)/, "barrel block");
-  const press = between(/var eraserPressAt = 0;[\s\S]*?\n    return true;\n  \}/, "eraserPress");
-  let toggles = 0, now = 10000;
-  const apply = new Function("Date", "eraserToggle", "cfg", "ink", "btn", "btnSpring", "penDown", "penReport",
-    "setTimeout", "clearTimeout",
-    fnSrc("eraserButtonDown") + fnSrc("penInEraseMode") + press + "\nvar PRESS_ONE_MS_ = 0;\n" + block +
-    "\nreturn applyPenButton;")(
-    { now: () => now }, () => { toggles++; }, {}, { surfaces: {} }, {}, {}, false, () => {}, f => 0, () => {});
-  const feed = (type, buttons, button, pressure) => {
-    apply({ type, pointerType: "pen", buttons, button, pressure }); now += 1000;
+  const gate = between(/function eraserOn\(why, quiet\)\{[\s\S]*?var eraserPressAt = 0;[\s\S]*?\n    return true;\n  \}/, "eraser gate");
+  const rig = mode => {
+    let now = 10000, timers = [];
+    const ink = { tool: "pen", surfaces: {} };
+    const env = { Date: { now: () => now }, cfg: { penBtnMode: mode }, ink, btn: {}, btnSpring: {}, springErase: {}, eraserReturn: null,
+      penSeen: {}, penDown: 0, pb: {}, penTouch: { id: null }, penReport: () => {}, paintPenReport: () => {}, paintInkTools: () => {}, hint: () => {},
+      setTimeout: f => { timers.push(f); return timers.length; }, clearTimeout: i => { if (i) timers[i - 1] = null; } };
+    const apply = new Function(...Object.keys(env),
+      fnSrc("eraserButtonDown") + fnSrc("penInEraseMode") + fnSrc("isPenType") + fnSrc("airButton") + "\n" + gate + "\n" + block + "\nreturn applyPenButton;")(...Object.values(env));
+    return { ink, feed(type, buttons, button, pressure){
+      apply({ type, pointerType: "pen", buttons, button, pressure }); now += 1000;
+      const due = timers; timers = []; due.forEach(f => f && f());
+    } };
   };
-  feed("pointerdown", 3, 0, 0.5);
-  eq("10 a button press with the nib down counts once", toggles === 1);
-  feed("pointermove", 1, -1, 0.5);
-  feed("pointerup", 0, 0, 0);
-  feed("pointermove", 0, -1, 0);
-  eq("10 a single bit-then-zero does NOT release", toggles === 1);
+  const held = rig();
+  held.feed("pointerdown", 3, 0, 0.5);
+  eq("10 held: landing with the button down erases", held.ink.tool === "eraser");
+  held.feed("pointermove", 1, -1, 0.5);
+  eq("10 held: the button let go halfway through a rub leaves the eraser under the nib", held.ink.tool === "eraser");
+  held.feed("pointerup", 0, 0, 0);
+  eq("10 held: the lift itself changes nothing", held.ink.tool === "eraser");
+  held.feed("pointermove", 0, -1, 0);
+  eq("10 held: seen in the air without the button, the pen is back", held.ink.tool === "pen");
+
+  const toggle = rig("toggle");
+  toggle.feed("pointerdown", 3, 0, 0.5);
+  eq("10 press on, press off: a press with the nib down turns the eraser on", toggle.ink.tool === "eraser");
+  toggle.feed("pointermove", 1, -1, 0.5);
+  toggle.feed("pointerup", 0, 0, 0);
+  toggle.feed("pointermove", 0, -1, 0);
+  eq("10 press on, press off: a single bit-then-zero does NOT release", toggle.ink.tool === "eraser");
 }
 eq("lifting the nib does NOT turn the latch off",
    has(/if \(btnSpring\.holdMode\) btnEraseOff\(\);/));
@@ -190,11 +211,11 @@ eq("only a tap with no move selects",
 console.log("rough working is a real page:");
 {
   const classes = { paper: new Set(["tpl-lined"]), pracPaper: new Set(["tpl-lined"]) };
-  const $ = id => classes[id] && { classList: { add: c => classes[id].add(c), remove: c => classes[id].delete(c) } };
+  const $ = id => classes[id] && { classList: { add: c => classes[id].add(c), remove: c => classes[id].delete(c), contains: c => classes[id].has(c) } };
   new Function("$", "C", fnSrc("applyTemplate") + "\nreturn applyTemplate;")($, { TEMPLATES: ["blank", "lined", "grid"] })("grid");
   eq("it uses the same ruling as the note",
      [...classes.pracPaper].join() === "tpl-grid" && [...classes.paper].join() === "tpl-grid" &&
-     has(/id="pracPaper">\s*<div class="sheet prac">/) && has(/\.tpl-grid \.sheet\b/));
+     has(/id="pracPaper">\s*<div class="pracrun"[^>]*>\s*<div class="sheet prac"/) && has(/\.tpl-grid \.sheet\b/));
 }
 eq("pictures can be pasted onto it",
    has(/\$\("pracText"\)\.addEventListener\("paste"/));

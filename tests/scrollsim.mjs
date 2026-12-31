@@ -320,7 +320,7 @@ eq("93 pointer capture is taken so a drag off the chip still moves",
 eq("94 left-handed layout flips both chips",
    has(/body\.lefty \.secchip/) && has(/body\.lefty \.bookchip/));
 eq("95 feature guide describes the chips and the unfrozen join",
-   has(/The blue chip is this section/));
+   has(/Blue for this section, grey for the whole notebook/));
 eq("96 handover guard still unfreezes a swap that never lands",
    has(/handover\.guard/) && has(/2500/));
 eq("97 incoming peek is not emptied while it is still on screen",

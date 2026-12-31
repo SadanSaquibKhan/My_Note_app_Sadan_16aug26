@@ -274,7 +274,7 @@ it.
   scrolling back (the user's exact report, twice). **b210 made it unconditional**,
   because b208's version was refused without a word in three cases:
   - *The neighbour's ink was not in `warm`.* `warmDropAll()` runs on every sync
-    pull that applied a row and every "changed" message from another window, and
+    pull that applied a row (a "wrote" message from another window drops the ink of the pages it names), and
     nothing refilled the cache until the next page turn — so with sync on, the
     turn was refused most of the time. Now `warmDropAll()` → `warmBackSoon()`
     reads ±2 pages back (after `whenInkWritten()`: this window's own ink writes
@@ -391,7 +391,30 @@ recorded or played, nothing dirty, saving, loading or being drawn, no finger
 panning — and the app hidden, or untouched for 20 seconds. The notice's own
 Reload button refuses during a recording and flushes first otherwise.
 **Any new kind of work that lives only in memory must be added to
-`reloadIsSafe()`.**
+`reloadIsSafe()`.** Added on 31 Dec 2026: letters that arrive without a key or a
+touch (`input`), an open window or a small field with something typed in it
+(`halfTyped`), saves of sheets and handwriting still in the air, a recording that
+is not on disk (`recOnlyHere`). The notice waits until no other sentence stands
+there (`newIsHere`). `say(msg, word, deed, no, pageId)`: the button belongs to its sentence, and with `pageId` to that page: on another one the offer goes.
+
+### Bad moments: two windows, the microphone, a week offline (31 Dec 2026)
+
+- **Never read a record and put it back whole.** One record: `modify`; several: `modifyAll([[store, id, fn], …])`,
+  read and changed inside one step. Get, then put wrote an old copy over what another window had just saved.
+- **Every write is told to the other windows** (`C.onAny` → "wrote" → `takeHeard` → `syncApplied`), 250 ms later, only which
+  records; a hidden window reads nothing until it is looked at. `light` = only a page's clock moved, nobody is told.
+  Something kept in memory for the whole run (settings, pens) must be read again in `syncApplied` (it hears the other windows and the other device), or its next save is an old copy.
+- `bases[id].rec` is the page as this window knows it: a page erased for good elsewhere is put back from it when he writes on it
+  (`saveNote`, `pagePutBack`). Pages whose notebook came back without them are listed in Recently deleted (`left`) and never erase themselves.
+- **A recording is let go only when it is on its page.** Refused pieces wait in `rec.owed` and are offered before the next one
+  (`payPieces`); after Stop it waits in `rec.waits` and is offered every six seconds. The window that records holds the lock
+  `margin-rec-<sid>` until then; `recoverRecordings` never touches a recording whose lock is held.
+- Chrome ends the sound (`ended` on the track) when the permission or the plug goes, and does NOT stop the recorder: the app does.
+- **Dates:** a time that lies ahead was written by a wrong clock and counts as "long ago" (`since`). `clockSteady()` stands before
+  `purgeExpired`: after a jump of the clock Recently deleted is left alone for three days.
+- `sw.js`: an answer of 400 or more is never shown nor kept in place of the app; a net that does not answer in four seconds is
+  not waited for.
+- Tests: `badrun-browser.mjs` (`BADRUN_ONLY=windows,update,offline`), `badrun-mic-browser.mjs`.
 
 ### Recordings and working sheets: nothing lives only in memory (b210)
 
@@ -615,7 +638,7 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
 ### Sync that joins, and never losing a note (b225, by MG-04; repaired by MG-01)
 
 `parallel/MG-04.md` has all of it, with the ten faults that were found and repaired. What must never be undone:
-- **Two devices, one page: joined, never replaced.** `sync-client.js` (`REV 2`; `index.html` loads `sync-client.js?r=2` and refuses any other) keeps, in a small database of
+- **Two devices, one page: joined, never replaced.** `sync-client.js` (`REV 3` since b247; `index.html` loads `sync-client.js?r=3` and refuses any other. **When the way of joining changes, raise it in all three places**: the tablet may have the old file in its cache for ten minutes, and the first start with a new number makes a safety copy first, `startSync`; `MARGIN_OLDDIR=<the build before, whole> node tests/browser-run.mjs swupdate update` before such a release: the old worker, the ten minutes of cache, there and back) keeps, in a small database of
   its own (`margin-sync`), what both sides last agreed on for every record (an *entry*). What came in is held against that, not against a clock: `mergeHtml` (blocks,
   then words), `mergeInk3` (strokes). `covers(v, w)` says who is newer. Losing that database loses no note: everything is compared again.
 - **Writing wins against deleting**, typed or by hand, also when the page or its whole notebook was erased for good on the other side (`revive`, `reborn`, `homes`).
@@ -634,6 +657,54 @@ first made; do not run its `build.py` again, it would put the old blocks back.)
   would make older builds throw.
 - Tests: `syncfaults.mjs`, `syncsim.mjs` (random worlds; run 300 after any change of the engine, with `WORKER=` the old server too), `merge3`, `server2`, `backupall`,
   `soundstays`; in the browser `twodevices`, `syncfiles`, `badmoments`, `update` (needs `MARGIN_OLDDIR`), `backup-browser`.
+
+### Several people, each with a closed place (accounts, night of 30 Dec 2026)
+
+The plan and the design: `parallel/ACCOUNTS.md`. What must never be undone:
+- **One program, many databases.** `answer(req, env)` in `sync-server/worker.js` answers everybody; who it is decides only which database lies in `env.DB`: the owner's D1, or the member's own (a Durable Object,
+  class `Shelf`). So nothing in `answer` may be remembered in the program itself, only in `env.once` or in the database. And nothing of the owner's goes into the shelf's `env` (`constructor` of `Shelf` names what does).
+- **Only the door knows people** (`door`, `member`, `visit`, `people`). The headers between door and shelf (`WHO`, `WEIGHT`) are set by them and taken away from what comes from outside. A new inner header: delete it in `visit` too.
+- **A device keeps to the place it once copied with** (`whose` in the engine's own table: "owner" or "member <n>"). Another password with somebody else's notes behind it: nothing goes out, nothing comes in. Never call `forget()` to get past that.
+- **Wrong keys** (`tries`, counted for each address at both doors, sync server and Claude link): ten are forgiven, then a pause that doubles. While somebody is held up, a right password from that address looks exactly like a wrong one; a device
+  that was let in before shows `pass` (from `/hello`). A member's key is 32 random bytes and is never held up.
+- **What a fault may say:** `told(e)`. The engine quotes from a text it cannot read (`JSON.parse`), and that would be a line of a note in an answer or in Cloudflare's log. No `console.…` in the sync server at all.
+- **Which page may read the answers:** `APP` in `worker.js` (the app's own address), localhost for the tests; another address goes into the variable `APP` in the dashboard, or the app at a new address cannot copy any more.
+- **A full shelf** (`full`): words and deletions still go in for a while, or nobody could make room again. The app looks for what is in the way, as with a 500.
+- **The way back of the server is a push, not "Rollback" in the dashboard:** Cloudflare does not go back behind the version that made the class `Shelf`. Old `worker.js` plus one line `export class Shelf { fetch() { return new Response("", { status: 503 }); } }`, `wrangler.toml` stays.
+- Tests: `server2.mjs` (everything twice, over both kinds of database), `people.mjs` (an attacker, written without knowing the code), `whose.mjs` (five devices of three people), `quietservers.mjs`, `realserver.mjs` (Cloudflare's own engine), `people-browser.mjs`.
+
+### The way back after a disaster (`tests/disaster.mjs`, `tests/disaster-browser.mjs`; for the owner: `parallel/DISASTER.md`)
+
+- **The server can go back in time** (new database, or Cloudflare's Time Travel): its numbers begin again further down. `look()` in `sync-client.js` asks at every start, every ten
+  minutes and after a failed round whether the numbers are still as high and what came or went since (`K.stones`) is still there, one row of it unchanged; if not, `compare()`. After a `compare()` the place is
+  what the server says (`seq = top`), never "the higher of the two".
+- **A row with an earlier stamp than the known one is from the past** (`reconcile`, `past`): what is here goes there again; it is never joined.
+- **A device can go back in time** (dead battery, restored profile, copied browser data): the server leaves out a device's own rows, `look()` does not. The count in `_s.v` goes by the clock,
+  under a name of its own for each record (`forked`): two different versions with one number, or a page that seemed to know more than it did, meant that words went without a
+  sound. What the server has lost is sent again as the same version (`E.re`).
+- **`K.me`**: sync's notes about a device whose notes' database is another one are thrown away, not believed.
+- **First meeting of two settings** (`born`, `cfgBorn`): what both began with are the settings the app is born with. Without that a new tablet resets everything everywhere.
+- **Times are not trusted where something is lost by it:** `purgeExpired` wants thirty days that this device has lived through (`syncBin`); "rubbed out" and "back again" are each later than the
+  other (`markGone`, `markBack`, `inkChange`); "lately" is never a time that lies ahead.
+- **What the app copies by itself must be within reach** (Settings, "Sync and backup": the daily folder, the safety copies, the kept versions). It was made every day and could not be found.
+- **Opening a backup:** the typed pages first (`onWords`), before any attachment; whole attachments one by one after a damaged place or without room; the report says what is missing. A file
+  that is refused has written nothing. Backup files have handwriting before pictures before sound: what is cut off is cut off at the end.
+
+### Asking the server less often (B3)
+
+100,000 requests and 100,000 written rows a day are free, for all people together. `tests/askless.mjs` counts a made-up day with the app's own rule: until b246 32,000
+requests and 15,000 rows for one person, now 8,000 and 5,400. Run it after any change of when something is asked or sent (`BEFORE=1`: the old way too).
+- **Who is there.** `/changes` says `other`: how long ago another device was *in use* (-1: never). A device that is hidden, or was not touched for two minutes, asks with `rest=1` and does not count.
+  The server writes a visit down once a minute at most (table `visits`, no index: one written row). An old server does not say it: then everything as before.
+- **The rule is `SyncCore.pace`** (pure): the other one there within ten minutes, or a recording on its way (`eng.passing()`): as before, 4 s, 15 s, 45 s. Alone: 30 s, untouched 60 s. Coming to the
+  front, the first touch after a minute and the internet coming back ask at once; the other device notices with its next question.
+- **What is written goes through `syncSoon`**, two seconds after the last stroke; writing on without a pause, after 5 s (alone 20 s) at the latest. Everything else goes through `scheduleSync` ("not later than").
+- **No `cache: "no-store"` on what is asked often.** With it the browser asks "may I?" (OPTIONS) before every request, and each counts. The permission holds for one address only: hence `/changes` as a
+  POST once the server has said `other`. Its answer carries `cache-control: no-store`.
+- **After a failed try** nothing asks before `syncPause()` is over (8 s, growing to five minutes); writing does not shorten it. A tap on Sync, "online" and coming back to the app end it (`syncForgive`).
+- **The free amount used up** (`SyncCore.usedUp`: Cloudflare's page 1027, the database's "free tier" error) is no error to him: "paused until …". Cloudflare's own page may not be read by the app, the
+  question just fails; a knock without an answer (`syncKnock`) then tells "somebody is there" from "no net". When only writing is used up, `/changes` still answers.
+- Tests: `askless.mjs`, `askless-browser.mjs`, the part "is there anybody at the other end?" of `server2.mjs`. The stand-in server can play it: `faults.spent` (true, or "seen"), `faults.noWrites`.
 
 ### Near the nib: two taps of the pen (b246)
 
@@ -869,7 +940,8 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - `holdRepeat(el, fn)` watches the end of the press at the **window**. Never at the button alone: bars are rebuilt (`buildFavBar` on every page, `paintEdge`, `setMode`), a removed element gets no `pointerup` and no `lostpointercapture`, and Undo then went on for ever: the whole session, and every new stroke 0.28 seconds after it was written. Any other thing that goes on while something is pressed has to end the same five ways: lifted, cancelled, seen hovering (`pointermove` without `buttons`), another press, window out of sight.
 - `globalUndo` / `globalRedo` answer `false` when there is nothing to go on with or the page is being changed; the repeating stops there. While the page Undo asked for is on its way (`jumpPending`), further presses do nothing.
 - Two fingers undo, three redo (`tapG`): only on the page, none broader than `TAP_BROAD` (76 CSS pixels), no pen near; a tap that ends in `pointercancel` waits 280 ms for a pen, because that is what Android does with a hand when the pen comes.
-- Test: `undohold-browser.mjs`.
+- Words just typed are `hist.due` until `snapText` has noted them; `undoStep` notes them first. A lasso step that moves typed words or a picture tells the words' list (`lassoNoted`). A page gets its own steps the moment it is opened (`loadNoteInk`), and Undo waits while its handwriting is on its way.
+- Tests: `undohold-browser.mjs`, `big-16-undo-browser.mjs`, `big-16-everything-browser.mjs` (`SEED=1,2 STEPS=25`).
 
 ### Pictures in the hand, and Undo that goes there (b240)
 
@@ -891,12 +963,42 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
 - **A new builder chat** (`cgFoot`, `cgFirst`, `cgAway`): the pages called "Builder chat" in "Margin changes" name the chat (the newest that has a chat's address counts) and the project (`https://claude.ai/project/…`, may stand on an older one). The words "time for a new chat" on such a page colour the line. No address of his is in the code.
 - Tests: `pdfpages-browser.mjs`, `changes-browser.mjs`.
 
+**Room beside a PDF (31 Dec 2026).** A tick in the window (`#ffRoom`): the PDF's page takes 68 % of the width, the rest is free paper (on the left for a left-handed layout). The free part is drawn INTO the picture (`pdfRoom`), so no place that shows,
+prints, copies or sends a page has to know of it, nor an older build. Not remembered from one file to the next. Open: the same for pages that are there already.
+
+### Files from outside that are not what they should be (night of 30 Dec 2026)
+
+- **A backup file is read twice only for "Take the one from the file"** (`importFile`); with the other ways what is whole in a broken file comes in (`readBackupFile`), words first, and the rest is counted.
+  **It is written only over what it was compared with** (`putCompared`): what the copying or another window put there meanwhile is compared once more (joint.mjs). A new kind of record gets
+  its line in `normalise`: what has the wrong type is put right or left out and counted (`odd`), an attachment with damaged bytes keeps its record (`blobOmitted`, `hurt`) so that a better file fills it in.
+- **What can be closed in the middle leaves a note** in `margin-safety` (`opening` for a backup, `coming` for pages) and the next start says so (`openingCut`, `comingCut`). The work holds a lock (`ffAlone`)
+  and clearing up waits for it (`ffAfter`): without it a second window takes work that is still going on for something left behind, and clears it away.
+- **Pages come into a notebook one by one** (`pagesPut` makes a page when it is its turn, never all of them ahead). Anything long goes through `run.until(…)`, or "Stop" does not reach it. An error meant for him
+  is made with `ffPlain`; every other one is put into words by `whyNot`.
+- **`say()` is seen over an open window** (`sayOver`): the strip on the page lies behind Settings.
+- **A picture is read with `picBits`**, never with `new Image()` alone: an `<img>` says "loaded" for a damaged file and gives a black square. A JPEG gets white under it before anything is drawn.
+- One listener for "paste" on the page. Two of them took the same picture.
+- Tests: `badfiles-browser.mjs` (`BADFILES=backup,pdf,picture`).
+
 ### The look of what floats, and nothing at the foot (b242)
 
 - `BAR_LOOKS`: the two bars and the three side tabs, each with a size and a see-through (0 to 85 %), `barLookRows` draws the sliders anywhere. `--op` on the element is what he chose; under a finger, a mouse or a hovering pen it is 1; while the pen writes `min(.22, var(--op))`. A new floating thing gets a line there. All of it in `BAR_KEYS` (belongs to the device).
 - A tap on a grip (moved less than 7 points) opens that window; it does not nail the bar to its place.
 - `paintDockRail`: the tabs of put-away sheets show only if neither the icons at the top nor the shortcuts bar are on the screen (`sheetsInReach`), or if he has switched them on (`cfg.dockTabs`).
 - Test: `barlook-browser.mjs`.
+
+### The app's side of several people: the window, the link, what a member sees (accounts)
+
+The block "people (accounts)" in `index.html`, names `pp…`, before "boot"; the server's side stands under "Several people, each with a closed place".
+- **The link** `<app>#join=<base64url of {u,k,n}>` is the key to somebody's notes. `ppEarly` takes it out of the address in the first line of the app, before anything can store it, and hears `hashchange` before all
+  others. `sw.js` keeps a page without what stands behind the "#" for the same reason: a cache keeps whole addresses (seen in `people-browser.mjs`).
+- **Never two people's notes on one device.** Whose notes it has, the engine knows (`sync.eng.kv("whose")`), also while copying is switched off. `ppCome` refuses everything else; only the same person's new
+  key is taken, and without `forget()`. `forget()` wipes `whose`: never call it on a device that has somebody's notes unless the same person comes back (`ppCome` looks first).
+- The server is asked before the question is put (`ppTry`), so a dead link changes nothing and the name is the one the server knows. In `ppStart` address and key are stored last: gone in between, nothing copies.
+- **What a member does not see** hangs on `ppGuest()`: `body.ppguest .cgbtn`, `cg.on` off, `ppNews`, the words of `syncWords`. Something new that is between the owner and Claude has to ask it too.
+- `localStorage["margin-people"]` is a print of what /hello said (`ppHeard`), right before the first paint and without the net. An older server says nothing of people: then it is empty and nothing is different.
+- Names go in with `textContent` only. Questions come from `ppSure`/`ppSay` (a window of its own, Escape is "no"), not from `confirm()`.
+- Tests: `people-browser.mjs`, `whose.mjs`, `server2.mjs`, `settings-browser.mjs`.
 
 ### Settings: a short first page (b215)
 
@@ -912,6 +1014,17 @@ a page of a few rows; every row says how it stands now; a tap opens that row's o
   the snapshot for Undo after that. `cfgFrom()` copies: Undo and Reset must never hand out the defaults themselves.
 - Two panes from 900 px of width. Escape and Android's Back go one page back, then close.
 - Test: `settings-browser.mjs` (b214 passes 2 of its first 12).
+
+### The app's own faults, and "Report a problem" (night of 30 Dec)
+
+- **The script block `faults` stands before the core**, so that it hears a fault of the start too: `error`, `unhandledrejection`, and every `console.error` / `console.warn`
+  that is given an error. So a place that catches something and goes on needs nothing but its `console.error("words", e)`.
+- **No text of an error is ever copied.** What is kept are sentences of the block's own list (`FAULT_SAYS`) that were recognised in it, a kind from `FAULT_KINDS`, places in the
+  app's own files, a word for the part of the app. A new sentence worth knowing: add it to the list. Never store the message, a title, a file's name, an address, an id.
+- `localStorage["margin-faults"]`, this device only, at most 50; never synced, never in a backup, no store in IndexedDB. No banner for a small fault.
+- The window (`rp…`, after the shelf) shows in the grey box the whole of what is copied, saved or shared. The app sends nothing. A row of Settings with `press` opens a window instead of a page.
+- Escape closes the window on top (where he is, else the last in the file), not the first one that is open.
+- Tests: `faults.mjs`, `faults-browser.mjs`. `MARGIN_FAULTS=1 node tests/all.mjs <words>` prints under each suite's log what the app did wrong meanwhile.
 
 ### The bars are icons (b210)
 
@@ -947,6 +1060,22 @@ button must set `aria-pressed`, not a class of its own.
 - Still open (not changed, noted honestly): `C.saveNote` / `C.bumpNote` /
   `C.markRevised` are get-then-put and not atomic, so two writers of one record
   can still lose an update to each other.
+
+**When storage refuses** (night of 30 Dec 2026; `tests/badsave-browser.mjs`, sections broken, full, closed, emptied, big):
+
+- **A full device closes the connection.** Measured with Chrome 159 on a disk filled to the brim: the write is taken back
+  (`QuotaExceededError`), everything else in the air is cut off (`AbortError`, `UnknownError`, `InvalidStateError`), some 50 ms later the
+  connection is closed, for reading too, and stays closed when there is room again. So **no code keeps a connection**: everything goes through
+  `ask(work)` in the core (forgets a closed one, asks again on a new one); `db.onclose` forgets it. A new database of its own needs `onclose` too.
+- **What was refused is kept by page** in `owed` (words, ink, sheets; a recording waits in `rec.waits`) and offered again by `pay()` until it is in. `leftWords`/`asLeft`/`inkAsLeft`
+  lay it over whatever is read from storage meanwhile: a new way to open a page must do the same, or the page comes up without his words and is
+  saved like that. `owe()` is the only place that speaks about it, once. `reloadIsSafe` and `beforeunload` ask `owing()`.
+- **A read-then-write save does not survive the end of the page.** `goodbye()` (hidden, pagehide, beforeunload) saves, and puts what is not in yet
+  down blind in one row (`meta`, `draft:<window>`, `putDraft`: put and commit, nothing read). The next start puts it on its pages (`takeDrafts`), with the ordinary joins.
+- **At most 5 seconds without a save**, also when he writes without a pause (`saveWait`; 3 ms more for each stroke on the page).
+- **Chrome clears a full device by itself**, everything, some 20 seconds later, with the app open, unless the storage is marked as to be kept
+  (`navigator.storage.persist()`, asked at every start). `C.onEmptied`: what is in memory goes back in before anybody asks for anything,
+  with the address of the copying, and the copying is told (`emptied`), or it takes the handwriting that is missing for erased on purpose (joint.mjs).
 
 ### Zoom, the page's width and the pinch (b209)
 
@@ -1113,6 +1242,35 @@ to a user-chosen subset of tools. All bars:
   bookmark). It minimises to a dot that can be dragged, same as the
   favourites dot. Default is on (`cfg.jumpBar`).
 
+### A very large library: the lists look, they do not read (31 Dec 2026)
+
+He expects 30 notebooks with thousands of pages. Until b246 one opened page read every page of the library five times and one saved word three times more, and after both a
+cursor walked through ALL handwriting and ALL pictures for three small marks in the list (`indexAssets`). 3,300 pages: 4.2 s to the first page instead of 0.6.
+- **Two ways to ask for pages.** `lookNotes()` (`lookLive()`: without the trash) = the list in hand, copies, for whatever only SHOWS something: lists, counts, trash, search, backlinks. `getAll("notes")`,
+  `modify()`, `C.allNotes()` = storage itself, for whatever changes, erases, copies, exports or sends. Never erase or write by what `lookNotes` said: `emptyTrash` and `purgeExpired` ask `trash(true)`.
+- **Every way of writing goes past `noted()`** (`putOne`, `putMany`, `modify`, also quietly from sync, `saveInk`, `purge` through `gone()`). A new way of writing that does not is a list that lies: `tests/kept.mjs` finds it.
+- A question waits for the saves that were asked for before it (`writing`), as storage itself does it. A second window of the app says on the channel "margin-store" which records it wrote (never the words); an older build does not, then all is read again (`forgetRead`).
+- **Marks in the list** (`pageMarks`): only for pages that are shown, one page at a time while nothing else happens, again only when something on that page was written.
+- **Recordings** are found by their name (`aud_`), never by reading all assets. So the id of a recording always begins like that.
+- Tests: `kept`, `large-browser` (counts what each action reads: a count is the same on every machine), `lists-browser`, `home-browser`, `shelf-browser`, `twodevices-browser`.
+
+### Without a pen: finger and mouse (31 Dec 2026)
+
+- `mayDraw` in the mode "auto" (since b214 the only one) let nothing but a pen draw; "Finger too" and "Pen and mouse" were dead words. Now `handDraws` asks what was chosen **on this device** (`setHand`, localStorage "margin-draws").
+  Never in the settings that all devices share: a yes on a phone would make the resting hand write on the tablet. Nothing chosen = only the pen, on his tablet as ever.
+- One finger draws, two move the page (`touchGesture` takes the first finger's beginning back). Never while he types (`m5.type`), and not for ten seconds after a pen was near: that is the ball of the hand.
+- It is offered once (`handTried`): somebody draws over an EMPTY page with a finger or the mouse, on a device that never saw a pen ("margin-pen-seen"). No is remembered.
+- The first minute: no line about a backup before there is a page a day old; on a phone the two floating bars begin as small buttons.
+- Tests: `hand-browser` upright, `--size=390x844x3`, `--size=1366x768x1`.
+
+### Pages moved by hand (31 Dec 2026)
+
+Hold a page in the page list, drag it (with the mouse without holding); ticked ones go together. Held and let go = a new name, as before.
+- The order is made by the numbers in the names, so a move renames the pages between. `planPageMove` (core) works it out: the numbers the section has are given out anew, what he added to a name stays, a page with a name only gets a number before it, the
+  section it came from closes up, the chunk is its neighbour's. The plan is read once more by `sortPages`; does it not come out as asked, nothing is written (`why: "names"`). Then one single step in storage (`modifyAll`), and one step for Undo (`putMoves`).
+- Links, short notes, rough working go by the page's id: untouched. Only while the list stands in page order; otherwise he is asked whether to put it so.
+- Tests: `movepages` (at random), `movepages-browser`, `lists-browser`.
+
 ### Everything else
 
 Shape/handwriting appearance, markdown shorthand (`->` → arrow, `**bold**`,
@@ -1195,3 +1353,12 @@ built from scratch.**
   not LWW across devices. `pruneOpenNbs` must not run until notebooks have
   loaded, or a Chrome reload wipes the open tabs. Home (`go({})`) does not
   close open notebooks. Tab-strip `+` opens Home, it does not create a notebook.
+
+### Joined from the big reading (30 Dec 2026)
+
+- **Stored words are shown only through `safeHtml`** (big-19): a backup, the sync and Claude bring markup too. A new place that puts a page on the screen uses it. Tests: big-19-nothingruns.
+- **A recording that is being made holds a browser lock** (`margin-rec-<sid>`, `recHold`; big-07-1); a second window takes over pieces only when that lock is free, not after 15 seconds of silence. Tests: big-07-recpause, recsafe.
+- **Two saves of a sheet close together:** the second is made on top of the first (`was.after` in `sheetWrite`). Without it a line stands on the sheet twice. Tests: big-06-undo.
+- **What storage refused** waits in `owed` and `rec.waits` (Saving, "When storage refuses"); whoever asks "is all of it in?" asks `notYetIn()`. The lamp says "not saved yet" until then. A refused save keeps the moment it was
+  refused (`at`): a page thrown away here after that stays thrown away when the words come in. Of a sheet page the newest words and strokes have a number (`what.nr`, `what.sn`): a refused older save that comes in late brings only
+  what the newer one does not have. Tests: big-14-words, big-14-ink, big-08-recfull, big-05-kept, badsave.
