@@ -167,7 +167,7 @@ try {
     T.head("full again: a stroke moved to another place, and one more written after it:");
     await ev(cdp, `MarginCore.setMeta("lassoShape", "rect")`); await openNote(cdp, fx, 3); await draw(1010, -200); await sleep(1500);
     const wasM = await stored(P[3].id), mine = (await call(cdp, function(){ return MarginDiag.strokes().slice(-1)[0]; })), y0 = mine.pts[1];
-    await full(true); await click("tool_lasso"); await penStroke(cdp, line(...await at(-306, 996), ...await at(-94, 1052), 10)); await sleep(300);
+    await full(true); await click("tool_lasso"); await penStroke(cdp, line(...await at(-306, 1003), ...await at(-94, 1052), 10)); await sleep(300);
     T.eq("(setup) the lasso holds it", (await ev(cdp, `JSON.stringify(MarginDiag.lasso())`)) !== "null");
     await penStroke(cdp, line(...await at(-200, 1018), ...await at(-200, 1130), 12)); await sleep(900); await click("lassoDone"); await click("tool_pen"); await sleep(400); await draw(900); await sleep(1200);
     /* a moved stroke is a new one, and the old one is marked as erased */

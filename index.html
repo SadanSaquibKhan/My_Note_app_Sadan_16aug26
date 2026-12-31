@@ -2538,6 +2538,8 @@
   body.side.sideright[data-view="note"]:not(.lefty) .secchip{ right:calc(40px + var(--side-r)) } body.side.sideright[data-view="note"]:not(.lefty) .bookchip{ right:calc(8px + var(--side-r)) }
   body.side.lefty:not(.sideright)[data-view="note"] .secchip{ left:calc(40px + var(--side-l)) } body.side.lefty:not(.sideright)[data-view="note"] .bookchip{ left:calc(8px + var(--side-l)) }
   body.m5.side.sideright[data-view="note"] :is(.endkit, .immerseout){ right:calc(12px + var(--side-r)) }
+  /* with the lists open a line stands under the page (Duplicate, Move, Delete): "+ page" above it, not on it */
+  @media (min-width:600px){ body.m5[data-view="note"]:not(.panelsoff) .endkit{ bottom:66px } }
   @media print{ .sidestrip{ display:none !important } }
   body.m5 .coverband:empty{ display:none }
   /* A page drawn small because the lists are open is shorter than the screen. While nothing
