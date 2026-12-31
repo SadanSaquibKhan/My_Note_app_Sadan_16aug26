@@ -4452,7 +4452,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b248";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b249";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -9493,13 +9493,25 @@ var MarginCore = (function(){
     if (k === "zr" || String(k).indexOf("zr:") === 0) return true;
     return false;
   }
-  function setMeta(k, v){
+  function setMeta(k, v, at){
     var rec = {k:k, v:v};
     /* Device-only keys must not grow a lastEdited or they would look like
        something to sync. Everything else gets a clock so a later pull can
-       last-writer-wins it. */
-    if (!localMetaKey(k)) rec.lastEdited = Date.now();
+       last-writer-wins it. (at: a clock of its own. 1 is older than anything
+       another device can have, so it gives way to all of them.) */
+    if (!localMetaKey(k)) rec.lastEdited = at || Date.now();
     return putOne("meta", rec);
+  }
+  /* Is anything written by hand on this device? The first page that has a stroke ends the search; every row of handwriting, on a page or in the text, is
+     called "ink_...", so no picture and no recording is touched for it. */
+  function anyInk(){
+    return ask(function(db){
+      return new Promise(function(ok, no){
+        var t = db.transaction(["assets"], "readonly"), q = t.objectStore("assets").openCursor(IDBKeyRange.bound("ink_", "ink_\uffff")), found = false;
+        q.onsuccess = function(){ var c = q.result; if (!c) return; if (c.value.strokes && c.value.strokes.length){ found = true; return; } c["continue"](); };
+        t.oncomplete = function(){ ok(found); }; t.onerror = t.onabort = function(){ no(t.error || new Error("not read")); };
+      });
+    });
   }
   /* ---- the last words before the page is put away ----
      A save reads the page before it writes it, and when the app is reloaded, shut or put away
@@ -10707,7 +10719,7 @@ var MarginCore = (function(){
     deleteNote:deleteNote, deleteNotebook:deleteNotebook, sendHome:sendHome,
     restoreNote:restoreNote, restoreNotebook:restoreNotebook,
     trash:trash, purgeItem:purgeItem, emptyTrash:emptyTrash, purgeExpired:purgeExpired,
-    getMeta:getMeta, setMeta:setMeta, allMeta:allMeta,
+    getMeta:getMeta, setMeta:setMeta, allMeta:allMeta, anyInk:anyInk,
     BUILD:BUILD, notesSnapshot:notesSnapshot, practiceCounts:practiceCounts,
     previewImport:previewImport, exportNotebook:exportNotebook,
     setPressure:setPressure, pressureRange:pressureRange,
@@ -14830,6 +14842,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         setInkPin(best.at);
       });
     }).catch(function(e){ console.error("the place of the handwriting", e); });
+  }
+  /* ---- somebody new has it from the first start (b249) ----
+     pinByItself needs a dozen strokes and a second start, and a tablet with this pen. Until then what a new person wrote slid a quarter of a page sideways when
+     the tablet was turned or the lists were folded, it jumped once more on the second day, and on an iPad and on a laptop nobody ever put an end to it. Where nothing is
+     written by hand yet, nothing can move: so the place is fixed before the first stroke. 41 is the margin of the upright tablet, the one all his own pages
+     have, and an old backup without a number of its own fits it too. The record is given the oldest date there is: a Margin that is joined to an older one
+     takes over the number from there, never the other way round. Taken away in Settings, it is a record too, and is left alone. */
+  var PIN_NEW = 41;
+  function pinFresh(){
+    if (ink.pin != null) return Promise.resolve();
+    return C.getMeta("inkPin", "never").then(function(v){ return v !== "never" || C.anyInk(); }).then(function(known){
+      if (known || ink.pin != null) return;
+      ink.pin = PIN_NEW; if (typeof paintInkPin === "function") paintInkPin();
+      return C.setMeta("inkPin", PIN_NEW, 1);
+    }).catch(function(e){ console.error("the place of the first handwriting", e); });
   }
   /* Where page x = 0 was the last time the pen actually wrote here: the one
      moment at which what is on screen is, by definition, where the writer
@@ -39570,7 +39597,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        measurable yet, in which case baseScale falls back to 1 and this is
        exactly what it always was */
     applyZoom((prefs[0] || 1) * (baseScale() || 1));
-    if (typeof loadInkPin === "function") loadInkPin().then(function(){ setTimeout(pinByItself, 5000); });
+    if (typeof loadInkPin === "function") loadInkPin().then(pinFresh).then(function(){ setTimeout(pinByItself, 5000); });
     C.getMeta("inkInsetSeen", null).then(function(v){ if (typeof v === "number" && isFinite(v) && ink.insetSeen == null) ink.insetSeen = v; });
     ink.input = ownHand() || prefs[1] || "penmouse";
     ink.mode = prefs[2] || "auto";

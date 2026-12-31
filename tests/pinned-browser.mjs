@@ -4,7 +4,8 @@
    So turning the tablet moved everything written a quarter of a page to the left of its lines. The switch against it (b209) waited in Settings to be
    found. Now the tablet finds the right margin from the strokes themselves, once, and nothing is changed in them.
    Run: node tests/browser-run.mjs pinned */
-import { openTab, openNote, call, ev, sleep, kit } from "./_browser.mjs";
+import { openTab, openNote, call, ev, sleep, kit, forgetPlace } from "./_browser.mjs";
+delete process.env.MARGIN_W; delete process.env.MARGIN_H;          /* this suite turns the screen itself */
 const T = kit(), A = 876, B = 1400, tab = await openTab({ width: A, height: B, dpr: 1, android: true }), cdp = tab.cdp;
 const turn = async (w, h) => { await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false, screenWidth: w, screenHeight: h }); await sleep(900); };
 const fixture = (left, n) => call(cdp, async function(left, n){ const C = MarginCore, nb = await C.createNotebook("__pin " + Date.now(), "slate"), sec = (await C.sectionsIn(nb.id))[0], first = (await C.notesIn(nb.id))[0], made = [];
@@ -12,10 +13,12 @@ const fixture = (left, n) => call(cdp, async function(left, n){ const C = Margin
     for (let j = 0; j < n; j++){ const s = C.newStroke("pen", "ink", 3), x = left + 20 + (j * 97) % 660, y = 60 + j * 40, q = []; for (let t = 0; t < 12; t++) q.push(x + t * 7, y + 5 * Math.sin(t), .6); s.pts = q; st.push(s); } await C.saveAsset(k.id, { strokes: st }); made.push({ id: p.id, n: i + 1 }); } return { nbId: nb.id, pages: made }; }, left, n);
 /* how far the first stroke stands from the paper's left edge, in units of the page */
 const from = () => call(cdp, function(){ return MarginDiag.strokes().length ? Math.round((MarginDiag.strokes()[0].pts[0] - MarginDiag.inkInset()) * 10) / 10 : null; });
-const clean = () => call(cdp, async function(){ localStorage.removeItem("margin-autopin"); for (const n of await MarginCore.allNotes()) await MarginCore.deleteNote(n.id); const db = await new Promise((r, j) => { const q = indexedDB.open("margin"); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }).catch(() => null); if (db){ await new Promise(r => { const t = db.transaction("meta", "readwrite"); t.objectStore("meta").delete("inkPin"); t.oncomplete = r; t.onerror = r; t.onabort = r; }); db.close(); } return [...(db ? db.objectStoreNames : [])].join(); });
+const forget = () => forgetPlace(cdp);
+const clean = async () => { await call(cdp, async function(){ localStorage.removeItem("margin-autopin"); for (const n of await MarginCore.allNotes()) await MarginCore.deleteNote(n.id); }); return forget(); };
 try {
   T.head("written upright, never told anything:");
-  let fx = await fixture(41, 20); await openNote(cdp, fx, 0); await sleep(600); const up0 = await from(); await turn(B, A); const side0 = await from(); await turn(A, B);
+  /* a library from before b249: it has handwriting and no number (an empty one gets its number at the first start: newplace-browser) */
+  let fx = await fixture(41, 20); await forget(); await openNote(cdp, fx, 0); await sleep(600); const up0 = await from(); await turn(B, A); const side0 = await from(); await turn(A, B);
   T.eq("(before it is pinned the writing slides when the tablet is turned)", Math.abs(up0 - side0) > 200, [up0, side0]);
   await openNote(cdp, fx, 0); await sleep(7000); const up1 = await from(); await turn(B, A); const side1 = await from(); await turn(A, B);
   T.eq("a few seconds after the start it is part of the paper: upright nothing has moved", up1 === up0, [up0, up1]); T.eq("and on its side it stands in the same place", side1 === up1, [up1, side1]);
