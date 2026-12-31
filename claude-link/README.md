@@ -60,7 +60,7 @@ Or with the command line: `npx wrangler deploy`, then `npx wrangler secret put S
 Or by hand in the dashboard: a new Worker, paste `worker.js`, bind the D1 database `margin` as `DB`, add the secret.
 It works without `nodejs_compat` and without the `IMAGES` binding too (a little slower; big photos are not shown).
 
-Optional plain variables: `READ` = `0` or `ADD` = `0` switch one half off; `UTC_OFFSET` = minutes (330 = India).
+Optional plain variables: `READ` = `0` or `ADD` = `0` (or `false`, `no`, `off`) switch one half off; `UTC_OFFSET` = minutes (330 = India).
 
 ## Limits
 
