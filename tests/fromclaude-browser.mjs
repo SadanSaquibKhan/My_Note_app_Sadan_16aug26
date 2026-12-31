@@ -101,7 +101,7 @@ K.head("the menu of the held finger, \"Paste from the keyboard\":");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] }); await sleep(1100);
   /* a real long press gives no tap when the finger lifts; here it would press the menu that has just come up under it */
   for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x - i * 9, y: at.y }] }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(200);
-  const hit = await call(cdp, function(){ const b = Array.from(document.querySelectorAll("#holdMenu .holditem")).find(x => /Paste from the keyboard/.test(x.textContent)); if (b) b.click(); return !!b; }); await sleep(900);
+  const hit = await call(cdp, function(){ const b = Array.from(document.querySelectorAll("#holdMenu .holditem")).find(x => x.textContent.trim() === "Paste" && !x.disabled); if (b) b.click(); return !!b; }); await sleep(900);
   const h = await page(), note = await ev(cdp, `document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`);
   K.eq("the menu is there", web === "ok" && hit, { web, hit }); K.eq("table, link and formula come in the same way", /<table class="mdt">/.test(h) && /href="https:\/\/example\.com\/x"/.test(h) && /data-tex="i_n = \\sqrt\{2qI\}"/.test(h) && (h.match(/class="math/g) || []).length === 1, note || h.replace(/<span class="katex-html[\s\S]*?<\/span><\/span>/g, "").slice(0, 700));
 }
