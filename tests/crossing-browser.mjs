@@ -63,15 +63,16 @@ try {
   a = await stored(fx.pages[0].id); b = await stored(fx.pages[1].id); T.eq("in storage too", a.length === 1 && b.length === 3, [a, b]); await tool("lassoDone"); await tool("tool_pen");
 
   if (side) throw "done";                                  /* on its side there is no room to write under the last page, and the paper fills the width */
+  /* one page alone, made small: grey under it. (Under a long notebook made small there is hardly any since b250, his change 25: there a pull makes the page.) */
   T.head("writing under the last page:");
-  fx = await fixture(2, false); await open(fx, 1); await pinch(cdp, { cx: 438, cy: 600, d0: 380, d1: 200 }); await sleep(800); await scrollBy(3000); g = await geo(); const uy = g.bottom + (side ? 30 : 70);
+  fx = await fixture(1, false); await open(fx, 0); await pinch(cdp, { cx: 438, cy: 600, d0: 380, d1: 200 }); await sleep(800); await scrollBy(3000); g = await geo(); const uy = g.bottom + (side ? 30 : 70);
   T.eq("(setup) there is room under it", uy < (side ? 740 : 1150) && !g.down, [uy, g]);
   await penStroke(cdp, line(330, uy, 520, uy + 20, 14)); await sleep(900); g = await geo(); await snap("d1");
   const pages = await call(cdp, async function(nb){ return (await MarginCore.notesIn(nb)).filter(n => !n.deletedAt).map(n => ({ id: n.id, t: n.title })); }, fx.nbId), fresh = pages.find(p => !fx.pages.some(q => q.id === p.id));
-  T.eq("a new page has come there, with its name", pages.length === 3 && fresh && fresh.t === "S1P3", pages); T.eq("the line is where it was written", await dark(425, uy + 10, 10) > 3);
-  await penStroke(cdp, line(330, uy + 60, 520, uy + 80, 14)); await sleep(1800); const n3 = await stored(fresh ? fresh.id : ""), n2 = await stored(fx.pages[1].id);
+  T.eq("a new page has come there, with its name", pages.length === 2 && fresh && fresh.t === "S1P2", pages); T.eq("the line is where it was written", await dark(425, uy + 10, 10) > 3);
+  await penStroke(cdp, line(330, uy + 60, 520, uy + 80, 14)); await sleep(1800); const n3 = await stored(fresh ? fresh.id : ""), n2 = await stored(fx.pages[0].id);
   T.eq("both lines are stored on the new page, near its head", n3.length === 2 && n3.every(s => s.y0 > 0 && s.y1 < 500) && n2.length === 2, [n3, n2]);
-  await press("gUndo"); await press("gUndo"); await sleep(1500); T.eq("Undo takes them away one by one", (await stored(fresh ? fresh.id : "")).length === 0 && (await stored(fx.pages[1].id)).length === 2, [await stored(fresh ? fresh.id : ""), await stored(fx.pages[1].id)]);
+  await press("gUndo"); await press("gUndo"); await sleep(1500); T.eq("Undo takes them away one by one", (await stored(fresh ? fresh.id : "")).length === 0 && (await stored(fx.pages[0].id)).length === 2, [await stored(fresh ? fresh.id : ""), await stored(fx.pages[0].id)]);
 
   T.head("beside a page that is drawn small:");
   const all = async () => { await sleep(1500); let n = 0; for (const p of [...fx.pages.map(p => p.id), fresh.id]) n += (await stored(p)).length; return n; };

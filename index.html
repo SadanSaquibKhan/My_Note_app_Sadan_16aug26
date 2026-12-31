@@ -2550,7 +2550,8 @@
   @media screen{ body.m5 #paper::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--page-h) * var(--z,1))) }
     /* Made smaller by himself, the page has others beside it on the screen, and the room was a large grey field under the last one, larger still when he pulled for a new page
        (his change 25, b250). There only so much is needed that the last page comes past the line where it is taken in hand (pageHandover: 40%). */
-    body.m5.zoomout #paper::after{ height:max(var(--under-sheet,0px), calc(62dvh - var(--page-h) * var(--z,1))) } }
+    body.m5.zoomout.panelsoff #paper::after{ height:max(var(--under-sheet,0px), calc(62dvh - var(--page-h) * var(--z,1))) } }
+    /* (panelsoff: with the lists open the last page has to come all the way up, as above, or it is not the one in hand any more when they fold.) */
   /* a page you have not written on yet is an empty page: it needs no instructions (P106) */
   body.m5 #body:empty::before{ content:none }
   /* everything put away: the page, one pill, one way back */
@@ -17687,6 +17688,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (Math.abs(want - (state.zoom || 1)) < 0.0005){ paintZoomLabel(); return; }
     var a = refit.at;
     var keep = (a && a.note === state.noteId && Math.abs(a.z - (state.zoom || 1)) < 0.0005) ? { py: a.py, ux: a.ux } : null;
+    /* The page above is still in sight at the top: then the join between the two keeps its place on the screen, not a point of the page above. That point grew with the
+       zoom and pushed the page in hand down past the line where the other one is taken in hand: a new width turned the page (b250). */
+    if (keep && keep.py < 0) keep.py = keep.py * a.z / want * (a.h > 0 ? sc.clientHeight / a.h : 1);
     applyZoom(want, { refit: true, keep: keep });
     noteWhere();
   }
