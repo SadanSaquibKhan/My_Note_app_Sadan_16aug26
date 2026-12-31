@@ -131,6 +131,7 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
+- `claude/leave-account` (31 Dec 2026, on b249): "Delete my account" for somebody who was invited. Finished and tested; it deletes, so it waits for the owner's yes. Then: number, news line, push. More in `parallel/NEXT.md`, A7.
 - **What is open, all of it: `parallel/NEXT.md`** (31 Dec 2026). Nothing is half done on `main`. `claude/accounts` is in b247 and closed; not to be merged again.
 - **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
   connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
