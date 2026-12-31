@@ -1,0 +1,8 @@
+/* Runs in an empty page: makes the storage of an old build again, exactly as it left it (a sample of tests/museum/). Without a sample it only empties the storage.
+   For museum-browser.mjs and _museum-make.mjs. */
+export const fill = async function(db){
+  const open = v => new Uint8Array(Array.from(atob(v), c => c.charCodeAt(0))), un = v => { if (Array.isArray(v)) return v.map(un); if (v && typeof v === "object"){ if ("$blob" in v) return new Blob([open(v.b)], { type: v.$blob }); if ("$buf" in v) return open(v.$buf).buffer; if ("$view" in v) return new globalThis[v.$view](open(v.b).buffer); if ("$date" in v) return new Date(v.$date); const o = {}; for (const k of Object.keys(v)) o[k] = un(v[k]); return o; } return v; };
+  localStorage.clear(); const none = !db; for (const d of await indexedDB.databases()) await new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => r(); }); if (none) return true;
+  const d = await new Promise((y, n) => { const q = indexedDB.open("margin", db.version); q.onupgradeneeded = () => { for (const [s, x] of Object.entries(db.stores)){ const o = q.result.createObjectStore(s, { keyPath: x.key }); for (const [i, k, u, e] of x.ix) o.createIndex(i, k, { unique: u, multiEntry: e }); } }; q.onsuccess = () => y(q.result); q.onerror = () => n(q.error); });
+  for (const [s, x] of Object.entries(db.stores)){ const t = d.transaction(s, "readwrite"); for (const r of x.rows) t.objectStore(s).put(un(r)); await new Promise((y, n) => { t.oncomplete = y; t.onerror = () => n(t.error); }); } d.close(); return true;
+};

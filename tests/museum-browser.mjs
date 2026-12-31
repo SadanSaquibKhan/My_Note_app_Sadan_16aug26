@@ -2,25 +2,23 @@
    His prompt of that day: "there may be a radical step in future, and then we may regret: we should have done it differently from the start". What must never happen is that a
    later Margin cannot read, or changes, what an earlier one has stored. tests/museum/ holds the storage of old builds as they left it (made by _museum-make.mjs, from the
    very first, 15 Aug 2026, on). Each is put into an empty browser, the present app is opened on it as after an update, and everything has to be there, to the last point.
+   And the second way in: tests/museum/files/ holds the backup file that each of these builds wrote of the same notebooks. A file that somebody has saved has to open in every later Margin (b253).
    A build that changes what is stored: add one of its own to the museum.
    Run: node tests/browser-run.mjs museum */
-import { readdirSync, readFileSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
-import { openTab, openNote, call, ev, sleep, kit, PORT, waitFor } from "./_browser.mjs";
+import { existsSync, readdirSync, readFileSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
+import { openTab, openNote, call, ev, sleep, kit, PORT, waitFor } from "./_browser.mjs"; import { fill } from "./_museum-fill.mjs";
 const T = kit(), dir = join(dirname(fileURLToPath(import.meta.url)), "museum"), list = readdirSync(dir).filter(f => /\.json$/.test(f)).sort((a, b) => (parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10)));
 const tab = await openTab({ width: 876, height: 1251, dpr: 1, red: false }), cdp = tab.cdp, at = "http://127.0.0.1:" + PORT;
 T.eq("there are samples from the first build on", list.length >= 6 && list[0] === "v11.json", list);
-for (const f of list){
-  const m = JSON.parse(readFileSync(join(dir, f), "utf8")); T.head(m.build + " (storage version " + m.db.version + "):");
+T.eq("and the backup file of each", list.every(f => existsSync(join(dir, "files", f))), list.filter(f => !existsSync(join(dir, "files", f))));
+for (const [f, way] of list.flatMap(f => [[f, "storage"], [f, "file"]])){
+  const m = JSON.parse(readFileSync(join(dir, f), "utf8")), saved = way === "file" ? readFileSync(join(dir, "files", f), "utf8") : ""; T.head(m.build + (saved ? ", its backup file (form " + JSON.parse(saved).format + "):" : " (storage version " + m.db.version + "):"));
   try {
     /* the same address without the app; its storage is made exactly as the old build had it */
     await cdp.send("Page.navigate", { url: at + "/licences.html?" + m.build }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "undefined"`, "an empty page"); await sleep(300);
-    await call(cdp, async function(db){
-      const open = v => new Uint8Array(Array.from(atob(v), c => c.charCodeAt(0))), un = v => { if (Array.isArray(v)) return v.map(un); if (v && typeof v === "object"){ if ("$blob" in v) return new Blob([open(v.b)], { type: v.$blob }); if ("$buf" in v) return open(v.$buf).buffer; if ("$view" in v) return new globalThis[v.$view](open(v.b).buffer); if ("$date" in v) return new Date(v.$date); const o = {}; for (const k of Object.keys(v)) o[k] = un(v[k]); return o; } return v; };
-      localStorage.clear(); for (const d of await indexedDB.databases()) await new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => r(); });
-      const d = await new Promise((y, n) => { const q = indexedDB.open("margin", db.version); q.onupgradeneeded = () => { for (const [s, x] of Object.entries(db.stores)){ const o = q.result.createObjectStore(s, { keyPath: x.key }); for (const [i, k, u, e] of x.ix) o.createIndex(i, k, { unique: u, multiEntry: e }); } }; q.onsuccess = () => y(q.result); q.onerror = () => n(q.error); });
-      for (const [s, x] of Object.entries(db.stores)){ const t = d.transaction(s, "readwrite"); for (const r of x.rows) t.objectStore(s).put(un(r)); await new Promise((y, n) => { t.oncomplete = y; t.onerror = () => n(t.error); }); } d.close(); return true;
-    }, m.db);
+    await call(cdp, fill, saved ? null : m.db);
     await cdp.send("Page.navigate", { url: at + "/index.html?museum=" + m.build }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot"); await sleep(1500);
+    if (saved){ const r = await call(cdp, async function(text){ const s = await MarginCore.importFile(new File([text], "margin-backup.json", { type: "application/json" }), {}); return { notes: s.notes || s.addedNotes || s, bad: s.skipped || 0 }; }, saved); T.ok("it is taken", !!r); await sleep(400); }
     const now = await call(cdp, async function(w){
       const C = MarginCore, o = { books: (await C.allNotebooks()).map(b => b.name), pages: [], order: {} }, txt = h => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent.replace(/\s+/g, " ").trim(); };
       for (const p of w.pages){ const n = await C.getNote(p.id), k = await C.getPageInk(p.id); o.pages.push(n ? { title: n.title, nb: n.notebookId, gone: !!n.deletedAt, text: txt(n.html), tags: (n.tags || []).join(), strokes: k ? k.strokes.map(q => ({ tool: q.tool, colour: q.colour, width: q.width, pts: Array.from(q.pts) })) : [] } : null); if (!o.order[p.nb]) o.order[p.nb] = C.sortPages((await C.notesIn(p.nb)).filter(x => !x.deletedAt)).map(x => x.id); }

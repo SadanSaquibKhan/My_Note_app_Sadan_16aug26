@@ -460,6 +460,27 @@ Everything stands in one block of `index.html`, "a recording, and hearing it aga
   For a lecture echo cancelling and noise removal are off (`recSound`, `cfg.recFar`): they are made for a mouth close by.
 - Tests: `recfollow-browser.mjs` (a made-up lecture, `_lecture.mjs`), `recplayer-browser.mjs`, `recsafe-browser.mjs`, `soundstays.mjs`, `audio.js`.
 
+### A recording made shorter, sent, forgotten (b253, his change 28)
+
+- **`cut` in the record** (optional, `[[from, to], …]` in seconds of the FILE) says what is passed over. The sound stays whole: "The whole recording again" is one tap, nothing travels to the other device, a build before b253 plays all of it.
+  Two measures, never mix them: a place in the file (`currentTime`, `C.offsetInAudio`, `C.momentInAudio`) and the place shown, without what is cut away (`C.soundShown`, `C.soundPlace`, `C.soundKept`). `C.soundGone(a, sec)`: is it cut away, and where does it go on.
+  The player asks in `playSkip`; `C.audioAt` gives nothing for a word whose sound is gone.
+- **Whatever leaves Margin is really cut** (`C.soundMade`): sending, saving as a file, a notebook for somebody else. What cannot be cut (not Chrome's WebM) does not go at all, and that is said: what he cut away never leaves by accident.
+- **The file** (`soundParse`, `soundTake`, `soundWebm`, `soundOgg`): packets of Opus are left out and the rest counted anew; nothing is decoded. Out it goes as Ogg: WhatsApp, phones and Windows play that, WebM is taken for a film.
+  `soundClock` turns a part taken out into a pause, so that every word is found at its sound again.
+- **The window** (`cutOpen`, `ct`): works on what is left, in shown time. `cutLevels` decodes a minute at a time at 8 kHz (a whole lecture at once is more than a gigabyte) and is kept while the app is open, never stored. `cutQuiet` offers where the talking stops, `soundWrote` where he wrote last.
+- **Forgotten to stop** (`recHand`, `alone`, `cfg.recAlone`, 40 minutes): it says so, buzzes, and offers "Stop and shorten". **It never stops a recording by itself:** a lecture during which nobody touches the tablet would lose its end.
+- Delete has Undo: the record stays thirty days like everything thrown away.
+- Tests: `reccut.mjs` (the reckoning, the clock, the file), `recshort-browser.mjs` (forty minutes out of Chrome's own recorder; `SHOT=<folder>`).
+
+### What comes in from outside is kept as good as it is of use (b253)
+
+- **Pictures** (`picFit`, `shrink`, `cvBlob`): the WIDTH counts, 2,000 points as for a PDF page (`PDF_WIDTH`); at most 8,000 high (more Claude cannot look at) and ten million points in all. Until b252 the longer side was cut to 1,600: a tablet's screenshot
+  lost almost half of its sharpness, a long one made by scrolling could not be read. What is thrown away when something comes in never comes back, so think twice before making such a number smaller.
+- They are stored as WebP (JPEG where the browser cannot write it) and always written anew: the place and the time that a camera puts into a photograph do not come along.
+- **What leaves goes as JPEG** (`picPlain`): WebP is a sticker to WhatsApp and nothing at all to some others.
+- Tests: `picsharp-browser.mjs`, `badfiles-browser.mjs`.
+
 ### What he wants changed: one icon (b227)
 
 His words of 28 Dec 2026, 14:41: "I will press that icon … speak that change I want, or I can type … it will not implement or execute that change … it will
@@ -914,6 +935,8 @@ changed on that pen. Opened from the tool's button the same window changes the p
 
 His changes 7 and 11 (29 Dec 2026, eight pictures of Samsung Notes): "all those pens, all those options … leave no stone unturned".
 
+- **Old handwriting is drawn as it was, for ever** (`penforever.mjs`, b253): a stroke is stored as points, so a changed curve, pressure rule or colour name would change every page ever written. A new way of drawing gets a field of its own on NEW strokes; a stroke without the
+  field goes through the old code untouched. The test holds for all builds from b247 on.
 - **A stroke may carry three more fields**, each only when it is not the usual: `nib` ("cal", "brush"; on a highlighter "round", "tape"), `dash` ("taper", "dash", "dot"),
   `see` (opacity, 0.1 to 1). x, y and press are stored as ever; the look is worked out while drawing (`oddPath`, from `Pen.middle`, `taper`, `broad`, `dashes`,
   `dots`). A build before b235 passes over the fields and draws an ordinary line at the same place. Whatever makes a stroke out of a stroke must copy **every** key.

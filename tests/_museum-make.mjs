@@ -1,17 +1,23 @@
 /* Sample notebooks of old builds, for museum-browser.mjs. By hand, once per build worth keeping (every tenth or so, and each one that stores something new):
      node tests/_museum-make.mjs <commit of that build> [<commit> ...]        with the repository's history, a Chrome on MARGIN_CDP
-   The old build itself makes the notebooks and writes them; what lies in its storage afterwards is kept as it is in tests/museum/<build>.json. Nothing private is in it. */
-import { execFileSync } from "node:child_process"; import { createServer } from "node:http"; import { writeFileSync, mkdirSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
-import { Cdp, CDP, ev, call, sleep, waitFor } from "./_browser.mjs";
-const here = dirname(fileURLToPath(import.meta.url)), out = join(here, "museum"); mkdirSync(out, { recursive: true });
+   The old build itself makes the notebooks and writes them; what lies in its storage afterwards is kept as it is in tests/museum/<build>.json,
+   and the backup file which that build writes of them in tests/museum/files/<build>.json (b253). `--files` makes only that file, for samples that are there already. Nothing private is in it. */
+import { execFileSync } from "node:child_process"; import { createServer } from "node:http"; import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
+import { Cdp, CDP, ev, call, sleep, waitFor } from "./_browser.mjs"; import { fill } from "./_museum-fill.mjs";
+const here = dirname(fileURLToPath(import.meta.url)), out = join(here, "museum"), only = process.argv.includes("--files"); mkdirSync(join(out, "files"), { recursive: true });
 const git = f => execFileSync("git", ["show", f], { cwd: join(here, ".."), maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
-for (const h of process.argv.slice(2)){
+const keep = async (cdp, build) => { const s = await call(cdp, async function(){ return JSON.stringify(await MarginCore.exportBundle()); }); writeFileSync(join(out, "files", build + ".json"), s + "\n"); console.log(build, "backup file", s.length, "form", JSON.parse(s).format); };
+for (const h of process.argv.slice(2).filter(a => a !== "--files")){
   const files = {}; for (const f of ["index.html", "sync-client.js"]) try { files["/" + f] = git(h + ":" + f); } catch (e) {}
   const srv = createServer((q, r) => { const p = q.url.split("?")[0], f = files[p]; r.writeHead(f ? 200 : 404, { "content-type": /js$/.test(p) ? "text/javascript" : "text/html; charset=utf-8" }); r.end(f || ""); });
   await new Promise(r => srv.listen(0, "127.0.0.1", r)); const url = "http://127.0.0.1:" + srv.address().port + "/index.html";
   const t = await (await fetch(CDP + "/json/new?about:blank", { method: "PUT" })).json(), cdp = await Cdp.attach(t.webSocketDebuggerUrl); await cdp.send("Page.enable"); await cdp.send("Runtime.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 876, height: 1251, deviceScaleFactor: 1, mobile: false }); await cdp.send("Page.navigate", { url }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot"); await sleep(1200);
   const build = (await ev(cdp, "MarginCore.BUILD")).replace(/^.*\u00B7\s*(b\d+).*$/, "$1").replace(/^(v\d+).*$/, "$1");
+  if (only){
+    const m = JSON.parse(readFileSync(join(out, build + ".json"), "utf8")); await cdp.send("Page.navigate", { url: url.replace("index.html", "empty") }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "undefined"`, "an empty page"); await sleep(300);
+    await call(cdp, fill, m.db); await cdp.send("Page.navigate", { url }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot"); await sleep(900); await keep(cdp, build); await fetch(CDP + "/json/close/" + t.id); srv.close(); continue;
+  }
   const want = await call(cdp, async function(){
     const C = MarginCore, has = f => typeof C[f] === "function", w = { books: [], pages: [], sheets: [] };
     const g = has("createGroup") ? await C.createGroup("Old folder", "blue") : null;
@@ -41,6 +47,7 @@ for (const h of process.argv.slice(2)){
     for (const s of d.objectStoreNames){ const t = d.transaction(s).objectStore(s), rows = await new Promise(y => { const q = t.getAll(); q.onsuccess = () => y(q.result); }), ix = Array.from(t.indexNames).map(i => { const x = t.index(i); return [i, x.keyPath, x.unique, x.multiEntry]; }); o.stores[s] = { key: t.keyPath, ix, rows: await pack(rows) }; }
     d.close(); return o;
   });
+  await keep(cdp, build);
   writeFileSync(join(out, build + ".json"), JSON.stringify({ build, commit: h, made: new Date().toISOString().slice(0, 10), want, db }) + "\n");
   console.log(build, "stores", Object.entries(db.stores).map(([k, v]) => k + " " + v.rows.length).join(", "), "| picture", !!want.picture, "| sheets", want.sheets.length); await fetch(CDP + "/json/close/" + t.id); srv.close();
 }

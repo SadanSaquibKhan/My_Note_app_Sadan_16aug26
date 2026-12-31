@@ -24692,8 +24692,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pdfPageToBlob(page, room){
     return pdfDraw(page, room ? PDF_WIDTH * PDF_ROOM : PDF_WIDTH).then(function(cv){ return room ? pdfRoom(cv) : cv; }).then(function(cv){
-      var as = function(type, q){ return new Promise(function(res){ cv.toBlob(res, type, q); }); };
-      return as("image/webp", .82).then(function(b){ return b && b.type === "image/webp" ? b : as("image/jpeg", .85); }).then(function(b){
+      return cvBlob(cv, .82, .85).then(function(b){
         var r = { blob: b, w: cv.width, h: cv.height }; cv.width = cv.height = 0; return r;
       });
     });
@@ -24752,7 +24751,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
 
   /* ---- images ---- */
-  var MAX_IMG = 1600;
+  /* How large a picture is kept (b253). What is thrown away here never comes back. Until b252 the longer side was cut to 1,600 points: a screenshot of his tablet (1752 x 2800) lost almost
+     half of its sharpness, and a long one, made by scrolling, ended 144 points wide and could not be read at all. Now it is the width that counts, as for a PDF page: 2,000 points across are
+     sharp on the page and still fair at twice the size. 8,000 is the tallest picture that Claude can look at; ten million points take forty megabytes while they are shown. */
+  var PIC_WIDE = 2000, PIC_TALL = 8000, PIC_AREA = 10e6;
+  function picFit(w, h){ return Math.min(1, PIC_WIDE / w, PIC_TALL / h, Math.sqrt(PIC_AREA / (w * h))); }
+  /* a canvas as a file: WebP, a third smaller at the same sharpness; where the browser cannot write that (Safari), JPEG */
+  function cvBlob(cv, q, j){
+    var as = function(type, q){ return new Promise(function(res){ cv.toBlob(res, type, q); }); };
+    return as("image/webp", q).then(function(b){ return b && b.type === "image/webp" ? b : as("image/jpeg", j); });
+  }
 
   /* A picture from outside, read without stopping the app. An <img> decodes a picture of a hundred million points while everything waits, and says
      "loaded" as soon as it knows the size: a damaged file went onto the page as a black square. createImageBitmap reads it beside the app and refuses what is
@@ -24796,13 +24804,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return file.text().then(function(t){ var d = C.Md.svg(t); if (d.error) throw new Error(d.error); return { blob: new Blob([d.s], { type: "image/svg+xml" }), w: d.w, h: d.h }; }).catch(function(){ return picWhy(file).then(function(e){ throw e; }); });
     }
     return picBits(file).then(function(p){
-      var f = Math.min(1, MAX_IMG / Math.max(p.w, p.h)), cv = document.createElement("canvas"), g, out;
+      var f = picFit(p.w, p.h), cv = document.createElement("canvas"), g, out;
       cv.width = Math.max(1, Math.round(p.w * f)); cv.height = Math.max(1, Math.round(p.h * f)); g = cv.getContext("2d");
       out = { blob: file, w: cv.width, h: cv.height, hurt: p.hurt };
       if (!g){ p.free(); return out; }
       /* a JPEG has no see-through: without paper under it, what was clear in a drawing came out black */
       g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = "medium"; g.drawImage(p.src, 0, 0, cv.width, cv.height); p.free();
-      return new Promise(function(res){ cv.toBlob(function(b){ if (b) out.blob = b; cv.width = cv.height = 0; res(out); }, "image/jpeg", 0.86); });
+      return cvBlob(cv, .88, .88).then(function(b){ if (b) out.blob = b; cv.width = cv.height = 0; return out; });
     });
   }
   /* the same for one that he puts on a page: he sees that it is on its way, and is told when it is not whole */
@@ -25972,10 +25980,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function picLarge(){ var u = pickedImage && (imgKept(pickedImage.fig.getAttribute("data-img")) || {}).url; if (u) openViewer(u); }
   function picSave(){
     var a = pickedImage && pickedImage.asset; if (!a || !(a.blob instanceof Blob)){ hint("Still loading that picture \u2014 try again in a moment."); return; }
-    var type = a.blob.type || "image/jpeg", name = "Margin picture " + C.stamp().replace(/[^\w-]+/g, "-") + (/png/.test(type) ? ".png" : /webp/.test(type) ? ".webp" : ".jpg"), f = null, can = false;
-    try { f = new File([a.blob], name, { type: type }); can = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) {}
-    if (can && /Android|iPhone|iPad/.test(navigator.userAgent)) return navigator.share({ files: [f] }).catch(function(){});
-    var u = URL.createObjectURL(a.blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 5000);
+    return picPlain(a.blob).then(function(blob){
+      var type = blob.type || "image/jpeg", name = "Margin picture " + C.stamp().replace(/[^\w-]+/g, "-") + (/png/.test(type) ? ".png" : /webp/.test(type) ? ".webp" : ".jpg"), f = null, can = false;
+      try { f = new File([blob], name, { type: type }); can = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) {}
+      if (can && /Android|iPhone|iPad/.test(navigator.userAgent)) return navigator.share({ files: [f] }).catch(function(){});
+      var u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 5000);
+    });
+  }
+  /* Margin keeps pictures as WebP; to WhatsApp and others that is a sticker or nothing at all. So one that leaves goes as JPEG, which everybody knows. */
+  function picPlain(blob){
+    if (!/webp/.test(blob.type) || typeof createImageBitmap !== "function") return Promise.resolve(blob);
+    return createImageBitmap(blob).then(function(b){
+      var cv = document.createElement("canvas"), g; cv.width = b.width; cv.height = b.height; g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(b, 0, 0); b.close();
+      return new Promise(function(res){ cv.toBlob(function(j){ cv.width = cv.height = 0; res(j || blob); }, "image/jpeg", .92); });
+    }).catch(function(){ return blob; });
   }
   function picMenu(m){
     if (!pickedImage) return;
@@ -28608,7 +28626,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var D0 = ct.dlg = document.createElement("dialog"), x0 = m5Btn("x", "Close", function(){ D0.close(); }); D0.id = "cutDlg"; D0.className = "ffdlg"; D0.setAttribute("aria-label", "Shorten the recording"); x0.classList.add("ffx"); ct.body = m5El("div", "ffbody"); D0.appendChild(x0); D0.appendChild(ct.body); document.body.appendChild(D0);
       D0.addEventListener("click", function(e){ if (e.target === D0) D0.close(); }); D0.addEventListener("close", function(){ ct.run++; if (ct.au){ ct.au.pause(); URL.revokeObjectURL(ct.url); ct.au = null; } ct.body.textContent = ""; ct.a = null; });
     }
-    var D = ct.dlg, body = ct.body, K = C.soundKept(a), parts = C.soundParts(a), s = 0, e = K, now = "e", out = false, view = null, wrote = [], last = 0, run = ++ct.run, busy = "Listening through it\u2026", drag = null; if (!(K > 2)) return Promise.resolve(); if (playing()) play.audio.pause(); ct.a = a;
+    var D = ct.dlg, body = ct.body, K = C.soundKept(a), parts = C.soundParts(a), s = 0, e = K, now = "e", out = false, view = null, wrote = [], last = 0, quiet = 0, run = ++ct.run, busy = "Listening through it\u2026", drag = null; if (!(K > 2)){ hint("It is only " + fmtTime(K) + " long: there is nothing to shorten."); return Promise.resolve(); } if (playing()) play.audio.pause(); ct.a = a;
     body.textContent = ""; body.appendChild(m5El("h3", "", "Shorten \u201c" + soundName(a) + "\u201d")); body.appendChild(m5El("p", "ffsum", fmtTime(K) + " long. Drag the two handles. Nothing is lost by it: the whole recording can be brought back."));
     var seg = m5El("div", "tcwhat"), box = m5El("div", "ctbox"), cv = document.createElement("canvas"), ends = m5El("div", "ctends"), fine = m5El("div", "ctfine"), offer = m5El("div", "ctoffer"), foot = m5El("div", "tcfoot"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "The recording as a picture"); box.appendChild(cv);
     [["", "Keep this part", "what is outside goes"], ["1", "Take this part out", "what is outside stays"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.out = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ if (out === !!c[0]) return; out = !!c[0]; if (out && e - s > K - 1){ s = K * .4; e = K * .6; } else if (!out){ s = 0; e = K; } paint(); }); seg.appendChild(q); });
@@ -28646,17 +28664,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var au = ct.au, p = out ? [[Math.max(0, s - 2.5), s], [e, Math.min(K, e + 2.5)]] : now === "s" ? [[s, Math.min(e, s + 4)]] : [[Math.max(s, e - 4), e]], k = 0; p = p.filter(function(q){ return q[1] - q[0] > .1; }); if (!p.length) return; clearInterval(ct.t);
       au.currentTime = place(p[0][0]); au.play().catch(function(){}); ct.t = setInterval(function(){ if (!ct.au) return clearInterval(ct.t); if (C.soundShown(a, au.currentTime) < p[k][1] - .03 && !au.ended){ var g = C.soundGone(a, au.currentTime); if (g) au.currentTime = g; return; } if (++k < p.length) au.currentTime = place(p[k][0]); else { au.pause(); clearInterval(ct.t); } }, 60);
     }
-    function offers(q){
-      offer.textContent = ""; var l = []; if (last && last < K - 90) l.push(["End where I wrote last", last + 2]); if (q && q < K - 60) l.push(["End where the talking stops", q]);
+    function offers(){
+      var q = quiet, l = []; offer.textContent = ""; if (last && last < K - 90) l.push(["End where I wrote last", last + 2]); if (q && q < K - 60) l.push(["End where the talking stops", q]);
       l.forEach(function(c){ var b = m5El("button", "ctchip", c[0] + " \u00b7 " + fmtTime(c[1])); b.type = "button"; b.addEventListener("click", function(){ out = false; now = "e"; s = Math.min(s, c[1] - 1); e = Math.min(K, c[1]); paint(); }); offer.appendChild(b); });
       if (busy) offer.appendChild(m5El("span", "ctbusy", busy)); if (ask && q && q < K - 60 && e === K){ out = false; now = "e"; e = q; } else if (ask && !busy && last && last < K - 90 && e === K){ out = false; now = "e"; e = Math.min(K, last + 60); }
     }
     function done(){ var c = cuts(), k = left(); D.close(); cutSave(a, c.length ? c : null).then(function(){ hint(fmtTime(k) + " is left. \u201cThe whole recording again\u201d brings the rest back."); }); }
-    offers(0); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(paint);
+    offers(); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(paint);
     var gone = function(){ return run !== ct.run; }, shown = function(t){ var o = C.offsetInAudio(a, t); return o == null || C.soundGone(a, o) ? null : C.soundShown(a, o); };
-    soundWrote(a, gone).then(function(w){ if (gone()) return; Object.keys(w).forEach(function(id){ w[id].forEach(function(t){ var o = shown(t); if (o != null) wrote.push(o); }); }); wrote.sort(function(x, y){ return x - y; }); last = wrote.length ? wrote[wrote.length - 1] : 0; offers(0); paint(); }).catch(function(){});
+    soundWrote(a, gone).then(function(w){ if (gone()) return; Object.keys(w).forEach(function(id){ w[id].forEach(function(t){ var o = shown(t); if (o != null) wrote.push(o); }); }); wrote.sort(function(x, y){ return x - y; }); last = wrote.length ? wrote[wrote.length - 1] : 0; offers(); paint(); }).catch(function(){});
     return cutLevels(a, function(l, p){ if (gone()) return; view = look(l); busy = "Listening through it\u2026 " + Math.round(p * 100) + " %"; var b = offer.querySelector(".ctbusy"); if (b) b.textContent = busy; draw(); })
-      .then(function(l){ if (gone()) return; view = look(l); busy = ""; offers(cutQuiet(view)); paint(); }).catch(function(er){ if (gone()) return; busy = ""; if (!/stopped/.test(er && er.message)) console.warn("a recording as a picture", er); offers(0); paint(); });
+      .then(function(l){ if (gone()) return; view = look(l); busy = ""; quiet = cutQuiet(view); offers(); paint(); }).catch(function(er){ if (gone()) return; busy = ""; if (!/stopped/.test(er && er.message)) console.warn("a recording as a picture", er); offers(); paint(); });
   }
 
   /* ---- it runs on without him ----
@@ -38008,7 +38026,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         d.pics[i] = null; d.notes.push(d.pics.length === 1 ? e.message : "One picture is in a form that cannot be shown.");
       }).then(function(hurt){
         /* a photograph of twelve million dots is made as small as every other picture here */
-        var q = d.pics[i]; if (!q || (!hurt && Math.max(q.w, q.h) <= MAX_IMG)) return null;
+        var q = d.pics[i]; if (!q || (!hurt && picFit(q.w, q.h) === 1 && (q.blob.size < 1.5e6 || /gif|svg/.test(q.blob.type)))) return null;
         return shrink(q.blob).then(function(r){ q.blob = r.blob; q.w = r.w; q.h = r.h; }).catch(function(){});
       });
     })).then(function(){ return d; });

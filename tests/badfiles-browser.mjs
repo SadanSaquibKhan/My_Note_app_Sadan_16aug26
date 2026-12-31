@@ -245,7 +245,7 @@ async function picture(){
 
   T.head("40 MB, 12,000 x 9,000 points:");
   const big = file("a scan.png", png(12000, 9000, .37)); T.eq("the file is that large", fs.statSync(big).size > 38e6, fs.statSync(big).size);
-  for (const way of ["picked", "pasted", "dropped"]) { const r = await come(way, big); if (way === "picked") await snap(D, "picture-big"); T.eq(way + ": it is on the page, once, scaled (" + r.took.toFixed(1) + " s)", r.p.figs === 1 && !r.p.broken && r.p.pics.length === 1 && r.p.pics[0].w === 1600 && r.p.pics[0].h === 1200 && r.p.pics[0].kb < 3000, [r.p, r.s]);
+  for (const way of ["picked", "pasted", "dropped"]) { const r = await come(way, big); if (way === "picked") await snap(D, "picture-big"); T.eq(way + ": it is on the page, once, scaled (" + r.took.toFixed(1) + " s)", r.p.figs === 1 && !r.p.broken && r.p.pics.length === 1 && r.p.pics[0].w === 2000 && r.p.pics[0].h === 1500 && r.p.pics[0].kb < 3000, [r.p, r.s]);
     T.eq(way + ": the app could be used meanwhile (the longest pause " + Math.round(r.gap) + " ms)", r.gap < 2500, r.gap); T.eq(way + ": words and handwriting are as they were", r.p.words && r.p.ink === 1, r.p); }
 
   T.head("pictures nobody can show:");
