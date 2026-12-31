@@ -24763,13 +24763,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var out = document.createElement("canvas"), g, left = document.body.classList.contains("lefty"), w = Math.round(cv.width / PDF_ROOM), at = left ? w - cv.width : 0;
     out.width = w; out.height = cv.height; g = out.getContext("2d"); if (!g) return cv;
     g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, out.height); g.drawImage(cv, at, 0); g.fillStyle = "#d5dbd6"; g.fillRect(left ? at - 2 : cv.width, 0, 2, out.height);
-    out.part = { x: at / w, w: cv.width / w };                            /* nobody could tell later on which side it was */
+    out.lies = { x: at / w, w: cv.width / w };                            /* nobody could tell later on which side it was */
     cv.width = cv.height = 0; return out;
   }
   function pdfPageToBlob(page, room){
     return pdfDraw(page, room ? PDF_WIDTH * PDF_ROOM : PDF_WIDTH).then(function(cv){ return room ? pdfRoom(cv) : cv; }).then(function(cv){
       return cvBlob(cv, .82, .85).then(function(b){
-        var r = { blob: b, w: cv.width, h: cv.height, part: cv.part }; cv.width = cv.height = 0; return r;
+        var r = { blob: b, w: cv.width, h: cv.height, lies: cv.lies }; cv.width = cv.height = 0; return r;
       });
     });
   }
@@ -24818,7 +24818,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         throw ffPlain("Page " + jobs[i].k + " of \u201c" + jobs[i].name + "\u201d is damaged and cannot be drawn. Nothing was added; under \u201cOnly some of the pages\u201d you can leave it out.");
       }).then(function(r){
           var pic = r[0], words = r[1], src = jobs[i].of.src; if (i === jobs[i].of.at) jobs[i].of.on = id;
-          return C.createImage(id, pic.blob, pic.w, pic.h, src ? Object.assign({ f: src.id, p: jobs[i].k }, pic.part) : null).then(function(a){
+          return C.createImage(id, pic.blob, pic.w, pic.h, src ? Object.assign({ f: src.id, p: jobs[i].k }, pic.lies) : null).then(function(a){
             /* data-pdfpage gives the page the shape of the sheet it came from and marks it as one to be left alone: locked, no grips, no large view
                on a tap. One is here to write on it. */
             var html = '<figure class="imgblock pdfpage" contenteditable="false" data-img="' + a.id + '" data-pct="100" data-lock="1" data-pdfpage="1" data-ratio="' + (pic.h / pic.w).toFixed(4) + '"></figure><p><br></p>';

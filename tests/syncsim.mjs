@@ -35,14 +35,14 @@ export async function makeDevice(name, srv, o = {}) {
     if (d.offline) throw new Error("Failed to fetch");
     const r = await fetch((d.url || srv.url) + p, { method: q.method || "GET", headers: { "x-margin-key": d.key || "test-key", ...(q.raw ? {} : { "content-type": "application/json" }) }, body: q.raw ? q.raw : q.text != null ? q.text : q.body ? JSON.stringify(q.body) : undefined });
     if (q.bytes && r.ok) return r.arrayBuffer();
-    const t = await r.text(); let j = {}; try { j = S.readAnswer(t); } catch (e) { if (r.ok) throw e; }
+    const t = await r.text(); let j = {}; try { j = (o.S || S).readAnswer(t); } catch (e) { if (r.ok) throw e; }
     if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { status: r.status });
     return j;
   };
   d.start = async () => {
-    d.C = loadCore(html, { idb: d.idb, SyncCore: S, skew: () => d.skew });
+    d.C = loadCore(o.html || html, { idb: d.idb, SyncCore: o.S || S, skew: () => d.skew });      /* o.html, o.S: an older Margin (b254) */
     await d.C.open();
-    d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, place: () => d.url || srv.url, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part,
+    d.E = (o.S || S).makeEngine({ ...(o.more || {}), C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, place: () => d.url || srv.url, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part,
       app: o.app === undefined ? 999 : o.app, packs: o.packs === undefined ? !!process.env.MARGIN_PACKS : o.packs, least: 1 });      /* MARGIN_PACKS=1: handwriting goes packed (b252) */
     d.C.onWrote(d.E.mark); d.C.onPurge(d.E.bury);
     await d.E.start();

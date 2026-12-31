@@ -90,13 +90,13 @@ async function plain(){
   console.log("Plain checks: " + list.length + " files"); const q = list.slice(), quiet = [], late = [];
   await Promise.all(Array.from({ length: Math.min(4, Math.max(1, cpus().length)) }, async () => { for (let f; (f = q.shift());) {
     const file = seen("plain", f), was = result(file); let r = was;
-    if (!r) { r = await run(process.execPath, [join("tests", f), "index.html"], {}, 180000); writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n"); }
+    if (!r) { r = await run(process.execPath, [join("tests", f), "index.html"], { MARGIN_REPO: src }, 180000); writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n"); }
     let l = fails(f, r.text, r.rc), n = l.filter(isNew); if (n.length) { late.push(f); continue; }
     count.known += l.length - n.length; count.suites++; if (was) count.kept++; quiet.push(f);
   } }));
   /* what failed is run once more, alone: some look at the clock, and a busy machine is slow */
   for (const f of late) {
-    const file = seen("plain", f), r = await run(process.execPath, [join("tests", f), "index.html"], {}, 180000), l = fails(f, r.text, r.rc), n = l.filter(isNew);
+    const file = seen("plain", f), r = await run(process.execPath, [join("tests", f), "index.html"], { MARGIN_REPO: src }, 180000), l = fails(f, r.text, r.rc), n = l.filter(isNew);
     writeFileSync(file, r.text + "\n# rc=" + r.rc + "\n"); count.known += l.length - n.length; count.suites++;
     if (n.length) { news.push(...n); console.log("FAILED " + n.length + "  " + f + "  -> " + file); } else quiet.push(f);
   }
