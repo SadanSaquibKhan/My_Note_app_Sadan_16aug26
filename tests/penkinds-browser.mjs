@@ -26,7 +26,7 @@ const last = id => call(cdp, async function(id){ await new Promise(r => setTimeo
 const pens = () => call(cdp, async function(){ const f = s => [...document.querySelectorAll(s)].map(b => [b.title.split(". ")[0], b.getAttribute("aria-pressed")].join("|")); return { row: f(".m5favs [data-pen]"), bar: f("#favBar [data-pen]"), kept: await MarginCore.getMeta("presets", null) }; });
 const kind = async k => { if (!(await mid("#favPop .m5pens"))) { await tap('.m5favs [data-pen="0"]'); if (!(await mid("#favPop .m5pens"))) await tap('.m5favs [data-pen="0"]'); } await tap(`#favPop .m5pens [data-kind="${k}"]`); };
 const cfgSet = o => call(cdp, async function(o){ const c = await MarginCore.getMeta("cfg", {}); Object.assign(c, o); await MarginCore.setMeta("cfg", c); }, o);
-const fold = async () => { if (!(await mid("#favBar"))) await ev(cdp, `document.getElementById("focusBtn").click()`); await sleep(500); };
+const fold = async () => { if (!(await ev(cdp, `document.body.classList.contains("panelsoff")`))) await ev(cdp, `document.getElementById("focusBtn").click()`); await sleep(500); };
 try {
   const fx = await makeFixture(cdp, { pages: 4, lines: 2 }), blank = async i => { await call(cdp, async function(id){ const a = await MarginCore.getPageInk(id, { create: true }); await MarginCore.saveAsset(a.id, { strokes: [] }); }, fx.pages[i].id); };
   await blank(0); await blank(1); await call(cdp, async function(){ await MarginCore.setMeta("presets", null); await MarginCore.setMeta("toolMem", null); localStorage.removeItem("margin.pens"); });

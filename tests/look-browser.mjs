@@ -13,7 +13,7 @@ const SIZES = process.env.MARGIN_W ? [[+process.env.MARGIN_W, +process.env.MARGI
 const mouse = (cdp, type, x, y, o = {}) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !o.buttons ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1, ...o });
 /* (messages above the page would be measured as bars) */
 const hush = cdp => call(cdp, function(){ if (!document.getElementById("hush")){ const s = document.createElement("style"); s.id = "hush"; s.textContent = ".notice{display:none !important}"; document.head.appendChild(s); } });
-const near = async (cdp, w, h) => { await hush(cdp); for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .62 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
+const near = async (cdp, w, h) => { await hush(cdp); for (let i = 0; i < 6; i++){ await mouse(cdp, "mouseMoved", w * .85 + i, h * .72 + i, { pointerType: "pen" }); await sleep(30); } await sleep(700); };
 const at = (cdp, css) => call(cdp, function(css){ const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, css);
 const tap = async (cdp, css) => { const p = await at(cdp, css); if (!p) return false; await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 }); await sleep(30); await mouse(cdp, "mouseReleased", p[0], p[1]); await sleep(320); return true; };
 const drag = async (cdp, css, x, y) => { const p = await at(cdp, css); if (!p) return false; await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 });
@@ -123,7 +123,7 @@ try {
 
     T.head("only the page:");
     await call(cdp, function(){ document.getElementById("immerseBtn").click(); }); await sleep(500); s = await look(cdp);
-    T.eq("the page has the whole screen", s.share >= 97, s.share + "%");
+    T.eq("the page has the whole screen, but for the strip with his tools (b251)", s.share >= 93, s.share + "%");
     T.eq("and the pen's tools are one dot", !!(await at(cdp, ".m5dot")) && !(await at(cdp, "#tool_pen")));
     await tap(cdp, ".m5dot"); T.eq("which opens them", !!(await at(cdp, "#tool_eraser")));
     await call(cdp, function(){ document.getElementById("immerseOut").click(); }); await sleep(400);
