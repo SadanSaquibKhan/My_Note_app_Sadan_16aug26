@@ -3064,8 +3064,8 @@
   .ctends{ display:flex; justify-content:space-between; gap:10px; margin:6px 10px 0 } .ctend{ min-height:42px; padding:0 16px; border:1.5px solid var(--m5-line); border-radius:21px; background:transparent; color:var(--ink); font:inherit; font-size:15.5px; font-weight:600; font-variant-numeric:tabular-nums } .ctend[aria-pressed="true"]{ border-color:var(--live); background:var(--m5-on) }
   .ctfine{ display:flex; gap:6px; margin:8px 10px 0 } .ctstep{ flex:1 1 0; min-width:0; min-height:44px; padding:0 2px; border:0; border-radius:12px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:14px; white-space:nowrap } .ctstep.cthear{ flex:1.5 1 0; background:var(--m5-on); color:var(--live); font-weight:600 }
   .ctoffer{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 10px 14px; min-height:44px } .ctchip{ min-height:42px; padding:0 16px; border:1.5px solid var(--live); border-radius:21px; background:transparent; color:var(--live); font:inherit; font-size:14.5px; font-weight:600 } .ctbusy{ font-size:13.5px; color:var(--ink-2) }
-  #cutDlg .tcfoot{ margin-top:12px } .tcgo:disabled{ opacity:.4 }
-  @media (max-width:560px){ .ctfine{ flex-wrap:wrap } .ctstep{ flex:1 1 28% } }
+  #cutDlg .ffsum{ max-width:calc(100% - 66px) } #cutDlg .tcfoot{ margin-top:12px } .tcgo:disabled{ opacity:.4 }
+  @media (max-width:560px){ .ctfine{ flex-wrap:wrap } .ctstep{ flex:1 1 28% } .ctstep.cthear{ flex:1 1 100%; order:1 } #cutDlg .tcone small{ white-space:normal } }
   .soundrow.open{ display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:var(--m5-r); background:var(--m5-soft) }
   .soundname{ grid-column:1 / -1; display:flex; gap:6px; padding:4px } .soundname input{ flex:1 1 0; min-width:0; height:42px; padding:0 11px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:var(--ink); font-family:inherit; font-size:15px }
   .soundname button{ height:42px; padding:0 15px; border:0; border-radius:var(--m5-r); background:var(--live); color:var(--panel); font-family:inherit; font-size:14px; font-weight:600 }
@@ -4537,7 +4537,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b252";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b253";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -11489,7 +11489,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function say(msg, word, deed, no, pageId){
     $("noticeText").textContent = msg;
     $("noticeOk").textContent = word || "OK"; $("noticeOk").onclick = deed || null;
-    $("noticeNo").hidden = !no; $("noticeNo").onclick = typeof no === "function" ? no : null;       /* a question has a second answer */
+    $("noticeNo").hidden = !no; $("noticeNo").onclick = typeof no === "function" ? no : null;       /* a question has a second answer; a plain word (`no` as text, or OK) where it is none */
+    $("noticeNo").textContent = typeof no === "string" ? no : /\?$/.test(msg) ? "No" : "OK";
     $("notice").hidden = false; noticePage = pageId || "";
     sayOver(msg, word, deed);
   }
@@ -28638,10 +28639,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function place(t, end){ return end && t >= K - .01 ? a.dur : C.soundPlace(a, t); }
     function cuts(){ var l = C.soundCuts(a); if (out) l.push([place(s), place(e, true)]); else { if (s > .05) l.push([0, place(s)]); if (e < K - .05) l.push([place(e, true), a.dur]); } return C.soundCuts({ dur: a.dur, cut: l }); }
     function left(){ return out ? K - (e - s) : e - s; }
+    /* the same in whole seconds, so that what he reads adds up: [what stays, what goes] */
+    function said(){ var q = Math.round(e) - Math.round(s), t = Math.round(K); return out ? [t - q, q] : [q, t - q]; }
     function paint(){
       Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(!!q.dataset.out === out)); });
       Array.prototype.forEach.call(ends.children, function(q){ var k = q.dataset.k; q.textContent = (k === "s" ? "from " : "to ") + fmtTime(k === "s" ? s : e); q.setAttribute("aria-pressed", String(now === k)); });
-      go1.disabled = left() > K - .5 || left() < 1; go1.textContent = go1.disabled ? (left() < 1 ? "Nothing would be left" : "Choose what goes") : "Leave " + fmtTime(left()) + ", " + fmtTime(K - left()) + " goes"; draw();
+      go1.disabled = left() > K - .5 || left() < 1; go1.textContent = go1.disabled ? (left() < 1 ? "Nothing would be left" : "Choose what goes") : "Leave " + fmtTime(said()[0]) + ", " + fmtTime(said()[1]) + " goes"; draw();
     }
     /* the levels of what is left, one after the other */
     function look(l){ var o = []; parts.forEach(function(p){ for (var i = Math.floor(p[0] * 4); i < Math.min(l.length, Math.floor(p[1] * 4)); i++) o.push(l[i]); }); return o; }
@@ -28669,7 +28672,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       l.forEach(function(c){ var b = m5El("button", "ctchip", c[0] + " \u00b7 " + fmtTime(c[1])); b.type = "button"; b.addEventListener("click", function(){ out = false; now = "e"; s = Math.min(s, c[1] - 1); e = Math.min(K, c[1]); paint(); }); offer.appendChild(b); });
       if (busy) offer.appendChild(m5El("span", "ctbusy", busy)); if (ask && q && q < K - 60 && e === K){ out = false; now = "e"; e = q; } else if (ask && !busy && last && last < K - 90 && e === K){ out = false; now = "e"; e = Math.min(K, last + 60); }
     }
-    function done(){ var c = cuts(), k = left(); D.close(); cutSave(a, c.length ? c : null).then(function(){ hint(fmtTime(k) + " is left. \u201cThe whole recording again\u201d brings the rest back."); }); }
+    function done(){ var c = cuts(), k = said()[0]; D.close(); cutSave(a, c.length ? c : null).then(function(){ hint(fmtTime(k) + " is left. \u201cThe whole recording again\u201d brings the rest back."); }); }
     offers(); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(paint);
     var gone = function(){ return run !== ct.run; }, shown = function(t){ var o = C.offsetInAudio(a, t); return o == null || C.soundGone(a, o) ? null : C.soundShown(a, o); };
     soundWrote(a, gone).then(function(w){ if (gone()) return; Object.keys(w).forEach(function(id){ w[id].forEach(function(t){ var o = shown(t); if (o != null) wrote.push(o); }); }); wrote.sort(function(x, y){ return x - y; }); last = wrote.length ? wrote[wrote.length - 1] : 0; offers(); paint(); }).catch(function(){});
@@ -28682,9 +28685,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      long time, it says so and gives a short buzz, and at the first touch after that it offers to stop and to shorten in one go. */
   var alone = { hand: Date.now(), said: 0 };
   function recAlone(){ var m = Number(cfg.recAlone); return cfg.recAlone == null || !isFinite(m) ? 40 : m; }
-  function recAsk(){
-    alone.said = Date.now(); var t = fmtTime(recLen());
-    say("Still recording: " + t + ". Is that right?", "Stop and shorten", function(){ rec.cutAfter = true; stopRecording(); }, true);
+  /* the strip with the question moves the page down a little: not under a hand that is just writing, so it waits for a quiet moment */
+  function recAsk(n){
+    alone.said = Date.now(); if (handsBusy() && !(n > 60)){ clearTimeout(alone.t); alone.t = setTimeout(recAsk, 700, (n || 0) + 1); return; } if (!rec.mr) return;
+    var t = fmtTime(recLen());
+    say("Still recording, " + t + " by now. Go on?", "Stop and shorten", function(){ rec.cutAfter = true; stopRecording(); }, "Go on");
   }
   function recHand(){
     var gap = Date.now() - alone.hand; alone.hand = Date.now(); if (!rec.mr || rec.pausedAt || !recAlone()) return;

@@ -1322,6 +1322,7 @@ to a user-chosen subset of tools. All bars:
 ### What must outlive every change (31 Dec 2026)
 
 - **The museum.** `tests/museum/*.json` is the storage of old builds as they left it, made by those builds themselves (`tests/_museum-make.mjs <commit>`), from the first commit on. `museum-browser` puts each into an empty browser and opens today's app on it. A build that stores something new gets a sample of its own. Never change a sample.
+  `tests/museum/files/*.json` is the second way in (b253): the backup file that each of these builds wrote, forms 7, 8 and 9. What somebody has saved on a stick has to open in every later Margin.
 - **A stroke's `ms`** is how long the pen was down; pieces cut by the eraser keep the number of the whole. Nothing reads it yet.
 - **An app that is too old.** `/hello?app=<build>` since b251. `OLDEST` (or the variable `OLDEST_APP` in the dashboard) turns older ones away with 426 before anything is copied, those of b210 and before at `/pull` and `/push` too. To be raised only together with something an older app would damage, and some days after the build that knows it. Tests: `server2`, `syncwhy`.
 

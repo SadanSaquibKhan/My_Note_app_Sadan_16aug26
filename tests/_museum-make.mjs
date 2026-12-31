@@ -9,7 +9,7 @@ const git = f => execFileSync("git", ["show", f], { cwd: join(here, ".."), maxBu
 const keep = async (cdp, build) => { const s = await call(cdp, async function(){ return JSON.stringify(await MarginCore.exportBundle()); }); writeFileSync(join(out, "files", build + ".json"), s + "\n"); console.log(build, "backup file", s.length, "form", JSON.parse(s).format); };
 for (const h of process.argv.slice(2).filter(a => a !== "--files")){
   const files = {}; for (const f of ["index.html", "sync-client.js"]) try { files["/" + f] = git(h + ":" + f); } catch (e) {}
-  const srv = createServer((q, r) => { const p = q.url.split("?")[0], f = files[p]; r.writeHead(f ? 200 : 404, { "content-type": /js$/.test(p) ? "text/javascript" : "text/html; charset=utf-8" }); r.end(f || ""); });
+  const srv = createServer((q, r) => { const p = q.url.split("?")[0], f = files[p]; r.writeHead(f || p === "/empty" ? 200 : 404, { "content-type": /js$/.test(p) ? "text/javascript" : "text/html; charset=utf-8" }); r.end(f || "<p>nothing"); });
   await new Promise(r => srv.listen(0, "127.0.0.1", r)); const url = "http://127.0.0.1:" + srv.address().port + "/index.html";
   const t = await (await fetch(CDP + "/json/new?about:blank", { method: "PUT" })).json(), cdp = await Cdp.attach(t.webSocketDebuggerUrl); await cdp.send("Page.enable"); await cdp.send("Runtime.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 876, height: 1251, deviceScaleFactor: 1, mobile: false }); await cdp.send("Page.navigate", { url }); await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot"); await sleep(1200);
