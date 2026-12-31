@@ -306,8 +306,8 @@ async function answer(req, env) {
     const arg = (k) => Number(url.searchParams.get(k) || 0) || 0;
 
     try {
-      const must = oldest(env);
-      if (must && (path === "/hello" ? arg("app") < must : must > 210 && (path === "/pull" || path === "/push"))) return tooOld(must);
+      const must = Math.max(oldest(env), path === "/hello" || path === "/pull" || path === "/push" ? await needOf(env) : 0);
+      if (must && (path === "/hello" ? arg("app") < must : must > 210 && path === "/pull")) return tooOld(must);
       if (path === "/words" && req.method === "POST") return await words(req, env);       // needs no table
 
       /* ---------------- builds up to b210 ---------------- */
@@ -330,6 +330,8 @@ async function answer(req, env) {
         await prepare(env);
         const in_ = await req.json();
         const recs = Array.isArray(in_ && in_.records) ? in_.records : [];
+        /* every build says over this way how far it has come (syncSeen:); notes come over it only from the builds up to b210 */
+        if (must > 210 && recs.some((r) => r && !(r.store === "meta" && /^syncSeen:/.test(String(r.id))))) return tooOld(must);
         // last-writer-wins: only overwrite if the incoming row is newer
         const stmt = env.DB.prepare(
           `INSERT INTO records (store,id,updated_at,deleted,device,body,seq)
@@ -361,7 +363,10 @@ async function answer(req, env) {
 
       if (path === "/hello") {
         const u = await env.DB.prepare("SELECT v FROM info WHERE k = 'used'").all();
-        return json({ ok: true, v: 2, now, words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env), size: (u.meta && u.meta.size_after) || 0,
+        /* "from now on something lies here that a build before `min` cannot read" (b252): written down for these notes, never lowered. Only a build that can read it may say so. */
+        const min = Math.floor(arg("min")); let need = must;
+        if (min > need && min < 100000 && arg("app") >= min) { await env.DB.prepare("INSERT INTO info (k,v) VALUES ('oldest',?) ON CONFLICT(k) DO UPDATE SET v = MAX(v, excluded.v)").bind(min).run(); need = min; }
+        return json({ ok: true, v: 2, now, ...(need ? { oldest: need } : {}), words: !!env.AI, files: !!env.FILES, tray: true, used: (u.results && u.results[0] && u.results[0].v) || 0, limit: room(env), size: (u.meta && u.meta.size_after) || 0,
           ...(env.member ? { owner: false, ...env.member } : { owner: true, people: !!env.SHELF, pass: await passOf(env) }) });
       }
 
@@ -473,6 +478,8 @@ async function full(env, rows, device, takes) {
    has not sent yet. A build says its number in /hello since b251; one that says none is older. 0: every build may copy. */
 const OLDEST = 0;
 const oldest = (env) => Math.max(OLDEST, Number(env.OLDEST_APP) || 0);
+/* ... and the same for one person's notes alone, as his own devices have asked for it (/hello?min=) */
+const needOf = async (env) => { try { return Number(await env.DB.prepare("SELECT v FROM info WHERE k = 'oldest'").first("v")) || 0; } catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; return 0; } };
 const tooOld = (n) => json({ error: "this Margin is too old for your notes on the server. Close it and open it again: the new one comes by itself. Nothing is lost", needs: n }, 426);
 const tooFull = () => json({ error: "the room for your notes on the server is full", full: true }, 507);
 

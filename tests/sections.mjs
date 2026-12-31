@@ -57,8 +57,8 @@ eq("sections are indexed by notebook", /createIndex\("by_notebook", "notebookId"
 {
   const fn = (html.match(/\n  function createNote\(notebookId[\s\S]*?\n  \}/) || [""])[0];
   let put = null;
-  if (fn) new Function("open", "putOne", "newId", "_device", fn + "\nreturn createNote;")(
-    () => ({ then: f => f() }), (store, rec) => { put = rec; }, () => "nt1", "tab")("nb1", "a page", "sc1");
+  if (fn) new Function("open", "putOne", "newId", "_device", "bornLook", fn + "\nreturn createNote;")(
+    () => ({ then: f => f() }), (store, rec) => { put = rec; }, () => "nt1", "tab", () => ({ f: 1 }))("nb1", "a page", "sc1");
   eq("createNote accepts a section", !!put && put.notebookId === "nb1" && put.sectionId === "sc1");
 }
 eq("deleting a section keeps the pages", /Deleting a section never deletes its pages/.test(html));

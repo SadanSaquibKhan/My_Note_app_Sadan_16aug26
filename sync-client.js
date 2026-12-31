@@ -698,10 +698,90 @@
   function covers(v, w) { for (var d in (w || {})) if (has(w, d) && num(v && v[d]) < num(w[d])) return false; return true; }
   function most(v, w) { var o = {}, d; for (d in (v || {})) if (has(v, d)) o[d] = num(v[d]); for (d in (w || {})) if (has(w, d)) o[d] = Math.max(num(o[d]), num(w[d])); return o; }
 
+  /* ---- handwriting, packed (b252) ----
+     Handwriting is a long list of numbers: x, y and press of every point, each to a hundredth. Written out as JSON a full page takes 600,000 signs, and the 300 MB of one
+     person are full after some 500 pages. Packed, only the step from one point to the next is written, in signs that carry five bits each and one that says "goes on": less
+     than a third, and exactly the same numbers come out again. What all strokes of a kind have in common stands once.
+       pk: { v: 1, n: how many strokes, k: [patterns], c: a sum over s, s: "...", x: { place: stroke } }    in the place of    strokes: [...]
+     A pattern is a stroke as it stood, with its fields in their order; id, t, ms and pts are only marked (0), and their values come from `s`, stroke after stroke:
+       which pattern · id (32 hexadecimal signs as 22 letters; marked 1: its length and its letters) · t (step from the stroke before) · ms · how many points · the steps.
+     A stroke with anything in it that would not come out exactly the same (a point with more decimals, a name with foreign signs) is left whole in `x`.
+     This is how it travels and lies on the server. On the device nothing changes. The Claude link reads it too (readPacked in claude-link/worker.js). A second way of packing gets
+     v: 2, and an app that does not know it says so instead of taking the page for empty. Tests: packed, claudelink, and the suites about syncing with MARGIN_PACKS=1. */
+  var SIX = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", SIXAT = null;
+  function unpackInk(body) {
+    var p = body && body.pk; if (!p || typeof p !== "object") return body;
+    function stop(why, future) { var e = new Error(why); e.packed = 1; if (future) e.future = 1; throw e; }
+    if (p.v !== 1) stop("this page was written by a newer Margin. Close Margin and open it again, then it can read it", 1);
+    if (!SIXAT) { SIXAT = new Int8Array(128).fill(-1); for (var q = 0; q < 64; q++) SIXAT[SIX.charCodeAt(q)] = q; }
+    var s = String(p.s || ""), i = 0, was = 0, list = [], n = Number(p.n) || 0, kinds = p.k || [], hex = "0123456789abcdef";
+    function num() {
+      var v = 0, m = 1, c;
+      do { c = i < s.length ? SIXAT[s.charCodeAt(i++)] : -1; if (!(c >= 0)) stop("a page of handwriting arrived damaged"); v += (c & 31) * m; m *= 32; } while (c & 32);
+      return v;
+    }
+    function step() { var v = num(); return v % 2 ? -(v + 1) / 2 : v / 2; }
+    function name() {
+      var h = "", a, b; for (var j = 0; j < 11; j++) { a = SIXAT[s.charCodeAt(i++)]; b = SIXAT[s.charCodeAt(i++)]; if (!(a >= 0 && b >= 0)) stop("a page of handwriting arrived damaged"); if (j < 10) h += hex.charAt(a >> 2) + hex.charAt((a & 3) << 2 | b >> 4) + hex.charAt(b & 15); else h += hex.charAt(a >> 2) + hex.charAt((a & 3) << 2 | b >> 4); }
+      return "s_" + h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+    }
+    var sum = 0; for (var z = 0; z < s.length; z++) sum = (sum * 31 + s.charCodeAt(z)) | 0; if (sum !== p.c) stop("a page of handwriting arrived damaged");
+    for (var at = 0; at < n; at++) {
+      if (p.x && Object.prototype.hasOwnProperty.call(p.x, at)) { list.push(p.x[at]); if (p.x[at] && typeof p.x[at].t === "number" && Number.isSafeInteger(p.x[at].t)) was = p.x[at].t; continue; }
+      var kind = kinds[num()], o = {}, id, t, ms, pts = null; if (!kind) stop("a page of handwriting arrived damaged");
+      if ("id" in kind) { if (kind.id === 1) { var l = num(); id = s.substr(i, l); i += l; } else id = name(); }
+      if ("t" in kind) t = was = was + step();
+      if ("ms" in kind) ms = num();
+      if ("pts" in kind) { var m = num(), x = 0, y = 0, w = 0, k = 0; if (m * 3 > s.length - i) stop("a page of handwriting arrived damaged"); pts = new Array(m * 3); while (m-- > 0) { x += step(); y += step(); w += step(); pts[k++] = x / 100; pts[k++] = y / 100; pts[k++] = w / 100; } }
+      for (var f in kind) if (Object.prototype.hasOwnProperty.call(kind, f)) o[f] = f === "id" ? id : f === "t" ? t : f === "ms" ? ms : f === "pts" ? pts : kind[f] && typeof kind[f] === "object" ? JSON.parse(JSON.stringify(kind[f])) : kind[f];
+      list.push(o);
+    }
+    if (i !== s.length) stop("a page of handwriting arrived damaged");
+    var out = {}; for (var g in body) if (Object.prototype.hasOwnProperty.call(body, g)) { if (g === "pk") out.strokes = list; else out[g] = body[g]; }
+    return out;
+  }
+  var A_NAME = /^s_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  function packInk(body, least) {
+    /* a few strokes are not worth it, and the Claude link tells a written page from an empty one by its length */
+    if (!body || !Array.isArray(body.strokes) || body.strokes.length < (least || 8) || has(body, "pk")) return body;
+    var list = body.strokes, kinds = [], at = {}, x = {}, whole = false, was = 0, room = 1024, u = new Uint8Array(room), e = 0;
+    function need(n) { if (e + n > room) { while (e + n > room) room *= 2; var b = new Uint8Array(room); b.set(u); u = b; } }
+    function put(v) { while (v >= 32) { u[e++] = SIX.charCodeAt(32 | v % 32); v = Math.floor(v / 32); } u[e++] = SIX.charCodeAt(v); }
+    function step(v) { put(v < 0 ? -v * 2 - 1 : v * 2); }
+    function good(s) {                                       /* does every number of it come out again as it went in? */
+      if (!plain(s) || typeof s.id !== "string" || !(A_NAME.test(s.id) || /^[\w.:-]{1,120}$/.test(s.id))) return false;
+      if (has(s, "t") && !(Number.isSafeInteger(s.t))) return false;
+      if (has(s, "ms") && !(Number.isSafeInteger(s.ms) && s.ms >= 0)) return false;
+      if (has(s, "pts")) { var p = s.pts; if (!Array.isArray(p) || p.length % 3) return false; for (var i = 0; i < p.length; i++) { var v = p[i]; if (typeof v !== "number" || !(Math.abs(v) < 1e9) || Math.round(v * 100) / 100 !== v) return false; } }
+      for (var k in s) if (has(s, k) && (s[k] === undefined || typeof s[k] === "function" || (typeof s[k] === "number" && !isFinite(s[k])))) return false;
+      return true;
+    }
+    list.forEach(function (s, i) {
+      if (!good(s)) { x[i] = s; whole = true; if (s && typeof s.t === "number" && Number.isSafeInteger(s.t)) was = s.t; return; }
+      var uid = A_NAME.test(s.id), o = {}, k, key, p = s.pts, j;
+      for (k in s) if (has(s, k)) o[k] = k === "id" ? (uid ? 0 : 1) : k === "t" || k === "ms" || k === "pts" ? 0 : s[k];
+      key = JSON.stringify(o); if (!has(at, key)) { at[key] = kinds.length; kinds.push(o); }
+      need(200 + (p ? p.length * 7 : 0)); put(at[key]);
+      if (uid) { var h = s.id.slice(2).replace(/-/g, ""); for (j = 0; j < 32; j += 3) { var c = parseInt((h.slice(j, j + 3) + "0").slice(0, 3), 16); u[e++] = SIX.charCodeAt(c >> 6); u[e++] = SIX.charCodeAt(c & 63); } }
+      else { put(s.id.length); for (j = 0; j < s.id.length; j++) u[e++] = s.id.charCodeAt(j); }
+      if (has(s, "t")) { step(s.t - was); was = s.t; }
+      if (has(s, "ms")) put(s.ms);
+      if (has(s, "pts")) {
+        var a = 0, b = 0, w = 0; put(p.length / 3);
+        for (j = 0; j < p.length; j += 3) { var a1 = Math.round(p[j] * 100), b1 = Math.round(p[j + 1] * 100), w1 = Math.round(p[j + 2] * 100); step(a1 - a); step(b1 - b); step(w1 - w); a = a1; b = b1; w = w1; }
+      }
+    });
+    var out = {}, g, text = "", q, sum = 0; for (q = 0; q < e; q++) sum = (sum * 31 + u[q]) | 0; for (q = 0; q < e; q += 8192) text += String.fromCharCode.apply(null, u.subarray(q, Math.min(e, q + 8192)));
+    for (g in body) if (has(body, g)) { if (g === "strokes") { out.pk = { v: 1, n: list.length, k: kinds, c: sum, s: text }; if (whole) out.pk.x = x; } else out[g] = body[g]; }
+    return out;
+  }
+
+  var PACKS = 252;                      /* the first build that can open packed handwriting */
   function readBody(row) {
     var body = row.body;
     if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = null; } }
     if (!plain(body)) body = {};
+    if (body.pk) body = unpackInk(body);
     if (body.id == null) body.id = row.id;
     if (body.lastEdited == null && row.updated_at != null && !row.deleted) body.lastEdited = Number(row.updated_at) || 0;
     if (row.deleted && body.deletedAt == null) body.deletedAt = Number(row.updated_at) || 1;
@@ -1098,6 +1178,8 @@
       var list = (rows || []).filter(function (r) { return r && r.store && r.id != null; });
       list.sort(function (x, y) { var p = ORDER[x.store], q = ORDER[y.store]; p = p == null ? 9 : p; q = q == null ? 9 : q; return p - q || num(x.updated_at) - num(y.updated_at); });
       return each(list, function (row) {
+        /* packed handwriting is opened once, here. Written by a newer Margin: nothing more is copied until this one is as new, or the page would be taken for empty (b252) */
+        if (typeof row.body === "string" && row.body.indexOf('"pk":{') >= 0) { try { row.body = readBody(row); } catch (e) { if (e && e.packed && !e.future) return damaged(row, info); throw e; } }
         if (row.store === "meta") {
           if (String(row.id).indexOf(SEEN) === 0) return peer(row);
           if (C.localMetaKey(row.id)) return;
@@ -1184,7 +1266,7 @@
       if (id === me) return;
       var p = K.peers || {}; if (p[id] && num(p[id].t) >= num(v.t)) return;
       if (!p[id]) toOffer = true;
-      p[id] = { n: v.n || "other device", u: num(v.u), t: num(v.t) };
+      p[id] = { n: v.n || "other device", u: num(v.u), t: num(v.t), a: num(v.a) };
       return setkv("peers", p).then(function () { st.peers = p; changed(); });
     }
     function part(row, info) {
@@ -1436,7 +1518,7 @@
     function hello() {
       if (helloAt && !since(helloAt, 1800000)) return Promise.resolve();
       /* It says which build it is: a server that has something an older app would damage can turn that one away (426), before anything is copied (b251) */
-      return ask("/hello" + (num(o.app) ? "?app=" + num(o.app) : "")).then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
+      return ask("/hello" + (num(o.app) ? "?app=" + num(o.app) + (mayPack() ? "&min=" + PACKS : "") : "")).then(function (h) { return h && num(h.v) >= 2 ? h : { v: 1 }; }, function (e) { if (e && (e.status === 404 || e.status === 405)) return { v: 1 }; throw e; }).then(function (h) {
         /* Whose notes lie behind this password? The server says it since it has room for several people. A device keeps to the
            place it once copied with: with the password of somebody else (typed, or a link opened on the wrong device) nothing
            goes out and nothing comes in, or two people's notes would lie in one heap, on both sides, and nobody could part them. */
@@ -1448,9 +1530,17 @@
         helloAt = h.tray || h.files ? now() : now() - 1620000;                /* a server that has no tray yet may be getting its new program just now: asked again in three minutes */
         var turned = !!h.files && !K.files;
         st.v = num(h.v); st.files = !!h.files; st.tray = !!h.tray && !st.files; st.used = num(h.used); st.limit = num(h.limit); st.size = num(h.size);
+        st.packs = !!o.packs && num(h.oldest) >= PACKS;
         st.owner = h.owner; st.people = !!h.people; st.name = h.owner === false ? String(h.name || "") : ""; st.mb = num(h.mb); st.pass = num(h.pass) || st.pass;
         return (whose && !K.whose ? setkv("whose", whose).then(function () { return setkv("was", { w: whose, at: place }); }) : Promise.resolve()).then(function () { return setkv("server", { v: st.v, files: st.files, tray: st.tray, owner: st.owner, people: st.people, name: st.name, mb: st.mb, pass: st.pass }); }).then(function () { return turned ? setkv("files", now()) : st.tray && !K.tray ? setkv("tray", now()) : null; });
       });
+    }
+    /* May handwriting go packed? (b252) Only what every device can read is sent. Two things make sure of it. No other device that was here in the last day runs a build that cannot
+       (an app left open since last week goes on with its old program). And the server writes down that from now on no older build may copy these notes: one that comes back after months is
+       told to update before it is given anything. The number never goes down again. */
+    function mayPack() {
+      var t = serverNow(), p = K.peers || {};
+      return !!o.packs && num(o.app) >= PACKS && !Object.keys(p).some(function (id) { return t - num(p[id].t) < 26 * 3600000 && num(p[id].a) < PACKS; });
     }
     function pull(info) { return st.v >= 2 ? pull2(info) : pull1(info); }
     function dev() { return "device=" + encodeURIComponent(me); }
@@ -1557,6 +1647,16 @@
     /* Old server: it only knows "changed since a time", and an old build stamps its
        rows with its own clock. So a little is asked again now and then, and what has
        been taken in already is recognised and passed over. */
+    /* A row that cannot be opened stands in the way: the server would turn down every new version of that page, because this device does not know its last one. So the page as it is here takes
+       its place, with a stamp that says so. (What the other device had drawn is still there, and comes back when it meets this version.) */
+    function damaged(row, info) {
+      var k = row.store + "/" + row.id; info.broken = num(info.broken) + 1;
+      return sget("entries", k).then(function (E) {
+        if (!E || E.tail || E.gone) return;
+        E.at = num(row.updated_at); E.dev = row.device || null; E.clk = -1; E.h = "";
+        return sput("entries", [E]).then(function () { return C.getSynced(row.store, row.id); }).then(function (mine) { return mine ? mark(row.store, [Object.assign({ k: row.id }, mine)]) : null; });
+      });
+    }
     function pull1(info) {
       var t = now(), look, since;
       if (K.cur1 == null) return C.getMeta("syncPullSince", 0).then(function (s0) { info.whole = true; return page(Math.max(0, num(s0) - 6 * 3600000)); }).then(function () { info.whole = false; });      /* from where the old build had come to; a device that never synced from the beginning */
@@ -1630,7 +1730,7 @@
               keep.pe = out.entry; keep.k = m.k;
               if (store === "assets") out.entry.p = rec.noteId;
               var rows = splitRow(out.row, o.part), size = 0; if (rows.length > 1) out.entry.tl = rows.slice(1).map(function (r) { return r.id; });
-              rows.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
+              rows.forEach(function (r) { r.body = JSON.stringify(st.packs && store === "assets" ? packInk(r.body, o.least) : r.body); size += r.body.length; });
               extra.forEach(function (r) { r.body = JSON.stringify(r.body); size += r.body.length; });
               return sput("entries", [keep]).then(function () { return { m: m, out: out, rows: rows, extra: extra, size: size, files: f, old: E, note: rec.noteId }; });
             });
@@ -1682,13 +1782,13 @@
     /* "I have everything up to here": what lets the other device say "saved on both". While he writes over there something new comes every few seconds, and
        this is a request and three written rows each time: so it is said at once, and then not again for twenty seconds (B3; an old server: as it was). */
     function seen(info, asked) {
-      var since = now() - num(K.told), news = info.applied || info.heard;
-      if (!news && !K.owes && K.told && since < 6 * 3600000) return Promise.resolve();
-      if (K.told && !news && !K.owes && st.near === 0) return Promise.resolve();
-      if (st.other !== undefined && !byHand && since >= 0 && since < 20000) return K.owes ? Promise.resolve() : setkv("owes", 1);
+      var since = now() - num(K.told), news = info.applied || info.heard, grown = num(o.app) !== num(K.saidApp);      /* a new build says so at once: the others wait for it (mayPack) */
+      if (!news && !K.owes && !grown && K.told && since < 6 * 3600000) return Promise.resolve();
+      if (K.told && !news && !K.owes && !grown && st.near === 0) return Promise.resolve();
+      if (!grown && st.other !== undefined && !byHand && since >= 0 && since < 20000) return K.owes ? Promise.resolve() : setkv("owes", 1);
       /* not "now": what was sent after the question was asked is not in the answer */
-      var t = serverNow(), v = { n: o.name || "other device", u: Math.max(asked, Math.min(num(info.top), t + 5000)), t: t };
-      return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); }).then(function () { return K.owes ? setkv("owes", 0) : null; });
+      var t = serverNow(), v = { n: o.name || "other device", u: Math.max(asked, Math.min(num(info.top), t + 5000)), t: t, a: num(o.app) };       /* a: which build, so that the others know what it can read (b252) */
+      return ask("/push", { method: "POST", body: { records: [{ store: "meta", id: SEEN + me, updated_at: t, deleted: 0, device: me, body: JSON.stringify({ id: SEEN + me, k: SEEN + me, v: v, lastEdited: t, editedOn: me }) }] } }).then(function () { return setkv("told", now()); }).then(function () { return grown ? setkv("saidApp", num(o.app)) : null; }).then(function () { return K.owes ? setkv("owes", 0) : null; });
     }
 
     /* ---- one round ---- */
@@ -2020,7 +2120,7 @@
     lightBody: lightBody,
     isInk: isInk,
     mergeInk: mergeInk,
-    mergeRecord: mergeRecord,
+    mergeRecord: mergeRecord, packInk: packInk, unpackInk: unpackInk,
     changedSince: changedSince,
     applyPull: applyPull,
     /* when to ask (B3) */

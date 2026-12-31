@@ -1332,6 +1332,30 @@ function readInk(text){
   }
   return { V, out };
 }
+/* The same, packed: since b252 the app may send handwriting so (what the signs mean stands at packInk in sync-client.js). Read straight into the one list of
+   numbers, without making a stroke out of each: 200,000 signs take about two milliseconds. */
+const SIX = new Int8Array(128).fill(-1); [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"].forEach((c, i) => { SIX[c.charCodeAt(0)] = i; });
+function readPacked(p){
+  if (!p || p.v !== 1) throw new Say("This handwriting was kept by a newer Margin than this link knows. It has to be updated first.");
+  const u = enc.encode(p.s || ""), end = u.length, kinds = p.k || [], raw = p.x || {}, out = [];
+  let more = 0; for (const k in raw) more += raw[k] && Array.isArray(raw[k].pts) ? raw[k].pts.length : 0;
+  const V = new Float64Array(end + more + 4); let i = 0, v = 0;
+  const num = () => { let a = 0, m = 1, c; do { c = i < end ? SIX[u[i++]] : -1; if (c < 0) throw new Say("The handwriting of this page is damaged on the server. Open the page in Margin and write one stroke on it, then it is sent anew."); a += (c & 31) * m; m *= 32; } while (c & 32); return a; };
+  for (let at = 0; at < p.n; at++){
+    const a = v, r = raw[at]; let k = r;
+    if (r){ if (Array.isArray(r.pts) && r.pts.length % 3 === 0) for (const q of r.pts) V[v++] = q; }
+    else {
+      k = kinds[num()]; if (!k) throw new Say("The handwriting of this page is damaged on the server.");
+      if ("id" in k) i += k.id === 1 ? num() : 22; if ("t" in k) num(); if ("ms" in k) num();
+      if ("pts" in k){ let m = num(), x = 0, y = 0, w = 0, q; while (m-- > 0){ q = num(); x += q % 2 ? -(q + 1) / 2 : q / 2; q = num(); y += q % 2 ? -(q + 1) / 2 : q / 2; q = num(); w += q % 2 ? -(q + 1) / 2 : q / 2; V[v++] = x / 100; V[v++] = y / 100; V[v++] = w / 100; } }
+    }
+    const n = v - a; if (n < 3) continue;
+    /* the box from five points, as STROKES reckons it */
+    const h = q => V[a + 3 * Math.floor(q) + 1], ys = [V[a + 1], V[a + n - 2], h(n / 6), h(n / 12), h(n / 4)];
+    out.push({ tool: k.tool || "pen", colour: String(k.colour || "ink").replace(/ /g, ""), width: Number(k.width) || 2.2, a, b: v, lo: Math.min(...ys), hi: Math.max(...ys) });
+  }
+  return { V, out };
+}
 /* One stroke: thick, soft-edged pieces from point to point (V from a to b). two = two
    bits a dot. L and F are the numbers of its pale and its full colour; the higher stays. */
 function drawInk(g, row, W, H, two, V, a0, b0, s, ox, oy, r, L, F){
@@ -1760,10 +1784,24 @@ const STROKES = `WITH s AS (SELECT r.rowid AS rr, j.key AS k, j.value AS v, json
     json_extract(v, '$.pts[' || (3 * (n / 6)) || ']') AS x3, json_extract(v, '$.pts[' || (3 * (n / 6) + 1) || ']') AS y3,
     json_extract(v, '$.pts[' || (3 * (n / 12) + 1) || ']') AS y4, json_extract(v, '$.pts[' || (3 * (n / 4) + 1) || ']') AS y5 FROM s WHERE n >= 3 AND n % 3 = 0),
   u AS (SELECT rr, k, v, n, min(y1, y2, y3, y4, y5) AS lo, max(y1, y2, y3, y4, y5) AS hi, min(x1, x2, x3) AS xl, max(x1, x2, x3) AS xh FROM t)`;
+/* the rows among these that hold packed handwriting, as one list; null: none does */
+async function packedInk(DB, ids){
+  const l = rows(await DB.prepare("SELECT json_extract(body, '$.pk') AS pk FROM records WHERE store = 'assets' AND id IN (SELECT value FROM json_each(?1)) AND json_type(body, '$.pk') = 'object' ORDER BY rowid").bind(JSON.stringify(ids)).all()).map(r => readPacked(JSON.parse(r.pk)));
+  if (!l.length) return null; if (l.length === 1) return Object.assign(l[0], { rows: 1 });
+  const V = new Float64Array(l.reduce((a, x) => a + x.V.length, 0)), out = []; let at = 0;
+  for (const x of l){ V.set(x.V, at); for (const k of x.out) out.push(Object.assign(k, { a: k.a + at, b: k.b + at })); at += x.V.length; }
+  return { V, out, rows: l.length };
+}
 async function inkPlan(DB, ids, tileH){
+  const P = await packedInk(DB, ids);
   /* b: rounded down, also above the top edge of the page (below 0), where CAST alone rounds up */
   const r = await DB.prepare(`${STROKES} SELECT CAST(lo / 8.0 AS INTEGER) - (lo / 8.0 < CAST(lo / 8.0 AS INTEGER)) AS b, SUM(n) / 3 AS n, min(lo) AS lo, max(hi) AS hi FROM u WHERE lo IS NOT NULL GROUP BY 1 ORDER BY 1`).bind(JSON.stringify(ids)).all();
-  const B = rows(r), out = []; let i = 0;
+  let B = rows(r); const out = []; let i = 0;
+  if (P){
+    const at = new Map(B.map(b => [b.b, b]));
+    for (const k of P.out){ const q = Math.floor(k.lo / 8), b = at.get(q), n = (k.b - k.a) / 3; if (b){ b.n += n; b.lo = Math.min(b.lo, k.lo); b.hi = Math.max(b.hi, k.hi); } else at.set(q, { b: q, n, lo: k.lo, hi: k.hi }); }
+    B = [...at.values()].sort((x, y) => x.b - y.b);
+  }
   while (i < B.length){
     const top = B[i].lo; let hi = -1e9, n = 0, j = i, best = -1, bestOver = 1e9, full = 0;      /* full: what is written on, without the empty stretches */
     for (; j < B.length; j++){
@@ -1773,7 +1811,7 @@ async function inkPlan(DB, ids, tileH){
       full += step; hi = Math.max(hi, b.hi); n += b.n;
     }
     if (j < B.length && best > i) j = best;
-    const T = B.slice(i, j), t = { ids, a: T[0].b * 8, b: T[T.length - 1].b * 8 + 8, n: 0 };
+    const T = B.slice(i, j), t = { ids, a: T[0].b * 8, b: T[T.length - 1].b * 8 + 8, n: 0, P };
     T.forEach(b => { t.n += b.n; });
     out.push(t); i = j;
   }
@@ -1814,7 +1852,12 @@ function fitInk(ink, target){
 async function inkPicture(DB, t, closer){
   const r = await DB.prepare(`${STROKES} SELECT group_concat(COALESCE(json_extract(v, '$.tool'), 'pen') || ' ' || replace(COALESCE(json_extract(v, '$.colour'), 'ink'), ' ', '') || ' ' || COALESCE(json_extract(v, '$.width'), 2.2) || json_extract(v, '$.pts'), char(10)) AS j
     FROM (SELECT v FROM u WHERE lo >= ?2 AND lo < ?3 ORDER BY rr, k)`).bind(JSON.stringify(t.ids), t.a, t.b).all();
-  const l = readInk(rows(r)[0].j || ""), f = fitInk(l, closer ? CLOSER : READABLE), d = drawAll(l, f.box, f.s);
+  let l = readInk(rows(r)[0].j || "");
+  if (t.P){                      /* packed: its strokes that begin in this stretch. Copied, because fitInk moves them together */
+    const mine = t.P.out.filter(k => k.lo >= t.a && k.lo < t.b), had = l.out.length ? l.out[l.out.length - 1].b : 0, V = new Float64Array(had + mine.reduce((a, k) => a + k.b - k.a, 0)); let at = had; V.set(l.V.subarray(0, had));
+    l = { V, out: l.out.concat(mine.map(k => { const a = at; V.set(t.P.V.subarray(k.a, k.b), a); at += k.b - k.a; return { tool: k.tool, colour: k.colour, width: k.width, a, b: at }; })) };
+  }
+  const f = fitInk(l, closer ? CLOSER : READABLE), d = drawAll(l, f.box, f.s);
   return b64(pngFile(await squeeze(d.g), d.W, d.H, d.bits, d.pal));
 }
 /* A picture he put on the page. Its bytes lie in the database as pieces of text.
@@ -2084,7 +2127,7 @@ async function addPage(env, a){
   }
 
   const id = newId("nt"), { html, pics, loose } = compose(title, content, day(Date.now(), env), newId);
-  add("notes", id, { id, notebookId: book.id, sectionId: sec, chunkId: null, navOrder: t, title, html, tags: ["from-claude"], pinned: false, starred: false, ...born, deletedVia: null });
+  add("notes", id, { id, notebookId: book.id, sectionId: sec, chunkId: null, navOrder: t, title, html, tags: ["from-claude"], pinned: false, starred: false, look: { f: 1 }, ...born, deletedVia: null });      /* look: set in the letters inside the app, the same on every device (b252) */
   pictureRows(add, pics, id, t, born);
   const first = await putRows(DB, put, t, mark, id); if (first) return again(first);
   return `Added the page "${title}"${withFigures(pics)} to ${book.name} › ${secName}${fresh ? " (a new notebook)" : ""} [${shortId(id)}]. He sees it within a minute if Margin is open.${idle(loose)}`;

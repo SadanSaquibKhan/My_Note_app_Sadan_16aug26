@@ -3,6 +3,7 @@
    Guards: nobody gets in without the password; nothing of his is ever changed; the
    pages come in the order the app shows them; handwriting, pictures and words arrive.
    Run: node --no-warnings tests/claudelink.mjs */
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -135,6 +136,18 @@ console.log("what Claude finds:");
   let cheap = 0, dear = 0; for (let q = 1; q; ){ const r = await call("read", { ...full, part: q }); cheap += cost(r); q = +(/part=(\d+)/.exec(said(r)) || [])[1] || 0; } for (let q = 1; q; ){ const r = await call("read", { ...full, part: q, closer: true }); dear += cost(r); q = +(/part=(\d+)/.exec(said(r)) || [])[1] || 0; }
   eq("sixty lines of handwriting for less than 2,000 tokens; closer when asked", cheap > 300 && cheap < 2000 && dear > cheap * 2, [cheap, dear]);
   eq("the names of version 1.0 still answer", /Optics & light/.test(said(await call("list_notebooks"))) && /S1P10/.test(said(await call("list_pages", { notebook: "optics" }))) && /^1\. S1P2/m.test(said(await call("recent_pages", { count: 2 }))) && /S2P1/.test(said(await call("find", { words: "laser" }))) && /# Photodiode/.test(said(await call("read_page", { page: "S1P1", notebook: "Optics" }))) && /Laser modes/.test(said(await call("read_section", { notebook: "Optics", section: "2" }))));
+
+  console.log("handwriting that lies there packed (b252):");
+  { const { packInk } = createRequire(import.meta.url)("../sync-client.js"), row = id => link.db.prepare("SELECT body FROM records WHERE store = 'assets' AND id = ?").get(id).body, put = (id, b) => link.db.prepare("UPDATE records SET body = ? WHERE store = 'assets' AND id = ?").run(b, id);
+    const look = async (o) => { const l = []; for (let q = 1; q; ){ const r = await call("read", { pages: "nt_2", part: q, ...o }); l.push(...pics(r).map(x => x.data)); q = +(/part=(\d+)/.exec(said(r)) || [])[1] || 0; } return l; };
+    const seq0 = link.db.prepare("SELECT seq FROM records WHERE id = 'ink_2'").get().seq, was = row("ink_2"), a1 = await look({}), a3 = await look({ closer: true }), list0 = said(await call("list", { notebook: "Optics" })), thin = JSON.stringify(packInk(JSON.parse(was))); put("ink_2", thin);
+    const b1 = await look({}), b3 = await look({ closer: true }); eq("sixty lines, a third as long on the server: the very same pictures", thin.length < was.length * .4 && a1.length >= 1 && JSON.stringify(a1) === JSON.stringify(b1) && a3.length > 1 && JSON.stringify(a3) === JSON.stringify(b3), [was.length, thin.length, a1.length, b1.length, a3.length, b3.length]);
+    eq("the list says of it what it said", said(await call("list", { notebook: "Optics" })) === list0);
+    /* the page in two rows, one of them packed (a page too big for one row, half of it from before) */
+    const w = JSON.parse(was), half = w.strokes.length >> 1; put("ink_2", JSON.stringify({ ...w, strokes: w.strokes.slice(0, half) })); const other = { ...w, id: "ink_2b", strokes: w.strokes.slice(half) };
+    await push([["assets", "ink_2b", packInk(other), T(5) + 1]]); const c1 = await look({}); eq("half of it packed, half not: still the same", JSON.stringify(c1) === JSON.stringify(a1), [c1.length, a1.length]);
+    link.db.prepare("DELETE FROM records WHERE id = 'ink_2b'").run(); link.db.prepare("DELETE FROM claude_map WHERE id = 'ink_2b'").run();
+    put("ink_2", JSON.stringify({ ...JSON.parse(thin), pk: { ...JSON.parse(thin).pk, v: 2 } })); const no = await call("read", { pages: "nt_2" }); eq("packed in a way of later: it says so", /newer Margin/.test(said(no)), said(no).slice(0, 300)); link.db.prepare("UPDATE records SET body = ?, seq = ? WHERE id = 'ink_2'").run(was, seq0); }
 
   console.log("handwriting that was read and kept:");
   eq("it is kept", said(await call("keep_text", { page: "S1P1", notebook: "Optics", text: "noise [?]\nshot noise of the diode" })) === "Kept."); const k1 = await call("read", { pages: "S1P1", notebook: "Optics" });

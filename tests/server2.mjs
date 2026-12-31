@@ -143,7 +143,16 @@ console.log("\nan app that is too old:");
   eq("so is one that does not say its number", mute.s === 426, mute); eq("300 and newer copy on", (await h("/hello?app=300")).s === 200 && (await h("/hello?app=412")).s === 200);
   const op = await fetch(srv.url + "/push", { method: "POST", headers: { "x-margin-key": KEY() }, body: JSON.stringify({ records: [{ store: "notes", id: "tooold", updated_at: 9e12, body: "{}" }] }) });
   eq("the builds up to b210 can neither read nor write", (await h("/pull?since=0")).s === 426 && op.status === 426 && srv.db.prepare("SELECT COUNT(*) AS n FROM records").get().n === was, op.status);
-  delete env.OLDEST_APP; eq("taken back: all as before", (await h("/hello")).s === 200); }
+  const own = await fetch(srv.url + "/push", { method: "POST", headers: { "x-margin-key": KEY() }, body: JSON.stringify({ records: [{ store: "meta", id: "syncSeen:x", updated_at: 1, device: "x", body: "{}" }] }) });
+  eq("but every build may say how far it has come: the new ones do it over the same way", own.status === 200, own.status);
+  delete env.OLDEST_APP; eq("taken back: all as before", (await h("/hello")).s === 200);
+  /* b252: a device writes down that from now on something lies in these notes that an older build cannot read */
+  const cheat = await h("/hello?app=251&min=252"); eq("a build that could not read it itself cannot ask for it", cheat.s === 200 && !cheat.j.oldest && (await h("/hello?app=251")).s === 200, cheat);
+  const up = await h("/hello?app=252&min=252"); eq("252 asks for it: it is written down, and the answer says so", up.s === 200 && up.j.oldest === 252, up);
+  eq("251 is turned away from now on, and one without a number", (await h("/hello?app=251")).s === 426 && (await h("/hello")).s === 426); eq("252 and newer go on", (await h("/hello?app=252")).j.oldest === 252 && (await h("/hello?app=300")).s === 200);
+  eq("it never goes down again", (await h("/hello?app=300&min=211")).j.oldest === 252 && (await h("/hello?app=251")).s === 426); eq("nonsense changes nothing", (await h("/hello?app=1e9&min=1e9")).j.oldest === 252 && (await h("/hello?app=300&min=-5")).j.oldest === 252);
+  eq("the builds up to b210 neither", (await h("/pull?since=0")).s === 426);
+  srv.db.prepare("DELETE FROM info WHERE k = 'oldest'").run(); eq("without that line all is as before", (await h("/hello")).s === 200); }
 if (SHELF) {
   eq("the owner's own table stayed empty all the time", srv.owner.db.prepare("SELECT COUNT(*) AS n FROM records").get().n === 0);
   const cols = d => ["records", "files", "info", "tray", "asks"].map(t => t + ":" + d.prepare("SELECT group_concat(name || type || pk) AS c FROM pragma_table_info('" + t + "')").get().c).join(" "), idx = d => d.prepare("SELECT group_concat(name) AS c FROM (SELECT name FROM sqlite_master WHERE type IN ('index','trigger') AND tbl_name='records' AND name NOT LIKE 'sqlite%' ORDER BY name)").get().c;

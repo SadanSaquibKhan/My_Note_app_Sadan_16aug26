@@ -42,7 +42,8 @@ export async function makeDevice(name, srv, o = {}) {
   d.start = async () => {
     d.C = loadCore(html, { idb: d.idb, SyncCore: S, skew: () => d.skew });
     await d.C.open();
-    d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, place: () => d.url || srv.url, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part });
+    d.E = S.makeEngine({ C: d.C, indexedDB: d.idb, range: (a, b) => FakeKeyRange.bound(a, b), crypto: globalThis.crypto, Blob, fetch: f, place: () => d.url || srv.url, now, locks: null, name, applied: i => { d.log.push(i); }, soundFrom: () => 0, patience: 0, part: o.part,
+      app: o.app === undefined ? 999 : o.app, packs: o.packs === undefined ? !!process.env.MARGIN_PACKS : o.packs, least: 1 });      /* MARGIN_PACKS=1: handwriting goes packed (b252) */
     d.C.onWrote(d.E.mark); d.C.onPurge(d.E.bury);
     await d.E.start();
   };
@@ -53,6 +54,7 @@ export async function makeDevice(name, srv, o = {}) {
   return d;
 }
 
+let packedRows = 0;
 async function world(seed) {
   let x = seed * 7919 + 13; const rnd = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }, ri = n => Math.floor(rnd() * n), pick = l => l[ri(l.length)];
   const srv = await startSyncServer({ workerPath: worker, schemaPath: schema, r2: !process.env.NOFILES && seed % 3 === 0 });
@@ -128,7 +130,7 @@ async function world(seed) {
   const blank = a0.filter(r => r.kind === "page" && r.deletedAt && !dead.includes(r.noteId) && A[0]["notes/" + r.noteId] && r.strokes.some(s => !rubbed.has(s.id))); if (blank.length) say("page alive, its handwriting deleted", blank.map(r => r.id));
   const homeless = a0.filter(r => typeof r.html === "string" && r.notebookId && !r.deletedAt && (!A[0]["notebooks/" + r.notebookId] || A[0]["notebooks/" + r.notebookId].deletedAt)); if (homeless.length) say("pages in no notebook", homeless.map(p => p.id));
   const versions = a0.filter(r => r.kind === "version" && !r.quiet).length;
-  D.forEach(d => { d.E.close(); d.C.close(); }); const st = srv.stats; await srv.close();
+  D.forEach(d => { d.E.close(); d.C.close(); }); const st = srv.stats; if (srv.db) packedRows += srv.db.prepare(`SELECT COUNT(*) AS n FROM records WHERE instr(body, '"pk":{') > 0`).get().n; await srv.close();
   return { wrong, story, versions, doubled, words: words.size, strokes: strokes.size, requests: st.requests, records: keys.size };
 }
 
@@ -138,5 +140,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     v += r.versions; dd += r.doubled || 0; w += r.words + r.strokes; q += r.requests;
     if (r.wrong.length) { bad++; if (firsts.length < 4 || VERBOSE) firsts.push("seed " + seed + "\n     " + r.wrong.slice(0, 5).join("\n     ") + (VERBOSE ? "\n     " + r.story.join(" ") : "")); } }
   console.log((bad ? "  FAIL " : "  ok   ") + (SEEDS - bad) + " of " + SEEDS + " worlds ended with the same notes everywhere and nothing lost   (" + w + " words and strokes, " + v + " versions kept, " + dd + " words there twice, " + q + " requests, " + Math.round((Date.now() - t0) / 1000) + " s)");
-  firsts.forEach(f => console.log("     " + f)); console.log("\n" + (bad ? 0 : 1) + " passed, " + (bad ? 1 : 0) + " failed"); process.exitCode = bad ? 1 : 0;
+  firsts.forEach(f => console.log("     " + f)); if (process.env.MARGIN_PACKS){ console.log("     " + packedRows + " rows of handwriting lay packed on the servers"); if (!packedRows) bad++; } console.log("\n" + (bad ? 0 : 1) + " passed, " + (bad ? 1 : 0) + " failed"); process.exitCode = bad ? 1 : 0;
 }
