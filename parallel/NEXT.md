@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 31 Dec 2026, evening, written by chat MG-01. `main` is **b252**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 01:25, written by chat MG-01. `main` is **b253**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -71,6 +71,7 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 - [ ] **B4. Room beside a PDF for pages that are there already** (a PDF that comes in has it since b247): in the page's three dots, with Undo, the handwriting on the PDF going along (level: should).
 - [ ] **B5. Pictures of the app in `manifest.webmanifest`** with made-up notes (level: only if there is room).
 - [ ] **B6. An interactive web page opened from its icon stands still since b247**, for safety. A safe way to let it move: a window of its own without access to Margin (level: only if he misses it).
+- [ ] **B10. Recordings, what is left** (level: only if he asks): quiet parts skipped while playing · the room of what was cut away given back (it deletes: his yes) · a recording cut in two.
 - [ ] **B7. Small wishes left over** (level: only if there is room): the length of a recording on the page's card · taking a colour from the page · turning what the lasso holds · choosing what two and three fingers do.
 - [ ] **B8. Three rare histories of two devices** that are written down, not repaired: a page duplicated before its picture has arrived stays without it · a rubbed-out stroke comes back if the page was erased for good before copying and the other device
   writes on it · two quick saves of a sheet with an arrival exactly between might double a line.
@@ -95,6 +96,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 1 Jan 2027, 01:23 · MG-01 · b253 (his change 28; pictures sharp; `penforever`; the museum with backup files). **Next: F7.**
 - 31 Dec 2026, night · MG-01 · b252 (his changes 26 and 27; F1; F2 as far as reading; A7). F6 looked at, F7 and F8 are new. b253 (his change 28, recordings; pictures kept sharp) stands on `claude/mg01-b253`.
 - 31 Dec 2026, evening · MG-01 · b250 (his change 25, first half: one Paste, a push that carries on, a page by a quick push) and b251 (second half: nothing stands over the page; the museum; the server can turn away an old app; a stroke keeps how long the pen was down). Part F is new. Night work one and a half to two and a half hours a day. In the evening he said yes to A7 and A8, and asked for one more round of "what would we regret".
 - 31 Dec 2026 · MG-01 · b249 (the first handwriting of somebody new).
