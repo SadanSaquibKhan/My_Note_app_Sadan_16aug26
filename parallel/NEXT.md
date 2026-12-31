@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 31 Dec 2026, noon, written by chat MG-01. `main` is **b247**, the build of the night of 30 to 31 Dec. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 31 Dec 2026, noon, written by chat MG-01. `main` is **b248** (b247 is the build of the night of 30 to 31 Dec). Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -28,7 +28,7 @@ a `.zip` in his own Drive folder `1_2_Margin_night_bundles_30dec26`; nothing of 
 
 Inviting people is built and released (b247): Settings, Sync and backup, People. The design is `parallel/ACCOUNTS.md`, the way to invite somebody `parallel/INVITE.md`, what to do when something is lost `parallel/DISASTER.md`.
 
-- [ ] **A7. "Delete my account"** for an invited person (level: must). Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **It deletes, so it waits for his yes.**
+- [ ] **A7. "Delete my account"** for an invited person (level: must). Built and tested (marks at once, empties that person's place on the server after 30 days, can be taken back until then). **It deletes, so it waits for his yes.** It lies ready on the branch **`claude/leave-account`**, on top of b248: number, news line, push. (New columns in the table `people` have to come by themselves, `addGone`: the server of b247 has made that table without them. The same holds for everything else that wants a column there.)
 - [ ] **A8. Handwriting packed before it is sent** (level: must before somebody writes a lot). Measured: a page written full takes about 600 KB on the server, so the 300 MB of one person are full after some 500 pages; packed it would be a third.
   It changes how a page is written down on the server: old and new devices beside each other, an old row is read as before, `tests/syncsim.mjs` and `whose.mjs` with both kinds. First for the shelves of invited people, where nothing is stored yet.
 - [ ] **A9. A page erased for good comes back** if the server's database is ever put back to an earlier day: into the trash, not onto the shelf (level: should).
@@ -36,6 +36,9 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 - [ ] **A11. The contents of pages erased long ago** stay on the server for ever, only marked (level: consider; it deletes: his yes; proposal: after 90 days).
 
 ## Part B: the app
+
+- [ ] **B0. Suites for a wide screen** (level: should, he uses the laptop too). All suites were run on their side (1400 x 827) on 31 Dec: 92 of 107 pass. What fails in the other 15 are places given for an upright screen: six old ones (`penline`, `pencut`, `penlasso`, `pentidy`, `sidebutton`, `pinned`)
+  fail as on b246, the rest passes at 1400 x 1351 or could not even set itself up. One real fault came out of it (b248). Let the pen's places follow the page and the window, then they are worth something on their side.
 
 - [ ] **B1. What he finds on the tablet with b247** comes before everything else here.
 - [ ] **B2. The small faults that are left:** `parallel/OPEN.md`, one line each. The first ones could lose something. One or two in an evening, each with a test that fails before.
@@ -69,6 +72,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 31 Dec 2026, 14:10 · MG-01 · b248 (what comes in at the typing line stays); `claude/leave-account` is ready; the run on its side looked through.
 - 31 Dec 2026 · MG-01 · b247: the night's work of three chats joined and released. This list written anew; `parallel/OPEN.md` is new.
 - 30 Dec 2026, 23:00 · MG-01 · the plan for the night; the tests run in a folder with a space in its name, on Windows line ends, on a copy, several at once, and have a set `core`; `.gitattributes`.
 - 30 Dec 2026, 19:25 · MG-01 · this file; `tests/all.mjs` (every test with one command) and `tests/known.txt`; the long rules moved from `AGENTS.md` to `RULES.md`. No change to the app.
