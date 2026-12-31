@@ -52,7 +52,7 @@ eq("the pen crossing from one part of the page to another does not end a hold",
    has(/addEventListener\("pointerleave", function\(e\)\{[\s\S]{0,120}?if \(e\.relatedTarget\) return;[\s\S]{0,120}?if \(penNibOnGlass\(e\) \|\| penDown\) return;[\s\S]{0,60}?springEraseOff\(\);/));
 
 console.log("[5] the join under a finger:");
-eq("a flick goes on after the page has changed", /startGlide\(c\.S, c\.vx \* [\d.]+, c\.vy \* [\d.]+\);/.test(html));
+eq("a flick goes on after the page has changed", /startGlide\(c\.S, c\.vx \* [\d.]+, c\.vy \* [\d.]+, true\);/.test(html));
 eq("the finger is told where the new page stands (pan.top)", /if \(typeof pan === "object" && pan && pan\.on && p\)\{\s*pan\.top = p\.scrollTop;/.test(fn("finishHandover")) && /\n        rebasePan\(\);\s*padWatch\.last = pad;/.test(fn("finishHandover")));
 eq("no band is measured again and again after a backward turn", !/if \(pend\.dir < 0\)\{[\s\S]{0,180}pageBottom/.test(html));
 /* "a chip dragged while the page turns by go()" went with that go(); the contextmenu of a held nib is tried in `b44.mjs`. */

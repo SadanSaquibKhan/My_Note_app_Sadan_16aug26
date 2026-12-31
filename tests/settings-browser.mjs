@@ -43,7 +43,7 @@ try {
     T.head("every control of the old list has its place:");
     const lost = await call(cdp, async function(){
       const ids = ["setCollapseWrite","setLockList","setLockSec","setLockRail","setCollapseType","setShapeMode","setHover","setAutoScroll","setTapGrow","setInkPin","setPinch","setPageFlow","setHints","setKeepFoot","setWake","setRecKbps","setTapType","setDblType","setSpell","setSymbols","setMarkdown","setSmart","setLeft","setLassoContain",
-        "setEvenWidth","setPressure","setEraser","setCut","setHoldErase","setHoldEraseMs","setSpringErase","setPenTwice","setPenBtnErase","setPenBtnMode","setPenAway","setInput","pressBtn","setSmooth","setCurve","setStabilise","setPenAhead","setGlide","setGlideStop","setZoomMin","setZoomMax","setJumpBar","setFavBar","setPenHelp","setFavSize","favPick",
+        "setEvenWidth","setPressure","setEraser","setCut","setHoldErase","setHoldEraseMs","setSpringErase","setPenTwice","setPenBtnErase","setPenBtnMode","setPenAway","setInput","pressBtn","setSmooth","setCurve","setStabilise","setPenAhead","setGlide","setZoomMin","setZoomMax","setJumpBar","setFavBar","setPenHelp","setFavSize","favPick",
         "setDocBar","setFmtBar","setInkBar","setTagRow","btnHideList","setTheme","setUIScale","screenBtn","setTemplate","setJoinGap","setFontSize","setLineHeight","setBackupGap","syncUrl","syncKey","syncSave","syncNow","syncStat","setHold","setSimple","setAll","simpleBarPick","setReset","exportBtn","exportNbBtn","exportFullBtn","importBtn","importMode","dataStat","storeStat"];
       return ids.filter(id => !document.querySelector(".sxpage #" + id));
     });
@@ -72,11 +72,11 @@ try {
     const p = await at(cdp, "label.sxrow:has(#setDblType)");
     await mouse(cdp, "mouseMoved", p[0], p[1]); await mouse(cdp, "mousePressed", p[0], p[1], { buttons: 1 }); for (let i = 1; i <= 6; i++) await mouse(cdp, "mouseMoved", p[0], p[1] + i * 3, { buttons: 1 }); await mouse(cdp, "mouseReleased", p[0], p[1] + 18); await sleep(200);
     T.eq("a drag that starts on a row turns nothing", (await cfg(cdp)).dblType !== false);
-    await tap(cdp, `button[aria-label="More: Glide on after a push"]`); c = await cfg(cdp);
-    T.eq("plus moves a slider by one step, and it is kept", c.glideSpeed === 110 && (await ev(cdp, `document.getElementById("glideOut").textContent`)) === "110%", c.glideSpeed);
+    await tap(cdp, `button[aria-label="More: How far the page runs on after a push"]`); c = await cfg(cdp);
+    T.eq("plus moves a slider by one step, and it is kept", c.scrollRun === 110 && (await ev(cdp, `document.getElementById("glideOut").textContent`)) === "110%", c.glideSpeed);
     s = await state(cdp); T.eq("the foot says: 2 settings changed", s.count === "2 settings changed", s.count);
     await tap(cdp, "#setUndo"); c = await cfg(cdp); s = await state(cdp);
-    T.eq("Undo puts both back and the foot goes", c.pageFlow !== false && c.glideSpeed === 100 && !s.foot, [c.pageFlow, c.glideSpeed, s.foot]);
+    T.eq("Undo puts both back and the foot goes", c.pageFlow !== false && (c.scrollRun == null || c.scrollRun === 100) && !s.foot, [c.pageFlow, c.glideSpeed, s.foot]);
     T.eq("and the switch shows it", await ev(cdp, `document.getElementById("setPageFlow").checked && document.getElementById("setGlide").value === "100"`));
     if (!wide){ await tap(cdp, ".sxback"); s = await state(cdp); T.eq("the arrow leads to the first page", s.front && s.page === "front", s.page); }
 

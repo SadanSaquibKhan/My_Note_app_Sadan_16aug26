@@ -80,7 +80,7 @@ eq("rebase no longer zeros the finger's speed or sets noGlide",
    !/pan\.noGlide = true;/.test(html) &&
    !/pan\.vx = 0; pan\.vy = 0;/.test(html.match(/function rebasePan\(\)\{[\s\S]*?\n      \}/)[0]));
 eq("a running fling is carried across the join after the re-anchor",
-   has(/handover\.glideCarry/) && has(/startGlide\(c\.S, c\.vx \* 0\.7, c\.vy \* 0\.7\)/));
+   has(/handover\.glideCarry/) && has(/startGlide\(c\.S, c\.vx \* 0\.85, c\.vy \* 0\.85, true\)/));
 eq("the placeholder is hidden while a page is flashing past",
    has(/body\.swapping #body:empty::before/) && has(/content:none !important/));
 

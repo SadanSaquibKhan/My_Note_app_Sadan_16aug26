@@ -90,7 +90,7 @@ eq("18 rebase still does not kill leftover speed",
 eq("19 a finger still down gets a shorter until so a long swipe can cross two pages",
    has(/pan && pan\.on\) \? 160 : 400/));
 eq("20 a fling is carried after the re-anchor, damped",
-   has(/startGlide\(c\.S, c\.vx \* 0\.7, c\.vy \* 0\.7\)/));
+   has(/startGlide\(c\.S, c\.vx \* 0\.85, c\.vy \* 0\.85, true\)/));
 /* gone with the old chip (b229): 21 until always applies (a leftover fling must not turn twice on frame 1) */
 eq("22 empty-page hint is hidden while a finger or fling is flying",
    has(/body\.fly #body:empty::before/) && has(/classList\.add\("fly"\)/));

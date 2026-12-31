@@ -1545,7 +1545,8 @@
   .inklayer{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:6}
   /* while two fingers are scaling the page: one picture, moved by the compositor */
   body.pinching #paper, body.pinching #inkLayer{will-change:transform}
-  body.pinching .pagewrap{overflow:hidden}
+  /* the same grey beside the picture of the page as in it: there were two, and the inner one ended somewhere in the middle (b250) */
+  body.pinching .pagewrap{overflow:hidden; background:var(--desk)}
   body.penning .sheet{user-select:none; -webkit-user-select:none}
   /* #body says "text" for itself, so the line above never reached his words, and the pen's button marked them (b230) */
   body.penning #body, body.penning #pracText{user-select:none; -webkit-user-select:none}
@@ -2506,7 +2507,10 @@
      and what was written went there. (It happened before with the bars folded; with two slim
      rows the screen is always that tall.) So there is always room below. It is never seen
      under a page that has a next one: the page turns long before. */
-  @media screen{ body.m5 #paper::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--page-h) * var(--z,1))) } }
+  @media screen{ body.m5 #paper::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--page-h) * var(--z,1))) }
+    /* Made smaller by himself, the page has others beside it on the screen, and the room was a large grey field under the last one, larger still when he pulled for a new page
+       (his change 25, b250). There only so much is needed that the last page comes past the line where it is taken in hand (pageHandover: 40%). */
+    body.m5.zoomout #paper::after{ height:max(var(--under-sheet,0px), calc(62dvh - var(--page-h) * var(--z,1))) } }
   /* a page you have not written on yet is an empty page: it needs no instructions (P106) */
   body.m5 #body:empty::before{ content:none }
   /* everything put away: the page, one pill, one way back */
@@ -3854,13 +3858,9 @@
       <details class="setgroup" data-group="scroll">
         <summary>Scrolling and zoom</summary>
         <div class="field">
-          <label for="setGlide">Scrolling carries on after your finger lifts <b id="glideOut"></b></label>
-          <input type="range" id="setGlide" min="0" max="200" step="10">
-          <label for="setGlideStop">&hellip;and takes this long to stop <b id="glideStopOut"></b></label>
-          <input type="range" id="setGlideStop" min="0" max="100" step="5">
-          <p class="hint">Applies to one finger and to two fingers alike, so
-          scrolling feels the same whether the zoom is locked or not. Set the
-          first to 0 for no glide at all.</p>
+          <label for="setGlide">How far the page runs on after a push <b id="glideOut"></b></label>
+          <input type="range" id="setGlide" min="0" max="300" step="10">
+          <p class="hint">100% is as in other apps on the tablet. 0 for no run at all. Several quick pushes add up.</p>
         </div>
         <div class="field">
           <label for="setZoomMin">Smallest zoom <b id="zoomMinOut"></b></label>
@@ -4452,7 +4452,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b249";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b250";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -16452,85 +16452,89 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Two-finger pan and pinch. Needed because once native scrolling is off
      (pen near, write mode, or the lock on) the page would otherwise be stuck. */
   /* ---- the page keeps moving after the finger leaves ----
-     Neither scrolling path had any inertia. #paper is touch-action:none, so
-     the browser never scrolls it and never supplies momentum: one finger goes
-     through fingerPanMove and two through touchGesture, and both were bare
-     scrollTop assignments that stopped dead on lift. One glide engine here,
-     used by both, so they finally behave the same.
-     Speed and how long it coasts are both settings, because how much a page
-     should run on is a matter of taste and hand size, not something to be
-     decided once in code. */
-  var glide = { raf: 0, S: null, vx: 0, vy: 0, last: 0 };
+     #paper is touch-action:none, so the browser never scrolls it and never supplies momentum: one finger goes through
+     fingerPanMove and two through touchGesture. One engine here, used by both.
+     Up to b249 the page lost a twelfth of its speed in every frame, whatever the push: after a quick one it ran 450 to 600
+     points and stood, where every other app on the tablet runs 2,000 to 7,000 ("scrolling speed should be increased ... there
+     should be some momentum inertia", his change 25). Now it slows down by Android's own rule (OverScroller): from a speed of
+     v points a millisecond the page runs GL_FAR * v^1.7364 points, in GL_MS * v^0.7364 milliseconds. What is left of a run hangs on
+     its speed alone, so it can be cut by the turn of a page and taken up again behind it, and it is the same at 60 and at 120
+     frames a second. Settings: how far, from not at all to three times as far. */
+  var GL_FAR = 194.3, GL_MS = 458.2, GL_TOP = 14;
+  var glide = { raf: 0, S: null, v: 0, ux: 0, uy: 0, vx: 0, vy: 0, rx: 0, ry: 0, wait: 0, last: 0, was: null };
   function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function stopGlide(){
-    if (glide.raf) cancelAnimationFrame(glide.raf);
+    if (glide.raf){ cancelAnimationFrame(glide.raf); glide.was = { v: glide.v, ux: glide.ux, uy: glide.uy, at: nowMs() }; }
     glide.raf = 0; glide.S = null;
     if (typeof pull === "object" && pull) pullStop();
     if (!(typeof pan === "object" && pan && pan.on))
       document.body.classList.remove("fly");
   }
-  /* pixels per millisecond, lightly smoothed so one jittery final sample
-     cannot decide the whole fling */
-  function trackVel(o, x, y){
-    var t = nowMs(), dt = t - (o.t || t);
-    if (dt > 0 && dt < 120){
-      var k = Math.min(1, dt / 40);
-      o.vx = (o.vx || 0) * (1 - k) + ((x - (o.px == null ? x : o.px)) / dt) * k;
-      o.vy = (o.vy || 0) * (1 - k) + ((y - (o.py == null ? y : o.py)) / dt) * k;
-    }
+  /* The speed of the finger, in points a millisecond: over its last 60 ms, first place to last. A running mean had only three
+     quarters of the speed of a short flick, because it began at nought. at: when the glass felt it (the event's own time), for
+     while the app is busy the news of it comes late and all at once. */
+  function trackVel(o, x, y, at){
+    var t = at > 0 ? at : nowMs(), q = o.q || (o.q = []);
+    if (!o.t || t - o.t > 120){ q.length = 0; o.vx = o.vy = 0; }       /* a new touch, or a rest: what was before counts no more */
+    q.push([t, x, y]);
+    while (q.length > 2 && t - q[0][0] > 60) q.shift();
+    var dt = t - q[0][0];
+    if (dt > 4){ o.vx = (x - q[0][1]) / dt; o.vy = (y - q[0][2]) / dt; }
     o.px = x; o.py = y; o.t = t;
   }
-  function glideSpeed(){
-    var v = Number(cfg.glideSpeed);
-    return isFinite(v) ? v / 100 : 1;      /* 0 turns the glide off entirely */
+  /* how far it runs: 1 is as in other apps. (Up to b249 the settings were glideSpeed and glideStop; of those only "off" still counts.) */
+  function glideFar(){
+    var v = cfg.scrollRun == null ? (cfg.glideSpeed === 0 ? 0 : 100) : Number(cfg.scrollRun);
+    return isFinite(v) ? Math.max(0, v) / 100 : 1;
   }
-  function glideDamp(){
-    var p = Number(cfg.glideStop);
-    if (!isFinite(p)) p = 50;
-    p = Math.max(0, Math.min(100, p));
-    /* The top of this range was 0.995 first, which coasted for thirteen
-       seconds and a couple of thousand pixels — past anything you could aim
-       at. 0.982 tops out around three seconds, which is a long glide without
-       being a runaway. */
-    return 0.86 + (p / 100) * 0.122;       /* 0.86 stops smartly … 0.982 long coast */
+  /* dt milliseconds on from the speed v: the speed then, and the way in between */
+  function glideOn(v, dt){
+    var w = Math.pow(v, 0.7364) - dt / GL_MS, v1 = w > 0 ? Math.pow(w, 1 / 0.7364) : 0;
+    return { v: v1, d: GL_FAR * (Math.pow(v, 1.7364) - Math.pow(v1, 1.7364)) };
   }
-  function startGlide(S, vx, vy){
-    stopGlide();
-    var boost = glideSpeed();
-    if (!boost || !S || !S.scroller) return;
+  function glideMore(dir){ return cfg.pageFlow !== false && state.view === "note" && typeof neighbourPage === "function" && !!neighbourPage(dir); }
+  function startGlide(S, vx, vy, rest){                  /* rest: what a page turn has left of a run */
+    var was = glide.was, far = glideFar(), v = Math.sqrt(vx * vx + vy * vy), now = nowMs();
+    stopGlide(); glide.was = null;
+    if (!far || !S || !S.scroller) return;
     if (S.drawing) return;
     /* The page turned during this very drag. Whatever speed the finger had was
        gathered on the page you have left, and spending it here carries you
        straight down the new one — which is the "it snapped to the top and kept
        going". The join is where the throw stops. */
     if (typeof pan === "object" && pan && pan.noGlide) return;
-    if (Math.sqrt(vx*vx + vy*vy) < 0.06) return;   /* a slow lift means stop, not throw */
+    if (v < 0.06) return;                                /* a slow lift means stop, not throw */
+    glide.ux = vx / v; glide.uy = vy / v; v = Math.min(8, v);          /* 8 is Android's own limit for one push */
+    /* a push into a page that still runs the same way adds to it, as everywhere on Android: three quick ones, and a long notebook flies past */
+    if (!rest && was && v > 0.5 && now - was.at < 450 && was.ux * glide.ux + was.uy * glide.uy > 0.9) v += glideOn(was.v, (now - was.at) / far).v;
+    v = Math.min(GL_TOP, v);
     document.body.classList.add("fly");
-    glide.S = S; glide.vx = vx * boost; glide.vy = vy * boost; glide.last = nowMs();
+    glide.S = S; glide.v = v; glide.vx = glide.ux * v; glide.vy = glide.uy * v; glide.rx = glide.ry = glide.wait = 0; glide.last = now;
     (function step(){
       glide.raf = requestAnimationFrame(function(){
         if (!glide.S) return;
-        var t = nowMs(), dt = Math.min(50, t - glide.last);
-        glide.last = t;
-        /* decay per elapsed time, not per frame, so a 60Hz and a 120Hz screen
-           coast for the same length of time */
-        var keep = Math.pow(glideDamp(), dt / 16.67);
-        glide.vx *= keep; glide.vy *= keep;
-        var sc = glide.S.scroller;
-        var t0 = sc.scrollTop, l0 = sc.scrollLeft;
-        /* same sign convention as fingerPanMove: the page moves opposite the
-           finger */
-        sc.scrollTop = t0 - glide.vy * dt;
-        sc.scrollLeft = l0 - glide.vx * dt;
+        var t = nowMs(), dt = Math.min(100, t - glide.last), m = glideOn(glide.v, dt / far), d = m.d * far;
+        glide.last = t; glide.v = m.v; glide.vx = glide.ux * m.v; glide.vy = glide.uy * m.v;
+        var sc = glide.S.scroller, t0 = sc.scrollTop, l0 = sc.scrollLeft;
+        /* same sign convention as fingerPanMove: the page moves opposite the finger.
+           rx, ry: what the browser rounded away comes with the next frame, or the slow end of a run would stand still too early */
+        var wy = glide.ry - glide.uy * d, wx = glide.rx - glide.ux * d;
+        sc.scrollTop = t0 + wy;
+        sc.scrollLeft = l0 + wx;
+        glide.ry = wy - (sc.scrollTop - t0); glide.rx = wx - (sc.scrollLeft - l0);
         /* The handwriting is drawn in THIS frame, with the scroll it belongs
            to. It used to be queued, which put it on the next frame: for as
            long as the page coasted, every stroke trailed its own words and
            ruled lines by one frame of travel — sixteen pixels at a brisk
            throw — and slid back onto them as the page slowed. */
         glide.S.redraw();
-        if (Math.sqrt(glide.vx*glide.vx + glide.vy*glide.vy) < 0.02 ||
-            (sc.scrollTop === t0 && sc.scrollLeft === l0)){   /* clamped at an edge */
-          stopGlide(); return;
+        if (Math.abs(glide.rx) > 1.5 && Math.abs(glide.ux) < 0.7) glide.rx = 0;        /* a little sideways, and there is no sideways */
+        /* At the end of what is there, but the notebook goes on: the next page is being put up. The run waits for it a moment (a slow tablet, a push of
+           several pages) and does not end in the middle of a notebook. */
+        if (Math.abs(glide.ry) > 1.5 && glide.S === noteSurface && (glide.wait += dt) < 500 && glideMore(glide.uy < 0 ? 1 : -1)) glide.ry = 0;
+        else if (Math.abs(glide.ry) <= 1.5) glide.wait = 0;
+        if (glide.v < 0.05 || Math.abs(glide.ry) > 1.5 || Math.abs(glide.rx) > 1.5){   /* at its end, or at an edge */
+          stopGlide(); glide.was = null; return;
         }
         step();
       });
@@ -16682,7 +16686,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     P.frozen = false;
     pinchRoom(false);
     if (Math.abs(pl.z - P.z0) > 0.0004){
-      state.zoom = pl.z; state.zr = pl.z / (baseScale() || 1);
+      state.zoom = pl.z; state.zr = pl.z / (baseScale() || 1); madeSmall();
       sc.style.setProperty("--z", pl.z);
     }
     var pad1 = (typeof prevPad === "function") ? prevPad() : 0;
@@ -16839,7 +16843,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           } else {
             S.scroller.scrollLeft -= (cx - gest.base.cx);
             S.scroller.scrollTop  -= (cy - gest.base.cy);
-            trackVel(gest.base.v, cx, cy);
+            trackVel(gest.base.v, cx, cy, e.timeStamp);
             S.queueRedraw();
           }
           gest.base.cx = cx; gest.base.cy = cy;
@@ -17507,6 +17511,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      how.at      {x, y} on screen: the point that must not move (a pinch, the
                  cursor). Without it, the middle of what you can see.
      how.top     hold the top-left of what you can see instead (a refit) */
+  /* he has made the page smaller than the screen is wide: less room under the last one (#paper::after) */
+  function madeSmall(){ document.body.classList.toggle("zoomout", state.zr < 0.97); }
   function applyZoom(z, how){
     how = how || {};
     var b = baseScale() || 1;
@@ -17522,6 +17528,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                   !(typeof placeRestoring !== "undefined" && placeRestoring);
     var hold = (settled && sc.clientWidth > 0) ? zoomHold(sc, zOld, how) : null;
     state.zoom = z;
+    madeSmall();
     $("paper").style.setProperty("--z", z);
     if (hold) zoomRelease(sc, z, hold);
     paintZoomLabel();
@@ -19756,8 +19763,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     edgeSee: 0,
     dockTabs: false,   /* the last working sheet and short note as small tabs at the foot of the page, always (b242) */
     favPos: null,      /* {x, y}, re-clamped to the window on load */
-    glideSpeed: 100,   /* how fast the page carries on after the finger lifts */
-    glideStop: 50,     /* how long it takes to come to rest */
+    glideSpeed: 100,   /* up to b249; of it only 0 (no run at all) still counts */
+    glideStop: 50,
+    scrollRun: null,   /* how far the page runs on after a push, in hundredths of what other apps do; null: 100 */
     keepFoot: false,   /* keep the note footer on screen even while writing */
     hints: true,       /* the small passing messages along the bottom */
     smooth: 20,        /* handwriting smoothing, per cent; 0 turns it off */
@@ -20103,11 +20111,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("setSpringErase").checked = cfg.holdEraseMode !== "latch";
     $("setHoldEraseMs").value = cfg.holdEraseMs;
     $("holdEraseOut").textContent = (cfg.holdEraseMs / 1000).toFixed(2) + "s";
-    $("setGlide").value = cfg.glideSpeed;
-    $("glideOut").textContent = cfg.glideSpeed ? cfg.glideSpeed + "%" : "off";
-    $("setGlideStop").value = cfg.glideStop;
-    $("glideStopOut").textContent = cfg.glideStop < 25 ? "quickly"
-                                  : cfg.glideStop > 75 ? "slowly" : "medium";
+    $("setGlide").value = Math.round(glideFar() * 100);
+    $("glideOut").textContent = glideFar() ? Math.round(glideFar() * 100) + "%" : "off";
     $("setSmooth").value = cfg.smooth;
     $("smoothOut").textContent = cfg.smooth ? cfg.smooth + "%" : "off";
     $("setCurve").value = Math.round(curveStrength() * 100);
@@ -20532,14 +20537,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       saveCfg(); paintNib();
     });
     $("setGlide").addEventListener("input", function(){
-      cfg.glideSpeed = Number(this.value);
-      $("glideOut").textContent = cfg.glideSpeed ? cfg.glideSpeed + "%" : "off";
-      saveCfg();
-    });
-    $("setGlideStop").addEventListener("input", function(){
-      cfg.glideStop = Number(this.value);
-      $("glideStopOut").textContent = cfg.glideStop < 25 ? "quickly"
-                                    : cfg.glideStop > 75 ? "slowly" : "medium";
+      cfg.scrollRun = Number(this.value);
+      $("glideOut").textContent = cfg.scrollRun ? cfg.scrollRun + "%" : "off";
       saveCfg();
     });
     $("setSmooth").addEventListener("input", function(){
@@ -22688,12 +22687,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("lassoCopy").addEventListener("click", function(){
     var n = copyPickedInk();
     if (!n) return;
+    clipOut();
     if ($("lassoPaste")) $("lassoPaste").disabled = false;
     hint("Copied. Paste keeps it selected.");
   });
   $("lassoCut").addEventListener("click", function(){
     var n = copyPickedInk();
     if (!n) return;
+    clipOut();
     $("lassoDelete").click();
     hint("Cut. Paste keeps it selected.");
   });
@@ -24339,7 +24340,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }).then(function(a){
         var wide = pcWide(host, S), v = S.scroller.getBoundingClientRect(), z = zoomOf(S) || 1, ar = r.w && r.h ? r.w / r.h : 1;
         var w = Math.min(wide * .5, Math.max(80, r.w || 400), (v.height / z) * .45 * ar, (v.width / z) * .8); w = Math.max(w, Math.min(60, wide));
-        var p = picRoom(S, host, w, w / ar), fig = document.createElement("figure");
+        var hb = elPageBox(host, S), p = to.px == null ? picRoom(S, host, w, w / ar) : { x: Math.max(hb.minX, Math.min(hb.maxX - w, to.px - w / 2)), y: Math.max(0, to.py - Math.min(w / ar / 2, 60)) }, fig = document.createElement("figure");
         fig.className = "imgblock"; fig.setAttribute("contenteditable", "false"); fig.setAttribute("data-img", a.id); fig.setAttribute("data-align", "left"); fig.setAttribute("data-ar", ar.toFixed(4));
         fig.setAttribute("data-pct", Math.max(4, Math.round(w / wide * 1000) / 10));
         host.appendChild(fig); pcPut(fig, host, S, p.x, p.y);
@@ -25381,7 +25382,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pc.clip = picPiece(pickedImage.fig); inkClip = []; elClip = []; C.setMeta("inkClip", []); C.setMeta("elClip", []);
     return true;
   }
-  $("imgCopy").addEventListener("click", function(){ if (picCopy()) hint("Copied. To paste it, hold a finger on the place, on any page."); });
+  $("imgCopy").addEventListener("click", function(){ if (picCopy()) clipOut(), hint("Copied. To paste it, hold a finger on the place, on any page."); });
   /* the picture is read before it is taken away: what is cut can always be pasted */
   function picCut(){
     if (!pickedImage || lockedStop() || !picCopy()) return;
@@ -26156,9 +26157,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var canLassoPaste = (typeof inkClip !== "undefined" && inkClip.length) ||
                         (typeof elClip !== "undefined" && elClip.length) || !!pc.clip;
     var items = [];
-    if (canLassoPaste){
-      items.push(["Paste", function(){ pasteInkHere(x, y); }]);
-    }
+    items.push(["Paste", function(){ pasteHere(x, y); }]);
+    if (canLassoPaste && !clipOwn) items.push(["Paste what the lasso copied", function(){ pasteInkHere(x, y); }]);
     items = items.concat(inSheet ? [["Copy a link to this page", copySheetLink]] : [
       ["Mark this spot", markSpot],
       ["Work this out here…", pracHere],
@@ -26166,7 +26166,6 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     ], [
       ["Paste the last link here", pasteLink],
       ["Link to another note\u2026", function(){ $("linkBtn").click(); }],
-      ["Paste from the keyboard", pasteClipboard],
       ["Insert a picture", function(){ $("imgFile").click(); }],
       ["Take a photo", function(){ $("camFile").click(); }],
       ["Attach a PDF or file", function(){ $("anyFile").click(); }]
@@ -26456,35 +26455,103 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     state.lastLink = { to: "nt:" + r.id, href: "#/nb/" + r.notebookId + "/note/" + r.id, label: name };
     say("Link to " + name + " copied. Hold anywhere and choose \u201CPaste the last link here\u201D.");
   }
-  async function pasteClipboard(x, y){
-    var host = activeTextHost(), r = caretAtPoint(x, y, host);
-    var sel = window.getSelection();
-    if (sel){ sel.removeAllRanges(); sel.addRange(r); }
-    try {
-      if (navigator.clipboard && navigator.clipboard.read){
-        var items = await navigator.clipboard.read();
-        for (var i = 0; i < items.length; i++){
-          var types = items[i].types || [];
-          var imgType = types.filter(function(t){ return t.indexOf("image/") === 0; })[0];
-          if (imgType){
-            var blob = await items[i].getType(imgType);
-            await insertImageFile(new File([blob], "pasted.png", { type: imgType }));
-            return;
-          }
-        }
-      }
-      if (navigator.clipboard && navigator.clipboard.readText){
-        var rich = "", held = (items || []).filter(function(it){ return (it.types || []).indexOf("text/html") >= 0; })[0];
-        if (held) rich = await (await held.getType("text/html")).text();
-        var txt = await navigator.clipboard.readText();
-        if (txt || rich) await pasteWords(host, rich, txt);      /* MG-07 */
-        return;
-      }
-      say("Paste with Ctrl+V \u2014 this browser will not hand the clipboard over on its own.");
-    } catch (e){
-      say("Paste with Ctrl+V \u2014 the browser refused clipboard access.");
-    }
+  /* ---- one Paste for everything (b250) ----
+     "I take a snapshot, it goes to the clipboard. I hold my finger on this app, then paste option comes. Then it does not paste that thing" (his change 25). It gave what the lasso had
+     copied last, be it a week ago. Now it asks the tablet's own clipboard first, whichever app has filled it, and the picture comes to lie under the finger. What Margin copies goes there as well,
+     as a picture or as words, so that it can be pasted into any other app; and if it comes back from there it is known by its look, and the handwriting itself is put down.
+     The browser asks him once whether Margin may look at the clipboard. What it cannot give: a picture tapped in the clipboard of the keyboard. Chrome does not take those for any page
+     (its switch "enable-android-media-insertion" is off); a picture given that way comes in as an ordinary paste as soon as it does. */
+  var clipOwn = null;                                    /* what Margin has put on the tablet's clipboard: { w, h, look } or { words } */
+  try { clipOwn = JSON.parse(localStorage.getItem("margin-clip") || "null"); } catch (e) {}
+  function clipMark(v){ clipOwn = v; try { if (v) localStorage.setItem("margin-clip", JSON.stringify(v)); else localStorage.removeItem("margin-clip"); } catch (e) {} }
+  function clipHas(){ return !!(inkClip.length || elClip.length || pc.clip); }
+  /* the picture made very small, on white: enough to know it again. Always from the finished picture: a canvas is made small in another way than a picture is. */
+  function clipLook(src, w, h){
+    var cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), n = 24, out = [], d, i;
+    cv.width = cv.height = n; x.imageSmoothingQuality = "high"; x.fillStyle = "#fff"; x.fillRect(0, 0, n, n); x.drawImage(src, 0, 0, n, n); d = x.getImageData(0, 0, n, n).data;
+    for (i = 0; i < d.length; i += 4) out.push(Math.round((d[i] + d[i + 1] + d[i + 2]) / 3));
+    return { w: w, h: h, look: out };
   }
+  function clipIsOwn(blob){
+    if (!clipOwn || !clipOwn.look || !clipHas()) return Promise.resolve(false);
+    return clipPic(blob).then(function(im){
+      var is = im.w === clipOwn.w && im.h === clipOwn.h && clipLook(im.el, im.w, im.h).look.every(function(v, i){ return Math.abs(v - clipOwn.look[i]) < 9; });
+      URL.revokeObjectURL(im.url); return is;
+    }).catch(function(){ return false; });
+  }
+  function clipPic(blob){ return new Promise(function(res, rej){ var u = URL.createObjectURL(blob), im = new Image(); im.onload = function(){ res({ el: im, w: im.naturalWidth, h: im.naturalHeight, url: u }); }; im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error("no picture")); }; im.src = u; }); }
+  /* handwriting as a picture for other apps: black on white, also when Margin itself is dark */
+  function clipInk(strokes){
+    var b = C.inkBounds(strokes), q = b && Math.min(3, 2400 / Math.max(60, b.maxX - b.minX), 2400 / Math.max(60, b.maxY - b.minY)); if (!b) return null;
+    var cv = document.createElement("canvas"), x, dark = document.body.classList.contains("dark"), room = 10;
+    cv.width = Math.ceil((b.maxX - b.minX + 2 * room) * q); cv.height = Math.ceil((b.maxY - b.minY + 2 * room) * q); x = cv.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.setTransform(q, 0, 0, q, (room - b.minX) * q, (room - b.minY) * q);
+    if (dark) document.body.classList.remove("dark");
+    try { strokes.forEach(function(s){ drawStroke(x, s, true); }); } finally { if (dark) document.body.classList.add("dark"); }
+    return cv;
+  }
+  /* What was copied here, out to the tablet's clipboard. It may fail without a word: then the menu still offers it by its own line. */
+  function clipOut(){
+    clipMark(null);
+    if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem !== "function") return;
+    var words = elClip.map(function(r){ return new DOMParser().parseFromString(r.html || "", "text/html").body.textContent.replace(/\u00a0/g, " ").trim(); }).filter(Boolean).join("\n"), made;
+    function png(cv, mark){ return new Promise(function(res, rej){ cv.toBlob(function(b){ if (b) res(b); else rej(new Error("no picture")); }, "image/png"); }).then(function(b){ return clipPic(b).then(function(im){ mark.m = clipLook(im.el, im.w, im.h); URL.revokeObjectURL(im.url); return b; }); }); }
+    var mark = {}, it = {};
+    try {
+      if (words){ it["text/plain"] = new Blob([words], { type: "text/plain" }); mark.m = { words: words }; }
+      else if (inkClip.length){ made = clipInk(inkClip); if (!made) return; it["image/png"] = png(made, mark); }
+      else if (pc.clip && pc.clip.ready) it["image/png"] = pc.clip.ready.then(function(l){ if (!l || !l[0]) throw new Error("no picture"); return clipPic(l[0].blob); }).then(function(im){
+        var q = Math.min(1, 2400 / Math.max(im.w, im.h)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.w * q)); cv.height = Math.max(1, Math.round(im.h * q));
+        var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im.el, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.url); return png(cv, mark); });
+      else return;
+      navigator.clipboard.write([new ClipboardItem(it)]).then(function(){ clipMark(mark.m || null); }, function(){});
+    } catch (e) {}
+  }
+  function clipRead(){
+    if (!navigator.clipboard || !navigator.clipboard.read) return Promise.reject(new Error("no way"));
+    return navigator.clipboard.read().then(function(items){
+      var way = {};
+      items.forEach(function(it){ (it.types || []).forEach(function(t){ var k = /^image\//.test(t) ? "picture" : t === "text/html" ? "html" : t === "text/plain" ? "text" : ""; if (k && !way[k]) way[k] = it.getType(t); }); });
+      return Promise.all(["picture", "html", "text"].map(function(k){ return way[k] ? Promise.resolve(way[k]).then(function(b){ return k === "picture" ? b : b.text(); }, function(){ return null; }) : null; }))
+        .then(function(l){ return { picture: l[0], html: l[1] || "", text: l[2] || "" }; });
+    });
+  }
+  /* what came from the clipboard, to the place (x, y) of the screen */
+  function clipPut(got, x, y){
+    var S = ink.surfaces[ink.active] || noteSurface, sheet = S.name === "practice", at = S.toPage({ clientX: x, clientY: y }), words = String(got.text || "").trim();
+    /* a table or a piece of a text brings a picture of itself along: the words are meant */
+    if (got.picture && !words) return clipIsOwn(got.picture).then(function(mine){
+      if (mine) return pasteInkAt(at.x, at.y);
+      return insertImageFile(new File([got.picture], "pasted.png", { type: got.picture.type || "image/png" }), { id: pcPage(S), nbId: state.nbId, sheet: sheet, y: S.scroller.scrollTop, at: Date.now(), px: at.x, py: at.y });
+    });
+    if (words || got.html){
+      if (words && clipHas() && clipOwn && clipOwn.words && clipOwn.words.replace(/\s+/g, " ").trim() === words.replace(/\s+/g, " ")) return Promise.resolve(pasteInkAt(at.x, at.y));
+      var host = sheet ? $("pracText") : $("body"), r = caretAtPoint(x, y, host), sel = window.getSelection();
+      if (sel){ sel.removeAllRanges(); sel.addRange(r); }
+      return pasteWords(host, got.html, got.text);
+    }
+    if (clipHas()) return Promise.resolve(pasteInkAt(at.x, at.y));
+    hint("Nothing has been copied yet."); return Promise.resolve();
+  }
+  function pasteHere(x, y){
+    var S = ink.surfaces[ink.active] || noteSurface, at = S.toPage({ clientX: x, clientY: y });
+    return clipRead().then(function(got){ return clipPut(got, x, y); }, function(){
+      if (clipHas()){ pasteInkAt(at.x, at.y); hint("From Margin itself. The browser did not show its clipboard."); return; }
+      say("The browser does not let Margin look at the clipboard. In Chrome: tap the sign at the left of the address, then Permissions, then Clipboard, and allow it. On a computer Ctrl+V always works.");
+    }).catch(function(e){ console.error("paste", e); say("Could not paste that: " + (e && e.message ? e.message : e)); });
+  }
+  /* Ctrl+V with the pen in hand: no line of typing is open, and it went nowhere. To the pen or the mouse if it is over the page, else to the middle of what is seen. */
+  var pasteAt = { x: 0, y: 0, t: 0 };
+  $("paper").addEventListener("pointermove", function(e){ if (e.pointerType !== "touch"){ pasteAt.x = e.clientX; pasteAt.y = e.clientY; pasteAt.t = Date.now(); } }, { passive: true });
+  document.addEventListener("paste", function(e){
+    var t = e.target, dt = e.clipboardData;
+    if (e.defaultPrevented || !dt || state.view !== "note" || !state.note || document.querySelector("dialog[open]")) return;
+    if (t && t.closest && t.closest("input, textarea, select, #body[contenteditable=\"true\"], #pracText[contenteditable=\"true\"]")) return;
+    var pic = Array.prototype.filter.call(dt.files || [], function(f){ return /^image\//.test(f.type); })[0] || null, S = prac.open && ink.active === "practice" ? pracSurface : noteSurface, v = S === noteSurface ? usablePageViewport() : S.scroller.getBoundingClientRect(), q = S.scroller.getBoundingClientRect();
+    var over = Date.now() - pasteAt.t < 20000 && pasteAt.x > q.left && pasteAt.x < q.right && pasteAt.y > v.top && pasteAt.y < v.bottom;
+    e.preventDefault(); ink.active = S.name;
+    clipPut({ picture: pic, html: dt.getData("text/html"), text: dt.getData("text/plain") }, over ? pasteAt.x : (q.left + q.right) / 2, over ? pasteAt.y : v.top + (v.bottom - v.top) * .4).catch(function(err){ say("Could not paste that: " + (err && err.message ? err.message : err)); });
+  });
 
   /* ---- a link there should come with a way back ---- */
   /* ---- every link comes with a way back ----
@@ -30143,9 +30210,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         if (handover.glideCarry && handover.glideCarry.S &&
             typeof startGlide === "function"){
           var c = handover.glideCarry; handover.glideCarry = null;
-          /* 0.7 keeps the coast feeling like the same flick, without
-             spending a full leftover throw on the new sheet */
-          startGlide(c.S, c.vx * 0.7, c.vy * 0.7);
+          /* a page that had to be fetched first: the run goes on behind it, a little calmer */
+          startGlide(c.S, c.vx * 0.85, c.vy * 0.85, true);
         } else {
           handover.glideCarry = null;
         }
@@ -33009,6 +33075,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     pan.S = S;
     pan.vx = pan.vy = 0; pan.t = 0; pan.px = e.clientX; pan.py = e.clientY;
     pan.fromEnd = S.name === "note" && S.scroller.scrollTop >= S.scroller.scrollHeight - S.scroller.clientHeight - 40;      /* it began at the end of the page */
+    pan.calm = pan.fromEnd && Date.now() - (state.lastScrollAt || 0) > 260 && Date.now() - (ink.lastPenAt || 0) > 900;      /* and the page had been lying there, and it is no palm beside the pen */
     pan.noGlide = false;     /* a fresh touch may throw again */
     pan.rail = null; pan.x0 = e.clientX; pan.y0 = e.clientY;
     return true;
@@ -33030,13 +33097,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var bx = e.clientX - (pan.px == null ? e.clientX : pan.px);
       handover.fingerPanY = (handover.fingerPanY || 0) + by;
       handover.fingerPanX = (handover.fingerPanX || 0) + bx;
-      trackVel(pan, e.clientX, e.clientY);   /* also updates pan.px/py */
+      trackVel(pan, e.clientX, e.clientY, e.timeStamp);   /* also updates pan.px/py */
       pan.top = S.scroller.scrollTop;
       pan.left = S.scroller.scrollLeft;
       pan.y = e.clientY; pan.x = e.clientX;
       return true;
     }
-    trackVel(pan, e.clientX, e.clientY);
+    trackVel(pan, e.clientX, e.clientY, e.timeStamp);
     /* Zoomed in, the page scrolls both ways — and a thumb never travels
        perfectly straight. The first few pixels decide what was meant: mostly
        down is down, mostly across is across, and a clear diagonal is both. Until
@@ -33047,17 +33114,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     if (pan.rail !== "x"){ S.scroller.scrollTop = pan.top - (e.clientY - pan.y); if (S.name === "note") pullPast(pan.top - (e.clientY - pan.y)); }
     if (pan.rail === "x" || pan.rail === "xy") S.scroller.scrollLeft = pan.left - (e.clientX - pan.x);
+    /* drawn with the scroll it belongs to, as in a run: in the first moments of a quick drag the handwriting came one picture behind its words (b250) */
+    S.redraw();
     return true;
   }
   /* ---- the last page pulled up past its end brings a new one (b233) ----
      "At the end of the last page when I drag further with my finger, it should add a new page" (his eighth change, 29 Dec 2026). The page
      gives way, less and less, and the next sheet comes in under it with what to do written on it; let go far enough and it is there, let go
-     sooner and it slides back. A throw that ends at the foot never does it: the finger has to be down and pulling. */
+     sooner and it slides back. A throw that only arrives at the foot never does it.
+     "If I'm trying to do it fast, then new page does not add" (his change 25): a push that begins where the page has come to its end and has been
+     lying there can only mean the next page. It counts however quick and short it is; Undo takes the page away again. (b250) */
   var pull = { h: 0, over: 0, at: 0, raf: 0 };
   function pullMay(){ return cfg.pageFlow !== false && state.view === "note" && !!state.nbId && !ink.reading && !neighbourPage(1) && !!pageById($("body").dataset.noteId); }
-  function pullReady(){ return pull.h > 0 && pull.over >= (pan.fromEnd ? 100 : 190) && nowMs() - pull.at > 160; }
+  function pullReady(){ return pull.h > 0 && pull.over >= (pan.fromEnd ? 100 : 190) && (pan.calm || nowMs() - pull.at > 160); }
+  /* a quick push up from the end, already on its way when the finger leaves */
+  function pullQuick(){ return !!pan.calm && pull.over >= 20 && (pan.vy || 0) < -0.35; }
   /* a throw is no pull: the finger still flies when it lifts, and the whole of it took less than half a second */
-  function pullThrown(){ return nowMs() - (pan.t || 0) < 60 && Math.abs(pan.vy || 0) > 0.9 && nowMs() - pull.at < 500; }
+  function pullThrown(e){ return ((e && e.timeStamp) || nowMs()) - (pan.t || 0) < 60 && Math.abs(pan.vy || 0) > 0.9 && nowMs() - pull.at < 500; }
   function pullShow(h){
     var g = $("pullNew"), was = pull.h;
     /* Going back, the page goes with it by the app's own hand. Where the browser has to cut the scroll short itself, it remembers the old place and
@@ -33102,7 +33175,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function fingerPanUp(e){
     if (!pan.on || e.pointerId !== pan.id) return false;
     pan.on = false; pan.id = null;
-    if (pull.h > 0){ if (pullReady() && !pullThrown() && e.type !== "pointercancel") pullTake(); else pullBack(); return true; }
+    if (pull.h > 0){ if (e.type !== "pointercancel" && (pullQuick() || (pullReady() && (pan.calm || !pullThrown(e))))) pullTake(); else pullBack(); return true; }
     /* Lifting mid-swap must NOT start a glide now: finishHandover is about to
        re-anchor the page and a glide started here fights it for scrollTop — the
        shiver/jump you see when you let go right at a join. Hand the throw to the
@@ -33117,7 +33190,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        was — a real finger usually jitters enough to wear it down, but one held
        truly still, or a stylus-steady hand, let go of a page that then slid
        away on a speed from a quarter of a second earlier. */
-    if (nowMs() - (pan.t || 0) > 100){ pan.vx = pan.vy = 0; }
+    if ((e.timeStamp || nowMs()) - (pan.t || 0) > 100){ pan.vx = pan.vy = 0; }
     startGlide(pan.S, pan.rail === "y" ? 0 : pan.vx, pan.rail === "x" ? 0 : pan.vy);
     return true;
   }
@@ -34461,7 +34534,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (mod && k === "c"){ e.preventDefault(); $("lassoCopy").click(); return; }
       if (mod && k === "x"){ e.preventDefault(); $("lassoCut").click(); return; }
     }
-    if (mod && k === "v" && ink.tool === "lasso" && !inField){ e.preventDefault(); if ($("lassoPaste")) $("lassoPaste").click(); return; }
+    /* what the lasso copied is on the computer's clipboard too, and the paste that follows knows it again (clipPut); only if it could not go there, it comes from here */
+    if (mod && k === "v" && ink.tool === "lasso" && !inField){ if (clipHas() && !clipOwn){ e.preventDefault(); if ($("lassoPaste")) $("lassoPaste").click(); } return; }
 
     if (inField) return;   /* below here, only when editing the note itself */
 
@@ -35680,8 +35754,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sl", "setHold", "holdOut", "Long press", "How long until the menu opens at that spot."],
       "Scrolling",
       ["sw", "setPageFlow", "Scroll on into the next page", ""],
-      ["sl", "setGlide", "glideOut", "Glide on after a push", "At 0 the page stops when your finger lifts."],
-      ["sl", "setGlideStop", "glideStopOut", "How it comes to a stop", ""],
+      ["sl", "setGlide", "glideOut", "How far the page runs on after a push", "100% is as in other apps, 200% twice as far, 0 stops with your finger. Several quick pushes add up."],
       "Zoom",
       ["sw", "setPinch", "Pinch with two fingers", ""],
       ["sl", "setZoomMin", "zoomMinOut", "Smallest", ""],
@@ -36689,7 +36762,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     nkBtn(rows[1], "eraser", "Eraser", function(){ if (ink.tool !== "eraser") $("tool_eraser").click(); }, { on: ink.tool === "eraser" }); nkBtn(rows[1], "lasso", "Lasso", function(){ if (ink.tool !== "lasso") $("tool_lasso").click(); }, { on: ink.tool === "lasso" });
     if (cfg.tapGrow !== false && !sheet && nearPageFoot(nk.S.toPage({ clientX: x, clientY: y }).y)) nkBtn(rows[2], "file-plus", "Make this page half a sheet longer", function(){ addPageHalf(); });
     nkBtn(rows[2], "type", "Type here", function(){ var e = { clientX: x, clientY: y }; clearTimeout(ink.penTimer); ink.penNear = false; updateTouchAction(); if (sheet){ sheetTurnUnder(e); typeOn(e, true); } else if (turnToBandUnder(e) >= 0) typeOn(e, false); });
-    if (inkClip.length || elClip.length || pc.clip) nkBtn(rows[2], "clipboard-paste", "Paste here", function(){ ink.active = sheet ? "practice" : "note"; pasteInkHere(x, y); });
+    nkBtn(rows[2], "clipboard-paste", "Paste here", function(){ ink.active = sheet ? "practice" : "note"; pasteHere(x, y); });
     fav.filter(function(k){ return FAV_ITEMS[k] && !FAV_ITEMS[k].pens && ["pen", "pencil", "marker", "eraser", "lasso", "lassobox", "undo", "redo"].indexOf(k) < 0; }).concat(["img", "space"].filter(function(k){ return fav.indexOf(k) < 0; })).slice(0, 12).forEach(function(k){
       var it = FAV_ITEMS[k]; nkBtn(rows[2], k === "space" && !FAV_ICONS[k] ? "arrow-up-down" : "", it.title, function(b){ it.run(b); }, { cls: "nks", svg: FAV_ICONS[k] || "", on: it.on ? it.on() : null }).dataset.nk = k;
     });

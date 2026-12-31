@@ -14,7 +14,7 @@ eq("2  a fling is not killed just because the pen is near",
    has(/function startGlide/) && !/if \(ink\.penNear \|\| S\.drawing\) return;/.test(html));
 eq("3  a fling is re-anchored then carried, not spent at the heading",
    has(/handover\.glideCarry/) && has(/stopGlide\(\)/) &&
-   has(/startGlide\(c\.S, c\.vx \* 0\.7, c\.vy \* 0\.7\)/));
+   has(/startGlide\(c\.S, c\.vx \* 0\.85, c\.vy \* 0\.85, true\)/));
 /* A carried FLING still waits one join — the until gate holds momentum for a
    single turn so a throw cannot bounce through two joins. A held CHIP, though,
    has no momentum: it moves only with the finger, so from b153 it is exempt
@@ -298,9 +298,9 @@ eq("83 old fading page-percent tag stays hidden",
 eq("84 old in-page percent dot stays hidden",
    has(/\.scrolldot\{display:none !important\}/));
 eq("85 glide dies at a real edge so it cannot run forever",
-   has(/sc\.scrollTop === t0 && sc\.scrollLeft === l0/));
+   has(/Math\.abs\(glide\.ry\) > 1\.5 \|\| Math\.abs\(glide\.rx\) > 1\.5\)\{[\s\S]{0,60}?\n\s*stopGlide\(\);/));
 eq("86 a slow lift is not turned into a throw",
-   has(/Math\.sqrt\(vx\*vx \+ vy\*vy\) < 0\.06/));
+   has(/if \(v < 0\.06\) return;/));
 eq("87 one-finger pan and two-finger pan share the same glide",
    /* b209: the same glide still; a drag that was plainly up-and-down no longer
       throws the page sideways with it, now that a zoomed page can scroll that way */

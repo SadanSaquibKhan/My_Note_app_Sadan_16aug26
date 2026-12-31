@@ -160,7 +160,7 @@ eq("a tap away from the catch drops it",
 eq("coming back with the pen does not steal a live catch",
    has(/keep a live lasso catch/));
 eq("long-press Paste is first when something is copied",
-   has(/if \(canLassoPaste\)\{/) && has(/\["Paste", function\(\)\{ pasteInkHere\(x, y\); \}\]/));
+   has(/items\.push\(\["Paste", function\(\)\{ pasteHere\(x, y\); \}\]\);\s*if \(canLassoPaste && !clipOwn\)/));
 eq("paste stays selected so you can move it again",
    has(/still selected/) && has(/lasso\.pickedEls = addedEls/));
 

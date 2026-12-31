@@ -31,7 +31,7 @@ if (dupes.length){
 }
 /* unused ids are fine, but list the new ones so nothing was added and forgotten */
 var NEW = ["favBar","favGrip","favPop","favPick","setFavBar","marksRow","marksCount","markBtn",
-           "setHints","setKeepFoot","setGlide","glideOut","setGlideStop","glideStopOut",
+           "setHints","setKeepFoot","setGlide","glideOut",
            "setCurve","setStabilise","setFavSize","favSizeOut","curveOut","stabiliseOut",
            "zoomPop","zoomPop100","zoomPopFit","foldPanels","favMini","favEdit","favDot",
            "prevPeek","prevPeekBody","prevPeekInk","nextPeekInk","setUndo","setReset","setCount",

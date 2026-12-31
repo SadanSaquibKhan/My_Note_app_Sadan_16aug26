@@ -1,74 +1,35 @@
+/* The run of the page after a push (b250: Android's own rule), in its functions. In a real browser: push-browser.mjs */
 var fs = require("fs");
 var html = fs.readFileSync(process.argv[2], "utf8");
-var names = ["trackVel", "glideDamp", "glideSpeed"];
-var src = names.map(function(fn){
-  var re = new RegExp("\\n  function " + fn + "\\([\\s\\S]*?\\n  \\}");
-  var m = html.match(re);
+var src = ["trackVel", "glideFar", "glideOn"].map(function(fn){
+  var m = html.match(new RegExp("\\n  function " + fn + "\\([\\s\\S]*?\\n  \\}"));
   if (!m){ console.log("MISSING " + fn); process.exit(1); }
   return m[0];
 }).join("\n");
-var cfg = { glideSpeed: 100, glideStop: 50 };
-var api = new Function("cfg", "nowMs", src + "\n return {" + names.join(",") + "};");
+var nums = html.match(/\n  var GL_FAR = [^\n]+/);
+if (!nums){ console.log("MISSING GL_FAR"); process.exit(1); }
+var cfg = { glideSpeed: 100, scrollRun: null }, clock = 0;
+var A = new Function("cfg", "nowMs", nums[0] + src + "\n return { trackVel: trackVel, glideFar: glideFar, glideOn: glideOn };")(cfg, function(){ return clock; });
+function eq(l, cond, more){ console.log((cond ? "  ok   " : "  FAIL ") + l + (cond || more === undefined ? "" : "   <- " + JSON.stringify(more))); if (!cond) process.exitCode = 1; }
 
-var clock = 0;
-function nowMs(){ return clock; }
-var A = api(cfg, nowMs);
+/* a steady upward flick, 16 points every 16 ms */
+var o = {}; for (var i = 0; i <= 10; i++){ clock = 1000 + i * 16; A.trackVel(o, 100, 400 - i * 16); }
+eq("a steady flick of 1 point a millisecond is read as that", Math.abs(o.vy + 1) < 0.02 && Math.abs(o.vx) < 0.01, [o.vx, o.vy]);
+/* a short one, 40 ms in all: a running mean had only two thirds of its speed */
+var q = {}; for (i = 0; i <= 5; i++){ clock = 5000 + i * 8; A.trackVel(q, 0, -i * 24); }
+eq("a flick of 40 ms has its whole speed", Math.abs(q.vy + 3) < 0.05, q.vy);
+var p = {}; clock = 9000; A.trackVel(p, 0, 0); clock = 9500; A.trackVel(p, 0, 5);
+eq("a slow drag, then the lift: no speed from an old place", Math.abs(p.vy || 0) < 0.001, p.vy);
+var r = {}; for (i = 0; i <= 6; i++){ clock = 20000 + i * 8; A.trackVel(r, 0, i * 24); } for (i = 1; i <= 10; i++){ clock = 20048 + i * 8; A.trackVel(r, 0, 144); }
+eq("a finger that comes to rest has no speed left", Math.abs(r.vy) < 0.01, r.vy);
 
-function eq(l, cond){ console.log((cond ? "  ok   " : "  FAIL ") + l); if (!cond) process.exitCode = 1; }
+/* Android (OverScroller, friction 0.015): 0.015 * 51890 * e^(2.358 / 1.358 * ln(0.35 v / 778)) points, v in points a second */
+function run(v, step){ var d = 0, t = 0; while (v > 0 && t < 9000){ var m = A.glideOn(v, step); d += m.d; v = m.v; t += step; } return { d: d, t: t }; }
+function droid(v){ return 778.3 * Math.exp(2.3582 / 1.3582 * Math.log(0.35 * v * 1000 / 778.3)); }
+[1, 2, 3, 5, 8].forEach(function(v){ var g = run(v, 1000 / 120), s = run(v, 1000 / 60); eq(v + " points a millisecond: " + Math.round(g.d) + " points in " + Math.round(g.t) + " ms, Android " + Math.round(droid(v)), Math.abs(g.d / droid(v) - 1) < 0.03, g); eq("  the same at 60 and at 120 frames a second", Math.abs(g.d - s.d) < 1.5, [g.d, s.d]); });
+/* cut anywhere and begun again with the speed it has there, it ends at the same place: that is what a page turn does */
+var v0 = 5, d0 = 0; for (i = 0; i < 40; i++){ var m = A.glideOn(v0, 8); d0 += m.d; v0 = m.v; } eq("cut and taken up again, it ends at the same place", Math.abs(d0 + run(v0, 8).d - run(5, 8).d) < 1);
 
-/* a steady upward flick: 16px every 16ms => 1 px/ms */
-var o = {};
-clock = 0; A.trackVel(o, 100, 400);
-for (var i = 1; i <= 10; i++){ clock = i * 16; A.trackVel(o, 100, 400 - i * 16); }
-console.log("steady flick, 1px/ms upward:");
-console.log("   vy =", o.vy.toFixed(3), " vx =", o.vx.toFixed(3));
-eq("vy is negative (finger moved up)", o.vy < 0);
-eq("vy magnitude near 1 px/ms", Math.abs(Math.abs(o.vy) - 1) < 0.25);
-eq("vx stays ~0", Math.abs(o.vx) < 0.02);
-
-/* a long pause then a lift must not register as a fling */
-var p = {};
-clock = 0; A.trackVel(p, 0, 0);
-clock = 500; A.trackVel(p, 0, 5);      /* dt 500ms > 120ms guard */
-console.log("slow drag then lift: vy =", (p.vy || 0).toFixed(3));
-eq("no velocity from a stale sample", Math.abs(p.vy || 0) < 0.001);
-
-/* damping: how far does it coast, and does the setting actually matter? */
-function coast(v0, stop){
-  cfg.glideStop = stop;
-  var v = v0, dist = 0, ms = 0;
-  for (var f = 0; f < 2000; f++){
-    var dt = 16.67;
-    v *= Math.pow(A.glideDamp(), dt / 16.67);
-    dist += Math.abs(v) * dt; ms += dt;
-    if (Math.abs(v) < 0.02) break;
-  }
-  return { px: Math.round(dist), ms: Math.round(ms) };
-}
-console.log("coast from 1px/ms:");
-[0, 25, 50, 75, 100].forEach(function(s){
-  var r = coast(1, s);
-  console.log("   glideStop " + String(s).padStart(3) + " -> " + String(r.px).padStart(5) + "px over " + r.ms + "ms");
-});
-var slow = coast(1, 0), fast = coast(1, 100);
-eq("higher setting coasts further", fast.px > slow.px * 3);
-eq("lowest setting still stops quickly", slow.ms < 700);
-eq("highest setting is not endless", fast.ms < 12000);
-
-/* frame-rate independence: 120Hz must coast the same distance as 60Hz */
-function coastAt(hz, stop){
-  cfg.glideStop = stop;
-  var v = 1, dist = 0, dt = 1000 / hz;
-  for (var f = 0; f < 20000; f++){
-    v *= Math.pow(A.glideDamp(), dt / 16.67);
-    dist += Math.abs(v) * dt;
-    if (Math.abs(v) < 0.02) break;
-  }
-  return dist;
-}
-var d60 = coastAt(60, 50), d120 = coastAt(120, 50);
-console.log("distance 60Hz =", Math.round(d60), " 120Hz =", Math.round(d120));
-eq("frame-rate independent (within 5%)", Math.abs(d60 - d120) / d60 < 0.05);
-
-cfg.glideSpeed = 0;
-eq("speed 0 disables the glide", A.glideSpeed() === 0);
+eq("never set: as other apps", A.glideFar() === 1);
+cfg.scrollRun = 0; eq("0 is no run at all", A.glideFar() === 0); cfg.scrollRun = 250; eq("250 is two and a half times as far", A.glideFar() === 2.5);
+cfg.scrollRun = null; cfg.glideSpeed = 0; eq("who had switched it off before b250 keeps it off", A.glideFar() === 0); cfg.glideSpeed = 200; eq("any other old number does not count: it belonged to the old way of slowing down", A.glideFar() === 1);
