@@ -34,7 +34,8 @@ const DEFS = [ { colour: "ink", width: 3, x0: 150, x1: 300, y: 200 }, { colour: 
                { colour: "ink", width: 3, x0: 150, x1: 300, y: 450 } ];
 let fx;
 const open = async n => { await openNote(cdp, fx, n, { immerse: false }); await approach(); await click("tool_lasso"); };
-const box = async () => { await click("lassoDone"); await click("tool_lasso"); await drag(120, 170, 340, 300); await sleep(400);
+const away = async () => { await call(cdp, function(){ document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); }); await sleep(180); };      /* a second tap on the lasso opens its window: it may lie over the place */
+const box = async () => { await click("lassoDone"); await click("tool_lasso"); await away(); await drag(120, 170, 340, 300); await sleep(400);
   T.eq("(setup) the box caught something", await ev(cdp, `!document.getElementById("lassoBar").hidden`)); };
 /* do one thing, then undo it and redo it, reading storage each time */
 const round = async (name, id, act, good) => {
