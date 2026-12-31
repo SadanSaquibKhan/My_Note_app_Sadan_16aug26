@@ -42,6 +42,7 @@ const B241 = ["pdfpages-browser.mjs"];                                      /* a
 const B242 = ["barlook-browser.mjs"];                                       /* size and see-through of the bars and the side tabs; nothing at the foot of the page (b242) */
 const B246 = ["nibpal-browser.mjs", "onepaste-browser.mjs", "push-browser.mjs", "samehand-browser.mjs"];                                        /* two taps of the pen: a window at the nib (b246) */
 const B251 = ["sidestrip-browser.mjs", "museum-browser.mjs"];                /* the bars beside the page, not over it; the storage of old builds, opened by this one (b251) */
+const B252 = ["onefont-browser.mjs", "share-browser.mjs"];                   /* the same letters and lines on every device; a notebook for somebody else, and one that comes back (b252) */
 const B245 = ["shelf-browser.mjs"];                                         /* favourites, several notebooks at once, what is new (b245) */
 const BADFILES = ["badfiles-browser.mjs"];                                  /* files from outside: a broken backup, a PDF of 500 pages, a picture too large or of a kind nobody can show */
 const DISASTER = ["disaster-browser.mjs"];                                  /* the server is empty, a tablet is lost, the backup is needed: the way back, tried out */

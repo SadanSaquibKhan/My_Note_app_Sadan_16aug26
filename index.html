@@ -2192,6 +2192,7 @@
      The icons are Lucide (lucide.dev), ISC licence, copyright (c) 2026 Lucide
      Icons and Contributors. */
   :root{
+    --i-share-2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98'/%3E%3C/svg%3E");
     --i-archive:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='5' x='2' y='3' rx='1'/%3E%3Cpath d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8'/%3E%3Cpath d='M10 12h4'/%3E%3C/svg%3E");
     --i-arrow-down-to-line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17V3'/%3E%3Cpath d='m6 11 6 6 6-6'/%3E%3Cpath d='M19 21H5'/%3E%3C/svg%3E");
     --i-arrow-up:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3Cpath d='M12 19V5'/%3E%3C/svg%3E");
@@ -2822,6 +2823,7 @@
   body.shpick .homecard.shon.folder, body.shpick .shfav.shon, body.shpick .row.shon, body.shpick .shlist .homecard.shon{ background:var(--m5-soft) !important } body.shpick .homecard.book.shon .cardface{ box-shadow:0 0 0 2.5px var(--live) !important } body.shpick .nborder{ display:none !important }
   body.shpick .grouprow .twisty{ padding:12px 10px; margin:-12px -6px -12px -10px }
   #shBar{ position:fixed; z-index:80; left:50%; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; width:max-content; max-width:calc(100vw - 16px); padding:6px; border-radius:18px; background:var(--panel); color:var(--ink); box-shadow:0 0 0 1px var(--m5-line), 0 8px 30px var(--shadow) }
+  @media (max-width:900px){ #shBar{ gap:0 } #shBar .shbtn{ padding:0 8px; gap:6px } #shBar .shbtn.bare{ padding:0 13px } #shBar b{ padding:0 4px 0 8px } }      /* his tablet upright: one row, the cross too */
   #shBar[hidden], #shSaid[hidden]{ display:none } #shBar b{ padding:0 10px 0 12px; font-size:14px; font-weight:600; white-space:nowrap }
   .shbtn{ display:flex; align-items:center; gap:8px; min-height:46px; padding:0 11px; border:0; border-radius:12px; background:transparent; font-family:inherit; font-size:14px; color:inherit; touch-action:manipulation } .shbtn::before{ content:""; width:19px; height:19px; background:currentColor; -webkit-mask:var(--ico) center/contain no-repeat; mask:var(--ico) center/contain no-repeat } .shbtn:hover:not(:disabled){ background:var(--m5-soft) } .shbtn:disabled{ opacity:.35 } .shbtn.bare{ padding:0 13px } .shbtn.bad{ color:var(--warn) }
   body.shpick .homecard.folder, body.shpick .shfav{ padding-right:44px } body.shpick .homeboard{ padding-bottom:120px } body.shpick #notebookList{ padding-bottom:84px }
@@ -2919,7 +2921,7 @@
   .tcone b{ font-size:15px; font-weight:600 } .tcone small{ font-size:13px; color:var(--ink-2); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .tcone[aria-pressed="true"]{ border-color:var(--live); background:var(--m5-on) }
   .tcrange{ display:flex; gap:10px; padding:12px 8px 0 } .tcsel{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--ink-2) } .tcsel select{ width:100%; min-height:46px; padding:0 10px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--panel); color:var(--ink); font-family:inherit; font-size:15px }
-  .tcopts{ padding:12px 8px 0 } .tcsw{ display:flex; align-items:center; gap:12px; min-height:54px; padding:0 6px } .tcsw input{ flex:none; width:22px; height:22px; margin:0; accent-color:var(--live) } .tcsw span{ display:flex; flex-direction:column; gap:1px } .tcsw b{ font-size:15px; font-weight:550 } .tcsw small{ font-size:13px; color:var(--ink-2); line-height:1.35 }
+  .tcopts{ padding:12px 8px 0 } .tcsw[hidden]{ display:none !important } .tcsw{ display:flex; align-items:center; gap:12px; min-height:54px; padding:0 6px } .tcsw input{ flex:none; width:22px; height:22px; margin:0; accent-color:var(--live) } .tcsw span{ display:flex; flex-direction:column; gap:1px } .tcsw b{ font-size:15px; font-weight:550 } .tcsw small{ font-size:13px; color:var(--ink-2); line-height:1.35 }
   .tcsum{ margin:14px 14px 10px; font-size:14.5px; color:var(--ink); overflow-wrap:anywhere } .tcfoot{ padding:0 8px }
   .tcgo{ display:block; width:100%; min-height:50px; border:0; border-radius:14px; background:var(--live); color:var(--panel); font-family:inherit; font-size:16px; font-weight:600 }
   .rplab{ display:block; margin:0 10px; font-size:14px; font-weight:600; color:var(--ink) }
@@ -9731,6 +9733,7 @@ var MarginCore = (function(){
     field("exportedBy", b.exportedBy);
     field("partial", b.partial);
     field("audioOmitted", b.audioOmitted);
+    field("shared", b.shared);
     field("notebooks", b.notebooks || []);
     field("notes", b.notes || []);
     field("practices", b.practices || []);
@@ -10070,6 +10073,121 @@ var MarginCore = (function(){
         });
       });
     });
+  }
+
+  /* ================= a notebook for somebody else (b252) =================
+     His change 26, 31 Dec 2026: "share as a notebook which can be read by another Margin … which can be merged into another person's Margin". The form is that of a backup
+     (`shared` says that it is none), but only what one sees goes along: no pages from the trash, nothing that was rubbed out, not the part of a picture that was cut away, no
+     stars, no bookmarks, no revision dates, no names of devices. Recordings only if he wants them. One attachment at a time is read, written down and let go (as in exportFile):
+     a notebook with two hundred slides, or with its lectures, has to go out of a small phone too. */
+  function shareNotebook(nbId, opts){
+    opts = opts || {};
+    var parts = [], text = "", first = true, miss = [], info = null, by = "another Margin";
+    function put(t){ text += t; if (text.length > 4000000) cutOff(); }
+    function cutOff(){ if (text){ parts.push(new Blob([text])); text = ""; } }
+    function add(c){ return encodeAsset(c, false, miss).then(function(e){ put((first ? "" : ",") + JSON.stringify(e)); first = false; }); }
+    function each(l, fn){ return l.reduce(function(p, x, i){ return p.then(function(){ return fn(x, i); }); }, Promise.resolve()); }
+    return Promise.all([getNotebook(nbId), notesIn(nbId), sectionsIn(nbId), chunksIn(nbId), getMeta("pageExtra", {}), getMeta("inkPin", null)]).then(function(r){
+      var nb = r[0], src = r[1], here = {}, extra = {}, now = Date.now(), of = function(l){ return (l || []).filter(live).map(function(x){ return Object.assign({}, x, { editedOn: by }); }); };
+      if (!nb || nb.deletedAt) throw new Error("this notebook is not here any more");
+      src.forEach(function(n){ here[n.id] = 1; if (r[4] && r[4][n.id] > 0) extra[n.id] = r[4][n.id]; });
+      return (opts.sound ? audioOver(here) : Promise.resolve([])).then(function(snd){
+        snd = snd.filter(function(a){ return a.blob && a.blob.size > 0; });
+        var notes = src.map(function(n){
+          var c = Object.assign({}, n, { starred: false, pinned: false, bookmark: null, conflictOf: null, deletedVia: null, editedOn: by }); delete c.revisedAt;
+          if (Array.isArray(c.covers)) c.covers = c.covers.filter(function(x){ return x && here[x.noteId]; });
+          return c;
+        }), book = { id: nb.id, name: nb.name, colour: nb.colour, groupId: null, order: nb.order || now, createdAt: nb.createdAt || now, lastEdited: nb.lastEdited || now, deletedAt: null, editedOn: by };
+        if (nb.paper) book.paper = nb.paper; if (nb.ground) book.ground = nb.ground;
+        info = { v: 1, name: nb.name, pages: notes.filter(function(n){ return !n.worksFor && !isSummaryPage(n); }).length, all: notes.length, sound: snd.length, at: now };
+        var head = bundleJsonParts({ app: "margin", format: FORMAT, schema: DB_VERSION, partial: true, exportedAt: now, audioOmitted: !opts.sound, shared: info, notebooks: [book], notes: notes, practices: [], groups: [],
+          sections: of(r[2]), chunks: of(r[3]), meta: { pageExtra: extra, inkPin: typeof r[5] === "number" ? r[5] : undefined }, assets: [] });
+        head.pop(); head.forEach(put);
+        return each(src, function(n, i){
+          if (opts.tell) opts.tell(i, src.length);
+          return assetsFor(n.id).then(function(l){
+            var h = String(n.html || ""), out = [], rows = l.filter(function(a){ return live(a) && a.kind === "page"; }), one = joinInkRows(rows);
+            if (one) out.push(one);
+            l.filter(live).forEach(function(a){ if ((a.kind === "ink" || a.kind === "image" || a.kind === "file") && h.indexOf(a.id) >= 0) out.push(a); });       /* what is on no page any more, and versions kept aside, stay here */
+            return each(out, function(a){
+              var c = Object.assign({}, a, { editedOn: by });
+              if (Array.isArray(a.strokes)){ c.strokes = cleanStrokes(a.strokes.filter(function(s){ return s && !rubbedOut(s.id, a.removed || {}, a.restored || {}); })); c.removed = {}; c.restored = {}; if (a.kind === "page" && !c.strokes.length) return; }
+              delete c.orig;
+              return add(c);
+            });
+          });
+        }).then(function(){
+          return each(snd, function(a){
+            var c = Object.assign({}, a, { editedOn: by, pages: (a.pages || []).filter(function(p){ return p && here[p.noteId]; }) });
+            if (!here[c.noteId]){ if (!c.pages.length) return; c.noteId = c.pages[0].noteId; }
+            return add(c);
+          });
+        });
+      });
+    }).then(function(){ put("]}"); cutOff(); tellUnread(miss); return { file: new Blob(parts, { type: "application/json" }), info: info }; });
+  }
+  /* Such a file is read to its end once before anything is asked or written: what is in it, by name, and whether it is whole. */
+  function openShared(file, progress){
+    var seen = [];
+    return readBackupFile(file, function(lot){ lot.forEach(function(a){ if (a && typeof a.id === "string") seen.push({ id: a.id, noteId: a.noteId, kind: a.kind }); }); }, progress)
+      .catch(function(e){ console.error("notebook in a file", e); throw new Error("the notebook in this file is damaged. Ask for it once more"); }).then(function(b){
+        if (b.cut || b.broken) throw new Error("the notebook in this file is damaged. Ask for it once more");
+        if (!b.shared || typeof b.shared !== "object" || b.notebooks.length !== 1 || typeof (b.notebooks[0] || {}).id !== "string") throw new Error("there is no notebook in this file");
+        if (b.format > FORMAT || b.schema > DB_VERSION) throw new Error("this notebook was made with a newer Margin. Close Margin and open it again, then it can read it");
+        return { words: b, seen: seen, file: file };
+      });
+  }
+  /* is this very notebook here already (it was sent once before, or it is one's own)? "here", "binned" or "" */
+  function sharedHere(o){ var id = o.words.notebooks[0].id; return getNotebook(id).then(function(n){ return !n ? "" : n.deletedAt || /^nb_margin/.test(id) ? "binned" : "here"; }); }       /* "Margin changes" has the same name for everybody */
+  /* how: "new" a notebook that is not here · "join" what is new in it comes into the one that is here · "copy" a second notebook beside it.
+     A file from somebody else is not trusted. It may only touch the notebook it is about; a page, a section or a drawing whose name is taken by something in another notebook is left
+     out; it cannot rub anything out; its clock cannot run ahead of ours, or it would win over everything that is written here from now on. */
+  function takeShared(o, how, tell){
+    var b = o.words, now = Date.now(), OK = /^[A-Za-z]{1,6}_[\w-]{1,110}$/, to = Object.create(null), ok = Object.create(null), had = Object.create(null), secs = Object.create(null), left = 0, sum = null, by = 0, nbId = b.notebooks[0].id, copy = how === "copy";
+    function fresh(id){ return to[id] || (to[id] = newId((/^([A-Za-z]{1,6})_/.exec(id) || [0, "nt"])[1])); }
+    function swap(v){ return typeof v === "string" && to[v] ? to[v] : v; }
+    function list(k){ return (Array.isArray(b[k]) ? b[k] : []).filter(function(x){ return x && typeof x === "object" && typeof x.id === "string" && x.id && !x.deletedAt; }).map(function(x){ return rec(x); }); }
+    function rec(x){
+      x = Object.assign({}, x); ["createdAt", "lastEdited"].forEach(function(k){ if (x[k] > now) x[k] = now; });
+      ["id", "notebookId", "sectionId", "chunkId", "noteId", "worksFor"].forEach(function(f){ if (x[f] !== undefined) x[f] = swap(x[f]); }); return x;
+    }
+    function add(r){ if (!sum) sum = r; else Object.keys(r).forEach(function(k){ if (typeof r[k] === "number") sum[k] = (sum[k] || 0) + r[k]; }); }
+    /* new names: for all in a copy, else only for a name of another form than ours */
+    ["notebooks", "notes", "sections", "chunks"].forEach(function(k){ (Array.isArray(b[k]) ? b[k] : []).forEach(function(x){ if (x && typeof x.id === "string" && x.id && (copy || !OK.test(x.id))) fresh(x.id); }); });
+    o.seen.forEach(function(a){ if (copy || !OK.test(a.id)){ if (a.id === "ink_" + a.noteId) to[a.id] = "ink_" + swap(a.noteId); else fresh(a.id); } });
+    var c = { app: "margin", format: b.format, schema: b.schema, partial: true, practices: [], groups: [], assets: [], notebooks: list("notebooks").slice(0, 1), notes: list("notes"), sections: list("sections"), chunks: list("chunks") }, extra = (b.meta && b.meta.pageExtra) || {}, pin = b.meta && b.meta.inkPin;
+    nbId = swap(nbId); if (!c.notebooks.length) return Promise.reject(new Error("there is no notebook in this file"));
+    c.notes.forEach(function(n){
+      n.html = String(n.html || "").replace(/[A-Za-z]{1,6}_[\w-]{1,110}/g, swap); n.deletedAt = null; n.deletedVia = null; n.conflictOf = null;
+      if (Array.isArray(n.covers)) n.covers = n.covers.filter(function(q){ return q && typeof q === "object"; }).map(function(q){ return Object.assign({}, q, { noteId: swap(q.noteId), notebookId: swap(q.notebookId) }); });
+    });
+    return Promise.all([Promise.all(c.notes.map(function(n){ return getNote(n.id); })), Promise.all(c.sections.map(function(x){ return getOne("sections", x.id); })), Promise.all(c.chunks.map(function(x){ return getOne("chunks", x.id); })), getMeta("inkPin", null)]).then(function(r){
+      c.sections = c.sections.filter(function(x, i){ var mine = r[1][i], good = x.notebookId === nbId && (!mine || mine.notebookId === nbId); if (good) secs[x.id] = 1; else left++; return good; });
+      c.chunks = c.chunks.filter(function(x, i){ var mine = r[2][i]; return x.notebookId === nbId && (!mine || mine.notebookId === nbId); });
+      c.notes = c.notes.filter(function(n, i){
+        var mine = r[0][i]; if (n.notebookId !== nbId || (mine && mine.notebookId !== nbId)){ left++; return false; }
+        ok[n.id] = 1; if (mine) had[n.id] = 1; if (n.sectionId && !secs[n.sectionId]) n.sectionId = null;
+        if (mine){ n.covers = mine.covers; if (n.covers === undefined) delete n.covers; n.starred = !!mine.starred; n.pinned = !!mine.pinned; n.bookmark = mine.bookmark || null; if (mine.revisedAt) n.revisedAt = mine.revisedAt; }
+        return true;
+      });
+      if (typeof pin === "number" && typeof r[3] === "number") by = r[3] - pin;
+      if (how === "join") c.notebooks = []; else { c.notebooks[0].groupId = null; delete c.notebooks[0].fav; if (copy) c.notebooks[0].order = now; }
+      c.meta = { pageExtra: {} }; Object.keys(extra).forEach(function(k){ if (ok[swap(k)]) c.meta.pageExtra[swap(k)] = extra[k]; });
+      return importBundle(c, { mode: "both" });
+    }).then(add).then(function(){
+      return readBackupFile(o.file, function(lot){
+        return Promise.all(lot.filter(function(a){ return a && typeof a === "object" && typeof a.id === "string" && !a.deletedAt; }).map(function(a){
+          a = rec(a); if (!ok[a.noteId] || !/^(page|ink|image|file|audio)$/.test(a.kind)){ left++; return null; }
+          return getAsset(a.id).then(function(mine){
+            if (mine && (mine.noteId !== a.noteId || mine.kind !== a.kind) && !(mine.kind === "audio" && a.kind === "audio")){ left++; return null; }
+            a.removed = {}; a.restored = {}; if (a.kind !== "page" && a.kind !== "ink"){ delete a.removed; delete a.restored; delete a.strokes; }
+            if (Array.isArray(a.pages)) a.pages = a.pages.filter(function(p){ return p && typeof p === "object" && ok[swap(p.noteId)]; }).map(function(p){ return Object.assign({}, p, { noteId: swap(p.noteId) }); });
+            if (a.kind === "page" && Math.abs(by) > .005 && Array.isArray(a.strokes)) a.strokes = translateStrokes(a.strokes.filter(function(s){ return s && Array.isArray(s.pts); }), by, 0).map(function(s){ s.pts = roundPts(s.pts, 2); return s; });      /* where page x = 0 is differs in very old libraries */
+            return a;
+          });
+        })).then(function(l){ l = l.filter(Boolean); return l.length ? importBundle({ app: "margin", notebooks: [], notes: [], assets: l }, { mode: "both" }).then(add) : null; });
+      }, tell).catch(function(e){ e.some = true; throw e; });
+    }).then(function(){ sum.nbId = nbId; sum.left = left; sum.newPages = Object.keys(ok).filter(function(k){ return !had[k]; }).length; return sum; });
   }
 
   function validBundle(b){
@@ -10804,7 +10922,7 @@ var MarginCore = (function(){
     trash:trash, purgeItem:purgeItem, emptyTrash:emptyTrash, purgeExpired:purgeExpired,
     getMeta:getMeta, setMeta:setMeta, allMeta:allMeta, anyInk:anyInk,
     BUILD:BUILD, notesSnapshot:notesSnapshot, practiceCounts:practiceCounts,
-    previewImport:previewImport, exportNotebook:exportNotebook,
+    previewImport:previewImport, exportNotebook:exportNotebook, shareNotebook:shareNotebook, openShared:openShared, sharedHere:sharedHere, takeShared:takeShared,
     setPressure:setPressure, pressureRange:pressureRange,
     speedWeight:speedWeight, flatPressure:flatPressure,
     SYMBOLS:SYMBOLS, symbolFor:symbolFor, putRaw:putOne,
@@ -36845,6 +36963,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var bs = shBooks(), gs = shGroups(), n = bs.length + gs.length, b = sh.bar, star = bs.length && bs.every(function(x){ return x.fav; });
     b.querySelector("b").textContent = !n ? "Tap what you want" : n + " selected";
     ["star", "move", "copy", "bin"].forEach(function(k){ sh[k].disabled = !n; }); sh.star.disabled = !bs.length; sh.name.disabled = n !== 1;
+    if (sh.share) sh.share.hidden = !shBooks().length;
     sh.star.textContent = star ? "Not a favourite" : "Favourite"; sh.star.style.setProperty("--ico", "var(--i-" + (star ? "star-fill" : "star") + ")");
   }
   function shAll(){
@@ -36937,7 +37056,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function shIn(nb){ var g = (state.groups || []).filter(function(x){ return x.id === nb.groupId; })[0]; return g ? " \u00b7 " + g.name : ""; }
   function shFavItem(m){                                                     /* the open notebook, from the dots of its page list */
-    var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0]; if (nb) lhRow(m, nb.fav ? "No longer a favourite notebook" : "Make this notebook a favourite", nb.fav ? "star-fill" : "star", function(){ shFav([nb]); }, !!nb.fav);
+    var nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0]; if (nb) lhRow(m, "Share this notebook", "share-2", function(){ nsOpen([nb]); }); if (nb) lhRow(m, nb.fav ? "No longer a favourite notebook" : "Make this notebook a favourite", nb.fav ? "star-fill" : "star", function(){ shFav([nb]); }, !!nb.fav);
   }
 
   /* ---- what is new ----
@@ -36977,7 +37096,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     d = dlg("shDlg", "Where to"); sh.dlg = d[0]; sh.body = d[1]; d = dlg("wnDlg", "What is new"); wn.dlg = d[0]; wn.body = d[1];
     var bar = sh.bar = m5El("div"), btn = function(key, icon, words, fn, cls){ var b = m5El("button", "shbtn" + (cls ? " " + cls : ""), words); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); b.addEventListener("click", fn); if (key) sh[key] = b; bar.appendChild(b); return b; };
     bar.id = "shBar"; bar.hidden = true; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "What to do with the selected notebooks"); bar.appendChild(m5El("b"));
-    btn("", "square-check-big", "All", shAll); btn("star", "star", "Favourite", function(){ var b = shBooks(); if (b.length) shFav(b); }); btn("move", "folder-input", "Move", function(){ shWhere(false); }); btn("copy", "copy", "Copy", function(){ shWhere(true); });
+    btn("", "square-check-big", "All", shAll); btn("share", "share-2", "Share", function(){ var b = shBooks(); if (b.length) nsOpen(b); }); btn("star", "star", "Favourite", function(){ var b = shBooks(); if (b.length) shFav(b); }); btn("move", "folder-input", "Move", function(){ shWhere(false); }); btn("copy", "copy", "Copy", function(){ shWhere(true); });
     btn("name", "pencil", "Name, colour", function(){ var b = shBooks()[0], g = shGroups()[0]; shPick(false); if (b) openNbDialog(b); else if (g) openGroupDialog(g); }); btn("bin", "trash-2", "Delete", function(){ shBin(shBooks(), shGroups()); }, "bad");
     var x = btn("", "x", "", function(){ shPick(false); }, "bare"); x.title = "Done"; x.setAttribute("aria-label", "Done"); document.body.appendChild(bar);
     var quick = m5El("button"); quick.type = "button"; quick.id = "homeQuick"; quick.title = "Quick note: a new page in the notebook Inbox"; quick.setAttribute("aria-label", "Quick note"); quick.addEventListener("click", function(){ quickNote(false); }); document.body.appendChild(quick);
@@ -37976,6 +38095,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     name = name || file.name || "";
     return ffHead(file).then(function(h){
       var k = ffReal(ffKind(name, file.type, h), h), long = "", d = ffDoc(ffStem(name), own), one = function(d){ return { docs: [d] }; }; d.own = !!own; d.from = String(name || "").replace(/^.*\//, "");
+      if (k === "pdf" && !own && nsInside(h, file)) return { book: nsInside(h, file) };
       if (k === "pdf") return { pdf: [ffExt(name) === "pdf" ? file : new File([file], ffStem(name) + ".pdf", { type: "application/pdf" })] };
       if (k === "docx" && /^\xd0\xcf\x11\xe0/.test(h)) return ffOnly(file, "It is locked with a password, or it comes from a very old Word.");
       if (k === "img"){ d.html = d.keep(ffPicType(h) && !/^image\//.test(file.type) ? file.slice(0, file.size, ffPicType(h)) : file.type ? file : file.slice(0, file.size, FF_PIC[ffExt(name)] || "image/png"), ""); return one(d); }
@@ -38263,15 +38383,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var full = files.filter(function(f){ return f.size; }), none = files.length - full.length;
     if (!full.length){ say((none === 1 ? "\u201c" + files[0].name + "\u201d is empty" : "These files are empty") + ": there is nothing in " + (none === 1 ? "it" : "them") + " to show. Copy " + (none === 1 ? "it" : "them") + " here once more."); return Promise.resolve(); }
     files = full; var run = ffRun();
-    var job = { docs: [], pdf: [], other: [], left: [], bad: [], files: files, to: state.view === "note" && state.note ? picLook() : null }, sel = window.getSelection(); ff.busy = true;
+    var job = { docs: [], pdf: [], books: [], other: [], left: [], bad: [], files: files, to: state.view === "note" && state.note ? picLook() : null }, sel = window.getSelection(); ff.busy = true;
     if (!job.to && sel && sel.rangeCount) job.range = sel.getRangeAt(0).cloneRange();                /* he is typing: the icon goes where the cursor was */
     ffHow("Reading " + (files.length === 1 ? files[0].name : files.length + " files") + "\u2026", true);
     return run.until(files.reduce(function(ch, f){
-      return ch.then(function(){ return ffRead(f); }).then(function(r){ if (r.why) job.why = r.why; if (r.backup) job.backup = f.name; ["docs", "pdf", "other", "left"].forEach(function(k){ job[k] = job[k].concat(r[k] || []); }); })
+      return ch.then(function(){ return ffRead(f); }).then(function(r){ if (r.why) job.why = r.why; if (r.backup) job.backup = f.name; if (r.book) job.books.push(r.book); ["docs", "pdf", "other", "left"].forEach(function(k){ job[k] = job[k].concat(r[k] || []); }); })
         .catch(function(e){ console.error("file", e); job.bad.push(e); job.left.push(f.name + " (" + ffWhy(e) + ")"); });            /* the others still come */
     }, flush()).then(function(){ return Promise.all([Promise.all(job.docs.map(ffSizes)), Promise.all(job.pdf.map(pdfOpen))]); })).then(function(r){
       job.pdf = r[1]; job.pages = [].concat.apply([], job.docs.map(ffCut)); ffHow(""); ff.busy = false; job.none = none;
       if (job.bad.length === files.length) throw job.bad[0];
+      if (job.books.length && !job.pages.length && !job.pdf.length && !job.other.length) return nsAsk(job.books[0], job.books.slice(1).map(function(b){ return b.file; }));
+      job.books.forEach(function(b){ job.left.push(b.file.name + " (a Margin notebook: open it by itself, then you can write on it)"); });
       if (job.backup && !job.pages.length && !job.pdf.length) return say("That is a backup of Margin itself. Open it in Settings, Sync and backup, \u201cOpen a backup file\u201d.");
       if (!job.pages.length && !job.pdf.length) return job.other.length && state.note && state.view === "note" ? job.other.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f, job.to); }); }, Promise.resolve()).then(function(){ hint((job.why || "This kind of file cannot be shown as a page.") + " It is on this page as an icon; a tap opens it."); })
         : say(job.other.length && job.why ? job.why + " Open a page first: there it can stand as an icon." : job.other.length ? "This kind of file cannot be shown as a page. Ask Claude for it as Markdown (.md), Word, PDF or a picture." : (job.docs.reduce(function(w, d){ return w || d.notes[0] || ""; }, "") || "There is nothing in that file that can be shown.") + (job.left.length ? " Not opened: " + ffSome(job.left) + "." : ""));
@@ -38293,7 +38415,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     D.addEventListener("close", function shut(){ D.removeEventListener("close", shut); if (!job.taken) let1(); });
     body.textContent = "";
     body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf.length === 1 ? job.pdf[0].name : job.pdf.length + " PDFs"));
-    job.pdf.forEach(function(p){ if (p.doc) p.pages = pdfWhich("", p.n); else if (p.why) notes.push(p.why); });
+    job.pdf.forEach(function(p){ if (p.doc) p.pages = pdfWhich(p.from ? p.from + "-" : "", p.n); else if (p.why) notes.push(p.why); });
     if (pdfs.some(function(p){ return p.n > PDF_MAX_PAGES; })) notes.push("Only the first " + PDF_MAX_PAGES + " pages can come in at once." + (pdfs.length === 1 && only ? " For others write their numbers below, for example " + (PDF_MAX_PAGES + 1) + "-" + Math.min(2 * PDF_MAX_PAGES, pdfs[0].n) + "." : ""));
     body.appendChild(m5El("p", "ffsum", (only ? [some(pdfs.reduce(function(a, p){ return a + p.n; }, 0), "page")] : [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")]).filter(Boolean).join(" \u00b7 ")));
     if (pages.length) body.appendChild(ffStrip(pages)); else if (pdfs.length) body.appendChild(pdfStrip(pdfs[0]));
@@ -38327,7 +38449,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }
     if (only && pdfs.length === 1 && pdfs[0].n > 1){                   /* on Home too: a file of 500 pages comes in 200 at a time, and there was no way to the rest of it from there */
       var w = m5El("label", "ffwhich", "Only some of the pages"), fi = document.createElement("input"); fi.type = "text"; fi.placeholder = "for example 2-5, 9"; fi.autocomplete = "off"; fi.id = "ffWhich"; w.appendChild(fi);
-      fi.addEventListener("input", function(){ pdfs[0].pages = pdfWhich(fi.value, pdfs[0].n); say1(); }); fi.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); if (asPages && asPages.isConnected) asPages.click(); } });
+      fi.addEventListener("input", function(){ pdfs[0].pages = pdfWhich(fi.value || (pdfs[0].from ? pdfs[0].from + "-" : ""), pdfs[0].n); say1(); }); fi.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); if (asPages && asPages.isConnected) asPages.click(); } });
       body.insertBefore(w, list);
     }
     if (pages.length && n <= 2 && here && state.nbId) row("arrow-down-to-line", "On this page, below what is there", C.displayTitle(here), function(){ D.close(); ff.busy = true; ffHere(pages).catch(function(e){ say("Could not put it on the page: " + (e && e.message ? e.message : e) + "."); }).then(function(){ ff.busy = false; }); });
@@ -38362,9 +38484,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* the first pages of a PDF, small, drawn one after the other while the window is open */
   function pdfStrip(p){
-    var s = m5El("div", "ffstrip pdfstrip"), k = 1, most = Math.min(p.n, 9); s.setAttribute("aria-hidden", "true");
+    var s = m5El("div", "ffstrip pdfstrip"), k = p.from || 1, k0 = k, most = Math.min(p.n, k + 8); s.setAttribute("aria-hidden", "true");
     (function next(){
-      if (k > 1 && !s.isConnected) return;
+      if (k > k0 && !s.isConnected) return;
       if (k > most){ if (p.n > most) s.appendChild(m5El("span", "ffmore", "+" + (p.n - most))); return; }
       p.doc.getPage(k++).then(function(pg){ return pdfDraw(pg, 300); }).then(function(cv){ s.appendChild(cv); next(); }).catch(function(){});
     })();
@@ -38435,8 +38557,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var tc = { on: false, busy: false, stop: false, sheets: 98, bytes: 28e6, look: .75, wide: 1600, plain: { bytes: 180e6 } };
 
   /* ---- which pages: { page: 1 } { section: 1 } { book: 1 } { from, to } { ids } ---- */
-  function tcBook(){                                                    /* the notebook in reading order, and what hangs off its pages */
-    var nb = state.nbId;
+  function tcBook(which){                                               /* the notebook in reading order, and what hangs off its pages */
+    var nb = typeof which === "string" ? which : state.nbId;
     return Promise.all([C.notesIn(nb), C.sectionsIn(nb), C.summaryRun(nb)]).then(function(r){
       var flat = [], secs = r[1], place = {};
       C.notesBySection(C.ordinaryPages(r[0], secs), secs).forEach(function(g, i){ if (g.section && g.section.kind) return; g.notes.forEach(function(n){ place[n.id] = flat.length; flat.push({ n: n, sec: g.section ? g.section.id : null }); }); });
@@ -38598,14 +38720,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- the PDF itself ----
      sheets: { img, text: [{ s, x, y, w, h }] in dots of the picture, pt: how wide the sheet is, title: the pages that begin here } */
-  function tcPdf(sheets, title){
+  function tcPdf(sheets, title, inside){                                 /* inside: a Margin notebook, packed, that travels in the file (nsInside finds it again) */
     var parts = [], at = 0, xref = [], enc = new TextEncoder(), code = {}, chars = [];
     var put = function(x){ var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); at += u.length; }, open = function(id){ xref[id] = at; put(id + " 0 obj\n"); }, obj = function(id, s){ open(id); put(s + "\nendobj\n"); }, stream = function(id, dict, data){ open(id); put("<<" + dict + "/Length " + data.length + ">>stream\n"); put(data); put("\nendstream\nendobj\n"); };
     var hex4 = function(n){ return ("000" + n.toString(16)).slice(-4); }, uni = function(s){ var o = "<FEFF"; for (var i = 0; i < s.length; i++) o += hex4(s.charCodeAt(i)); return o + ">"; }, num = function(v){ return String(Math.round(v * 100) / 100); };
     var glyphs = function(s){ var o = ""; Array.from(s).forEach(function(c){ if (!code["_" + c]){ chars.push(c); code["_" + c] = chars.length; } o += hex4(code["_" + c]); }); return o; };
     var first = 7, id = first; sheets.forEach(function(s){ s.page = id++; s.body = id++; s.pic = id++; });
     var marks = sheets.filter(function(s){ return s.title; }); marks.forEach(function(s){ s.mark = id++; });
+    var own = inside ? id++ : 0;
     put("%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n");
+    /* first of all, so that its place is known from the first line on; every reader of PDFs passes over a kind it does not know */
+    if (own){ open(own); put("<</Type/MarginNotebook/V 1/Length " + inside.size + "/Filter/FlateDecode>>stream\n"); parts.push(inside); at += inside.size; put("\nendstream\nendobj\n"); }
     return sheets.reduce(function(ch, s){
       return ch.then(function(){
         var W = s.pt, H = W * s.img.h / s.img.w, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(H) + " 0 0 cm /I Do Q\n";
@@ -38613,7 +38738,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           var size = Math.max(3, x.h * .78 * f), n = Array.from(x.s).length, wide = n * .5 * size; if (!n || !(x.w > 0)) return;
           t += "/F " + num(size) + " Tf " + num(Math.max(5, Math.min(900, 100 * x.w * f / wide))) + " Tz 1 0 0 1 " + num(x.x * f) + " " + num(H - (x.y + x.h * .8) * f) + " Tm <" + glyphs(x.s) + "> Tj\n"; }); t += "ET\n"; }
         return tcZip(enc.encode(t)).then(function(z){
-          obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + num(W) + " " + num(H) + "]/Contents " + s.body + " 0 R/Resources<</XObject<</I " + s.pic + " 0 R>>/Font<</F 3 0 R>>>>>>");
+          obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + num(W) + " " + num(H) + "]/Contents " + s.body + " 0 R/Resources<</XObject<</I " + s.pic + " 0 R>>/Font<</F 3 0 R>>>>" + (s.link ? "/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[" + [s.link.x * f, H - (s.link.y + s.link.h) * f, (s.link.x + s.link.w) * f, H - s.link.y * f].map(num).join(" ") + "]/A<</S/URI/URI(" + s.link.url.replace(/[()\\]/g, "") + ")>>>>]" : "") + ">>");
           stream(s.body, "/Filter/FlateDecode", z);
           stream(s.pic, "/Type/XObject/Subtype/Image/Width " + s.img.w + "/Height " + s.img.h + "/BitsPerComponent 8" + (s.img.jpeg ? "/ColorSpace/DeviceRGB/Filter/DCTDecode" : "/ColorSpace[/Indexed/DeviceRGB " + (s.img.colours - 1) + "<" + s.img.pal + ">]/Filter/FlateDecode"), s.img.data);
         });
@@ -38818,13 +38943,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).then(function(){ st.all.remove(); }, function(e){ st.all.remove(); throw e; });
   }
   /* ---- the whole job. job: { list: [{ n, as }], title, about, name, claude } -> [File]; .sheets; .cost: what reading it costs Claude at most, in tokens ---- */
+  function tcName(n){ return n.replace(/[\\\/:*?"<>|\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110).trim() || "Notebook"; }
   function tcMake(job, tell){
     var st = ffStage(); st.all.classList.add("tcstage"); tc.stop = false; tc.missing = 0;
     return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){
-      st.all.remove(); var letters = 0, fit = function(n){ return n.replace(/[\\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110); };
+      st.all.remove(); var letters = 0, fit = tcName;
       if (files.picture){ var t = files.picture.type, one = [new File([files.picture], fit(job.name) + (/png/.test(t) ? ".png" : ".jpg"), { type: t })]; one.sheets = 1; one.cost = files.cost; one.picture = true; return one; } files.forEach(function(f){ f.forEach(function(s){ s.text.forEach(function(t){ letters += t.s.length + 1; }); }); });
       return files.reduce(function(ch, own, i){
-        return ch.then(function(out){ return tcPdf(own, job.title + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")).then(function(b){
+        return ch.then(function(out){ if (job.cover && !i) own.unshift(job.cover); return tcPdf(own, job.title + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : ""), i ? null : job.inside).then(function(b){
           out.push(new File([b], fit(job.name + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")) + ".pdf", { type: "application/pdf" })); return out;
         }); });
       }, Promise.resolve([])).then(function(out){ out.sheets = files.sheets; out.cost = Math.round((files.sheets * 1568 + letters / 3.6) / 100) * 100; return out; });
@@ -38884,6 +39010,149 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   try { tcStart(); } catch (e) { console.error("pages for Claude stay away", e); }
   /* ================= Pages for Claude, end ================= */
+
+  /* ================= Share a notebook, begin =================
+     His change 26, 31 Dec 2026: "I should be able to share it by WhatsApp or Gmail … as Notebook which can be read by another Margin … share it as PDF … merged into another person's
+     Margin". Chrome hands other apps only kinds of files it knows, and a file of our own is not among them. So a Margin notebook travels inside a PDF: whoever has no Margin sees the
+     pages, whoever has it opens the same file and writes on. What goes along and what does not: C.shareNotebook. What comes from others: C.takeShared, which trusts nothing. */
+  var NS_MOST = 3e9;                                                    /* a file that swells beyond this is not a notebook */
+  function nsSize(n){ return n > 1e6 ? Math.round(n / 104857.6) / 10 + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function nsHome(){ return location.origin + location.pathname.replace(/index\.html$/, ""); }
+  function nsFlow(b, how, most){
+    var n = 0, s = b.stream().pipeThrough(how); if (most) s = s.pipeThrough(new TransformStream({ transform: function(c, to){ n += c.byteLength; if (n > most) to.error(new Error("too large")); else to.enqueue(c); } }));
+    return new Response(s).blob();
+  }
+  function nsInside(head, file){
+    var m = /^%PDF-1\.\d\n[^\n]{1,12}\n\d+ 0 obj\n<<\/Type\/MarginNotebook\/V (\d+)\/Length (\d+)\/Filter\/FlateDecode>>stream\n/.exec(head); if (!m) return null;
+    return { v: Number(m[1]), from: m[0].length, to: m[0].length + Number(m[2]), file: file };
+  }
+  function nsRead(k){
+    if (k.v !== 1) return Promise.reject(new Error("this notebook was made with a newer Margin. Close Margin and open it again, then it can read it"));
+    if (k.to > k.file.size) return Promise.reject(new Error("the file did not arrive whole. Fetch it once more"));
+    return nsFlow(k.file.slice(k.from, k.to), new DecompressionStream("deflate"), NS_MOST).catch(function(e){ console.error("notebook in a file", e); throw new Error("the notebook in this file is damaged. Ask for it once more"); }).then(function(b){ return C.openShared(b); });
+  }
+  /* the first sheet: what this is, and how to write on it. It is the only thing somebody without Margin has to go by */
+  function nsCover(info){
+    fontIn(["n4", "n7"]);
+    var W = 1190, H = 1684, L = 130, cv = document.createElement("canvas"), x = cv.getContext("2d", { willReadFrequently: true }), y = 0, text = [], url = nsHome(), link = null, i; cv.width = W; cv.height = H;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#dfe4e0"; x.fillRect(L, 130, 96, 96); x.fillStyle = "#fff"; x.fillRect(L + 12, 142, 72, 72); x.fillStyle = "#1b3fc4"; x.fillRect(L + 38, 142, 3, 72); x.fillStyle = "#c2cbc6"; for (i = 0; i < 6; i++) x.fillRect(L + 42, 152 + i * 10.5, 36, 1.5);
+    function line(words, size, bold, colour, gap, left){
+      x.font = (bold ? "700 " : "400 ") + size + 'px "Margin Text", sans-serif'; x.fillStyle = colour || "#1a1d1b"; var at = left || L, room = W - L - at, l = "";
+      function out(){ x.fillText(l, at, y); text.push({ s: l, x: at, y: y - size, w: x.measureText(l).width, h: size * 1.25 }); y += Math.round(size * 1.42); l = ""; }
+      String(words).split(/\s+/).forEach(function(w){
+        if (l && x.measureText(l + " " + w).width > room) out();
+        while (x.measureText(w).width > room && w.length > 4){ var n = w.length; while (n > 4 && x.measureText(w.slice(0, n)).width > room) n--; l = w.slice(0, n); w = w.slice(n); out(); }       /* one word wider than the sheet */
+        l = l ? l + " " + w : w;
+      }); if (l) out(); y += gap || 0;
+    }
+    y = 192; line("Margin", 34, true, "#1a1d1b", 0, L + 122); y = 340; line(info.name, info.name.length > 60 ? 44 : 60, true, "", 4); line(info.says, 29, false, "#55605a", 74);
+    line(info.show ? "The pages follow, to read and to print." : "This file holds a notebook.", 36, true, "", 12);
+    line((info.show ? "The notebook itself is in this file too. Opened" : "Opened") + " in Margin, it becomes a notebook of your own: write on it with a pen or type. The one it comes from does not change.", 30, false, "", 74);
+    line("How to write on it", 36, true, "", 12); line("1.  Save this file on your device.", 30, false, "", 12); line("2.  Open Margin in Chrome:", 30, false, "", 0); var top = y; line(url, 30, false, "#1b3fc4", 12, L + 44); link = { x: L + 44, y: top - 34, w: W - 2 * L - 44, h: y - top, url: url };
+    line("3.  Tap \u201cOpen a file\u201d, beside \u201cNew notebook\u201d, and choose this file.", 30, false, "", 34); line("Margin is on your Android device already? Then share this file and choose Margin.", 27, false, "#55605a", 0);
+    return tcPack(cv).then(function(img){ return { img: img, text: text, pt: 595, title: "How to write on it", link: link }; });
+  }
+  function nsOpen(books){
+    var D = tc.dlg, body = tc.body, one = books.length === 1, as = "margin", o = { show: true, sound: false, extra: true }, sounds = [], names = books.map(function(b){ return b.name; }), can = false;
+    if (!tc.on || tc.busy || !D || !books.length) return Promise.resolve();
+    try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(["%PDF"], "a.pdf", { type: "application/pdf" })] })); } catch (e) {}
+    var ids = {}; (state.allNotes || []).forEach(function(n){ if (!n.deletedAt && books.some(function(b){ return b.id === n.notebookId; })) ids[n.id] = 1; });
+    return flush().then(function(){ return C.audioOver(ids); }).then(function(l){
+      var all = l.length; sounds = l.filter(function(a){ return a.blob && a.blob.size > 0; }); body.textContent = ""; D.setAttribute("aria-label", "Share");
+      body.appendChild(m5El("h3", "", one ? "Share \u201c" + names[0] + "\u201d" : "Share " + books.length + " notebooks")); body.appendChild(m5El("p", "ffsum", can ? "With WhatsApp, Gmail, Drive or any other app, or as a file on this device." : "As a file, to send with WhatsApp, by e-mail or as you like."));
+      var seg = m5El("div", "tcwhat"), opts = m5El("div", "tcopts"), sum = m5El("p", "ffsum tcsum"), foot = m5El("div", "tcfoot"); [seg, opts, sum, foot].forEach(function(e){ body.appendChild(e); });
+      [["margin", "Margin notebook", "to write on, in another Margin"], ["pdf", "PDF", "to read and to print"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.as = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ as = c[0]; paint(); }); seg.appendChild(q); });
+      function sw(words, sub, key){ var l = m5El("label", "tcsw"), i = document.createElement("input"), t = m5El("span"); i.type = "checkbox"; i.checked = o[key]; i.dataset.key = key; t.appendChild(m5El("b", "", words)); t.appendChild(m5El("small", "", sub)); l.appendChild(i); l.appendChild(t); i.addEventListener("change", function(){ o[key] = i.checked; paint(); }); opts.appendChild(l); return l; }
+      var s1 = sw("Its pages can be seen without Margin too", "off: only a sheet that says how to open it; a much smaller file", "show"),
+          s2 = sounds.length ? sw("With " + (sounds.length === 1 ? "the recording" : "the " + sounds.length + " recordings"), nsSize(sounds.reduce(function(a, x){ return a + x.blob.size; }, 0)) + (all > sounds.length ? "; " + some(all - sounds.length, "other") + " not on this device" : ""), "sound") : null,
+          s3 = sw("Short notes and working pages too", "each behind the page it belongs to", "extra");
+      function paint(){
+        Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(q.dataset.as === as)); }); s1.hidden = as !== "margin"; if (s2) s2.hidden = as !== "margin"; s3.hidden = as !== "pdf";
+        sum.textContent = as === "margin" ? "They get a copy: what they write comes back only if they send it back. Not in it: deleted pages, what was rubbed out, your stars and bookmarks." : "Page after page as they look, with the lines of the paper.";
+        foot.textContent = ""; two(function(){ run("send"); }, function(){ run("keep"); }, "Send\u2026");
+      }
+      function two(send, keep, words){
+        if (can){ var a = m5El("button", "tcgo nssend", words); a.type = "button"; a.title = "Opens the list of apps"; a.addEventListener("click", send); foot.appendChild(a); }
+        var b = m5El("button", (can ? "m5item" : "tcgo") + " nskeep", "Save on this device"); b.type = "button"; if (can) b.style.setProperty("--ico", "var(--i-archive)"); b.addEventListener("click", keep); foot.appendChild(b);
+      }
+      function make(nb, tell){
+        var says = "", list = null, extra = as === "margin" || o.extra;
+        return tcBook(nb.id).then(function(book){
+          var flat = book.flat.map(function(x){ return x.n; });
+          return tcWith(book, flat, extra).then(function(all){ list = all; if (!all.length) throw new Error("there is no page in \u201c" + nb.name + "\u201d yet"); says = some(flat.length, "page") + (extra && all.length > flat.length ? " and " + some(all.length - flat.length, "short note or working page", "short notes and working pages") : ""); });
+        }).then(function(){
+          if (as === "pdf") return tcMake({ list: list, book: nb.name, title: nb.name, name: nb.name, claude: false }, tell);
+          return C.shareNotebook(nb.id, { sound: o.sound, tell: o.show ? null : tell }).then(function(r){ return nsFlow(r.file, new CompressionStream("deflate")); }).then(function(inside){
+            var file = nb.name + " - Margin notebook", cover = { name: nb.name, show: o.show, says: "A notebook made with Margin \u00b7 " + says + " \u00b7 " + new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) };
+            return nsCover(cover).then(function(c){
+              if (o.show) return tcMake({ list: list, book: nb.name, title: nb.name, name: file, claude: false, inside: inside, cover: c }, tell);
+              return tcPdf([c], nb.name, inside).then(function(b){ return [new File([b], tcName(file) + ".pdf", { type: "application/pdf" })]; });
+            });
+          });
+        });
+      }
+      function run(then){
+        tc.busy = true; tc.stop = false; [seg, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
+        var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt); sum.textContent = "One moment\u2026";
+        books.reduce(function(ch, nb, k){
+          return ch.then(function(out){ if (tc.stop) throw new Error("stopped"); return make(nb, function(i, n){ sum.textContent = (one ? "Page " : nb.name + ": page ") + (i + 1) + " of " + n + "\u2026"; fill.style.width = Math.round(100 * (k + i / n) / books.length) + "%"; }).then(function(f){ return out.concat(Array.prototype.slice.call(f)); }); });
+        }, Promise.resolve([])).then(function(files){
+          if (tc.stop) throw new Error("stopped"); tc.busy = false; tc.files = files; var size = files.reduce(function(q, f){ return q + f.size; }, 0);
+          sum.textContent = "Ready: " + (files.length === 1 ? files[0].name : files.length + " files") + " \u00b7 " + nsSize(size) + (size > 24e6 ? ". Too large for an e-mail (25 MB); WhatsApp and Drive take it." : ".");
+          function keep(){ files.reduce(function(ch, f){ return ch.then(function(){ download(f, f.name); return new Promise(function(r){ setTimeout(r, files.length > 1 ? 500 : 60); }); }); }, Promise.resolve()).then(function(){ done(files.length === 1 ? "Saved in Downloads: " + files[0].name : "Saved in Downloads: " + files.length + " files"); }); }
+          function send(){
+            var d = { files: files, title: one ? names[0] : names.join(", ") }; if (as === "margin") d.text = (one ? "\u201c" + names[0] + "\u201d is a notebook" : "These are notebooks") + " made with Margin. To write on " + (one ? "it" : "them") + ", open the file in Margin: " + nsHome();
+            return navigator.share(d).then(function(){ done(""); }).catch(function(e){ if (e && /^(Abort|NotAllowed|InvalidState)Error$/.test(e.name)) return; console.error("share", e); say("This device would not hand it over. Save the file and send it from the other app."); });
+          }
+          function done(words){ if (D.open) D.close(); if (sh.on) shPick(false); if (words) hint(words); }
+          foot.textContent = ""; two(send, keep, "Send it\u2026");
+          if (then === "keep") return keep();
+          if (navigator.userActivation && navigator.userActivation.isActive) return send();           /* it was quick: his tap still counts. Else he taps once more, Chrome wants it so */
+        }).catch(function(e){ tc.busy = false; if (e && e.message === "stopped"){ [seg, opts].forEach(function(q){ q.hidden = false; }); return paint(); } console.error("share", e); D.close(); say("The file could not be made: " + ffWhy(e) + "."); });
+      }
+      paint(); if (!D.open) D.showModal(); body.scrollTop = 0;
+    }).catch(function(e){ console.error("share", e); say("The notebook could not be read: " + ffWhy(e) + "."); });
+  }
+  /* ---- a file with a notebook in it was opened. more: files that wait their turn ---- */
+  function nsAsk(book, more){
+    var D = ff.dlg, body = ff.body, went = false, next = function(){ if (more && more.length) setTimeout(function(){ ffOpen(more); }, 350); };
+    ff.busy = true; ffHow("Reading the notebook\u2026");
+    return nsRead(book).then(function(got){ return C.sharedHere(got).then(function(here){ return [got, here]; }); }).then(function(r){
+      var got = r[0], b = got.words, here = r[1], i = b.shared, name = String(b.notebooks[0].name || "Notebook").slice(0, 200), n = b.notes.length, main = b.notes.filter(function(x){ return x && !x.worksFor && !Array.isArray(x.covers); }).length, dir = (state.groups || []).filter(function(g){ return g.id === homeFolder(); })[0] || null, snd = got.seen.filter(function(a){ return a.kind === "audio"; }).length;
+      b.notes.forEach(function(x){ if (x) x.html = safeHtml(x.html); });                             /* nothing that could run is even stored */
+      ffHow(""); ff.busy = false; body.textContent = ""; body.appendChild(m5El("h3", "", "\u201c" + name + "\u201d"));
+      body.appendChild(m5El("p", "ffsum", ["A Margin notebook", some(main, "page"), n > main ? some(n - main, "short note or working page", "short notes and working pages") : "", snd ? some(snd, "recording") : "", i.at > 0 ? "sent on " + new Date(i.at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : ""].filter(Boolean).join(" \u00b7 ")));
+      var list = m5El("div", "ffrows"); body.appendChild(list);
+      D.addEventListener("close", function shut(){ D.removeEventListener("close", shut); if (!went) next(); });
+      function row(icon, words, sub, fn){ var q = m5El("button", "m5item ffrow"), t = m5El("span"); q.type = "button"; q.style.setProperty("--ico", "var(--i-" + icon + ")"); t.appendChild(m5El("b", "", words)); if (sub) t.appendChild(m5El("small", "", sub)); q.appendChild(t); q.addEventListener("click", function(){ if (went) return; went = true; D.close(); fn(); }); list.appendChild(q); return q; }
+      function take(how){
+        var says = "Putting it into your notes\u2026"; ff.busy = true; ffHow(says);
+        return flush().then(function(){ return how === "join" ? safetyCopy("before opening " + book.file.name, true) : null; }).then(function(){ return C.takeShared(got, how, function(at, of){ if (of > 2e7) ffHow(says + " " + Math.round(100 * at / of) + " %"); }); }).then(function(res){
+          var own = {}; if (how !== "join" && dir) own.groupId = dir.id; if (how === "copy" && here === "here") own.name = name + " (second)";
+          return (Object.keys(own).length ? C.updateNotebook(res.nbId, own) : Promise.resolve()).then(refreshLists).then(function(){
+            ffHow(""); ff.busy = false; if (typeof warmDropAll === "function") warmDropAll(); if (typeof scheduleSync === "function") scheduleSync(1500);
+            if (how !== "join") pushBigOp({ label: "the notebook \u201c" + name + "\u201d", undo: function(){ return C.deleteNotebook(res.nbId).then(function(){ if (state.nbId === res.nbId) go({}); return refreshLists(); }); }, redo: function(){ return C.restoreNotebook(res.nbId).then(refreshLists); } });
+            go({ nbId: res.nbId });
+            var l = [res.newPages ? some(res.newPages, "new page") : "", res.joined ? "handwriting of both on " + some(res.joined, "page") : "", res.conflicts ? some(res.conflicts, "page") + " with other words, beside yours" : "", !res.newPages && !res.joined && !res.conflicts && res.updated ? some(res.updated, "page") + " brought up to date" : "", res.older ? some(res.older, "page") + " of yours stayed as they are: they were changed later" : ""].filter(Boolean);
+            say(how !== "join" ? "\u201c" + name + "\u201d is yours now: " + some(main, "page") + (n > main ? " and what belongs to them" : "") + ". Write on it as you like." : "\u201c" + name + "\u201d: " + (l.length ? l.join(", ") : "there was nothing new in the file") + ".");
+          });
+        }).catch(function(e){ ffHow(""); ff.busy = false; console.error("notebook in a file", e); refreshLists(); say(e && e.some ? "The pages are in, but not all pictures and drawings: " + whyNot(e) + " Open the file once more and bring in what is new." : "The notebook could not be taken in: " + whyNot(e) + " Nothing was changed."); }).then(next);
+      }
+      if (here === "here"){ row("arrow-down-to-line", "Bring in what is new", "\u201c" + name + "\u201d is here already. New pages and new writing come in; yours stays.", function(){ take("join"); }); row("copy", "Take it as a second notebook", "beside the one that is here", function(){ take("copy"); }); }
+      else row("notebook", "Take it into my notebooks", (dir ? "in " + dir.name + ", " : "") + "to write on; the one it comes from does not change", function(){ take(here === "binned" ? "copy" : "new"); });
+      if (book.file.size - book.to > 30000 || main > 1) row("file-text", "Only the pages, as pictures", "like any other PDF", function(){ nsPages(book.file, next); });
+      if (!D.open) D.showModal(); body.scrollTop = 0; list.querySelector("button").focus({ preventScroll: true });
+      if (book.file.size < 6e7) pdfOpen(book.file).then(function(p){                                /* the first pages, small, as soon as they are there; a very large file is not read a second time for that */
+        if (!p.doc) return; if (went || !D.open || p.n < 2 || !list.isConnected) return p.doc.destroy(); p.from = 2; body.insertBefore(pdfStrip(p), list); D.addEventListener("close", function shut(){ D.removeEventListener("close", shut); p.doc.destroy(); });
+      }).catch(function(){});
+    }).catch(function(e){ ffHow(""); ff.busy = false; console.error("notebook in a file", e); say("The notebook could not be opened: " + ffWhy(e) + "."); next(); });
+  }
+  function nsPages(file, next){
+    ff.busy = true; ffHow("Reading " + file.name + "\u2026"); ffRun();
+    return pdfOpen(file).then(function(p){ ffHow(""); ff.busy = false; if (!p.doc) return say(p.why); if (p.n > 1) p.from = 2; ffAsk({ docs: [], pdf: [p], pages: [], other: [], left: [], bad: [], files: [file], none: 0, to: null }); ff.dlg.addEventListener("close", function shut(){ ff.dlg.removeEventListener("close", shut); next(); }); })
+      .catch(function(e){ ffHow(""); ff.busy = false; say("Could not open " + file.name + ": " + ffWhy(e) + "."); next(); });
+  }
+  /* ================= Share a notebook, end ================= */
 
   /* ===================== From Claude, for a page he has, begin =====================
      Claude never writes into a page of his. What is meant for the foot of one lies beside it, as a record of its own
@@ -40019,7 +40288,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       });
     }).then(function(){
       return clockSteady() ? C.purgeExpired().catch(function(e){ console.warn("the old trash could not be cleared", e); }) : 0;      /* no reason to keep him from his notes */
-    }).then(function(){ return C.getMeta("sort", "edited"); });
+    }).then(function(){ return C.getMeta("sort", null); }).then(function(v){
+      /* Nothing was ever chosen. Somebody new finds the pages in the order of the notebook, as in one of paper (b252); a library from before stays as it was, the last written first. */
+      return v || C.allNotes({ includeDeleted: true }).then(function(l){ v = l.length ? "edited" : "pages"; return C.setMeta("sort", v, 1); }).then(function(){ return v; }, function(){ return v || "edited"; });
+    });
   }).then(function(sortMode){
     state.sort = sortMode;
     $("sortSel").value = sortMode;
