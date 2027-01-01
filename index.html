@@ -40099,7 +40099,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function tcMake(job, tell){
     var st = ffStage(); st.all.classList.add("tcstage"); tc.stop = false; tc.missing = 0;
     tc.docs = {};
-    return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){ tc.held = files.some(function(f){ return f.some && f.some(function(s){ return s.hold; }); });
+    return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){ tc.held = !job.claude && files.some(function(f){ return f.some(function(s){ return s.hold; }); });
       st.all.remove(); var letters = 0, fit = tcName;
       if (files.picture){ var t = files.picture.type, one = [new File([files.picture], fit(job.name) + (/png/.test(t) ? ".png" : ".jpg"), { type: t })]; one.sheets = 1; one.cost = files.cost; one.picture = true; return one; } files.forEach(function(f){ f.forEach(function(s){ s.text.forEach(function(t){ letters += t.s.length + 1; }); }); });
       return files.reduce(function(ch, own, i){
