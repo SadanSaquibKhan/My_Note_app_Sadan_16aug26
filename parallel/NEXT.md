@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 14:55, written by chat MG-01. `main` is **b254**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 16:52, written by chat MG-01. `main` is **b255**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -37,7 +37,9 @@ does not know it passes on untouched · a page keeps the look it was written wit
   `SyncCore.makeEngine({…})` call of `index.html`; `MARGIN_PACKS=1` with `syncsim`, `syncfaults`, `joint`, `disaster`, `big-12-sync`; `realserver`. From then on the way back leads only to b252 or later: say so in the log line. Rules: "Packed handwriting on its way".
 - [ ] **F3. Nobody writes for long without a second copy** (level: must before strangers). The notes lie in the browser; who clears its data has nothing. After the first pages, not in the first minute, and in one tap: a folder on this device (Chrome on Android can write into one since version 132: does `showDirectoryPicker` work on his tablet? He has to try), or sync. Then say in one
   quiet line where the last copy is. `folderBtn`, `backupBar`, `Settings, Sync and backup` are there.
-- [ ] **F4. Five screens and a slow processor** (level: should). 360 x 800, 800 x 1280, 876 x 1351, 1400 x 827, 1366 x 768, once with the processor six times slower: time until the first page can be written on, a page turn, the pen. A table in this file, then the worst thing first. Also Samsung Internet and Edge, as far as they can be had.
+- [x] **F4. Five screens and a slow processor**: b255 (`firstlook-browser`, rules: "The first look, and a screen with room for one thing"). Walked through as a stranger at 360 x 740, 740 x 340, 800 x 1230, 1280 x 750, 1366 x 660 and 1536 x 760; the worst things are repaired (on every phone the three dots were out of sight, and the pages of all sections but one).
+  Speed, with a library of 400 pages, the processor 1, 4 and 6 times slower (milliseconds): the first ink after 142 / 424 / 624 · a page turn 60 / 267 / 335 · Home 59 / 172 / 204 · back to the page 90 / 383 / 574 · longest block while writing 69 / 299 / 467, nearly all of it painting, which this machine does without a graphics chip; Margin's own work for one movement of the pen is 2.8 at six times slower.
+  Nothing in it asks for a repair. It needs Chrome 111 (March 2023) or a browser built on it. Samsung Internet and Edge were not to be had here: open.
 - [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future"). Looked at that evening: how Samsung Notes (.sdocx) and Goodnotes (.goodnotes) keep their notes has been taken apart and published by others, with programs that run in a browser (`leivorn/sdocx`, `twangodev/sdocx`; `franzthiemann/goodparse`): strokes with width and
   press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
 - [x] **F7. The PDF itself stays beside its pages**: b254. Rules: "The PDF itself is kept with its pages". What can be made of it: F9.
@@ -97,6 +99,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 1 Jan 2027, 16:52 · MG-01 · b255 (his change 29; F4). On `claude/mg01-b256`, built and not released yet: F3 (the second copy), and the name and icon for now. **Next: release b256**, then F9.
 - 1 Jan 2027, 04:50 · nightly run · b254 (F7: the PDF itself stays) built and tested on `claude/f7-original-pdf`, not released: the push to `main` was stopped by the session's permission check. F9 is new: what can be made of it. **Next: release F7**, then F4, then F8.
 - 1 Jan 2027, 01:23 · MG-01 · b253 (his change 28; pictures sharp; `penforever`; the museum with backup files). **Next: F7.**
 - 31 Dec 2026, night · MG-01 · b252 (his changes 26 and 27; F1; F2 as far as reading; A7). F6 looked at, F7 and F8 are new. b253 (his change 28, recordings; pictures kept sharp) stands on `claude/mg01-b253`.
