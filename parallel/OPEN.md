@@ -88,4 +88,5 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 ## found on 31 Dec, after the reading
 
 - **The very foot of a page.** "Type" is on and he taps on the last centimetre of a page, below the end of `#body` (the element there is `.sheet`): no typing line, no keyboard. Rare. (`keyboard-browser` on its side, last check.)
-- **Once only, 1 Jan 2027:** in the whole run of b253 `big-19-nothingruns` stood still for eight minutes after "names and tags:" (a call to the page that never came back); four runs before and after went through in 80 to 90 seconds, two of them beside another browser. If it ever happens again: something in `poke` or in the search with odd words can hold the app; look there first.
+- **Found, 1 Jan 2027: why `big-19-nothingruns` stood still** (three times in two days, at "names and tags:"). Not the app: Chrome had begun to open the next page and never went on. Seen from outside while it happened: no connection to the server, no question open, the old page alive; stopped and asked for once more, it opened at once.
+  `tests/_browser.mjs` does that by itself now after twenty seconds and says so in the log; a page that does not answer a question for four minutes is asked what it is busy with, and the suite goes on with an error instead of standing still.

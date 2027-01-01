@@ -36,12 +36,29 @@ export class Cdp {
       if (m.id && c.pending.has(m.id)){ const p = c.pending.get(m.id); c.pending.delete(m.id);
         m.error ? p.reject(new Error(p.method + ": " + m.error.message)) : p.resolve(m.result || {}); }
       /* "Leave this page? Something is not saved yet": asked when a suite goes on to its next page faster than the app has written. Nobody answers here, and the tab stood still for good. */
-      else if (m.method === "Page.javascriptDialogOpening" && m.params && m.params.type === "beforeunload") c.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); });
+      else if (m.method === "Page.javascriptDialogOpening" && m.params && m.params.type === "beforeunload") c.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
+      /* any other question of the browser itself holds the page for ever too: it is answered with no, and written down (1 Jan 2027) */
+      else if (m.method === "Page.javascriptDialogOpening"){ console.log("  (the browser asked: " + (m.params || {}).type + " " + JSON.stringify(String((m.params || {}).message)).slice(0, 200) + ")"); c.send("Page.handleJavaScriptDialog", { accept: false }).catch(() => {}); }
+      else if (m.method === "Debugger.paused" && c.looking) c.looking(m.params.callFrames || []); });
     return c;
   }
   send(method, params = {}){ const id = ++this.seq;
-    return new Promise((res, rej) => { this.pending.set(id, { resolve: res, reject: rej, method });
+    return new Promise((res, rej) => { const clock = method === "Runtime.evaluate" ? setTimeout(() => this.stuck(id, params.expression), 240000) : method === "Page.navigate" ? setTimeout(() => this.again(id, params), 20000) : 0;
+      if (clock && clock.unref) clock.unref(); const end = f => x => { clearTimeout(clock); f(x); };
+      this.pending.set(id, { resolve: end(res), reject: end(rej), method });
       this.ws.send(JSON.stringify({ id, method, params })); }); }
+  /* Chrome itself sometimes begins to open a page that is asked for right behind another one, and never goes on: nothing is sent to the server, no question stands open, the old page answers as if nothing were (seen from outside on
+     1 Jan 2027, after big-19 had stood still for ten minutes three times in two days). Stopped and asked for once more, it opens at once. */
+  again(id, params){ const p = this.pending.get(id); if (!p) return; console.log("  (Chrome began to open a page and did not go on for twenty seconds: asked for once more)"); this.pending.delete(id); const n = ++this.seq; this.pending.set(n, p);
+    this.ws.send(JSON.stringify({ id: ++this.seq, method: "Page.stopLoading", params: {} })); setTimeout(() => this.ws.send(JSON.stringify({ id: n, method: "Page.navigate", params })), 300); }
+  /* A page that has not answered for four minutes: a suite stood still like that twice, for ten minutes, and nobody knew where (big-19, 1 Jan 2027). Now it says what was asked and what the page is doing, and goes on with an error. */
+  async stuck(id, what){
+    const p = this.pending.get(id); if (!p) return; const words = "no answer from the page for four minutes to: " + String(what).replace(/\s+/g, " ").slice(0, 260); console.log("  (" + words + ")");
+    const frames = await new Promise(res => { this.looking = res; for (const m of ["Debugger.enable", "Debugger.pause"]) this.ws.send(JSON.stringify({ id: ++this.seq, method: m, params: {} })); setTimeout(() => res(null), 6000); }); this.looking = null;
+    console.log(frames ? "  (the page is busy in: " + frames.slice(0, 12).map(f => (f.functionName || "?") + ":" + (f.location.lineNumber + 1)).join(" < ") + ")" : "  (no program of the page is running: it waits for something)");
+    for (const m of ["Debugger.resume", "Debugger.disable"]) this.ws.send(JSON.stringify({ id: ++this.seq, method: m, params: {} }));
+    if (this.pending.has(id)){ this.pending.delete(id); p.reject(new Error(words)); }
+  }
 }
 export async function ev(cdp, expression){
   const o = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
