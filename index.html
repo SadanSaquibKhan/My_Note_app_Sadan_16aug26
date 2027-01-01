@@ -37009,7 +37009,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var SX_FRONT = [
     ["Your notes", ["sync"]],
     ["Writing", ["writing", "penbtn", "fingers", "pages", "typing"]],
-    ["The app", ["look", "bars", "rec", "asapp"]],
+    ["The app", ["look", "bars", "rec"]],
     ["Help", ["guide", "report", "about"]]
   ];
   /* Every page: its name, its icon, where its arrow leads, how it stands now, and its rows.
@@ -37199,13 +37199,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setTapHear", "Tap a word with a finger to hear it", "A small button with the time appears beside the word. Nothing plays before you press it."],
       ["note", "With the screen off, or another app in front, the tablet may give Nibleaf no sound. For a lecture, leave Nibleaf open."]
     ] },
-    asapp: { name: "Nibleaf as an app", icon: "arrow-down-to-line", press: "installBtn", words: "install home screen icon desktop taskbar dock pwa", now: function(){ return instOn() ? "It is one" : "Its own icon, the whole screen"; } },
     guide: { name: "What can I do here?", icon: "circle-question-mark", press: "featGuideBtn", now: function(){ return "Every tool and gesture, one line each"; } },
     report: { name: "Report a problem", icon: "message-square-quote", press: "faultBtn", words: "error bug fault crash broken wrong", now: function(){ return "Write down what went wrong, and copy it"; } },
     about: { name: "About Nibleaf", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [
       "",
       ["say", function(){ return "Nibleaf, build " + String(C.BUILD || "").split("\u00b7").pop().trim().replace(/^b/, ""); }],
       ["say", function(){ return "Your notes are on this device and, if copying is on, on " + (ppGuest() ? "the server of the person who invited you" : "your own server") + ". Nowhere else. If this browser\u2019s data is cleared, notes that were not copied or saved to a file are gone."; }],
+      ["do", "installBtn", "Nibleaf as an app", "Its own icon, the whole screen, and the browser keeps what you write. Install it on the desktop, the taskbar or the Home Screen.", "Show"],
       ["do", "privacyBtn", "Your notes and who can see them", "What is kept where, and what goes over the internet.", "Read"],
       ["do", "licencesBtn", "What Nibleaf is made with", "The parts others made, and their licences.", "Read"],
       ["do", "screenBtn", "Check the screen", "Shows whether the app has the whole screen.", "Check"],
@@ -39496,7 +39496,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (instOn()) return say("It is one already: this is the app, not a tab of the browser.");
     var q = inst.ask; if (!q) return say(instHow());
     inst.ask = null;                                                 /* the browser lets it be asked once */
-    try { Promise.resolve(q.prompt()).then(function(){ return q.userChoice; }).then(function(c){ if (c && c.outcome !== "accepted") hint("Not now, then. Settings has it, under \u201cNibleaf as an app\u201d."); }, function(){ say(instHow()); }); }
+    try { Promise.resolve(q.prompt()).then(function(){ return q.userChoice; }).then(function(c){ if (c && c.outcome !== "accepted") hint("Not now, then. Settings, About Nibleaf has it."); }, function(){ say(instHow()); }); }
     catch (e) { say(instHow()); }
   }
   window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); inst.ask = e; });
