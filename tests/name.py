@@ -15,7 +15,7 @@ read = lambda f: open(root + "/" + f, encoding="utf-8").read()
 now = re.search(r'<meta name="application-name" content="([^"]+)">', read("index.html")).group(1)
 if new and not re.fullmatch(r"[A-Za-z][A-Za-z0-9 .-]{1,18}[A-Za-z0-9]", new): sys.exit("the name may have 3 to 20 letters, figures, blanks, points and hyphens")
 word = re.compile(r"(?<![\w-])" + re.escape(now) + r"(?![\w-])(?! changes| Text| Mono| Signs| Ticks)")
-FILES = ["index.html", "sync-client.js", "sw.js", "privacy.html", "licences.html", "manifest.webmanifest", "news.json"]
+FILES = ["index.html"] + sorted(f[len(root) + 1:] for p in ("*.html", "*.js", "*.webmanifest") for f in glob.glob(root + "/" + p) if not re.search(r"/(index\.html|pdf\.)", f)) + ["news.json"]
 # what the tests expect to read goes along; not where the letters or the link for Claude are looked at
 FILES += sorted(f[len(root) + 1:] for f in glob.glob(root + "/tests/*.mjs") + glob.glob(root + "/tests/*.js") if not re.search(r"claudelink|onefont|penforever|museum", f))
 def blind(t, f):
