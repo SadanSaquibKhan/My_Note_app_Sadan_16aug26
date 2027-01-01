@@ -21,8 +21,8 @@ await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListe
 const only = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 const want = k => !only || only.split(",").includes(k);
 
-/* a notebook: pages per section, typed lines per page, paper added per page */
-const makeBook = (secs, lines, extra) => call(cdp, async function(secs, lines, extra){
+/* a notebook: pages per section, typed lines per page, paper added per page; tall: a height of its own for some, like the pages of a PDF (b257), 0 for none */
+const makeBook = (secs, lines, extra, tall) => call(cdp, async function(secs, lines, extra, tall){
   const C = MarginCore, nb = await C.createNotebook("__chip " + Date.now(), "slate");
   const first = (await C.notesIn(nb.id))[0], s0 = (await C.sectionsIn(nb.id))[0];
   const made = [], ex = {}; let k = 0;
@@ -32,11 +32,11 @@ const makeBook = (secs, lines, extra) => call(cdp, async function(secs, lines, e
       const n = k ? await C.createNote(nb.id, "S" + (s + 1) + "P" + p, sec.id) : first;
       const L = lines[k % lines.length]; let html = "";
       for (let i = 1; i <= L; i++) html += `<p data-lm="${k + 1}-${i}">S${s + 1}P${p} line ${i} the quick brown fox</p>`;
-      await C.saveNote(n.id, { title: "S" + (s + 1) + "P" + p, sectionId: sec.id, html });
+      const own = tall ? tall[k % tall.length] : 0; await C.saveNote(n.id, { title: "S" + (s + 1) + "P" + p, sectionId: sec.id, html, ...(own ? { look: { f: 1, t: own } } : {}) });
       const a = await C.getPageInk(n.id, { create: true }), strokes = [];
       const more = (extra && extra[k]) || 0; if (more) ex[n.id] = more;
       const y = 300 + 40 * (k % 12), bar = C.newStroke("pen", "ink", 6); bar.pts = [120, y, .7, 250, y, .7, 380, y, .7, 500, y, .7, 620, y, .7]; strokes.push(bar);
-      for (let q = 0; q < 40; q++){ const st = C.newStroke("pen", "ink", 2), x0 = 80 + (q % 8) * 78, y0 = 160 + Math.floor(q / 8) * 260, pts = [];
+      for (let q = 0; q < 40; q++){ const st = C.newStroke("pen", "ink", 2), x0 = 80 + (q % 8) * 78, y0 = 160 + Math.floor(q / 8) * 260, pts = []; if (own && y0 > own - 60) continue;
         for (let i = 0; i < 24; i++) pts.push(x0 + i * 2 + Math.sin(i + q) * 6, y0 + Math.cos(i * .7 + q) * 10, .6); st.pts = pts; strokes.push(st); }
       await C.saveAsset(a.id, { strokes });
       made.push({ id: n.id, n: k + 1, barY: y, sec: s + 1, p });
@@ -44,7 +44,7 @@ const makeBook = (secs, lines, extra) => call(cdp, async function(secs, lines, e
   }
   if (Object.keys(ex).length) await C.setMeta("pageExtra", ex);
   return { nbId: nb.id, pages: made };
-}, secs, lines, extra || null);
+}, secs, lines, extra || null, tall || null);
 
 /* ---- what is on the screen in every painted frame ---- */
 const startFrames = fx => call(cdp, function(ids){
@@ -169,6 +169,11 @@ try {
     await sweep(fx, "bookChip", "slowly");
     T.head("the same, briskly:");
     await sweep(fx, "bookChip", "briskly", { speed: 420, limits: { uneven: 3.2, wrong: 330, holes: 2 } });
+  }
+  if (want("sheets")){
+    T.head("pages with a height of their own, as a PDF of A4 and slides brings them, among others (b257):");
+    fx = await makeBook([9], [6, 12], null, [1151, 900, 0, 900, 1151, 1151, 900]);
+    await sweep(fx, "bookChip", "sheets"); await sweep(fx, "secChip", "sheets, the blue chip", { from: 4 });
   }
   if (want("typed")){
     T.head("pages of very different length, some with ninety typed lines, paper added to others:");
