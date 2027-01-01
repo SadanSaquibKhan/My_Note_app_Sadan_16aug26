@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 18:31, written by chat MG-01. `main` is **b256**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 20:59, written by chat MG-01. `main` is **b257**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -42,9 +42,11 @@ does not know it passes on untouched · a page keeps the look it was written wit
 - [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future"). Looked at that evening: how Samsung Notes (.sdocx) and Goodnotes (.goodnotes) keep their notes has been taken apart and published by others, with programs that run in a browser (`leivorn/sdocx`, `twangodev/sdocx`; `franzthiemann/goodparse`): strokes with width and
   press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
 - [x] **F7. The PDF itself stays beside its pages**: b254. Rules: "The PDF itself is kept with its pages". What can be made of it: F9.
-- [ ] **F9. Use the PDF that is kept** (level: should; this is what he will see of F7; one of these in a night, in this order, each measured on b254 first). (a) **Sharp at any size:** the picture is 2,000 points across, fair up to twice the size, then soft. When he stays zoomed in, the part in sight is drawn anew from the file (pdf.js, `src.p`, `src.x`, `src.w`)
-  and laid over the picture; the picture stays underneath and stays what is printed and sent. The file is opened only while it is needed: sixty megabytes in memory beside the ink is the danger, on a small phone above all. No file here, or a picture with `orig` (cut or turned): as today. (b) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen.
-  (c) **Links in it.** (d) **"Save as a PDF" as good as it came in:** the pages out of the file, the handwriting on them as lines; only pages that are there, never the whole file.
+- [ ] **F9. Use the PDF that is kept** (level: should; one of these in a night, in this order). (a) Sharp at any size: **done, b257** (`pdflens-browser`, rules: "A lens over a PDF's page"); not there yet on working sheets and short notes.
+  (b) **"Save as a PDF" as good as it came in:** the pages out of the file, the handwriting on them as lines; only pages that are there, never the whole file. Today "Save as a PDF" puts each page in as a picture: large, and no word in it can be marked. **Tried on 1 Jan in Node:** `pdf-lib` 1.17.1 (MIT, one file of 525 KB, 207 KB packed, last release 2021) and its maintained branch `@cantoo/pdf-lib` 2.11.1 (MIT, 617 KB) take two pages out of a PDF of 200 (`copyPages`), draw a stroke
+  as a filled outline and a marker with `BlendMode.Multiply` on them (`drawSvgPath`): 12 KB, every word can be marked, nothing of the other 198 pages is in the file (`qpdf --qdf` looked for it), 50 ms. To be loaded only when it is needed, like pdf.js, and named in `licences.html`. A page without its file, with `orig`, locked with a password, or with more on it than handwriting: as today. (c) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen. (d) **Links in it.**
+- [ ] **F10. Pages shorter than half a screen** (level: consider). A slide's page is 900 units since b257, half of it lines, because only one page above and one below the page in hand is drawn: with slides at their real 447 a third of his screen would be empty. Two pages below the one in hand, as a still picture, would be enough. And: pages of PDFs from before b257 could be given the height of their sheet
+  if he wants that, page by page, where nothing is written below.
 - [ ] **F8. A strict rule in the page about what may run** (level: should before strangers). `safeHtml` cleans what comes from outside; a Content-Security-Policy with the prints of our own scripts would be the second wall. The prints have to be written by `tests/bump.py`, the suites switch the rule off (`Page.setBypassCSP`) except one, and a wrong print means an app that does not start: so only together
   with a check before every release that opens the page as a stranger would.
 - [ ] **F5. One evening of attacks a month** (level: should): somebody else's notes, an old or stolen link, filling the server, running code in somebody's Margin by a file, a link or a pasted page. Every attack becomes a test, also the ones that fail.
@@ -76,7 +78,7 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 - [ ] **B7. Small wishes left over** (level: only if there is room): the length of a recording on the page's card · taking a colour from the page · turning what the lasso holds · choosing what two and three fingers do.
 - [ ] **B8. Three rare histories of two devices** that are written down, not repaired: a page duplicated before its picture has arrived stays without it · a rubbed-out stroke comes back if the page was erased for good before copying and the other device
   writes on it · two quick saves of a sheet with an arrival exactly between might double a line.
-- [ ] **B9. Name and icon** (waits for his choice): `manifest.webmanifest`, the three icon files, `<title>`, the words "Margin" that he sees. Never the names of the databases, the caches, the keys in `localStorage`, the notebook
+- [ ] **B9. Name and icon**: for now Nibleaf and the nib that is a leaf (b256). The final name waits for him. How it is done: rules, "The name and the icon of the app". What was written here before: `manifest.webmanifest`, the three icon files, `<title>`, the words "Margin" that he sees. Never the names of the databases, the caches, the keys in `localStorage`, the notebook
   "Margin changes" or the two servers: his notes hang on them.
 
 **Later, not now:** the pictures of PDF pages fill the free 500 MB of the database in time (about 2,000 pages; Settings says how full it is). Going over the tray is no way out: the Claude link reads them from the rows.
@@ -85,8 +87,8 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 ## Waits for him
 
-- **For F3, one minute on the tablet:** Settings, Sync and backup, "A backup file every day, into a folder", "Choose a folder…". Does a window open in which a folder can be chosen, and does a file lie in it afterwards? With that known, F3 can be built.
-- The name (and an icon, 1 to 5).
+- **One minute on the tablet (F3, b256):** Settings, Sync and backup, "A backup file every day, into a folder", "Choose a folder…". Does a window open in which a folder can be chosen, and does a file lie in it afterwards? If not, the button goes away there and only "Save backup" stays.
+- The name for the shop. On the screen it is called Nibleaf for now; another one is one command (`tests/name.py`).
 - Which devices the first people he invites have. Nothing was ever tried on an iPhone or an iPad.
 - The two draft pages (Settings, About): who can see the notes, and what the app is made with. One yes, and the word "Draft" goes.
 - One word for one thing: "Sync" or "Copy", "Page" or "Note"? · "Delete n things?" after the lasso: keep asking although Undo is there?
@@ -98,6 +100,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 1 Jan 2027, 20:59 · MG-01 · b257 (F9 a; a PDF's page as tall as its sheet). **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 18:31 · MG-01 · b256 (F3; called Nibleaf for now, new icon). **Next: F9**, then F5.
 - 1 Jan 2027, 16:52 · MG-01 · b255 (his change 29; F4). On `claude/mg01-b256`, built and not released yet: F3 (the second copy), and the name and icon for now. **Next: release b256**, then F9.
 - 1 Jan 2027, 04:50 · nightly run · b254 (F7: the PDF itself stays) built and tested on `claude/f7-original-pdf`, not released: the push to `main` was stopped by the session's permission check. F9 is new: what can be made of it. **Next: release F7**, then F4, then F8.
