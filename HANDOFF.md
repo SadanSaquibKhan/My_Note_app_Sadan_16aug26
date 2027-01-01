@@ -42,12 +42,16 @@ That's it. Everything it needs to catch up is in those three files.
 **Where things stand right now (keep this line honest — update it each build).**
 - **Who builds (31 Dec 2026, noon):** any chat the owner says, in either Claude account; one release at a time. What is open: **`parallel/NEXT.md`**. The four chats of the night of 30 to 31 Dec are finished, their work is in b247;
   their whole history lies as `git bundle` files in the owner's Drive folder `1_2_Margin_night_bundles_30dec26`. One part of that night is kept out of this public repo on purpose: ask chat MG-01.
-- Current build: **b257 — live since 1 Jan 2027, 20:59** (chat MG-01; piece F9 (a) of `parallel/NEXT.md`, and what was missing of his change 16).
+- Current build: **b258 — live since 1 Jan 2027, 22:23** (chat MG-01; his change 30, told in the app on 1 Jan at 18:58).
+  **Shortening a recording says what stays and what goes.** He had put the two handles around the useless end and it was the good first hour that was taken out: the handles stood around what stays, and nothing said so. Now they mark a part, two buttons say what happens to it ("Remove the marked part", "Keep only the marked part"), and every stretch of the picture carries its word: marked, removed, stays.
+  *Does this touch stored data? Is there a migration?* No. `cut` in the record is written as before; only the window is new.
+  **The way back to b257:** `git checkout 0aa98df -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those files, push.
+- Before it: **b257 — 1 Jan 2027, 20:59** (chat MG-01; piece F9 (a) of `parallel/NEXT.md`, and what was missing of his change 16).
   **A PDF's page is sharp at any size:** when he has gone nearer and the page stands still, the part in sight is drawn anew from the PDF file that has been kept since b254, and laid over the picture. It is never saved.
   **A PDF's page is as tall as its sheet:** "the same size as the PDF pages". A sheet of A4 ends where the PDF's page ends; a slide keeps half a page of lines under it. Only pages that come in from now on.
   *Does this touch stored data? Is there a migration?* No migration. One new optional number, `look.t`, on pages made from a PDF from now on; every older build passes it over and shows such a page as long as every other one.
   **The way back to b256:** `git checkout a4ac96f -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those files, push. Pages that came in meanwhile are then 1,500 long again, and everything written on them stands where it stood.
-- Before it: **b256 — 1 Jan 2027, 18:31** (chat MG-01; his word of 1 Jan on the name, and piece F3 of `parallel/NEXT.md`).
+- Before that: **b256 — 1 Jan 2027, 18:31** (chat MG-01; his word of 1 Jan on the name, and piece F3 of `parallel/NEXT.md`).
   **The app calls itself Nibleaf, for now**, and has a new icon (a nib that is a leaf). He said "tentatively": another name is one command, `python3 tests/name.py . "New Name"` (rules: "The name and the icon of the app"). **In the code and in these papers it goes on being called Margin**, and so do the database, the saved files, "Margin changes" and the Claude link.
   **Nobody writes for long without a second copy, and nobody who has one is nagged.** Somebody without a server is asked in plain words as soon as a page is a day old, with a folder that is then written every day by itself as the first button; while the server has everything, a file once a week is enough; a folder that works is never mentioned. At the foot of Home one quiet line says where the second copy is.
   *Does this touch stored data? Is there a migration?* No. Nothing about notes is stored differently; one number ("how often Later was said") lies beside the safety copies of the device.
@@ -787,6 +791,8 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b258** `82dcfa6` - **shortening a recording: a part is marked, two buttons say what happens to it** (chat MG-01, 1 Jan 2027, 22:23; his change 30). `recshort` 45, looked at in the light, in the dark and on a phone.
+  *Stored data?* Nothing changed, no migration. The way back: `0aa98df` (`index.html`, `sw.js`). Whole run: 277 files, 3,409 checks in the browser and on the server, 69 minutes; nothing new failed (one of the 112 of `chipdrag` under load, passed again alone). New in `chipdrag`: a book with the page heights of b257, 32 checks.
 - **b257** `f2ceceb` - **a PDF's page: sharp at any size, and as tall as its sheet** (chat MG-01, 1 Jan 2027, 20:59; F9 (a), his change 16). `pdflens` 27, `pdfsize` 17, both on a tablet, a phone and a wide screen; on b256 they fail 11 and 6 times.
   *Stored data?* `look.t`, new and optional; no migration. The way back: `a4ac96f` (`index.html`, `sw.js`). Whole run: 277 files, 3,363 checks in the browser and on the server, 71 minutes; nothing new failed (one of the 73 of `badsave` under load, passed again alone).
 - **b256** `5e44f70` - **called Nibleaf for now, with its own icon; a second copy for everybody** (chat MG-01, 1 Jan 2027, 18:31; his message of 1 Jan: "tentatively maybe we can keep the name Nibleaf … also maybe icon you can show me and change for now"; piece F3). `secondcopy` 21, `name.py`.

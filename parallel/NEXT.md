@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 20:59, written by chat MG-01. `main` is **b257**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 22:23, written by chat MG-01. `main` is **b258**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -100,6 +100,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 1 Jan 2027, 22:23 · MG-01 · b258 (his change 30: the window for shortening). Nothing of his is open. **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 20:59 · MG-01 · b257 (F9 a; a PDF's page as tall as its sheet). **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 18:31 · MG-01 · b256 (F3; called Nibleaf for now, new icon). **Next: F9**, then F5.
 - 1 Jan 2027, 16:52 · MG-01 · b255 (his change 29; F4). On `claude/mg01-b256`, built and not released yet: F3 (the second copy), and the name and icon for now. **Next: release b256**, then F9.
