@@ -89,7 +89,7 @@ try {
   T.eq("28 words with pauses, “Stop” on the last one: every one is there, once, in its order", got(w2.words) === want(0, 28), [got(w2.words), asked.map(a => a.sec)]);
   T.eq("the button shows the time and swells with the voice", during.on && /0:0[1-9]/.test(during.mic) && during.lvl > .3, during);
   T.eq("it went in parts, cut in the pauses", asked.length >= 2 && asked.every(a => a.sec < 26), asked.map(a => a.sec));
-  T.eq("each part is told what came before it, the first one what the app is about", /Margin/.test(asked[0].before) && /w\d+/.test(asked[1].before) && asked.every(a => a.lang === "en"), asked.map(a => a.before.slice(-60)));
+  T.eq("each part is told what came before it, the first one what the app is about", /Nibleaf/.test(asked[0].before) && /w\d+/.test(asked[1].before) && asked.every(a => a.lang === "en"), asked.map(a => a.before.slice(-60)));
   T.eq("the microphone is free again", await ev(cdp, "__ear.stopped === __ear.asked && __ear.ac.state !== 'closed'"));
   T.eq("and his words are kept, in case he closes the window", got(w2.kept) === want(0, 28));
 

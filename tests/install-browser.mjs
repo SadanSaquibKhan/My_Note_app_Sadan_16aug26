@@ -30,7 +30,7 @@ try {
   off = true; srv.closeAllConnections();
   await c.send("Page.navigate", { url: BASE + "index.html" }); await waitFor(c, `typeof MarginCore === "object" && document.readyState === "complete"`, "the app without the net", 20000); T.eq("the app opens", true);
   T.eq("formulas and PDF pages work too: their programs were laid by", await ev(c, `Promise.all(["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js"].map(u => fetch(u).then(r => r.ok, () => false))).then(l => l.every(Boolean))`) && await ev(c, `typeof katex === "object"`));
-  for (const p of ["privacy.html", "licences.html"]) { await c.send("Page.navigate", { url: BASE + p }); await sleep(700); T.eq(p + " can be read as well", await ev(c, `/Margin/.test(document.title) && !document.getElementById("body")`), await ev(c, "document.title")); }
+  for (const p of ["privacy.html", "licences.html"]) { await c.send("Page.navigate", { url: BASE + p }); await sleep(700); T.eq(p + " can be read as well", await ev(c, `/Nibleaf/.test(document.title) && !document.getElementById("body")`), await ev(c, "document.title")); }
   await close();
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 600)); }
 finally { srv.close(); srv.closeAllConnections(); T.done(); }

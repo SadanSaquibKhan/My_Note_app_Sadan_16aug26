@@ -20,18 +20,18 @@ try {
   await click("recBtn"); await sleep(5500);
   T.eq("(setup) the first piece is on the disk", await pieces() === 1, await pieces());
   await full(true); await sleep(5000);
-  T.eq("full: he is told not to close Margin", /no room to keep this recording safe/.test(await notice()) && /Do not close Margin/.test(await notice()), await notice());
+  T.eq("full: he is told not to close Nibleaf", /no room to keep this recording safe/.test(await notice()) && /Do not close Nibleaf/.test(await notice()), await notice());
   await click("recBtn"); await sleep(2500);
   T.eq("(setup) Stop could not save it", (await recs(P)).length === 0);
   const said = await notice();
-  T.eq("the notice tells the truth: only as long as Margin stays open", /not saved yet/.test(said) && /Do not close Margin/.test(said) && !/pieces are kept/.test(said), said);
+  T.eq("the notice tells the truth: only as long as Nibleaf stays open", /not saved yet/.test(said) && /Do not close Nibleaf/.test(said) && !/pieces are kept/.test(said), said);
   await sleep(7000); T.eq("still full: still nothing saved", (await recs(P)).length === 0);
   T.eq("the app does not reload itself over it, untouched for 20 s", await ev(cdp, "MarginReloadSafe()") === false);
-  T.eq("closing Margin asks first", await ev(cdp, `(function(){ const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`));
+  T.eq("closing Nibleaf asks first", await ev(cdp, `(function(){ const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`));
   await full(false); await sleep(8000);
   const r = await recs(P);
   T.eq("there is room again: it is saved, whole", r.length === 1 && r[0].dur > 9 && r[0].size > 20000, r);
-  T.eq("the pieces are cleared away, and instead of the warning it says that it is saved now", await pieces() === 0 && /is saved on its page now/.test(await notice()) && !/not saved|close Margin/.test(await notice()), [await pieces(), await notice()]);
+  T.eq("the pieces are cleared away, and instead of the warning it says that it is saved now", await pieces() === 0 && /is saved on its page now/.test(await notice()) && !/not saved|close Nibleaf/.test(await notice()), [await pieces(), await notice()]);
   await sleep(7000); T.eq("and only once", (await recs(P)).length === 1);
 } catch (e) { T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
 finally { await tab.close(); T.done(); }

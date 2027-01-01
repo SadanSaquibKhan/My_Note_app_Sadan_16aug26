@@ -79,7 +79,7 @@ try {
     await openNote(cdp, fx, 2); await click("pracBtn"); await sleep(1300);
     await full(true); await typeAtEnd("pracText", "SHEETWORD"); await sleep(150);
     await click("pracClose"); await sleep(1000);
-    T.eq("closing Margin asks first", await asks());
+    T.eq("closing Nibleaf asks first", await asks());
     await click("pracBtn"); await sleep(9000);
     await full(false); await sleep(12000);
     T.eq("the words are in storage, once", times((await sheet(2)).html, "SHEETWORD") === 1, (await sheet(2)).html);

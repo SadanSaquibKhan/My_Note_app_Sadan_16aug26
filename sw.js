@@ -7,7 +7,7 @@
    bump.py bumps CACHE to match index.html's BUILD on every build. */
 const CACHE = "margin-2026-08-16-v255";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
-               "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
+               "./icon-leaf-192.png", "./icon-leaf-512.png", "./icon-leaf-maskable-512.png"];
 /* The PDF reader is 1.4MB and only matters the first time you import a PDF,
    so it is fetched on demand rather than held up as part of the shell — but
    it IS cached once fetched, so importing works with no network afterwards.

@@ -49,7 +49,7 @@ console.log("\nover mobile data, and with little room:");
 { let room = 1e6; const w = await world({}, { more: { free: async () => room } }), { a, b } = w, P = await w.pdf(9e5, 41); await w.go([a, b], async () => !!(await b.C.getAsset(P.id)), 8000); for (let i = 0; i < 4; i++) { for (const d of [a, b]) { d.E.resend(); await d.sync(); } await sleep(40); }
   eq("no room on the laptop: it stays away, and nothing is said", !(await print(b, P.id)) && !b.E.state.noRoom, [await print(b, P.id), b.E.state.noRoom]); const r = await w.rec(7e5, 43); await w.go([a, b], () => b.E.state.noRoom, 8000); eq("for a recording it is said", b.E.state.noRoom === true, b.E.state.noRoom); room = 1e12; eq("with room again, both come", await w.go([a, b], async () => !!(await print(b, P.id)) && !!(await print(b, r)), 20000)); await w.end(); }
 
-console.log("\nthe laptop still has the Margin of yesterday (b253):");
+console.log("\nthe laptop still has the Nibleaf of yesterday (b253):");
 { const repo = process.env.MARGIN_REPO || path.join(here, ".."), show = f => spawnSync("git", ["-C", repo, "show", "678ec5a:" + f], { maxBuffer: 1 << 28 }), h = show("index.html"), c = show("sync-client.js");
   if (h.status !== 0 || c.status !== 0) console.log("  --   that build is not at hand here: left out");
   else {

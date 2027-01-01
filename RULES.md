@@ -713,6 +713,10 @@ The plan and the design: `parallel/ACCOUNTS.md`. What must never be undone:
 - **Times are not trusted where something is lost by it:** `purgeExpired` wants thirty days that this device has lived through (`syncBin`); "rubbed out" and "back again" are each later than the
   other (`markGone`, `markBack`, `inkChange`); "lately" is never a time that lies ahead.
 - **What the app copies by itself must be within reach** (Settings, "Sync and backup": the daily folder, the safety copies, the kept versions). It was made every day and could not be found.
+- **Nobody writes for long without a second copy, and nobody who has one is nagged** (`backupCheck`, `backupAsk`, b256). Asked when a page is older than the gap between two backups, and then: with a folder that works, never (it is written a minute after the start, and says so when it cannot); while the
+  server has everything (`copiedAt`, not older than two days), once a week; otherwise daily, and after three times "Later" every third day, then weekly (`laters` in the safety copies' own store, so it stays on this device). The folder is the first button where the browser can write into one
+  (`folderChoose`, also for "Allow it again"): then nobody has to be asked again. Red only when the last copy, or the oldest page without one, is more than a week old.
+  `paintCopyLine`: one quiet line at the foot of Home says where the second copy is. Every place that makes one calls `backupMade`. Test: `secondcopy-browser.mjs`.
 - **Opening a backup:** the typed pages first (`onWords`), before any attachment; whole attachments one by one after a damaged place or without room; the report says what is missing. A file
   that is refused has written nothing. Backup files have handwriting before pictures before sound: what is cut off is cut off at the end.
 
@@ -1346,6 +1350,12 @@ to a user-chosen subset of tools. All bars:
 - **Below 700 points there is one pane at a time** (`onePane`): folded lists and pulled widths have no meaning there. The button for the lists goes to the notebook's list, and from there back to the page one came from (`m5Phone`); sections stand beside the pages, and a tap on a section only changes the list.
 - **Typing on a phone** brings the words to fifteen points, with the place he tapped under his finger (`typeNear`), and back with the pen or another page (`typeFar`). It is not his zoom: no page remembers it (`loadNoteZoom` takes it back first).
 - `firstlook-browser` opens windows with nothing in them (a browser context of their own). Every other suite: `openTab` with `bars: true` has both bars, as a device with notes in it has.
+
+### The name and the icon of the app (b256)
+
+- **The app is called Nibleaf for now** (his word of 1 Jan 2027: "tentatively"). The project, its code and its papers go on saying Margin. `python3 tests/name.py . "New Name"` changes the name wherever a person can read it, in the app and in what the tests expect; without a name it only counts.
+- **What the notes hang on never gets another name:** the database `margin`, everything in `localStorage` (`margin-…`), the caches, `{"app":"margin"}` and the names of saved files, `margin-sync`, the notebook "Margin changes", and the app's own letters ("Margin Text" …). In a sentence that has to keep the first name it is written `\u004dargin`.
+- **A new icon is a new file name** (`icon-leaf-*.png`): since version 144 Chrome compares the addresses in the manifest, not the pictures, and asks the person before it shows a new name or icon. The old files stay where they are, older builds ask for them. `id` in the manifest never changes: another one would be another app.
 
 ### What must outlive every change (31 Dec 2026)
 

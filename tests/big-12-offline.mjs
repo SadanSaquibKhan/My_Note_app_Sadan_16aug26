@@ -5,7 +5,7 @@
 import fs from "node:fs"; import path from "node:path"; import vm from "node:vm"; import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), code = fs.readFileSync(/sw[^/]*\.js$/.test(process.argv[2] || "") ? process.argv[2] : path.join(root, "sw.js"), "utf8");
 let bad = 0; const eq = (l, c, d) => { if (!c) bad++; console.log((c ? "  ok   " : "  FAIL ") + l + (c || d === undefined ? "" : "   <- " + JSON.stringify(d))); };
-const BASE = "https://example.test/Margin/", CACHE = /const CACHE = "([^"]+)"/.exec(code)[1], quick = 150;
+const BASE = "https://example.test/Nibleaf/", CACHE = /const CACHE = "([^"]+)"/.exec(code)[1], quick = 150;
 
 function world(){
   const boxes = new Map(), on = {}, w = { net: null, asked: 0 };
@@ -40,7 +40,7 @@ eq("without one the copy on the device opens", await w.open("index.html", "navig
 for (const status of [503, 404]){
   w = await ready(); w.net = async () => new Response("GitHub's error page", { status });
   const now = await w.open("index.html", "navigate"); await sleep(20); w.net = async () => { throw new TypeError("offline"); }; const later = await w.open("index.html", "navigate");
-  eq(`GitHub answers ${status}: Margin opens all the same`, now === "b1 index.html", now); eq("and its error page is not put over the good copy", later === "b1 index.html", later);
+  eq(`GitHub answers ${status}: Nibleaf opens all the same`, now === "b1 index.html", now); eq("and its error page is not put over the good copy", later === "b1 index.html", later);
 }
 w = await ready(); w.net = async () => new Response("bad minute", { status: 503 }); w.boxes.get(CACHE).delete(BASE + "pdf.min.js"); await w.open("pdf.min.js"); await sleep(20); w.net = good("b1");
 { const t = await w.open("pdf.min.js"); eq("a PDF reader that could not be fetched once is fetched the next time", t === "b1 pdf.min.js", t); }

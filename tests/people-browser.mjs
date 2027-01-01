@@ -84,28 +84,28 @@ try {
   /* ---------------- joining: an empty device ---------------- */
   T.head("the link on an empty device:");
   const A = await device("ashas tablet"); await visit(A, link1); let q = await asked(A);
-  T.eq("it asks, with the name and what will happen", q && q.title === "Margin for Asha" && /^The notes on this device become Asha\u2019s notes and are copied between Asha\u2019s devices, over the server of the person who invited you\./.test(q.words) && q.buttons.length === 2, q); await snap(A, "05_ask");
+  T.eq("it asks, with the name and what will happen", q && q.title === "Nibleaf for Asha" && /^The notes on this device become Asha\u2019s notes and are copied between Asha\u2019s devices, over the server of the person who invited you\./.test(q.words) && q.buttons.length === 2, q); await snap(A, "05_ask");
   T.eq("the link is gone from the address, the way back and everything stored, before any answer", !(await back(A)).some(u => /join=/.test(u)) && !(await traces(A, [said.k, "join="])).length, [await back(A), await traces(A, [said.k, "join="])]);
   await tap(A, "#ppDlg button", "No"); await sleep(300); T.eq("No: nothing is stored", (await creds(A)).join("") === "" && !(await ask(A)) && !(await traces(A, [said.k, srv.url])).length, await creds(A));
   await A.reload(); await sleep(1200); T.eq("and it does not ask again by itself", !(await ask(A)));
   await visit(A, link1.replace("#", "?again=1#")); await asked(A); await tap(A, "#ppDlg button", "Yes"); q = await asked(A, /now/);
-  T.eq("Yes: it says that it is done", q && /You use Margin as Asha now/.test(q.title), q); await snap(A, "06_done"); await tap(A, "#ppDlg button", "OK");
+  T.eq("Yes: it says that it is done", q && /You use Nibleaf as Asha now/.test(q.title), q); await snap(A, "06_done"); await tap(A, "#ppDlg button", "OK");
   T.eq("address and key are stored like typed ones", (await creds(A)).join() === [srv.url, said.k].join(), await creds(A));
   await note(A, "Biology", "ASHASWORDS a page of Asha's"); await A.sync(); T.eq("it copies: Asha\u2019s words are on Asha\u2019s shelf", shelf(1).includes("ASHASWORDS"));
   T.eq("not in the owner\u2019s table, and none of the owner\u2019s with Asha", !table().includes("ASHASWORDS") && table().includes("OWNERWORDS") && !shelf(1).includes("OWNERWORDS") && !(await has(A, "OWNERWORDS")));
   await open(A, tail(link1)); q = await asked(A); T.eq("the same link once more: nothing to do, and it says so", q && /exactly this link already/.test(q.words) && q.buttons.length === 1, q); await tap(A, "#ppDlg button", "OK");
 
   /* ---------------- what a member sees ---------------- */
-  T.head("a member\u2019s Margin:");
+  T.head("a member\u2019s Nibleaf:");
   const mine = d => d.call(async () => ({ who: (e => e && e.offsetWidth ? e.textContent : "")(document.getElementById("ppWho")), bubbles: [...document.querySelectorAll(".cgbtn")].filter(b => b.offsetWidth).length, books: (await MarginCore.allNotebooks()).map(b => b.name) }));
   await settings(A); let m = await mine(A); await snap(A, "07_member");
-  T.eq("Settings: \u201cYou use Margin as Asha\u201d", m.who === "You use Margin as Asha", m); T.eq("no speech bubble anywhere", m.bubbles === 0, m); await tap(A, '.sxfront [data-go="sync"]'); T.eq("no row \u201cPeople\u201d", !(await seesRow(A))); await shut(A);
+  T.eq("Settings: \u201cYou use Nibleaf as Asha\u201d", m.who === "You use Nibleaf as Asha", m); T.eq("no speech bubble anywhere", m.bubbles === 0, m); await tap(A, '.sxfront [data-go="sync"]'); T.eq("no row \u201cPeople\u201d", !(await seesRow(A))); await shut(A);
   await A.home(); await A.ev(`document.body.dataset.immerse = "1"`); await sleep(100); T.eq("nor on the shortcuts bar when only the page is there", (await mine(A)).bubbles === 0); await A.ev(`delete document.body.dataset.immerse`);
   await A.call(() => { document.getElementById("cgBtn").click(); document.getElementById("jumpWish").click(); }); await sleep(300); T.eq("and nothing opens it", !(await A.ev(`document.getElementById("cgDlg").open`)));
   await A.sync(); await sleep(2600); T.eq("no notebook \u201cMargin changes\u201d was made", !(await mine(A)).books.includes("Margin changes"), (await mine(A)).books);
   await A.call(() => { [...document.querySelectorAll(".m5btn")].find(b => b.title === "More").click(); }); await A.call(() => { const b = document.getElementById("wnBtn"); if (b) b.click(); }); const news = await until(() => A.call(() => { const D = document.getElementById("wnDlg"); return D.open && D.querySelectorAll(".wnrow").length > 3 ? D.textContent : ""; }));
   T.eq("\u201cWhat is new\u201d without the owner\u2019s wishes, the builder chat and the link to Claude", !!news && !/You asked|builder chat|speech bubble|are connected/i.test(news), String(news).slice(0, 200)); await A.call(() => document.getElementById("wnDlg").close());
-  srv.faults.offline = true; await A.reload(); await settings(A); m = await mine(A); T.eq("after a new start without the server: the same", m.who === "You use Margin as Asha" && m.bubbles === 0, m); srv.faults.offline = false; await shut(A);
+  srv.faults.offline = true; await A.reload(); await settings(A); m = await mine(A); T.eq("after a new start without the server: the same", m.who === "You use Nibleaf as Asha" && m.bubbles === 0, m); srv.faults.offline = false; await shut(A);
   await settings(O); T.eq("the owner still has the bubble, and no such line", await O.call(() => [...document.querySelectorAll(".cgbtn")].some(b => b.offsetWidth > 0) && !document.getElementById("ppWho").offsetWidth)); await shut(O);
 
   /* ---------------- a device with notes ---------------- */
@@ -137,8 +137,8 @@ try {
   await dead("a key the server does not know", code({ u: srv.url, k: "x".repeat(43), n: "Asha" }), /does not take this link/); await dead("the owner\u2019s own password is no invitation", code({ u: srv.url, k: "owners-word", n: "Asha" }), /somebody who was invited/);
   srv.faults.offline = true; await open(E, tail(link1)); q = await asked(E, /could not be reached/); await snap(E, "11_away"); T.eq("the server cannot be reached: it says so and stores nothing", q && q.buttons.join() === "Not now,Try again" && (await creds(E)).join("") === "", q);
   srv.faults.offline = false; await tap(E, "#ppDlg button", "Try again"); q = await asked(E, /become/); T.eq("\u201cTry again\u201d goes on without the link being opened anew", !!q, await ask(E)); await tap(E, "#ppDlg button", "No");
-  await open(E, code({ u: srv.url, k: said.k, n: "Somebody quite different" })); q = await asked(E, /become/); T.eq("the name that counts is the one the server knows", q && q.title === "Margin for Asha", q); await tap(E, "#ppDlg button", "No");
-  await open(E, tail(link2)); q = await asked(E, /become/); T.eq("a name that is markup is letters in the question too", q && q.title === "Margin for " + bad && !(await E.ev(`window.__pwn || document.querySelectorAll("#ppDlg img, #ppDlg b").length`)), q); await snap(E, "12_letters"); await tap(E, "#ppDlg button", "No");
+  await open(E, code({ u: srv.url, k: said.k, n: "Somebody quite different" })); q = await asked(E, /become/); T.eq("the name that counts is the one the server knows", q && q.title === "Nibleaf for Asha", q); await tap(E, "#ppDlg button", "No");
+  await open(E, tail(link2)); q = await asked(E, /become/); T.eq("a name that is markup is letters in the question too", q && q.title === "Nibleaf for " + bad && !(await E.ev(`window.__pwn || document.querySelectorAll("#ppDlg img, #ppDlg b").length`)), q); await snap(E, "12_letters"); await tap(E, "#ppDlg button", "No");
 
   /* ---------------- a new link, off, on ---------------- */
   T.head("a new link:");

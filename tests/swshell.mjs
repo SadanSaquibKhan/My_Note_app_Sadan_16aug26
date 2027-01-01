@@ -34,7 +34,7 @@ eq("it calls reg.update() on load",
 eq("it re-checks whenever the app returns to the front",
    /visibilitychange[\s\S]{0,140}reg\.update\(\)/.test(html));
 eq("it still shows the 'newer version ready' notice",
-   /A newer version of Margin is ready/.test(html));
+   /A newer version of Nibleaf is ready/.test(html));
 eq("a new worker taking control auto-reloads once (real update only, guarded)",
    /addEventListener\("controllerchange"/.test(html) &&
    /if \(!hadController \|\| window\.__swReloaded\) return;/.test(html) &&

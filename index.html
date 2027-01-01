@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f7f4">
-<title>Margin</title>
+<title>Nibleaf</title>
+<meta name="application-name" content="Nibleaf">
+<meta name="apple-mobile-web-app-title" content="Nibleaf">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-leaf-192.png">
 <style>
   :root{
     --ground:#dde2de;
@@ -2801,6 +2803,7 @@
   /* home: the pages you were on, then the folders, then the books with their first page as cover */
   body.m5 .homeboard{ padding:16px 20px 40px; background:var(--bg) }
   body.m5 .homebar{ margin:0 0 8px; gap:4px } body.m5 .homebar h2, body.m5 .homesub{ font-size:16px; font-weight:600; letter-spacing:0; margin:0 } body.m5 .homesub{ margin:26px 0 10px }
+  .homesafe{ display:block; width:100%; margin:22px 0 0; padding:12px 2px; min-height:44px; border:0; background:none; color:var(--ink-2); font:inherit; font-size:13.5px; line-height:1.4; text-align:left; cursor:pointer } .homesafe[hidden]{ display:none } .homesafe.none{ color:var(--ink) }
   .lhbar{ display:flex; align-items:center; gap:4px; margin:26px 0 8px } body.m5 .lhbar .homesub{ margin:0; flex:1 }
   body.m5 .homebar .ghost, .lhbar .ghost{ min-height:40px; border:0; border-radius:12px; background:transparent; font-family:inherit; font-size:14px; letter-spacing:0; text-transform:none; padding:0 12px; color:var(--ink) } body.m5 .homebar .ghost:hover, .lhbar .ghost:hover{ background:var(--m5-soft2) }
   #lhGo{ margin:0 -20px 22px } #lhGo h2{ margin:0 20px 10px; font-size:16px; font-weight:600 }
@@ -3136,7 +3139,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
 
 <header class="top">
   <button class="icon" id="backBtn" aria-label="Back">&#8592;</button>
-  <h1 class="wordmark">Mar<span>gin</span></h1>
+  <h1 class="wordmark">Nibleaf</h1>
   <nav class="crumbs" id="crumbs" aria-live="polite"></nav>
   <div class="topright">
     <span class="navpair">
@@ -3162,6 +3165,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
 
 <div class="notice warn" id="backupBar" hidden>
   <p id="backupText"></p>
+  <button class="ghost" id="backupDaily" hidden>Every day by itself</button>
   <button class="ghost" id="backupNow">Save backup</button>
   <button class="ghost" id="backupLater">Later</button>
 </div>
@@ -3188,7 +3192,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
   <div class="blockcard">
     <h2>Your notes are safe</h2>
     <p id="blockWhy"></p>
-    <p class="hint">Nothing has been deleted. Margin simply could not open the
+    <p class="hint">Nothing has been deleted. Nibleaf simply could not open the
     storage while another tab was holding it.</p>
     <div class="blockrow">
       <button type="button" class="btn primary" id="blockRetry">Try again</button>
@@ -3338,6 +3342,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
       <div class="homegrid" id="homeFolders"></div>
       <h2 class="homesub" id="homeBooksTitle">Notebooks</h2>
       <div class="homegrid" id="homeBooks"></div>
+      <button type="button" class="homesafe" id="homeSafe" hidden></button>
     </div>
     <div class="blank" id="docBlank">
       <span class="mk">No note open</span>
@@ -4047,7 +4052,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
         </div>
         <div class="field" data-adv="1">
           <button type="button" class="btn" id="privacyBtn">Your notes and who can see them</button>
-          <button type="button" class="btn" id="licencesBtn">What Margin is made with</button>
+          <button type="button" class="btn" id="licencesBtn">What Nibleaf is made with</button>
           <button type="button" class="btn" id="screenBtn">Check how the screen is being used</button>
           <div class="pressbox" id="screenBox" hidden>
             <p class="hint" id="screenOut"></p>
@@ -4362,10 +4367,10 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
   </button>
   <button type="button" id="jumpOpen" aria-label="Open notebooks" title="Notebooks open now" data-help="Shows every notebook you have open, so you can jump between them."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9.3 3.8h8.4a1.8 1.8 0 0 1 1.8 1.8v10.4a1.8 1.8 0 0 1-1.8 1.8H9.3a1.8 1.8 0 0 1-1.8-1.8V5.6a1.8 1.8 0 0 1 1.8-1.8zM4.5 7.5v11a1.8 1.8 0 0 0 1.8 1.8h9.2M11 8h5M11 11.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button type="button" id="jumpPlaces" aria-label="Sections and bookmarks" title="Sections and bookmarks" data-help="Shows this notebook's sections and every bookmarked page, so you can jump without opening the side list."><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 20.5V4.2M6 5c4-2.4 7.5 2 12.5 0v8.5c-5 2-8.5-2.4-12.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <button type="button" id="jumpWish" aria-label="Something should be different" title="Something should be different? Tell it here" data-help="Something in Margin bothers you, or you have an idea? Tap here and say it. The picture of your screen goes along. It is only saved; the chat that builds Margin reads it when you want.">
+  <button type="button" id="jumpWish" aria-label="Something should be different" title="Something should be different? Tell it here" data-help="Something in Nibleaf bothers you, or you have an idea? Tap here and say it. The picture of your screen goes along. It is only saved; the chat that builds Nibleaf reads it when you want.">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
-  <button type="button" id="jumpPage" aria-label="Only the page" title="Only the page: put every bar of Margin away. Tap again to bring them back." aria-pressed="false" data-help="Puts every bar of Margin away, so that only your page is left. Tap it again to bring them back.">
+  <button type="button" id="jumpPage" aria-label="Only the page" title="Only the page: put every bar of Nibleaf away. Tap again to bring them back." aria-pressed="false" data-help="Puts every bar of Nibleaf away, so that only your page is left. Tap it again to bring them back.">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 3.5h10v17H7zM10 8h4M10 11.5h4M10 15h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <button type="button" id="jumpFull" aria-label="Full screen" title="Full screen — fill the screen and hide the browser bars. Tap to turn on or off." aria-pressed="false" data-help="Fills the screen and hides the browser tabs and bars. Tap again to bring them back. While it is on it re-fills the screen the next time you touch, after you have left to another app and come back.">
@@ -4712,7 +4717,7 @@ var MarginCore = (function(){
   }
 
   function blockedError(){
-    var e = new Error("Margin is open in another tab running an older version. " +
+    var e = new Error("Nibleaf is open in another tab running an older version. " +
                       "Close the other tabs, then reload this one. Nothing has been lost.");
     e.code = "BLOCKED";
     return e;
@@ -10092,11 +10097,11 @@ var MarginCore = (function(){
       if (mode === 2 && l && NEXT_ONE.test((l > 1 ? item[l - 2].slice(-40) : "") + item[l - 1])){ skip(item.join("")); swallowed(); }
     }
     function handOver(all){
-      if (!headAt && out.length > STEP && !/"app"\s*:\s*"margin"/.test(out.slice(0, 4000))) return Promise.reject(no("That file isn't a Margin backup."));      /* a film, picked by mistake: not read to its end */
+      if (!headAt && out.length > STEP && !/"app"\s*:\s*"margin"/.test(out.slice(0, 4000))) return Promise.reject(no("That file isn't a Nibleaf backup."));      /* a film, picked by mistake: not read to its end */
       if (headAt && !words){
         try { words = JSON.parse(out.slice(0, headAt) + "]}"); } catch (e) { return Promise.reject(no("That file is damaged in the part with the pages. Nothing was taken in; please open another backup.")); }
         /* in another order (another program has sorted it): the pages stand behind the attachments. So nothing is known yet, and the end will say */
-        if (!validBundle(words)){ if (words.app !== "margin") return Promise.reject(no("That file isn't a Margin backup.")); words = { late: true }; }
+        if (!validBundle(words)){ if (words.app !== "margin") return Promise.reject(no("That file isn't a Nibleaf backup.")); words = { late: true }; }
         /* a file from long ago has its sections after the attachments: then the words have to wait for the end */
         if (words.sections && words.meta && onWords) return Promise.resolve(onWords(words)).then(function(){ words.given = true; return handOver(all); });
       }
@@ -10110,7 +10115,7 @@ var MarginCore = (function(){
       return Promise.resolve(piece.arrayBuffer()).catch(function(){ throw no("That file could not be read to its end."); }).then(function(buf){
         var t = dec.decode(buf, { stream: pos + STEP < file.size });
         /* a film or a picture with another name: seen at its first letter, not after a gigabyte */
-        if (!pos && /\S/.test(t) && !/^\s*\{/.test(t)) throw no("That file isn't a Margin backup.");
+        if (!pos && /\S/.test(t) && !/^\s*\{/.test(t)) throw no("That file isn't a Nibleaf backup.");
         pos += STEP;
         eat(t); swallowed();
         if (progress) progress(Math.min(pos, file.size), file.size);
@@ -10124,11 +10129,11 @@ var MarginCore = (function(){
       try { head = JSON.parse(out); } catch (e) {}
       if (!head){
         if (words && !words.late){ words.cut = true; words.broken = broken; return words; }
-        if (!/^\s*\{\s*"app"\s*:\s*"margin"/.test(out)) throw no("That file isn't a Margin backup.");
+        if (!/^\s*\{\s*"app"\s*:\s*"margin"/.test(out)) throw no("That file isn't a Nibleaf backup.");
         /* whole at its end, or not even that? */
         throw no(/\}\s*$/.test(out) && !headAt ? "That file is damaged. Nothing was taken in; please open another backup." : "That file is cut off before all pages are in it. Nothing was taken in; please open another backup.");
       }
-      if (!validBundle(head)) throw no("That file isn't a Margin backup.");
+      if (!validBundle(head)) throw no("That file isn't a Nibleaf backup.");
       if (given && /^\s*\]\s*\}\s*$/.test(out.slice(headAt))) head.given = true;      /* nothing more came after the attachments */
       head.broken = broken; return head;
     });
@@ -10245,7 +10250,7 @@ var MarginCore = (function(){
 
   /* what an import would do, before doing it */
   function previewImport(b){
-    if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Margin backup."));
+    if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Nibleaf backup."));
     return Promise.all([getAll("notebooks"), getAll("notes"), getAll("practices"), getAll("assets")])
       .then(function(cur){
         var have = {};
@@ -10310,7 +10315,7 @@ var MarginCore = (function(){
      a notebook with two hundred slides, or with its lectures, has to go out of a small phone too. */
   function shareNotebook(nbId, opts){
     opts = opts || {};
-    var parts = [], text = "", first = true, miss = [], info = null, by = "another Margin";
+    var parts = [], text = "", first = true, miss = [], info = null, by = "another Nibleaf";
     function put(t){ text += t; if (text.length > 4000000) cutOff(); }
     function cutOff(){ if (text){ parts.push(new Blob([text])); text = ""; } }
     function add(c){ return encodeAsset(c, false, miss).then(function(e){ put((first ? "" : ",") + JSON.stringify(e)); first = false; }); }
@@ -10363,7 +10368,7 @@ var MarginCore = (function(){
       .catch(function(e){ console.error("notebook in a file", e); throw new Error("the notebook in this file is damaged. Ask for it once more"); }).then(function(b){
         if (b.cut || b.broken) throw new Error("the notebook in this file is damaged. Ask for it once more");
         if (!b.shared || typeof b.shared !== "object" || b.notebooks.length !== 1 || typeof (b.notebooks[0] || {}).id !== "string") throw new Error("there is no notebook in this file");
-        if (b.format > FORMAT || b.schema > DB_VERSION) throw new Error("this notebook was made with a newer Margin. Close Margin and open it again, then it can read it");
+        if (b.format > FORMAT || b.schema > DB_VERSION) throw new Error("this notebook was made with a newer Nibleaf. Close Nibleaf and open it again, then it can read it");
         return { words: b, seen: seen, file: file };
       });
   }
@@ -10524,7 +10529,7 @@ var MarginCore = (function(){
   function importBundle(b, opts){
     opts = opts || {};
     var mode = opts.mode || "newest";
-    if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Margin backup."));
+    if (!validBundle(b)) return Promise.reject(new Error("That file isn't a Nibleaf backup."));
     if (mode === "both" && !helper()) return Promise.reject(new Error("A part of the app did not load. Close the app, open it again, and open the file then."));
     var odd = 0, hurt = 0;                     /* left out because it makes no sense; attachments whose bytes are damaged */
     function take(list, kind){
@@ -11434,7 +11439,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the line at the top pushes the page down: not while the nib is on it, the next try says it */
     if (noteSurface.drawing || pracSurface.drawing) return;
     owed.said = Date.now();
-    owed.text = (full ? "The storage of this device is full. " : "Saving does not work just now. ") + "What you write is kept here meanwhile: leave Margin open" +
+    owed.text = (full ? "The storage of this device is full. " : "Saving does not work just now. ") + "What you write is kept here meanwhile: leave Nibleaf open" +
                 (full ? " and delete something, a film or old downloads. Then it is saved by itself." : ", it is tried again every few seconds.");
     say(owed.text);
   }
@@ -11625,7 +11630,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      having lost everything. */
   function showBlocked(msg){
     $("blockWhy").textContent = msg ||
-      "Margin could not open its storage.";
+      "Nibleaf could not open its storage.";
     $("blockWall").hidden = false;
   }
   function hideBlocked(){ $("blockWall").hidden = true; }
@@ -11657,7 +11662,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   });
   /* an older tab being asked to stand aside for a newer build */
   C.onEvicted(function(){
-    showBlocked("Another tab opened a newer version of Margin, so this tab " +
+    showBlocked("Another tab opened a newer version of Nibleaf, so this tab " +
                 "let go of the storage. Reload to carry on here.");
   });
   C.onUnread(function(n){
@@ -11673,7 +11678,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     Object.keys(warm.ink).forEach(function(id){ if (id !== noteSurface.owner) hand(id, warm.ink[id]); });
     if (!noteSurface.loading) hand(noteSurface.owner, noteSurface);
     setTimeout(function(){
-      say("The browser has emptied Margin's storage, most likely because this device is full. The words of all pages are put back; for drawings and pictures open your last backup file (Settings, Sync and backup).");
+      say("The browser has emptied Nibleaf's storage, most likely because this device is full. The words of all pages are put back; for drawings and pictures open your last backup file (Settings, Sync and backup).");
       render();
     }, 300);
     /* the copying is told as well: what it remembers speaks of storage that is no more, and handwriting that did not come back was taken for erased here on purpose.
@@ -11884,7 +11889,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The first thing somebody sees who has never been here (31 Dec 2026): what this is, and three ways on. It goes with the first notebook. */
   function welcome(folderHost, bookHost){
     var c = document.createElement("div"), row = document.createElement("div"); c.className = "welcome"; row.className = "welrow";
-    c.innerHTML = "<h3>Welcome to Margin</h3><p>A notebook for handwriting, typing, pictures, PDFs and recordings. Your notes stay on this device, and it works without the internet.</p>";
+    c.innerHTML = "<h3>Welcome to Nibleaf</h3><p>A notebook for handwriting, typing, pictures, PDFs and recordings. Your notes stay on this device, and it works without the internet.</p>";
     [["Make my first notebook", "homeAddNb", "main"], ["What can I do here?", "featGuideBtn", ""], ["Open a backup file", "importBtn", ""]].forEach(function(b){
       var x = document.createElement("button"); x.type = "button"; x.className = "btn" + (b[2] ? " primary" : ""); x.textContent = b[0]; x.dataset.go = b[1];
       x.addEventListener("click", function(){ $(b[1]).click(); }); row.appendChild(x);
@@ -20827,7 +20832,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "pdfPagesBtn", icon: "file-text", name: "A PDF to write on", brief: "Each of its pages becomes a page of your notebook.",
         more: "Tick \u201cRoom beside it for my notes\u201d, and the PDF takes two thirds of the page. The PDF itself is kept too: three dots, \u201cThe PDF as it came\u201d. Or hang it on the page as a small sign that opens it." },
       { id: "ffBtn", icon: "file-input", name: "Files as pages", brief: "Word, Markdown, web pages, tables, LaTeX, drawings, a .zip of them.",
-        more: "Formulas, tables and drawings keep their shape. You can also drop a file on Margin, or share it to Margin from another app." },
+        more: "Formulas, tables and drawings keep their shape. You can also drop a file on Nibleaf, or share it to Nibleaf from another app." },
       { id: null, icon: "file-down", name: "Save as a PDF", brief: "Three dots: this page, a section, or the whole notebook.",
         more: "One file, as you see it, with rough working and short notes right behind their pages." },
       { id: "mathBtn", icon: "sigma", name: "Formulas", brief: "Type LaTeX, and it is drawn as real maths.",
@@ -21300,7 +21305,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (recording && rec.hidAt){
         var gone = Date.now() - rec.hidAt; rec.hidAt = 0;
         if (gone > 4000 && typeof say === "function" && typeof fmtTime === "function")
-          say("Margin was in the background for " + fmtTime(gone / 1000) + ". The recording kept running, but the tablet may not have passed it any sound for that stretch.");
+          say("Nibleaf was in the background for " + fmtTime(gone / 1000) + ". The recording kept running, but the tablet may not have passed it any sound for that stretch.");
       }
     } else if (recording && !rec.hidAt){
       rec.hidAt = Date.now();
@@ -23448,7 +23453,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).map(function(el){ return (el.textContent || "").trim(); }).filter(Boolean);
     var inkN = lasso.picked.length;
     if (!words.length && !inkN){ hint("Nothing to turn into typed words."); return; }
-    if (!words.length){ hint("Margin cannot read handwriting as typed words yet."); return; }
+    if (!words.length){ hint("Nibleaf cannot read handwriting as typed words yet."); return; }
     var p = document.createElement("p");
     p.textContent = words.join(" ");
     var host = lassoHost() || $("body");
@@ -26126,7 +26131,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function picSave(){
     var a = pickedImage && pickedImage.asset; if (!a || !(a.blob instanceof Blob)){ hint("Still loading that picture \u2014 try again in a moment."); return; }
     return picPlain(a.blob).then(function(blob){
-      var type = blob.type || "image/jpeg", name = "Margin picture " + C.stamp().replace(/[^\w-]+/g, "-") + (/png/.test(type) ? ".png" : /webp/.test(type) ? ".webp" : ".jpg"), f = null, can = false;
+      var type = blob.type || "image/jpeg", name = "Nibleaf picture " + C.stamp().replace(/[^\w-]+/g, "-") + (/png/.test(type) ? ".png" : /webp/.test(type) ? ".webp" : ".jpg"), f = null, can = false;
       try { f = new File([blob], name, { type: type }); can = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) {}
       if (can && /Android|iPhone|iPad/.test(navigator.userAgent)) return navigator.share({ files: [f] }).catch(function(){});
       var u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 5000);
@@ -27294,12 +27299,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function clipNone(x, y, e){
     var own = clipHas() && x != null ? function(){ pasteInkHere(x, y); } : null, shut = !!e && e.name === "NotAllowedError", droid = /Android/.test(navigator.userAgent);
-    if (own && (shut || !droid)){ own(); if (e) hint("From Margin itself. The browser did not show its clipboard."); return; }
+    if (own && (shut || !droid)){ own(); if (e) hint("From Nibleaf itself. The browser did not show its clipboard."); return; }
     if (!droid && !shut){ hint("Nothing has been copied yet."); return; }
     var pics = function(){ picAsk(x, y); };
-    if (shut) return say("The browser does not let Margin look at the clipboard. " + (window.matchMedia("(display-mode: browser)").matches ? "Tap the sign at the left of the address, then Permissions, then Clipboard, and allow it." : "In Chrome: the three dots, Settings, Site settings, Clipboard: allow it for this address.") + " On a computer Ctrl+V always works.", "From my pictures", pics, true);
-    if (navigator.userActivation && navigator.userActivation.isActive){ pics(); say("There was nothing in it that Chrome may give to Margin: a Samsung keeps its screenshots to itself. So your pictures open, the newest first.", own ? "Paste what the lasso copied" : "", own, !!own); }
-    else say("There is nothing in it that Chrome may give to Margin: a Samsung keeps its screenshots to itself. In your pictures the newest one stands first.", "From my pictures", pics, true);
+    if (shut) return say("The browser does not let Nibleaf look at the clipboard. " + (window.matchMedia("(display-mode: browser)").matches ? "Tap the sign at the left of the address, then Permissions, then Clipboard, and allow it." : "In Chrome: the three dots, Settings, Site settings, Clipboard: allow it for this address.") + " On a computer Ctrl+V always works.", "From my pictures", pics, true);
+    if (navigator.userActivation && navigator.userActivation.isActive){ pics(); say("There was nothing in it that Chrome may give to Nibleaf: a Samsung keeps its screenshots to itself. So your pictures open, the newest first.", own ? "Paste what the lasso copied" : "", own, !!own); }
+    else say("There is nothing in it that Chrome may give to Nibleaf: a Samsung keeps its screenshots to itself. In your pictures the newest one stands first.", "From my pictures", pics, true);
   }
   function pasteHere(x, y){
     return clipRead().then(function(got){ return clipPut(got, x, y); }, function(e){ clipNote(e && e.name ? e.name + ": " + e.message : e); return clipNone(x, y, e); }).catch(function(e){ console.error("paste", e); say("Could not paste that: " + (e && e.message ? e.message : e)); });
@@ -28141,7 +28146,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         payPieces(owed).then(function(ok){
           if (rec.owed !== owed || !rec.mr || rec.kept === ok) return;
           rec.kept = ok;
-          if (!ok) say("There is no room to keep this recording safe while it runs. Do not close Margin before you have pressed Stop.");
+          if (!ok) say("There is no room to keep this recording safe while it runs. Do not close Nibleaf before you have pressed Stop.");
           else { if (/^There is no room to keep/.test($("noticeText").textContent)) $("notice").hidden = true; hint("There is room again: the recording is safe."); }
         });
       };
@@ -28184,7 +28189,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
               w.safe = ok;
               if (!tries++) say(!noteId ? "No page was open for this recording. Open one, and it is saved there."
                 : ok ? "This device is full, so the recording is not on its page yet. It is kept safe, and goes there by itself as soon as there is room."
-                     : "This device is full, and the recording is not saved yet. Do not close Margin: make some room, or save it as a file now.",
+                     : "This device is full, and the recording is not saved yet. Do not close Nibleaf: make some room, or save it as a file now.",
                 ok ? "" : "Save as a file", ok ? null : function(){ soundOut(w); });
               setTimeout(put, 6000);
             });
@@ -28210,9 +28215,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         rec.mr = null; rec.sid = null; recDeaf(); clearInterval(recTick); recFace();
         return say("The recording did not start. Press the microphone again.");
       }
-      say(n === "NotFoundError" ? "This device has no microphone that Margin can use."
+      say(n === "NotFoundError" ? "This device has no microphone that Nibleaf can use."
         : n === "NotReadableError" || n === "AbortError" ? "Another app is using the microphone. Close it there and press the microphone again."
-        : "Margin may not use the microphone. On the tablet: hold Margin\u2019s icon, tap the small i, then Permissions, Microphone, Allow. On the laptop: the sign to the left of the address.");
+        : "Nibleaf may not use the microphone. On the tablet: hold Nibleaf\u2019s icon, tap the small i, then Permissions, Microphone, Allow. On the laptop: the sign to the left of the address.");
     });
   });
   /* is there sound that lives nowhere but in this window? */
@@ -28264,9 +28269,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var m = 0, t = Date.now(); an.getFloatTimeDomainData(buf);
         for (var i = 0; i < buf.length; i++) if (buf[i] > m) m = buf[i]; else if (-buf[i] > m) m = -buf[i];
         $("recBtn").style.setProperty("--lvl", Math.min(1, Math.sqrt(m) * 1.5).toFixed(2));
-        if (m > 0){ ear.quiet = 0; if (ear.said){ ear.said = false; if (/^Margin has heard/.test($("noticeText").textContent)) $("notice").hidden = true; hint("Sound is coming in again."); } return; }
+        if (m > 0){ ear.quiet = 0; if (ear.said){ ear.said = false; if (/^Nibleaf has heard/.test($("noticeText").textContent)) $("notice").hidden = true; hint("Sound is coming in again."); } return; }
         if (!ear.quiet) ear.quiet = t;
-        else if (!ear.said && t - ear.quiet > 12000){ ear.said = true; say("Margin has heard nothing at all for twelve seconds. Another app may have taken the microphone, or it is switched off in the tablet\u2019s quick settings. The recording goes on."); }
+        else if (!ear.said && t - ear.quiet > 12000){ ear.said = true; say("Nibleaf has heard nothing at all for twelve seconds. Another app may have taken the microphone, or it is switched off in the tablet\u2019s quick settings. The recording goes on."); }
       }, 250);
     } catch (e) {}
   }
@@ -28433,7 +28438,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     followAudio("go"); paintPlayer();
     try {                                                             /* the keys on a headset, and the lock screen */
       var ms = navigator.mediaSession;
-      ms.metadata = new MediaMetadata({ title: soundName(asset), artist: "Margin", album: soundPages(asset) });
+      ms.metadata = new MediaMetadata({ title: soundName(asset), artist: "Nibleaf", album: soundPages(asset) });
       [["play", function(){ if (play.audio) play.audio.play().catch(function(){}); }], ["pause", function(){ if (play.audio) play.audio.pause(); }], ["seekbackward", function(){ skipAudio(-10); }], ["seekforward", function(){ skipAudio(10); }]].forEach(function(h){ ms.setActionHandler(h[0], h[1]); });
     } catch (e) {}
   }
@@ -28979,21 +28984,37 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* how long ago. A time that lies ahead was written while the clock of this device was wrong, and says nothing: one such start
      two months ahead kept the reminder, and the daily copies, silent for two months. */
   function since(t){ var d = Date.now() - (Number(t) || 0); return d < -3600000 ? Infinity : d; }
+  /* What the strip over the page asks (b255). "first": there has never been a second copy · "due": one is due · "yes": the folder wants his yes once more · "bad": the folder could not be
+     written. The folder is the best answer, because then nobody has to be asked again; where the browser can write into one, it is the first button. Red only when it is serious. */
+  function backupAsk(kind, text, bad){
+    var d = $("backupDaily"), can = !!window.showDirectoryPicker;
+    $("backupText").textContent = text;
+    d.hidden = !can; d.textContent = kind === "yes" ? "Allow it again" : kind === "bad" ? "Choose the folder again" : "Every day by itself";
+    $("backupNow").textContent = kind === "first" ? "Save a file now" : "Save backup"; $("backupNow").hidden = kind === "yes" && can;
+    $("backupBar").classList.toggle("warn", !!bad);
+    $("backupBar").hidden = false;
+  }
+  function backupMade(){ safe.set("laters", 0).catch(function(){}); return C.setMeta("lastBackup", Date.now()).then(paintCopyLine); }
+  function copiedAt(){ return Promise.resolve(sync.ready).then(function(){ return syncReady() && sync.eng ? Number(sync.eng.state.lastOk) || 0 : 0; }).catch(function(){ return 0; }); }
   function backupCheck(){
-    return Promise.all([C.getMeta("lastBackup", 0), C.getMeta("backupSnooze", 0)])
+    var nil = function(){ return null; };
+    return Promise.all([C.getMeta("lastBackup", 0), C.getMeta("backupSnooze", 0), copiedAt(), safe.get("folder").catch(nil), safe.get("folderErr").catch(nil), safe.get("laters").catch(nil)])
       .then(function(r){
-        var last = r[0], snooze = r[1];
-        var gapMs = (cfg.backupGap || 1) * 86400000;
-        if (lately(snooze, 86400000)) return;
+        var last = r[0], snooze = r[1], laters = Number(r[5]) || 0, folder = r[3];
+        /* As long as everything also lies on the server, a file of one's own is for the rare case that the server itself goes wrong: once a week is often enough. */
+        var there = r[2] && lately(r[2], 2 * 86400000), gapMs = Math.max(cfg.backupGap || 1, there ? 7 : 1) * 86400000;
+        /* a folder that works is written a minute from now, and says so when it cannot */
+        if (folder && !r[4]) return;
+        if (lately(snooze, (laters > 6 ? 7 : laters > 3 ? 3 : 1) * 86400000)) return;
         if (last && lately(last, gapMs)) return;
+        if (folder && r[4] === 1) return backupAsk("yes", "The daily backup into \u201c" + folder.name + "\u201d needs your yes again.");
         /* Somebody who has just opened Margin for the first time has nothing to save, and red words over an empty shelf are no welcome:
            never saved yet, so the first question comes when there is a page that is as old as the time between two backups. */
-        return (last ? Promise.resolve(true) : C.lookLive().then(function(l){ return l.some(function(n){ return Number(n.createdAt) > 0 && !lately(n.createdAt, gapMs); }); })).then(function(due){
-          if (!due) return;
-          var days = Math.max(1, Math.floor(since(last) / 86400000)), when = last ? "It has been " + (days === 1 ? "1 day" : days < 1e6 ? days + " days" : "a while") + " since your last backup."
-                          : "You have not saved a backup yet.";
-          $("backupBar").hidden = false;
-          $("backupText").textContent = when + " Save one now?";
+        return (last ? Promise.resolve(last) : C.lookLive().then(function(l){ return l.reduce(function(o, n){ var t = Number(n.createdAt) || 0; return t > 0 && !lately(t, gapMs) && (!o || t < o) ? t : o; }, 0); })).then(function(from){
+          if (!from) return;
+          var days = Math.max(1, Math.floor(since(last) / 86400000));
+          if (!last && !r[2]) return backupAsk("first", "Your notes are only on this device: there is no backup yet. Where should a second copy go?", since(from) > 7 * 86400000);
+          backupAsk("due", (last ? "It has been " + (days === 1 ? "1 day" : days < 1e6 ? days + " days" : "a while") + " since your last backup." : "You have not saved a backup yet.") + " Save one now?", since(from) > 7 * 86400000);
         });
       });
   }
@@ -29001,10 +29022,29 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("backupBar").hidden = true;
     $("exportBtn").click();
   });
+  $("backupDaily").addEventListener("click", function(){
+    folderChoose().then(function(name){ if (!name) return; $("backupBar").hidden = true; hint("Written into \u201c" + name + "\u201d. From now on a copy goes there every day by itself.", 6000); });
+  });
   $("backupLater").addEventListener("click", function(){
     $("backupBar").hidden = true;
     C.setMeta("backupSnooze", Date.now());
+    safe.get("laters").then(function(n){ return safe.set("laters", (Number(n) || 0) + 1); }).catch(function(){});
   });
+  /* One quiet line at the foot of Home: where the second copy of the notes is. A tap opens the page about copies. */
+  function paintCopyLine(){
+    var b = $("homeSafe"), board = $("homeBoard"); if (!b || !board || state.view !== "home") return Promise.resolve();
+    var nil = function(){ return null; };
+    return Promise.all([C.getMeta("lastBackup", 0), copiedAt(), safe.get("folder").catch(nil), safe.get("folderAt").catch(nil)]).then(function(r){
+      var l = [], inFolder = r[2] && r[3] && Math.abs(r[3] - r[0]) < 60000, ago = function(t){ return C.relTime(t).replace(/^[A-Z](?=[a-z]+ now|esterday)/, function(c){ return c.toLowerCase(); }); };
+      if (r[1]) l.push("on the server, " + ago(r[1]));
+      if (inFolder) l.push("in the folder \u201c" + r[2].name + "\u201d, " + ago(r[3])); else if (r[0]) l.push("a file, saved " + ago(r[0]));
+      b.textContent = l.length ? "Second copy of your notes: " + l.join(" \u00b7 ") : "Your notes are only on this device. There is no second copy yet.";
+      b.classList.toggle("none", !l.length);
+      b.hidden = !(state.allNotes || []).length && !l.length;
+      if (b !== board.lastElementChild) board.appendChild(b);
+    }).catch(function(){});
+  }
+  $("homeSafe").addEventListener("click", function(){ $("dataBtn").click(); });
 
   /* ---- 3. storage filling up should be a warning, not a failed save ---- */
   function storageCheck(){
@@ -29077,7 +29117,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        already stands there: that one may be the only word about something that could not be saved. */
     function newIsHere(){
       if (!$("notice").hidden){ setTimeout(newIsHere, 3000); return; }
-      say("A newer version of Margin is ready.", "Reload", function(){
+      say("A newer version of Nibleaf is ready.", "Reload", function(){
         if (typeof rec === "object" && rec && rec.mr)
           return say("The recording goes on. The new version comes by itself after you have stopped it.");
         /* what could not be saved says so itself, and then nothing is loaded over it */
@@ -34324,7 +34364,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       " · buttons " + penSeen.buttons + (bits.length ? " (" + bits.join(", ") + ")" : "") +
       " · button " + penSeen.button +
       (penSeen.everErased
-        ? " — the side button IS reaching Margin" +
+        ? " — the side button IS reaching Nibleaf" +
           (penSeen.route ? " (as " + penSeen.route + ")" : "") + " and switches to erase."
         : " — no side-button press seen yet.") +
       "\nSince the app was opened:  button seen in the air " + pb.count.air + "\u00d7, rubs with the button " + pb.count.rubs + " (" + pb.count.places + " places, " + pb.count.lost + " lost), taps " + pb.count.taps + (pb.open ? ", sheet open" : "") +
@@ -34512,7 +34552,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("exportBtn").addEventListener("click", function(){
     flush().then(function(){ return C.exportFile({ bytes: "pictures" }, backupStep("Saving")); }).then(function(b){
       download(b, "margin-notes_" + C.stamp() + "_v" + C.FORMAT + ".json");
-      return C.setMeta("lastBackup", Date.now());
+      return backupMade();
     }).then(function(){
       $("dataStat").textContent = "Last notes backup just now. Recordings were left out on purpose.";
       if (!$("dataDlg").open) hint("Saved. The file is among your downloads: margin-notes, with today's date.");      /* begun from the strip over the page: that line stands in a window that is shut */
@@ -34522,7 +34562,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   $("exportFullBtn").addEventListener("click", function(){
     flush().then(function(){ return C.exportFile({ bytes: "all" }, backupStep("Saving")); }).then(function(b){
       download(b, "margin-backup_" + C.stamp() + "_v" + C.FORMAT + ".json");
-      return C.setMeta("lastBackup", Date.now());
+      return backupMade();
     }).then(function(){
       $("dataStat").textContent = "Last full backup just now (includes recordings).";
     }).catch(function(e){ say("Backup failed: " + e.message); });
@@ -34574,7 +34614,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function openingCut(){
     return ffAfter(function(){ return safe.get("opening").then(function(o){
       if (!o) return;
-      return safe.set("opening", null).then(function(){ say("Margin was closed before the backup \u201c" + o.name + "\u201d was all in. " + (o.over ? "" : "What you had is untouched. ") + "Open the file once more and the rest is added; nothing comes twice."); });
+      return safe.set("opening", null).then(function(){ say("Nibleaf was closed before the backup \u201c" + o.name + "\u201d was all in. " + (o.over ? "" : "What you had is untouched. ") + "Open the file once more and the rest is added; nothing comes twice."); });
     }); }).catch(function(){});
   }
   setTimeout(openingCut, 1500);
@@ -34706,11 +34746,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (r[2] && lately(r[2], 6.5 * 86400000)) return null;
           var turn = r[3] === "A" ? "B" : "A";
           return C.exportFile({ bytes: "pictures" }).then(function(b){ return folderWrite(dir, "Margin_with_pictures_" + turn + ".json", b); }).then(function(){ return safe.set("folderBigAt", Date.now()); }).then(function(){ return safe.set("folderTurn", turn); });
-        }).then(function(){ return safe.set("folderErr", 0); }).then(function(){ return safe.set("folderAt", Date.now()); }).then(function(){ return C.setMeta("lastBackup", Date.now()); });
+        }).then(function(){ return safe.set("folderErr", 0); }).then(function(){ return safe.set("folderAt", Date.now()); }).then(backupMade).then(function(){ return "done"; });
       });
     }).then(function(r){
       paintFolder();
-      if (r === "ask" && !hand){ $("backupBar").hidden = false; $("backupText").textContent = "The daily backup into your folder needs your yes again: open Data and press \u201cAllow it again\u201d."; }
+      if (r === "ask" && !hand) safe.get("folder").then(function(d){ backupAsk("yes", "The daily backup into \u201c" + (d && d.name || "your folder") + "\u201d needs your yes again."); });
       return r;
     }).catch(function(e){
       /* a folder that was moved, a disk that is full: it failed by itself, day after day, and nobody was told (09-6) */
@@ -34718,20 +34758,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return safe.set("folderErr", why).catch(function(){}).then(function(){ return safe.get("folderAt").catch(function(){ return 0; }); }).then(function(at){
         paintFolder();
         if (hand) say("The folder could not be written: " + why + ".");
-        else if (since(at) > 1.5 * 86400000 && $("backupBar").hidden){ $("backupBar").hidden = false; $("backupText").textContent = "The daily backup into your folder did not work: " + why + ". Look in Settings, Sync and backup."; }
+        else if (since(at) > 1.5 * 86400000 && $("backupBar").hidden) backupAsk("bad", "The daily backup into your folder did not work: " + why + ". Look in Settings, Sync and backup.", true);
       });
     });
   }
-  if ($("folderBtn")) $("folderBtn").addEventListener("click", function(){
-    safe.get("folder").then(function(dir){
-      return safe.get("folderErr").then(function(err){
-        if (dir && err === 1) return folderBackup(true);
-        return window.showDirectoryPicker({ id: "margin-backup", mode: "readwrite" }).then(function(d){
-          return safe.set("folder", d).then(function(){ return safe.set("folderErr", 0); }).then(function(){ $("folderStat").textContent = "Writing the first backup\u2026"; return folderBackup(true); });
-        });
+  /* Chosen once (or allowed again), and written at once. Gives the folder's name if something lies in it now. */
+  function folderChoose(){
+    return Promise.all([safe.get("folder"), safe.get("folderErr")]).then(function(r){
+      if (r[0] && r[1] === 1) return folderBackup(true);
+      return window.showDirectoryPicker({ id: "margin-backup", mode: "readwrite" }).then(function(d){
+        return safe.set("folder", d).then(function(){ return safe.set("folderErr", 0); }).then(function(){ $("folderStat").textContent = "Writing the first backup\u2026"; return folderBackup(true); });
       });
-    }).catch(function(e){ if (!e || e.name !== "AbortError") say("No folder was chosen: " + (e && e.message || e)); });
-  });
+    }).then(function(done){ return done === "done" ? safe.get("folder").then(function(d){ return d && d.name || ""; }) : ""; }).catch(function(e){ if (!e || e.name !== "AbortError") say("No folder was chosen: " + (e && e.message || e)); return ""; });
+  }
+  if ($("folderBtn")) $("folderBtn").addEventListener("click", folderChoose);
   /* once the app has been open for a minute, and then whenever a day has passed */
   function dailyCopies(){ if (document.visibilityState !== "visible" || handsBusy()) return; safetyCopy("").catch(function(e){ console.warn("safety copy", e); }).then(function(){ return folderBackup(false); }); }      /* the one does not wait for the luck of the other */
   setTimeout(dailyCopies, 60000);
@@ -34894,9 +34934,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (s === 401) return guest ? "the server does not take the link of this device any more. Ask the person who invited you for a new one, and open it here"
       : "the server does not take the password. Look at it in Settings, Sync and backup, Address and password";
     if (s === 429 && st.errWait) return "too many wrong passwords were tried from this internet connection, so the server lets nobody in who is new. It goes on by itself in " + (st.errWait > 90000 ? "about " + Math.ceil(st.errWait / 60000) + " minutes" : "a minute");
-    if (s === 426) return "this Margin is older than your notes on the server need. Close it and open it again, the new one comes by itself. Nothing is lost, what you write waits here";
+    if (s === 426) return "this Nibleaf is older than your notes on the server need. Close it and open it again, the new one comes by itself. Nothing is lost, what you write waits here";
     if (s === 410) return "this account is marked as deleted. You can take that back in Settings, Sync and backup, Your account";
-    if (s === 404) return "there is no Margin server at this address. Look at it in Settings, Sync and backup, Address and password";
+    if (s === 404) return "there is no Nibleaf server at this address. Look at it in Settings, Sync and backup, Address and password";
     if (!s && /failed to fetch|networkerror|load failed|did not answer/i.test(m)) return "the server could not be reached";
     return m;
   }
@@ -34919,7 +34959,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (st.err && (st.usedUp || st.shut)){
       var again = new Date(syncFreeAgain(st.errAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       return { state: "wait", short: (st.usedUp ? "paused until " + again : "copying is paused") + (n ? " \u00b7 " + many + " waiting" : ""),
-        long: (st.usedUp ? "What the server does for free in a day is used up. It goes on by itself at " + again + "." : "The server is there but does not let Margin in. Most likely what it does for free in a day is used up; then it goes on by itself at " + again + ".") +
+        long: (st.usedUp ? "What the server does for free in a day is used up. It goes on by itself at " + again + "." : "The server is there but does not let Nibleaf in. Most likely what it does for free in a day is used up; then it goes on by itself at " + again + ".") +
           (n ? " " + many + " waiting on this device; " + (n === 1 ? "it goes" : "they go") + " out then." : "") + " You can go on working: everything is safe here." + ago };
     }
     if (st.err) return { state: "err", short: "not copied" + (n ? " \u00b7 " + many + " waiting" : ""), long: "Last try failed: " + syncWhy(st) + "." + ago + " Notes on this device are still safe; it tries again by itself." };
@@ -35058,8 +35098,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (trayOnly()){
       sync.wished = sync.wished || {}; sync.wished[a.id] = { at: Date.now(), then: then, what: what };
       sync.eng.wantNow(a.id).then(function(ok){
-        if (!ok) return say("The other device has not said yet which sound belongs to it. Open Margin there once and leave it open for a minute.");
-        hint("Fetching " + what + ". If nothing comes within a minute, open Margin on the device that made it.");
+        if (!ok) return say("The other device has not said yet which sound belongs to it. Open Nibleaf there once and leave it open for a minute.");
+        hint("Fetching " + what + ". If nothing comes within a minute, open Nibleaf on the device that made it.");
       });
       return true;
     }
@@ -35475,7 +35515,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     Array.prototype.forEach.call(sel.options, function(q, i){ if (way[i] && q.textContent !== way[i]) q.textContent = way[i]; });
     var st = sync.eng && sync.eng.state;
     if (!syncReady() || !st || !st.lastOk) el.textContent = "";
-    else if (trayOnly()) el.textContent = "A new recording is put ready on the server at once, in small pieces, and the other device fetches it when you open Margin there, even if this one is shut by then. What has arrived is deleted from the server: never more than 100 MB lie there. Attached files go the same way." + (st.size ? " Your notes fill " + serverRoom(st) + " there." : "") +
+    else if (trayOnly()) el.textContent = "A new recording is put ready on the server at once, in small pieces, and the other device fetches it when you open Nibleaf there, even if this one is shut by then. What has arrived is deleted from the server: never more than 100 MB lie there. Attached files go the same way." + (st.size ? " Your notes fill " + serverRoom(st) + " there." : "") +
       (st.noRoom ? " There is not enough room on this device for all of them." : st.waitWifi ? " They are waiting for Wi-Fi." : "") + (st.moving ? " Now " + (st.moving.way === "up" ? "sending " : "fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB." : "") + (st.fileErr ? " The last try did not work: " + st.fileErr + "." : "");
     else if (!st.files) el.textContent = "The server has no file store yet, so recordings and files stay where they were made. Pictures copy without it.";
     else if (st.waitWifi) el.textContent = "Recordings and older pictures are waiting for Wi-Fi.";
@@ -35945,8 +35985,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var b = m5El("button", "m5item", c.title); b.type = "button"; b.style.setProperty("--ico", "var(--i-panel-top)");
         b.addEventListener("click", function(){ m5Close(); c.click(); }); return b;
       })));
-    m5Items(m, "Margin", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", wnItem(), "helpBtn"]);
-    var f = m5El("p", "m5foot", "Margin " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
+    m5Items(m, "Nibleaf", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", wnItem(), "helpBtn"]);
+    var f = m5El("p", "m5foot", "Nibleaf " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
   function spaceItem(){
     var b = m5El("button", "m5item" + (sp.on ? " on" : ""), "More room"); b.type = "button"; b.id = "spaceBtn"; b.style.setProperty("--ico", "var(--i-arrow-up-down)"); b.addEventListener("click", function(){ m5Close(); spaceUse(!sp.on); }); return b;
@@ -36700,7 +36740,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["put", "dataStat"],
       ["do", "exportNbBtn", "Save only this notebook", "", "Save"],
       ["do", "exportFullBtn", "Save everything with recordings", "The file is as big as your sound: about 14 MB for every hour.", "Save"],
-      ["sl", "setBackupGap", "backupGapOut", "Remind me to save", "Asked when the app opens."],
+      ["sl", "setBackupGap", "backupGapOut", "Remind me to save", "Asked when the app opens. Once a week at most while your notes are also copied to the server; never while the folder below is written every day."],
       "Open a saved file",
       ["ch", "importMode", "If a page is here and in the file", "Keeping both never loses writing: the two stand next to each other.", [["both", "Keep both, side by side (safest)"], ["newest", "Keep the one edited last"], ["mine", "Keep the one on this device"], ["theirs", "Take the one from the file"]], "list"],
       ["do", "importBtn", "Open a backup file", "Recordings already on this device are kept.", "Open"],
@@ -36863,18 +36903,18 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["ch", "setRecKbps", "Size of a recording", "For recordings from now on. Old ones stay as they are.", [["32", "Small and clear, about 14 MB an hour"], ["24", "Smallest, about 11 MB an hour"], ["64", "Fuller sound, about 29 MB an hour"], ["0", "As the browser chooses (largest)"]], "list"],
       ["ch", "setRecFar", "What you record", "For a lecture nothing is filtered out, so a distant voice stays whole. For your own voice, echo and noise are taken out.", [["far", "A lecture: the voice is some metres away"], ["near", "My own voice, close to the tablet"]], "list"],
       "Hearing it again",
-      ["ch", "setRecAlone", "When it runs on without you", "Forgotten to stop it: Margin says that it is still recording, with a short buzz, and offers to stop and to shorten it. It never stops by itself.", [["40", "Ask after 40 minutes without a touch"], ["90", "Ask after an hour and a half"], ["0", "Never ask"]], "list"],
+      ["ch", "setRecAlone", "When it runs on without you", "Forgotten to stop it: Nibleaf says that it is still recording, with a short buzz, and offers to stop and to shorten it. It never stops by itself.", [["40", "Ask after 40 minutes without a touch"], ["90", "Ask after an hour and a half"], ["0", "Never ask"]], "list"],
       ["sw", "setTapHear", "Tap a word with a finger to hear it", "A small button with the time appears beside the word. Nothing plays before you press it."],
-      ["note", "With the screen off, or another app in front, the tablet may give Margin no sound. For a lecture, leave Margin open."]
+      ["note", "With the screen off, or another app in front, the tablet may give Nibleaf no sound. For a lecture, leave Nibleaf open."]
     ] },
     guide: { name: "What can I do here?", icon: "circle-question-mark", press: "featGuideBtn", now: function(){ return "Every tool and gesture, one line each"; } },
     report: { name: "Report a problem", icon: "message-square-quote", press: "faultBtn", words: "error bug fault crash broken wrong", now: function(){ return "Write down what went wrong, and copy it"; } },
-    about: { name: "About Margin", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [
+    about: { name: "About Nibleaf", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [
       "",
-      ["say", function(){ return "Margin, build " + String(C.BUILD || "").split("\u00b7").pop().trim().replace(/^b/, ""); }],
+      ["say", function(){ return "Nibleaf, build " + String(C.BUILD || "").split("\u00b7").pop().trim().replace(/^b/, ""); }],
       ["say", function(){ return "Your notes are on this device and, if copying is on, on " + (ppGuest() ? "the server of the person who invited you" : "your own server") + ". Nowhere else. If this browser\u2019s data is cleared, notes that were not copied or saved to a file are gone."; }],
       ["do", "privacyBtn", "Your notes and who can see them", "What is kept where, and what goes over the internet.", "Read"],
-      ["do", "licencesBtn", "What Margin is made with", "The parts others made, and their licences.", "Read"],
+      ["do", "licencesBtn", "What Nibleaf is made with", "The parts others made, and their licences.", "Read"],
       ["do", "screenBtn", "Check the screen", "Shows whether the app has the whole screen.", "Check"],
       ["put", "screenBox"],
       ["do", "setReset", "Put every setting back", "To how the app arrived. The same button undoes it.", ""],
@@ -37650,7 +37690,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function wnGet(){ return fetch("news.json").then(function(r){ if (!r.ok) throw new Error("the list could not be fetched"); return r.json(); }); }
   function wnOpen(from){
     var D = wn.dlg, body = wn.body, days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], me = wnBuild();
-    body.textContent = ""; body.appendChild(m5El("h3", "", "What is new in Margin")); body.appendChild(m5El("p", "ffsum", "You have build " + me + ". Tap a line and it says more.")); if (!D.open) D.showModal();
+    body.textContent = ""; body.appendChild(m5El("h3", "", "What is new in Nibleaf")); body.appendChild(m5El("p", "ffsum", "You have build " + me + ". Tap a line and it says more.")); if (!D.open) D.showModal();
     return wnGet().then(function(list){
       var day = ""; body.querySelectorAll(".wnday, .wnrow, .ffwarn").forEach(function(x){ x.remove(); });
       list.forEach(function(e){
@@ -37670,7 +37710,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!was || was >= me) return;
     wnGet().then(function(list){
       var top = list.filter(function(e){ return e.n <= me && e.n > was; }); if (!top.length) return;
-      (function tell(n){ if (n > 60) return; if (handsBusy() || document.visibilityState !== "visible" || sh.on || document.querySelector("dialog[open]")) return setTimeout(function(){ tell(n + 1); }, 4000); shSaid("Margin is now b" + me + ": " + top[0].s + (/[.!]$/.test(top[0].s) ? "" : "."), function(){ wnOpen(was); }, "What is new"); })(0);
+      (function tell(n){ if (n > 60) return; if (handsBusy() || document.visibilityState !== "visible" || sh.on || document.querySelector("dialog[open]")) return setTimeout(function(){ tell(n + 1); }, 4000); shSaid("Nibleaf is now b" + me + ": " + top[0].s + (/[.!]$/.test(top[0].s) ? "" : "."), function(){ wnOpen(was); }, "What is new"); })(0);
     }).catch(function(){});
   }
 
@@ -37714,7 +37754,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function rpText(){
     var l = MarginFaults.list().slice().reverse(), words = rp.words.value.trim(), b = String(C.BUILD || "").match(/b\d+\s*$/);
-    return ["Margin: a problem", "", "What happened: " + (words || "(nothing written yet)"), "", "Build: " + (b ? b[0].trim() : "?"), "Device: " + rpDevice(),
+    return ["Nibleaf: a problem", "", "What happened: " + (words || "(nothing written yet)"), "", "Build: " + (b ? b[0].trim() : "?"), "Device: " + rpDevice(),
       "Screen: " + window.innerWidth + " \u00d7 " + window.innerHeight + ", \u00d7 " + Math.round((window.devicePixelRatio || 1) * 100) / 100, "",
       l.length ? "What the app noted, the newest first:" : "What the app noted: no fault so far."].concat(l.map(function(f, i){
         return (i + 1) + ". " + f.k + (f.m ? ": " + f.m : "") + "\n   " + [String(f.p || "").replace(" < ", ", called from "), f.w + " \u00b7 " + (f.n === 1 ? "once, " : f.n + " times, last ") + rpWhen(f.t) + " \u00b7 " + f.b + (f.h === "told" ? " \u00b7 the app went on" : "")].filter(Boolean).join("\n   ");
@@ -37738,7 +37778,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     rp.none = btn("Empty the list", function(){ MarginFaults.clear(); rpPaint(); rpSay("The list of faults is empty now."); }, "rpnone"); rp.none.id = "rpNone";
     row.appendChild(btn("Copy", rpCopy, "tcgo"));
     row.appendChild(btn("Save as a file", function(){ download(new Blob([rpText()], { type: "text/plain" }), "margin-problem_" + C.stamp() + "_v1.txt"); rpSay("Saved. The file is in your downloads."); }, "tcgo rp2"));
-    if (navigator.share) row.appendChild(btn("Share", function(){ navigator.share({ title: "Margin: a problem", text: rpText() }).catch(function(e){ if (!e || e.name !== "AbortError") rpSay("Sharing did not work. Copy it, or save it as a file."); }); }, "tcgo rp2"));
+    if (navigator.share) row.appendChild(btn("Share", function(){ navigator.share({ title: "Nibleaf: a problem", text: rpText() }).catch(function(e){ if (!e || e.name !== "AbortError") rpSay("Sharing did not work. Copy it, or save it as a file."); }); }, "tcgo rp2"));
     [m5El("h3", "", "Report a problem"), m5El("p", "ffsum", "Nothing is sent from here. You copy it or save it, and give it to whom you like."), lab, rp.words,
       m5El("p", "rplab", "This is all that is in it. No words from your notes."), rp.says, row, rp.said, rp.none].forEach(function(e){ box.appendChild(e); });
     D.appendChild(x); D.appendChild(box); document.body.appendChild(D);
@@ -38831,7 +38871,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      wanted them or not. All of them were made first, empty, and then filled one after the other, so an app that was closed at page 12 had 188 empty pages
      in the notebook, everything behind them renumbered, and not a word about it. Now each page is made when it is its turn; "Stop" is beside the number and
      takes out what came; and what is on its way is noted in the safety copies' own storage, so that the next start can put it in order and say so (comingCut). */
-  var ffLater = "Another file is still coming in, here or in a second window of Margin. Wait until it is done, then try again.";
+  var ffLater = "Another file is still coming in, here or in a second window of Nibleaf. Wait until it is done, then try again.";
   function ffPlain(words){ var e = new Error(words); e.plain = true; return e; }
   function ffHow(words, stop){
     $("ffBusyText").textContent = words || ""; $("ffStop").hidden = !stop; $("ffBusy").hidden = !words;
@@ -38919,9 +38959,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           return ffOut(m, kept).then(function(){ return safe.set("coming", null); }).then(refreshLists).then(function(){
             if (none.indexOf(state.noteId) >= 0) go(kept || !m.made ? { nbId: m.nbId } : {}, true);
             var rest = m.nums ? m.nums.slice(kept) : [];
-            say(kept >= m.n ? "Margin was closed while \u201c" + m.name + "\u201d was coming in. All of its pages are there."
-              : (kept ? "Margin was closed while \u201c" + m.name + "\u201d was coming in: " + kept + " of " + m.n + " pages are there. For the rest open the file again" + (rest.length ? " and write " + pdfSpan(rest) + " under \u201cOnly some of the pages\u201d." : ".")
-              : "Margin was closed before \u201c" + m.name + "\u201d was in, and nothing of it is there. Open the file once more.") + (m.more ? " The files after it are not there either." : ""));
+            say(kept >= m.n ? "Nibleaf was closed while \u201c" + m.name + "\u201d was coming in. All of its pages are there."
+              : (kept ? "Nibleaf was closed while \u201c" + m.name + "\u201d was coming in: " + kept + " of " + m.n + " pages are there. For the rest open the file again" + (rest.length ? " and write " + pdfSpan(rest) + " under \u201cOnly some of the pages\u201d." : ".")
+              : "Nibleaf was closed before \u201c" + m.name + "\u201d was in, and nothing of it is there. Open the file once more.") + (m.more ? " The files after it are not there either." : ""));
           });
         });
       });
@@ -38977,11 +39017,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       job.pdf = r[1]; job.pages = [].concat.apply([], job.docs.map(ffCut)); ffHow(""); ff.busy = false; job.none = none;
       if (job.bad.length === files.length) throw job.bad[0];
       if (job.books.length && !job.pages.length && !job.pdf.length && !job.other.length) return nsAsk(job.books[0], job.books.slice(1).map(function(b){ return b.file; }));
-      job.books.forEach(function(b){ job.left.push(b.file.name + " (a Margin notebook: open it by itself, then you can write on it)"); });
-      if (job.backup && !job.pages.length && !job.pdf.length) return say("That is a backup of Margin itself. Open it in Settings, Sync and backup, \u201cOpen a backup file\u201d.");
+      job.books.forEach(function(b){ job.left.push(b.file.name + " (a Nibleaf notebook: open it by itself, then you can write on it)"); });
+      if (job.backup && !job.pages.length && !job.pdf.length) return say("That is a backup of Nibleaf itself. Open it in Settings, Sync and backup, \u201cOpen a backup file\u201d.");
       if (!job.pages.length && !job.pdf.length) return job.other.length && state.note && state.view === "note" ? job.other.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f, job.to); }); }, Promise.resolve()).then(function(){ hint((job.why || "This kind of file cannot be shown as a page.") + " It is on this page as an icon; a tap opens it."); })
         : say(job.other.length && job.why ? job.why + " Open a page first: there it can stand as an icon." : job.other.length ? "This kind of file cannot be shown as a page. Ask Claude for it as Markdown (.md), Word, PDF or a picture." : (job.docs.reduce(function(w, d){ return w || d.notes[0] || ""; }, "") || "There is nothing in that file that can be shown.") + (job.left.length ? " Not opened: " + ffSome(job.left) + "." : ""));
-      if (job.backup) job.left.push(job.backup + " (a backup of Margin itself: open it in Settings, Sync and backup)");
+      if (job.backup) job.left.push(job.backup + " (a backup of Nibleaf itself: open it in Settings, Sync and backup)");
       ffAsk(job);
     }).catch(function(e){ ffHow(""); ff.busy = false; if (run.off) return say("Stopped. Nothing was added."); console.error("file", e); say("Could not open " + (files.length === 1 ? files[0].name : "the files") + ": " + (e && e.message ? e.message : e) + "."); });
   }
@@ -39000,7 +39040,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     body.textContent = "";
     body.appendChild(m5El("h3", "", pages.length ? (job.docs.length === 1 ? pages[0].title : job.docs.length + " files") : job.pdf.length === 1 ? job.pdf[0].name : job.pdf.length + " PDFs"));
     job.pdf.forEach(function(p){ if (p.doc) p.pages = pdfWhich(p.from ? p.from + "-" : "", p.n); else if (p.why) notes.push(p.why); });
-    if (pdfs.some(function(p){ return p.file.size > C.SOURCE_MOST; })) notes.push((pdfs.length === 1 ? "This PDF is" : "One of the PDFs is") + " larger than " + Math.round(C.SOURCE_MOST / 1e6) + " MB. Its pages come in, but Margin does not keep the file itself beside them: do not throw it away.");
+    if (pdfs.some(function(p){ return p.file.size > C.SOURCE_MOST; })) notes.push((pdfs.length === 1 ? "This PDF is" : "One of the PDFs is") + " larger than " + Math.round(C.SOURCE_MOST / 1e6) + " MB. Its pages come in, but Nibleaf does not keep the file itself beside them: do not throw it away.");
     if (pdfs.some(function(p){ return p.n > PDF_MAX_PAGES; })) notes.push("Only the first " + PDF_MAX_PAGES + " pages can come in at once." + (pdfs.length === 1 && only ? " For others write their numbers below, for example " + (PDF_MAX_PAGES + 1) + "-" + Math.min(2 * PDF_MAX_PAGES, pdfs[0].n) + "." : ""));
     body.appendChild(m5El("p", "ffsum", (only ? [some(pdfs.reduce(function(a, p){ return a + p.n; }, 0), "page")] : [some(n, "page"), some(figs, "picture"), some(tabs, "table"), some(job.pdf.length, "PDF")]).filter(Boolean).join(" \u00b7 ")));
     if (pages.length) body.appendChild(ffStrip(pages)); else if (pdfs.length) body.appendChild(pdfStrip(pdfs[0]));
@@ -39016,7 +39056,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         }).then(function(){ let1(); ff.busy = false; });
     }
     var it = n === 1 || (!n && job.pdf.length === 1) ? "it" : "them", nb = (state.notebooks || []).filter(function(b){ return b.id === state.nbId; })[0];
-    if (cg.on && job.files.length && job.files.every(function(f){ return /^image\/(?!svg)/.test(f.type || ""); })) row("message-circle-plus", "Something in Margin should be different", "say what, and it is saved for the chat that builds Margin", function(){ D.close(); cgOpen({ files: job.files }); });
+    if (cg.on && job.files.length && job.files.every(function(f){ return /^image\/(?!svg)/.test(f.type || ""); })) row("message-circle-plus", "Something in Nibleaf should be different", "say what, and it is saved for the chat that builds Nibleaf", function(){ D.close(); cgOpen({ files: job.files }); });
     if (pages.length && plain) row("file-plus", "Right after this page", C.displayTitle(here) + (nb ? " \u00b7 " + nb.name : ""), function(){ put({ nbId: state.nbId, after: here.id }); });
     if (pages.length && nb) row("layers", "In the section \u201cFrom Claude\u201d", nb.name, function(){ put({ nbId: nb.id }); });
     var hang = function(){ D.close(); var sel = window.getSelection(); if (job.range && job.range.startContainer.isConnected && sel){ sel.removeAllRanges(); sel.addRange(job.range); } job.files.reduce(function(ch, f){ return ch.then(function(){ return attachFile(f, job.to); }); }, Promise.resolve()); }, canHang = state.note && state.view === "note" && job.files.length && !job.shared;
@@ -39336,7 +39376,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       for (var i = 0; i < chars.length; i += 100) map += Math.min(100, chars.length - i) + " beginbfchar\n" + chars.slice(i, i + 100).map(function(c, j){ var u = ""; for (var q = 0; q < c.length; q++) u += hex4(c.charCodeAt(q)); return "<" + hex4(i + j + 1) + "> <" + u + ">"; }).join("\n") + "\nendbfchar\n";
       stream(4, "", enc.encode(map + "endcmap CMapName currentdict /CMap defineresource pop end end"));
       var now = new Date(), z = function(n){ return ("0" + n).slice(-2); };
-      obj(5, "<</Title " + uni(title) + "/Creator(Margin)/Producer(Margin)/CreationDate(D:" + now.getFullYear() + z(now.getMonth() + 1) + z(now.getDate()) + z(now.getHours()) + z(now.getMinutes()) + z(now.getSeconds()) + ")>>");
+      obj(5, "<</Title " + uni(title) + "/Creator(Nibleaf)/Producer(Nibleaf)/CreationDate(D:" + now.getFullYear() + z(now.getMonth() + 1) + z(now.getDate()) + z(now.getHours()) + z(now.getMinutes()) + z(now.getSeconds()) + ")>>");
       if (marks.length){
         obj(6, "<</Type/Outlines/Count " + marks.length + "/First " + marks[0].mark + " 0 R/Last " + marks[marks.length - 1].mark + " 0 R>>");
         marks.forEach(function(s, i){ obj(s.mark, "<</Title " + uni(s.title) + "/Parent 6 0 R" + (i ? "/Prev " + marks[i - 1].mark + " 0 R" : "") + (i < marks.length - 1 ? "/Next " + marks[i + 1].mark + " 0 R" : "") + "/Dest[" + s.page + " 0 R/XYZ null null null]>>"); });
@@ -39440,7 +39480,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     function say(s, size, bold, colour, gap){ x.font = (bold ? "650 " : "") + size + "px sans-serif"; var line = "", put = function(l){ y += size * 1.36; lines.push([l, size, bold, colour, y]); text.push({ s: l, x: TT.M, y: y - size + TT.M, w: x.measureText(l).width, h: size * 1.25 }); }; s.split(" ").forEach(function(o){ var t = line ? line + " " + o : o; if (line && x.measureText(t).width > W - 2 * TT.M){ put(line); line = o; } else line = t; }); if (line) put(line); y += gap; }
     say(job.title + (part > 1 ? ", part " + part : ""), 28, true, "#1a1d1b", 2);
     say(job.about + " For Claude: the name over each piece is its page (S1P3: section 1, page 3); please use these names. " + (W < TT.W ? "Empty" : "Left column first, then the right one; empty") + " space was taken out. " + (picture ? "" : "Handwriting, sketches and photographs are only in the picture, typed words and formulas are here as text too. ") + "If a written word cannot be read for certain, say which.", 20, false, "#333b42", 4);
-    say("To give something back that opens in Margin as pages: a Markdown file, one # heading for each page (about 350 words), formulas in $\u2026$, figures in ```tikz blocks (circuitikz and pgfplots too) or ```svg, their caption on the same line.", 20, false, "#333b42", 12);
+    say("To give something back that opens in Nibleaf as pages: a Markdown file, one # heading for each page (about 350 words), formulas in $\u2026$, figures in ```tikz blocks (circuitikz and pgfplots too) or ```svg, their caption on the same line.", 20, false, "#333b42", 12);
     return { h: y, text: text, draw: function(x){ lines.forEach(function(l){ x.font = (l[2] ? "650 " : "") + l[1] + "px sans-serif"; x.fillStyle = l[3]; x.fillText(l[0], TT.M, l[4] + TT.M); }); x.fillStyle = "#c9d0d6"; x.fillRect(TT.M, y + TT.M - 6, W - 2 * TT.M, 1); } };
   }
   /* one sheet: what stands on it, drawn. Q loses what is used up. q: dots of the canvas to a dot of the sheet */
@@ -39569,7 +39609,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       function run(l){
         var first = T(l[0]), last = T(l[l.length - 1]), job = { book: nb.name, claude: o.claude, title: nb.name + ": " + (l.length === 1 ? first : first + " to " + last), name: nb.name + (how === "book" && l.length > 1 ? "" : " " + (l.length === 1 ? first : first + " to " + last)) }, d = new Date();
-        job.about = (l.length === 1 ? "One page" : l.length + " pages") + " out of the note app Margin, " + d.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getMonth()] + " " + d.getFullYear() + ".";
+        job.about = (l.length === 1 ? "One page" : l.length + " pages") + " out of the note app Nibleaf, " + d.getDate() + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getMonth()] + " " + d.getFullYear() + ".";
         tc.busy = true; [seg, rng, opts].forEach(function(e){ e.hidden = true; }); foot.textContent = "";
         var bar = m5El("div", "tcbar"), fill = m5El("i"), halt = m5El("button", "m5item", "Stop"); bar.appendChild(fill); halt.type = "button"; halt.style.setProperty("--ico", "var(--i-x)"); halt.addEventListener("click", function(){ tc.stop = true; }); foot.appendChild(bar); foot.appendChild(halt);
         tcWith(book, l, o.extra).then(function(all){ job.list = all; return tcMake(job, function(i, n){ sum.textContent = "Page " + (i + 1) + " of " + n + "\u2026"; fill.style.width = Math.round(100 * i / n) + "%"; }); }).then(function(files){
@@ -39612,7 +39652,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return { v: Number(m[1]), from: m[0].length, to: m[0].length + Number(m[2]), file: file };
   }
   function nsRead(k){
-    if (k.v !== 1) return Promise.reject(new Error("this notebook was made with a newer Margin. Close Margin and open it again, then it can read it"));
+    if (k.v !== 1) return Promise.reject(new Error("this notebook was made with a newer Nibleaf. Close Nibleaf and open it again, then it can read it"));
     if (k.to > k.file.size) return Promise.reject(new Error("the file did not arrive whole. Fetch it once more"));
     return nsFlow(k.file.slice(k.from, k.to), new DecompressionStream("deflate"), NS_MOST).catch(function(e){ console.error("notebook in a file", e); throw new Error("the notebook in this file is damaged. Ask for it once more"); }).then(function(b){ return C.openShared(b); });
   }
@@ -39630,11 +39670,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         l = l ? l + " " + w : w;
       }); if (l) out(); y += gap || 0;
     }
-    y = 192; line("Margin", 34, true, "#1a1d1b", 0, L + 122); y = 340; line(info.name, info.name.length > 60 ? 44 : 60, true, "", 4); line(info.says, 29, false, "#55605a", 74);
+    y = 192; line("Nibleaf", 34, true, "#1a1d1b", 0, L + 122); y = 340; line(info.name, info.name.length > 60 ? 44 : 60, true, "", 4); line(info.says, 29, false, "#55605a", 74);
     line(info.show ? "The pages follow, to read and to print." : "This file holds a notebook.", 36, true, "", 12);
-    line((info.show ? "The notebook itself is in this file too. Opened" : "Opened") + " in Margin, it becomes a notebook of your own: write on it with a pen or type. The one it comes from does not change.", 30, false, "", 74);
-    line("How to write on it", 36, true, "", 12); line("1.  Save this file on your device.", 30, false, "", 12); line("2.  Open Margin in Chrome:", 30, false, "", 0); var top = y; line(url, 30, false, "#1b3fc4", 12, L + 44); link = { x: L + 44, y: top - 34, w: W - 2 * L - 44, h: y - top, url: url };
-    line("3.  Tap \u201cOpen a file\u201d, beside \u201cNew notebook\u201d, and choose this file.", 30, false, "", 34); line("Margin is on your Android device already? Then share this file and choose Margin.", 27, false, "#55605a", 0);
+    line((info.show ? "The notebook itself is in this file too. Opened" : "Opened") + " in Nibleaf, it becomes a notebook of your own: write on it with a pen or type. The one it comes from does not change.", 30, false, "", 74);
+    line("How to write on it", 36, true, "", 12); line("1.  Save this file on your device.", 30, false, "", 12); line("2.  Open Nibleaf in Chrome:", 30, false, "", 0); var top = y; line(url, 30, false, "#1b3fc4", 12, L + 44); link = { x: L + 44, y: top - 34, w: W - 2 * L - 44, h: y - top, url: url };
+    line("3.  Tap \u201cOpen a file\u201d, beside \u201cNew notebook\u201d, and choose this file.", 30, false, "", 34); line("Nibleaf is on your Android device already? Then share this file and choose Nibleaf.", 27, false, "#55605a", 0);
     return tcPack(cv).then(function(img){ return { img: img, text: text, pt: 595, title: "How to write on it", link: link }; });
   }
   function nsOpen(books){
@@ -39646,9 +39686,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var all = l.length; sounds = l.filter(function(a){ return a.blob && a.blob.size > 0; }); body.textContent = ""; D.setAttribute("aria-label", "Share");
       body.appendChild(m5El("h3", "", one ? "Share \u201c" + names[0] + "\u201d" : "Share " + books.length + " notebooks")); body.appendChild(m5El("p", "ffsum", can ? "With WhatsApp, Gmail, Drive or any other app, or as a file on this device." : "As a file, to send with WhatsApp, by e-mail or as you like."));
       var seg = m5El("div", "tcwhat"), opts = m5El("div", "tcopts"), sum = m5El("p", "ffsum tcsum"), foot = m5El("div", "tcfoot"); [seg, opts, sum, foot].forEach(function(e){ body.appendChild(e); });
-      [["margin", "Margin notebook", "to write on, in another Margin"], ["pdf", "PDF", "to read and to print"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.as = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ as = c[0]; paint(); }); seg.appendChild(q); });
+      [["margin", "Nibleaf notebook", "to write on, in another Nibleaf"], ["pdf", "PDF", "to read and to print"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.as = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ as = c[0]; paint(); }); seg.appendChild(q); });
       function sw(words, sub, key){ var l = m5El("label", "tcsw"), i = document.createElement("input"), t = m5El("span"); i.type = "checkbox"; i.checked = o[key]; i.dataset.key = key; t.appendChild(m5El("b", "", words)); t.appendChild(m5El("small", "", sub)); l.appendChild(i); l.appendChild(t); i.addEventListener("change", function(){ o[key] = i.checked; paint(); }); opts.appendChild(l); return l; }
-      var s1 = sw("Its pages can be seen without Margin too", "off: only a sheet that says how to open it; a much smaller file", "show"),
+      var s1 = sw("Its pages can be seen without Nibleaf too", "off: only a sheet that says how to open it; a much smaller file", "show"),
           s2 = sounds.length ? sw("With " + (sounds.length === 1 ? "the recording" : "the " + sounds.length + " recordings"), nsSize(sounds.reduce(function(a, x){ return a + x.blob.size; }, 0)) + (all > sounds.length ? "; " + some(all - sounds.length, "other") + " not on this device" : ""), "sound") : null,
           s3 = sw("Short notes and working pages too", "each behind the page it belongs to", "extra");
       function paint(){
@@ -39668,7 +39708,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         }).then(function(){
           if (as === "pdf") return tcMake({ list: list, book: nb.name, title: nb.name, name: nb.name, claude: false }, tell);
           return C.shareNotebook(nb.id, { sound: o.sound, tell: o.show ? null : tell }).then(function(r){ mute += r.info.mute || 0; return nsFlow(r.file, new CompressionStream("deflate")); }).then(function(inside){
-            var file = nb.name + " - Margin notebook", cover = { name: nb.name, show: o.show, says: "A notebook made with Margin \u00b7 " + says + " \u00b7 " + new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) };
+            var file = nb.name + " - Nibleaf notebook", cover = { name: nb.name, show: o.show, says: "A notebook made with Nibleaf \u00b7 " + says + " \u00b7 " + new Date().toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) };
             return nsCover(cover).then(function(c){
               if (o.show) return tcMake({ list: list, book: nb.name, title: nb.name, name: file, claude: false, inside: inside, cover: c }, tell);
               return tcPdf([c], nb.name, inside).then(function(b){ return [new File([b], tcName(file) + ".pdf", { type: "application/pdf" })]; });
@@ -39706,7 +39746,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var got = r[0], b = got.words, here = r[1], i = b.shared, name = String(b.notebooks[0].name || "Notebook").slice(0, 200), n = b.notes.length, main = b.notes.filter(function(x){ return x && !x.worksFor && !Array.isArray(x.covers); }).length, dir = (state.groups || []).filter(function(g){ return g.id === homeFolder(); })[0] || null, snd = got.seen.filter(function(a){ return a.kind === "audio"; }).length;
       b.notes.forEach(function(x){ if (x) x.html = safeHtml(x.html); });                             /* nothing that could run is even stored */
       ffHow(""); ff.busy = false; body.textContent = ""; body.appendChild(m5El("h3", "", "\u201c" + name + "\u201d"));
-      body.appendChild(m5El("p", "ffsum", ["A Margin notebook", some(main, "page"), n > main ? some(n - main, "short note or working page", "short notes and working pages") : "", snd ? some(snd, "recording") : "", i.at > 0 ? "sent on " + new Date(i.at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : ""].filter(Boolean).join(" \u00b7 ")));
+      body.appendChild(m5El("p", "ffsum", ["A Nibleaf notebook", some(main, "page"), n > main ? some(n - main, "short note or working page", "short notes and working pages") : "", snd ? some(snd, "recording") : "", i.at > 0 ? "sent on " + new Date(i.at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : ""].filter(Boolean).join(" \u00b7 ")));
       var list = m5El("div", "ffrows"); body.appendChild(list);
       D.addEventListener("close", function shut(){ D.removeEventListener("close", shut); if (!went) next(); });
       function row(icon, words, sub, fn){ var q = m5El("button", "m5item ffrow"), t = m5El("span"); q.type = "button"; q.style.setProperty("--ico", "var(--i-" + icon + ")"); t.appendChild(m5El("b", "", words)); if (sub) t.appendChild(m5El("small", "", sub)); q.appendChild(t); q.addEventListener("click", function(){ if (went) return; went = true; D.close(); fn(); }); list.appendChild(q); return q; }
@@ -40147,7 +40187,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var SP = { key: "margin-words", q: [], busy: false, stuck: "", t: 0, ask: null, off: 0,          /* off: until then the server is left in peace and Chrome listens */
     /* words it could not know. It is told them as "what was said before", which also shows it how to write: in sentences. Since b243 with every part, not only
        with the first: "note-taking app" had become "Nottingham app", "Claude" "cloud", "delay" "lele" (his change 15). */
-    about: "About my note-taking app Margin, built by Claude: notebook, section, page, short note, toolbar, eraser, side button, S Pen, lasso, crop, undo, PDF, zoom, sync, delay, Samsung Notes.",
+    about: "About my note-taking app Nibleaf, earlier called \u004dargin, built by Claude: notebook, section, page, short note, toolbar, eraser, side button, S Pen, lasso, crop, undo, PDF, zoom, sync, delay, Samsung Notes.",
     gen: 0, done: 0, live: { on: true, busy: false, next: 0, gen: 0, sec: 0, loud: 0, said: {} } };
   if (window.MarginDiag) MarginDiag.speech = function(){ return SP; };
   /* What the model is told before a part: the words it could not know, and the last ones he said, also those that stand in grey yet. */
@@ -40254,10 +40294,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }, function(e){ console.error("ear", e); if (!over) old(); });
     }
     try { ctx = new AC({ sampleRate: 16000 }); } catch (e) { try { ctx = new AC(); } catch (e2) { ctx = null; } }
-    if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ over = true; setTimeout(function(){ o.end("This browser does not give Margin the microphone. Tap into the box and use the microphone of the keyboard.", 0); }, 0); return { stop: function(){} }; }
+    if (!ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ over = true; setTimeout(function(){ o.end("This browser does not give Nibleaf the microphone. Tap into the box and use the microphone of the keyboard.", 0); }, 0); return { stop: function(){} }; }
     try { var w = ctx.resume(); if (w && w.catch) w.catch(function(){}); } catch (e) {}
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then(function(s){ stream = s; if (over) return s.getTracks().forEach(function(k){ k.stop(); }); return begin(); }).catch(function(e){
-      shut(/NotAllowed|Security/.test(e && e.name) ? "Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard." : /NotFound/.test(e && e.name) ? "No microphone was found." : "The microphone could not be started" + (e && e.name ? " (" + e.name + ")" : "") + "."); });
+      shut(/NotAllowed|Security/.test(e && e.name) ? "Chrome may not use the microphone for Nibleaf. Tap into the box and use the microphone of the keyboard." : /NotFound/.test(e && e.name) ? "No microphone was found." : "The microphone could not be started" + (e && e.name ? " (" + e.name + ")" : "") + "."); });
     return { stop: function(){ if (over || asked) return; asked = true; if (node && node.finish){ clearTimeout(t); t = setTimeout(function(){ shut(""); }, 400); node.finish(); } else shut(""); } };
   }
   /* tenths of a second put together, as whole numbers, 16,000 a second whatever the machine gave */
@@ -40389,7 +40429,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       };
       r.onerror = function(e){
         T.err = e.error;
-        if (/not-allowed|service-not-allowed/.test(e.error)) gone("Chrome may not use the microphone for Margin. Tap into the box and use the microphone of the keyboard.");
+        if (/not-allowed|service-not-allowed/.test(e.error)) gone("Chrome may not use the microphone for Nibleaf. Tap into the box and use the microphone of the keyboard.");
         else if (e.error === "network") gone("Speaking needs the net. Type it, or write on the picture with the pen. It is saved without the net too.");
       };
       r.onend = function(){
@@ -40454,13 +40494,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var row = function(icon, words, sub, fn, cls){ var b = m5El("button", "m5item ffrow" + (cls ? " " + cls : "")); b.type = "button"; b.style.setProperty("--ico", "var(--i-" + icon + ")"); var t = m5El("span"); t.appendChild(m5El("b", "", words)); if (sub) t.appendChild(m5El("small", "", sub)); b.appendChild(t); b.addEventListener("click", fn); f.appendChild(b); return b; };
     if (s.fresh.length) row("square-check-big", s.fresh.length === 1 ? s.fresh[0].n.title + " is done" : s.fresh.length + " changes are done", "in b" + Math.max.apply(null, s.fresh.map(function(x){ return x.b; })) + ". Tap to see what to try", function(){ cgSee(s.fresh[0].n); }, "cgready");
     if (n) row("notebook", n === 1 ? "One change is waiting" : n + " changes are waiting", "Tap to look at them, or to change them", function(){ cgSee(s.open[s.open.length - 1]); });
-    row("external-link", "Open the builder chat", cg.go ? "Ready. Tap once more" : n ? "Say there: build my changes" : "Claude, who builds Margin", cgChat);
+    row("external-link", "Open the builder chat", cg.go ? "Ready. Tap once more" : n ? "Say there: build my changes" : "Claude, who builds Nibleaf", cgChat);
     /* the old chat has become long: a new one in the same project, which knows what stands on GitHub and in the notebook (his change 16) */
     row("message-circle-plus", "Start a new builder chat", s.long ? "Claude says: the old one has become long" : "When the old one has become long and slow", function(){ cg.anew = !cg.anew; cgFoot(); }, s.long ? "cgready" : "").setAttribute("aria-expanded", cg.anew ? "true" : "false");
     if (cg.anew){
       var box = m5El("div", "cgnew1"), l = m5El("ol"); f.appendChild(box);
       box.appendChild(m5El("p", "", "The new chat finds everything that stands on GitHub, in your notes and in the project. Only what was said in the old chat it does not know. So let the old one finish its work first."));
-      ["Tap the button. The first message is copied, and the project opens.", "There, hold a finger in the message box, tap Paste, and send it.", "The new chat writes its address into Margin by itself. From then on this icon opens the new one."].forEach(function(x){ l.appendChild(m5El("li", "", x)); });
+      ["Tap the button. The first message is copied, and the project opens.", "There, hold a finger in the message box, tap Paste, and send it.", "The new chat writes its address into Nibleaf by itself. From then on this icon opens the new one."].forEach(function(x){ l.appendChild(m5El("li", "", x)); });
       box.appendChild(l); var go1 = m5El("button", "btn primary", "Copy the message and open the project"); go1.type = "button"; go1.id = "cgAnew"; go1.addEventListener("click", function(){ cgAway(go1, function(){ return { url: cg.state && cg.state.project || "https://claude.ai/projects", words: cgFirst(cg.state || s) }; }); }); box.appendChild(go1);
       box.appendChild(m5El("p", "cgsub", ""));
       box.scrollIntoView({ block: "nearest" });
@@ -40469,11 +40509,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* the first message of a new builder chat: all it needs to go on by itself */
   function cgFirst(s){
     var open = s.open.map(function(n){ return n.title; });
-    return ["# Role", "You build my note app Margin from now on. You are the new builder chat: the only one that joins branches, writes HANDOFF.md, AGENTS.md and CLAUDE.md, and releases.", "",
+    return ["# Role", "You build my note app Nibleaf from now on (in its code and its papers it is called \u004dargin). You are the new builder chat: the only one that joins branches, writes HANDOFF.md, AGENTS.md and CLAUDE.md, and releases.", "",
       "# Objective", "Go on where the last builder chat stopped" + (open.length ? ", and build my open changes: " + open.join(", ") + "." : "."), "",
       "# Context", "The app is on GitHub: SadanSaquibKhan/My_Note_app_Sadan_16aug26, branch main. This device runs " + (String(C.BUILD).match(/b\d+\s*$/) || [C.BUILD])[0].trim() + ". What was decided stands there in HANDOFF.md and AGENTS.md, and in the instructions and files of this project. My changes are pages of my notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d (connector \u201cMargin\u201d).", "",
       "# Instructions", "1. Get the newest main. Read HANDOFF.md from the top to the end of Part 2, then AGENTS.md. Say in one line what you found: the build on main, and anything that is parked.",
-      "2. Add a page with the title \u201cBuilder chat\u201d to my notebook \u201c" + CG.name + "\u201d, section \u201cDone\u201d (connector \u201cMargin\u201d), with the address of this chat on it (your list of my recent chats shows it). From then on the icon in Margin opens you.",
+      "2. Add a page with the title \u201cBuilder chat\u201d to my notebook \u201c" + CG.name + "\u201d, section \u201cDone\u201d (connector \u201cMargin\u201d), with the address of this chat on it (your list of my recent chats shows it). From then on the icon in Nibleaf opens you.",
       "3. Read my open changes, the words and the pictures, and build them, one to three in one build.", "4. Save every prompt of mine as section 2B of the project instructions says.", "",
       "# Notes", "Easy words, the important things first. I test on the tablet."].join("\n");
   }
@@ -40485,8 +40525,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function cgGo(url){ cg.go = null; cg.went = true; window.open(url, "_blank", "noopener"); }
   function cgChat(){
     cgAway(this, function(){
-      var s = cg.state || { open: [] }, words = s.open.length ? "Build my changes. They are in Margin, notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d: " + s.open.map(function(n){ return n.title; }).join(", ") + "." : "";
-      return { url: s.chat || "https://claude.ai/new?q=" + encodeURIComponent(words || "Margin: "), words: words };
+      var s = cg.state || { open: [] }, words = s.open.length ? "Build my changes. They are in Nibleaf, notebook \u201c" + CG.name + "\u201d, section \u201cOpen\u201d: " + s.open.map(function(n){ return n.title; }).join(", ") + "." : "";
+      return { url: s.chat || "https://claude.ai/new?q=" + encodeURIComponent(words || "Nibleaf: "), words: words };
     });
   }
   /* to(): { url, words }, asked when what he has just said is saved; b: the button that says how far it is */
@@ -40500,10 +40540,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (b && b.isConnected === false && b.id) b = $(b.id);
       var t = b && (b.querySelector && b.querySelector("small") || (b.nextElementSibling && b.nextElementSibling.classList.contains("cgsub") ? b.nextElementSibling : null)); if (t) t.textContent = "Taking your changes along\u2026";
       return cgSent(Math.max(500, 4000 - (Date.now() - began))).then(function(ok){
-        if (!ok && s.open.length) hint("Your changes are safe here, but not all of them have been copied yet. Leave Margin open for a minute, then tell Claude.");
+        if (!ok && s.open.length) hint("Your changes are safe here, but not all of them have been copied yet. Leave Nibleaf open for a minute, then tell Claude.");
         var a = navigator.userActivation;
         if (a && !a.isActive){ cg.go = url; cg.anew = false; return cgFoot(); }
-        if (t) t.textContent = !ok ? "The copy is still on its way. Leave Margin open for a minute" : b.id === "cgAnew" ? "The message is copied. Paste it there" : "They are with Claude. Say there: build my changes";
+        if (t) t.textContent = !ok ? "The copy is still on its way. Leave Nibleaf open for a minute" : b.id === "cgAnew" ? "The message is copied. Paste it there" : "They are with Claude. Say there: build my changes";
         cgGo(url);
       });
     }).catch(function(){ cg.stay = false; });
@@ -40596,7 +40636,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ppShow(){
     var g = ppGuest();
     document.body.classList.toggle("ppguest", ppGuest()); cg.on = pp.cg && !ppGuest();
-    pp.who.hidden = !g; pp.who.textContent = g ? "You use Margin as " : ""; if (g) pp.who.appendChild(m5El("b", "", ppMe().name));
+    pp.who.hidden = !g; pp.who.textContent = g ? "You use Nibleaf as " : ""; if (g) pp.who.appendChild(m5El("b", "", ppMe().name));
     if (sx.on && $("setDlg").open && ((sx.page === "people" && !ppOwner()) || (sx.page === "mine" && !g))) sxGo("sync");
     sxPaintSoon();
   }
@@ -40650,10 +40690,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ppBuild(){
     if (pp.rows) return;
     var box = $("ppBox"), add = sxEl("div", "sxrow ppadd"), f = pp.field = sxEl("input"), b = pp.add = sxEl("button", "sxbtn main", "Add");
-    box.appendChild(sxEl("p", "sxnote", "Everybody you add has a closed place of their own on your server. In Margin nobody sees the notes of another."));
+    box.appendChild(sxEl("p", "sxnote", "Everybody you add has a closed place of their own on your server. In Nibleaf nobody sees the notes of another."));
     f.id = "ppName"; f.type = "text"; f.maxLength = 60; f.placeholder = "Name"; f.autocomplete = "off"; f.setAttribute("aria-label", "Name of the person"); b.id = "ppAdd";
     f.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); ppAdd(); } }); b.addEventListener("click", ppAdd);
-    add.appendChild(sxText("Add a person", "Type the name. Margin makes a link that you send to that person.")); add.appendChild(f); add.appendChild(b); box.appendChild(add);
+    add.appendChild(sxText("Add a person", "Type the name. Nibleaf makes a link that you send to that person.")); add.appendChild(f); add.appendChild(b); box.appendChild(add);
     pp.msg = sxEl("p", "sxnote ppmsg"); pp.msg.setAttribute("role", "status"); box.appendChild(pp.msg);
     pp.card = sxEl("div", "pplink"); pp.card.hidden = true; box.appendChild(pp.card);
     pp.rows = sxEl("div"); box.appendChild(pp.rows);
@@ -40687,7 +40727,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     if (navigator.share){
       var send = sxEl("button", "sxbtn main", "Send\u2026"); send.id = "ppSend"; row.appendChild(send);
-      send.addEventListener("click", function(){ navigator.share({ title: "Margin for " + l.name, text: "Margin for " + l.name + ". Open this link in Chrome:", url: l.url }).catch(function(e){ if (e && e.name !== "AbortError") ppSaid("The list of apps did not open. Copy the link instead."); }); });
+      send.addEventListener("click", function(){ navigator.share({ title: "Nibleaf for " + l.name, text: "Nibleaf for " + l.name + ". Open this link in Chrome:", url: l.url }).catch(function(e){ if (e && e.name !== "AbortError") ppSaid("The list of apps did not open. Copy the link instead."); }); });
     }
     c.appendChild(row); c.appendChild(sxEl("p", "pphow", "It is shown only this once. Should it get lost, make a new one."));
     c.scrollIntoView({ block: "nearest" });
@@ -40752,12 +40792,12 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       .then(function(){ pp.open = false; return ppJoin(); });
   }
   function ppCome(l){
-    var on = !!(sync.url && sync.key), here = on && ppPlace(sync.url) === l.u, me = ppMe(), title = "Margin for " + l.n;
+    var on = !!(sync.url && sync.key), here = on && ppPlace(sync.url) === l.u, me = ppMe(), title = "Nibleaf for " + l.n;
     /* never two people's notes in one place: a device that copies already stays where it is */
     var no = function(){ return ppSay("This device is taken", ["Its notes are copied with another place already, so it cannot become " + l.n + "\u2019s as well: the notes of two people must never be mixed. Nothing was changed.", "Open the link on a device of " + l.n + "\u2019s own."]); };
     if (here && sync.key === l.k) return ppSay(title, "This device is set up with exactly this link already. There is nothing to do.");
     if (on && (!here || (me && me.owner))) return no();
-    if (!sync.eng) return ppSay(title, "Only half of a new version of Margin has arrived. Close the app, open it again, and then open the link once more. Nothing was changed.");
+    if (!sync.eng) return ppSay(title, "Only half of a new version of Nibleaf has arrived. Close the app, open it again, and then open the link once more. Nothing was changed.");
     ppWin(title, ["One moment, the server is being asked\u2026"]);
     return Promise.all([ppTry(l), sync.eng.kv("whose").then(function(w){ return w || sync.eng.kv("was").then(function(b){ return b && b.w; }); }).catch(function(){ return "?"; })]).then(function(x){
       var r = x[0], whose = x[1];
@@ -40771,9 +40811,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         /* it does not copy now, but what is on it has been somebody else's: that stays apart as well */
         if (whose && x[2].length && !(whose === "member " + h.n && me && me.u === l.u)) return no();
         var b = x[0].filter(function(q){ return !q.deletedAt; }).length, n = x[1].length, have = n ? "On this device there " + (n === 1 ? "is one page" : "are " + n + " pages") + (b > 1 ? " in " + b + " notebooks" : "") + ". " + (n === 1 ? "It goes along." : "They go along.") : "";
-        return ppSure("Margin for " + name, ["The notes on this device become " + name + "\u2019s notes and are copied between " + name + "\u2019s devices, over the server of the person who invited you.", have], "Yes", "No").then(function(yes){
+        return ppSure("Nibleaf for " + name, ["The notes on this device become " + name + "\u2019s notes and are copied between " + name + "\u2019s devices, over the server of the person who invited you.", have], "Yes", "No").then(function(yes){
           if (!yes) return hint("Nothing was changed.");
-          ppWin("Margin for " + name, ["One moment\u2026"]); return ppStart(l, h, false);
+          ppWin("Nibleaf for " + name, ["One moment\u2026"]); return ppStart(l, h, false);
         });
       });
     });
@@ -40789,7 +40829,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return startSync();
     }).then(function(){
       fillSyncFields(); syncOnce(true);
-      return ppSay(same ? "Margin for " + name : "You use Margin as " + name + " now", same ? "The new link is in use." : "Your notes are being copied. You can go on working: from now on it goes by itself whenever Margin is open.");
+      return ppSay(same ? "Nibleaf for " + name : "You use Nibleaf as " + name + " now", same ? "The new link is in use." : "Your notes are being copied. You can go on working: from now on it goes by itself whenever Nibleaf is open.");
     });
   }
 
@@ -40805,7 +40845,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ppMine(a, words){
     var box = $("ppMine"), row = function(name, say, btn, main, fn){ var r = sxEl("div", "sxrow"), b = sxEl("button", "sxbtn" + (main ? " main" : ""), btn); r.appendChild(sxText(name, say)); b.addEventListener("click", fn); r.appendChild(b); box.appendChild(r); return b; };
     pp.gone = a ? a.gone : pp.gone; box.textContent = "";
-    box.appendChild(sxEl("p", "sxnote", "You use Margin as " + ((ppMe() || {}).name || "") + ". Your notes are on your devices, and in a closed place of your own on the server of the person who invited you."));
+    box.appendChild(sxEl("p", "sxnote", "You use Nibleaf as " + ((ppMe() || {}).name || "") + ". Your notes are on your devices, and in a closed place of your own on the server of the person who invited you."));
     row("Take my notes with me", "One file with everything: pages, handwriting, pictures, recordings.", "Save", false, function(){ $("exportFullBtn").click(); }).id = "ppTake";
     if (a && a.gone) row("Your account is marked as deleted", "Nothing is copied. On " + ppDay(a.until) + " your place on the server is emptied; until then you can take it back. The notes on this device stay in any case.", "Keep my account", true, function(){ ppLeave(false); }).id = "ppKeep";
     else if (a) row("Delete my account", "Copying stops at once, and after 30 days your place on the server is emptied. The notes on your devices stay.", "Delete\u2026", false, function(){

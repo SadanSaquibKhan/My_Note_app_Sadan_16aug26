@@ -712,7 +712,7 @@
   function unpackInk(body) {
     var p = body && body.pk; if (!p || typeof p !== "object") return body;
     function stop(why, future) { var e = new Error(why); e.packed = 1; if (future) e.future = 1; throw e; }
-    if (p.v !== 1) stop("this page was written by a newer Margin. Close Margin and open it again, then it can read it", 1);
+    if (p.v !== 1) stop("this page was written by a newer Nibleaf. Close Nibleaf and open it again, then it can read it", 1);
     if (!SIXAT) { SIXAT = new Int8Array(128).fill(-1); for (var q = 0; q < 64; q++) SIXAT[SIX.charCodeAt(q)] = q; }
     var s = String(p.s || ""), i = 0, was = 0, list = [], n = Number(p.n) || 0, kinds = p.k || [], hex = "0123456789abcdef";
     function num() {

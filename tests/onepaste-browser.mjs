@@ -69,7 +69,7 @@ try {
 
   T.head("the browser says no:");
   await openNote(cdp, fx, 2); await sleep(500); await beside(); await call(cdp, function(){ navigator.clipboard.read = () => Promise.reject(new DOMException("no", "NotAllowedError")); localStorage.removeItem("margin-clip"); return true; }); const was = await ink();
-  await held(200, 700); await tapItem("Paste"); T.eq("then it is at least what Margin copied itself", (await ink()) > was, [was, await ink()]);
+  await held(200, 700); await tapItem("Paste"); T.eq("then it is at least what Nibleaf copied itself", (await ink()) > was, [was, await ink()]);
   T.eq("no errors", !(await ev(cdp, `(window.__errs || []).length`)));
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 700)); }
 finally { await tab.close(); T.done(); process.exit(process.exitCode || 0); }

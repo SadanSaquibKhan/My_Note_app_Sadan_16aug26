@@ -153,12 +153,12 @@ try {
 
   await press("Not now"); await sleep(150);
 
-  T.head("a screenshot that another app shares with Margin:");
+  T.head("a screenshot that another app shares with Nibleaf:");
   const q2 = await cdp.send("DOM.querySelector", { nodeId: (await cdp.send("DOM.getDocument")).root.nodeId, selector: "#ffFile" });
   await cdp.send("DOM.setFileInputFiles", { nodeId: q2.nodeId, files: [join(dir, "Screenshot_1.png")] }); await waitFor(cdp, `document.getElementById("ffDlg").open`, "the question where to", 15000); await sleep(200);
   const rows = await call(cdp, function(){ return [...document.querySelectorAll("#ffDlg .ffrow b")].map(b => b.textContent); });
-  T.eq("the first thing offered is a change in Margin", rows[0] === "Something in Margin should be different", rows);
-  await press("Something in Margin should be different", "#ffDlg"); await pic(2); w = await win();
+  T.eq("the first thing offered is a change in Nibleaf", rows[0] === "Something in Nibleaf should be different", rows);
+  await press("Something in Nibleaf should be different", "#ffDlg"); await pic(2); w = await win();
   T.eq("and the picture is in the window, beside the one from the clipboard that was not saved yet", w.open && w.pics.join() === "Picture,Picture" && !(await ev(cdp, `document.getElementById("ffDlg").open`)), w.pics);
 
   T.head("the way to the builder chat:");

@@ -42,7 +42,7 @@ try {
   await B.ev(`document.getElementById("dataBtn").click()`); await sleep(500);
   const back = await B.call(async function () { window.__file = null; const o = URL.createObjectURL; URL.createObjectURL = function (b) { if (b instanceof Blob) window.__file = b; return o.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__name = this.download; }; document.querySelector("#safeList button").click(); for (let i = 0; i < 60 && !window.__file; i++) await new Promise(r => setTimeout(r, 50)); const t = await window.__file.text(); return { ok: JSON.parse(t).app === "margin" && t.includes("laptop's line"), name: window.__name }; });
   T.eq("and it can be saved as an ordinary backup file", back.ok && /^margin-safety-copy_/.test(back.name), back);
-  T.eq("a file that is not a backup is refused in words", await (async () => { const f = path.join(dir, "x.json"); fs.writeFileSync(f, "{ not json"); await open(B, f); return until(async () => /not readable|cannot be read|isn't a Margin/.test(await said(B))); })(), await said(B));
+  T.eq("a file that is not a backup is refused in words", await (async () => { const f = path.join(dir, "x.json"); fs.writeFileSync(f, "{ not json"); await open(B, f); return until(async () => /not readable|cannot be read|isn't a Nibleaf/.test(await said(B))); })(), await said(B));
 
   T.head("a backup every day by itself, into a folder:");
   await B.ev(`(function(){ window.showDirectoryPicker = () => navigator.storage.getDirectory().then(d => d.getDirectoryHandle("Backups", { create: true })); if (!document.getElementById("dataDlg").open) document.getElementById("dataBtn").click(); document.getElementById("folderBtn").click(); })()`);

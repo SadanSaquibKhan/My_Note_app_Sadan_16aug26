@@ -34,7 +34,7 @@ eq("the recorder hands over a piece every few seconds", has(/rec\.mr\.start\(REC
 eq("each piece is written at once, to a database of its own", has(/indexedDB\.open\("margin-rec", 1\)/) && has(/owed\.list\.push\(\{ sid: rec\.sid, seq: rec\.seq\+\+, blob: e\.data/) && has(/recStore\.put\("parts", o\.list\[0\]\)/));
 eq("and a piece that was refused is offered again before the next one (badrun-browser.mjs)", has(/recStore\.put\("parts", o\.list\[0\]\)\.then\(function\(\)\{ o\.list\.shift\(\); return step\(\); \}/));
 eq("Stop clears the pieces only after the recording is saved", has(/C\.createAudio\(noteId, w\.blob, startedAt, dur, pages, \{ pauses: pauses \}\); \}\) : Promise\.reject\(\)\)\.then\(function\((?:made)?\)\{[\s\S]{0,260}recStore\.drop\(sid\)/));
-eq("a save that fails says so, keeps the recording and tries again", has(/This device is full, and the recording is not saved yet\. Do not close Margin/) && has(/setTimeout\(put, 6000\)/));
+eq("a save that fails says so, keeps the recording and tries again", has(/This device is full, and the recording is not saved yet\. Do not close Nibleaf/) && has(/setTimeout\(put, 6000\)/));
 eq("a cut-off recording is looked for at start-up", has(/setTimeout\(function\(\)\{ if \(typeof recoverRecordings === "function"\) recoverRecordings\(\); \}, 2500\);/));
 eq("pieces still arriving belong to a recording being made, and are left alone", has(/if \(Date\.now\(\) - lastAt < 15000\)\{ again = true; return; \}/));
 eq("the screen lock is asked for again after the system took it back", has(/w\.addEventListener\("release", function\(\)\{ if \(wakeRef === w\) wakeRef = null; \}\)/));

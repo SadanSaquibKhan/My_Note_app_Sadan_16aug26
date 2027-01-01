@@ -8,8 +8,8 @@ t("a wrong password", { err: "unauthorized", status: 401 }, /Address and passwor
 t("a member's link that was replaced", { err: "unauthorized", status: 401, owner: false }, /person who invited you/);
 t("somebody at this address was guessing", { err: "too many wrong tries", status: 429, errWait: 60000 }, /by itself in a minute/);
 t("and for longer", { err: "too many wrong tries", status: 429, errWait: 3600000 }, /about 60 minutes/);
-t("an app that is too old for the server", { err: "this Margin is too old for your notes on the server", status: 426 }, /Close it and open it again.*Nothing is lost/);
-t("a wrong address", { err: "HTTP 404", status: 404 }, /no Margin server/);
+t("an app that is too old for the server", { err: "this Nibleaf is too old for your notes on the server", status: 426 }, /Close it and open it again.*Nothing is lost/);
+t("a wrong address", { err: "HTTP 404", status: 404 }, /no Nibleaf server/);
 t("no answer (Chrome)", { err: "Failed to fetch" }, /could not be reached/); t("no answer (Safari)", { err: "Load failed" }, /could not be reached/); t("no answer (Firefox)", { err: "NetworkError when attempting to use the network." }, /could not be reached/); t("too slow", { err: "the server did not answer in time" }, /could not be reached/);
 t("somebody else's notes behind the password", { err: "this password opens the notes of somebody else, so nothing is copied", status: 403 }, /somebody else/);
 t("what the server says in words of its own stays", { err: "the server's answer arrived damaged." }, /arrived damaged/);

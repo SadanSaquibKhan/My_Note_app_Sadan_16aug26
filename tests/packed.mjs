@@ -39,7 +39,7 @@ console.log("damaged, or from later:");
 const say = f => { try { f(); return null; } catch (e) { return e; } }; let took = 0, wrong = 0; const small = S.packInk(page(12));
 for (let i = 0; i < 400; i++) { const d = there(small), k = int(0, d.pk.s.length - 1), how = int(0, 3); d.pk.s = how === 0 ? d.pk.s.slice(0, k) : how === 1 ? d.pk.s + "A" : how === 2 ? d.pk.s.slice(0, k) + "\u20ac" + d.pk.s.slice(k + 1) : d.pk.s.slice(0, k) + d.pk.s.slice(k + 1); const e = say(() => S.unpackInk(d)); if (!e) took++; else if (!e.packed || e.future) wrong++; }
 eq("cut off, too long, with a foreign sign, one sign missing (400 times): it says so", !took && !wrong, [took, wrong]);
-{ const d = there(small); d.pk.v = 2; const e = say(() => S.unpackInk(d)); eq("packed in a way of later: it says which Margin is too old, and never \"empty\"", e && e.future && /newer Margin/.test(e.message), e && e.message); }
+{ const d = there(small); d.pk.v = 2; const e = say(() => S.unpackInk(d)); eq("packed in a way of later: it says which Nibleaf is too old, and never \"empty\"", e && e.future && /newer Nibleaf/.test(e.message), e && e.message); }
 
 console.log("the Claude link reads the same:");
 const src = readFileSync(join(root, "claude-link/worker.js"), "utf8"), part = /\nconst SIX = [\s\S]*?\n\}\n/.exec(src)[0], readPacked = new Function("enc", "Say", part + "return readPacked;")(new TextEncoder(), Error);

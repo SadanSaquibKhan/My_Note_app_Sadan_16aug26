@@ -73,7 +73,7 @@ async function backup(){
   { const x = again("k"); await partly("cut off at 70 %, in the middle of the pictures", "cut70.json", "k", x.slice(0, Math.floor(x.length * .7)), /cut off: all typed pages were in it/); } await snap(A, "backup-cut");
   await bad("cut off after half of the notes", "cuthalf.json", text.slice(0, text.indexOf("their page 20")), /cut off/);
   await partly("only the last letter is missing", "cut1.json", "l", again("l").slice(0, -1), /cut off/);
-  await bad("cut off after the first letters", "cut20.json", text.slice(0, 20), /cut off|isn't a Margin backup/);
+  await bad("cut off after the first letters", "cut20.json", text.slice(0, 20), /cut off|isn't a Nibleaf backup/);
 
   T.head("a file with one byte changed:");
   { const x = again("q"), k = x.indexOf('"data":"data:image/png;base64,', Math.round(x.length * .9)); await partly("a quotation mark near the end", "byte1.json", "q", at(x, x.indexOf('"kind"', k), "x"), /damaged/); }
@@ -91,14 +91,14 @@ async function backup(){
   T.head("files that are no backup:");
   await bad("an empty file", "empty.json", "", /empty/);
   for (const [n, d] of [["another program's settings.json", '{"name":"left-pad","version":"1.0.0","notes":["a"],"notebooks":[],"assets":[{"id":"x"}]}'], ["a list.json", "[1,2,3]"], ["only a word.json", "null"], ["words.json", "Dear all, please find attached"], ["half.json", '{"name":'],
-    ["a zip.zip", zip([["word/document.xml", "<x/>"], ["a.json", text.slice(0, 900)]])], ["a zip renamed.json", zip([["a.txt", "hello"]])], ["a picture renamed.json", PNG], ["thirty megabytes of nothing.json", Buffer.alloc(30e6, 7)]]) await bad(n, n, d, /isn't a Margin backup/);
+    ["a zip.zip", zip([["word/document.xml", "<x/>"], ["a.json", text.slice(0, 900)]])], ["a zip renamed.json", zip([["a.txt", "hello"]])], ["a picture renamed.json", PNG], ["thirty megabytes of nothing.json", Buffer.alloc(30e6, 7)]]) await bad(n, n, d, /isn't a Nibleaf backup/);
   await snap(A, "backup-other");
 
-  T.head("a backup from a newer Margin, with things in it this one does not know:");
+  T.head("a backup from a newer Nibleaf, with things in it this one does not know:");
   { const id = k => "new_" + k, now = Date.now(), nb = { ...good.notebooks[0], id: id("nb"), name: "Newer", ribbon: "red", groupId: null }, page = { ...good.notes[0], id: id("p"), notebookId: nb.id, sectionId: null, title: "S1P1", html: "<p>from the future</p>", mood: { a: [1, 2] }, lastEdited: now };
     const f = file("newer.json", JSON.stringify({ app: "margin", format: 99, schema: 99, exportedAt: now, shine: true, notebooks: [nb], notes: [page], practices: [], groups: [], sections: [], chunks: [], ribbons: [{ id: "r1" }], meta: { hologram: 1 }, assets: [{ id: id("a"), noteId: page.id, kind: "hologram", data: good.assets.find(a => a.data).data, spin: 3, createdAt: now, lastEdited: now }] }));
     const was = await dumpAll(A), s = await press(f); await sleep(300); const then = await dumpAll(A), d = differ(was, then, true), p = then.notes[page.id];
-    T.eq("what was here is untouched, the page is there", !d.length && !!p && p.html === page.html, [d.slice(0, 3), !!p]); T.eq("what this Margin does not know is kept with the page", !!p && p.mood && p.mood.a[1] === 2 && then.notebooks[nb.id].ribbon === "red" && then.assets[id("a")].kind === "hologram" && /^BLOB/.test(then.assets[id("a")].blob), then.assets[id("a")]);
+    T.eq("what was here is untouched, the page is there", !d.length && !!p && p.html === page.html, [d.slice(0, 3), !!p]); T.eq("what this Nibleaf does not know is kept with the page", !!p && p.mood && p.mood.a[1] === 2 && then.notebooks[nb.id].ribbon === "red" && then.assets[id("a")].kind === "hologram" && /^BLOB/.test(then.assets[id("a")].blob), then.assets[id("a")]);
     T.eq("it says to update the app here", plainly(s) && /newer version of the app/.test(s) && /Update the app/.test(s), s); await snap(A, "backup-newer"); }
 
   T.head("a backup whose records are half nonsense:");
@@ -183,7 +183,7 @@ async function pdf(){
   await give(long); T.eq("the button works again at once", !!(await asked()) && (await rows())[0] === "As pages to write on", await rows());
   await which("301-330"); await tap("As pages"); await until500(8); await D.kill(); await D.boot(); await sleep(300);
   s = await until(() => said(D), 12000); let now = await titles(fx.nb); await snap(D, "pdf-closed"); const inn = now.length - 4;
-  T.eq("opened again it says that Margin was closed, how many pages are there (" + inn + ") and how to get the rest", plainly(s) && /closed/.test(s) && new RegExp("\\b" + inn + " of (its |the )?30").test(s), [s, now.length]);
+  T.eq("opened again it says that Nibleaf was closed, how many pages are there (" + inn + ") and how to get the rest", plainly(s) && /closed/.test(s) && new RegExp("\\b" + inn + " of (its |the )?30").test(s), [s, now.length]);
   T.eq("no empty page is left over, and the pages behind have numbers without a gap", inn >= 5 && inn < 30 && now.every((x, i) => x.startsWith("S1P" + (i + 1))) && await D.call(async nb => (await MarginCore.notesIn(nb)).every(n => /my page|data-pdfpage/.test(n.html)), fx.nb), now);
   T.eq("his own four pages are as they were", await D.call(async function (ids) { for (let i = 0; i < 4; i++) { const n = await MarginCore.getNote(ids[i]); if (n.deletedAt || n.html !== "<p>my page " + (i + 1) + "</p>") return n; } return true; }, fx.ids) === true);
   await D.reload(); await sleep(2500); T.eq("the next start says nothing any more", !(await said(D)), await said(D));

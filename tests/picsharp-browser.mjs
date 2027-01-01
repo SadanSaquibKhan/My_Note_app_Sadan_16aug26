@@ -38,7 +38,7 @@ try {
   r = await come(3, 3000, 4000, "image/jpeg", "IMG_2.jpg"); T.eq("and the other one too", r.w === 2000 && r.h === 2667, r);
   T.head("a small one:");
   r = await come(4, 300, 200, "image/png", "small.png"); T.eq("is not blown up", r.w === 300 && r.h === 200, r);
-  T.head("a picture leaves Margin as a file that every app knows:");
+  T.head("a picture leaves Nibleaf as a file that every app knows:");
   await openNote(cdp, fx, 0, { immerse: false, settle: 900 });
   await call(cdp, function(){ window.__out = []; const real = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function(){ if (this.download) __out.push(fetch(this.href).then(x => x.blob()).then(b => ({ name: this.download, type: b.type, kb: b.size }))); else real.call(this); }; });
   const at = await call(cdp, function(){ const r = document.querySelector("#body figure.imgblock").getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(260, r.top + 120) }; });

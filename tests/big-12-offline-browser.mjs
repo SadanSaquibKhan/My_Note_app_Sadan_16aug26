@@ -23,9 +23,9 @@ try {
   const till = async (q, label, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await Promise.race([ev(c, q).catch(() => false), sleep(1500).then(() => false)])) return; await sleep(200); } throw new Error("waited in vain for " + label); };
   await till(`!!(navigator.serviceWorker && navigator.serviceWorker.controller)`, "the service worker", 40000);
   await till(`caches.keys().then(k => caches.open(k.filter(x => x !== "margin-shared")[0])).then(b => b.keys()).then(k => k.length >= 7)`, "the copy on the device", 40000);
-  mode = "503"; await open("GitHub says 503: Margin opens", 20000);
-  mode = "silent"; await open("the network takes the question and never answers: Margin opens", 25000);
-  srv.closeAllConnections(); srv.close(); await open("no network at all: Margin opens", 20000);
+  mode = "503"; await open("GitHub says 503: Nibleaf opens", 20000);
+  mode = "silent"; await open("the network takes the question and never answers: Nibleaf opens", 25000);
+  srv.closeAllConnections(); srv.close(); await open("no network at all: Nibleaf opens", 20000);
 } catch (e) { eq("it ran to its end", false, String(e)); }
 chrome.kill("SIGTERM"); await sleep(500); srv.close(() => {}); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}
 console.log(bad ? "\n" + bad + " failed" : "\nall ok"); process.exit(bad ? 1 : 0);

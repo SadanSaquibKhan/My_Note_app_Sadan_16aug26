@@ -125,8 +125,8 @@ eq("without a speech model it says so, and hello says so too", (await say({ lang
 let heard = null, gives = async () => ({ text: "  The eraser works. " }); srv.env.AI = { run: async (m, q) => { heard = { m, q }; return gives(); } };
 eq("with one, hello says it", (await ask(srv, "/hello")).j.words === true);
 eq("without the password nothing is written down", (await say({ lang: "en" }, "AAAA", { key: "wrong" })).s === 401 && heard === null);
-let q = await say({ lang: "en", before: "Notes about Margin." }, "UklGRg=="); eq("the sound goes on as it came, the words come back trimmed", q.s === 200 && q.j.text === "The eraser works." && heard.q.audio === "UklGRg==" && /whisper-large-v3-turbo/.test(heard.m), [q, heard]);
-eq("with the language and what was said before", heard.q.language === "en" && heard.q.initial_prompt === "Notes about Margin." && heard.q.task === "transcribe" && !("vad_filter" in heard.q));
+let q = await say({ lang: "en", before: "Notes about Nibleaf." }, "UklGRg=="); eq("the sound goes on as it came, the words come back trimmed", q.s === 200 && q.j.text === "The eraser works." && heard.q.audio === "UklGRg==" && /whisper-large-v3-turbo/.test(heard.m), [q, heard]);
+eq("with the language and what was said before", heard.q.language === "en" && heard.q.initial_prompt === "Notes about Nibleaf." && heard.q.task === "transcribe" && !("vad_filter" in heard.q));
 await say({ lang: "xx-nonsense", vad: true }, "UklGRg=="); eq("a language it does not know is left to the model; the filter for noise only when asked", !("language" in heard.q) && heard.q.vad_filter === true);
 eq("no sound: no words, and the model is not asked", (heard = null, (await say({ lang: "en" }, "")).j.text === "") && heard === null);
 eq("a request without its first line is refused", (await ask(srv, "/words", { text: "UklGRg==" })).s === 400 && (await say("{broken", "UklGRg==")).s === 400);

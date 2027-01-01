@@ -91,7 +91,7 @@ try {
   T.eq("its line in the three dots says so in plain words", /The PDF itself is not kept on this device/.test(msg), msg);
 
   await quiet(); await call(cdp, () => { window.__most = MarginCore.SOURCE_MOST; MarginCore.SOURCE_MOST = 100; }); await give([["scan.pdf", OTHER]]); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`);
-  const warned = await ev(cdp, `[...document.querySelectorAll("#ffDlg .ffwarn")].map(e => e.textContent).join(" ")`); await snap("large"); T.eq("a file too large to be kept: said before, in the window", /larger than \d+ MB\. Its pages come in, but Margin does not keep the file itself/.test(warned), warned); await call(cdp, () => { MarginCore.SOURCE_MOST = window.__most; document.getElementById("ffDlg").close(); }); await sleep(300);
+  const warned = await ev(cdp, `[...document.querySelectorAll("#ffDlg .ffwarn")].map(e => e.textContent).join(" ")`); await snap("large"); T.eq("a file too large to be kept: said before, in the window", /larger than \d+ MB\. Its pages come in, but Nibleaf does not keep the file itself/.test(warned), warned); await call(cdp, () => { MarginCore.SOURCE_MOST = window.__most; document.getElementById("ffDlg").close(); }); await sleep(300);
 
   T.head("stopped in the middle:");
   await wipe(); fx = await fixture(); await open(fx, 0); await quiet(); const LONG = makePdf(Array.from({ length: 40 }, () => A4), "Long"); await give([["long.pdf", LONG]]); await until(`!!document.querySelector("#ffDlg[open] .ffrow")`); await rowTap("As pages to write on"); await until(`/Page [3-9] of 40/.test(document.body.innerText)`, 20000);
