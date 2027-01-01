@@ -35844,7 +35844,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return (page ? ["gRedo", "soundBtn", "pracBtn", "sumBtn"] : []).concat(["chromeNew", "cgBtn"]).filter(function(id){ var e = $(id); return e && !e.hidden && e.parentNode && !e.parentNode.hidden && getComputedStyle(e).display === "none"; }).map(function(id){
       if (id !== "cgBtn") return m5Item(id);
       if (document.body.classList.contains("ppguest")) return null;
-      var b = m5El("button", "m5item", "Tell a change"); b.type = "button"; b.style.setProperty("--ico", "var(--i-message-circle-plus)"); b.addEventListener("click", function(){ m5Close(); $("cgBtn").click(); }); return b;
+      var b = m5El("button", "m5item", "Tell a change"); b.type = "button"; b.style.setProperty("--ico", "var(--i-message-circle-plus)"); b.addEventListener("click", function(){ m5Close(); cgOpen(); }); return b;
     });
   }
   function m5More(m){

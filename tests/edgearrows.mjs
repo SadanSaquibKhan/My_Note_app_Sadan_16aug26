@@ -12,7 +12,8 @@ let bad = 0;
 const eq = (l, c) => { console.log((c ? "  ok   " : "  FAIL ") + l); if (!c) bad++; };
 
 eq("the edge stack shows whenever a note is open (no longer hidden in immerse)",
-   /if \(stack\) stack\.hidden = !state\.note && !sideIn\(stack\);/.test(html) &&
+   /* since b255 they can be switched off, but never with only the page on the screen, where they are the way back */
+   /if \(stack\) stack\.hidden = \(!state\.note && !sideIn\(stack\)\) \|\| \(cfg\.edgeTabs === false && document\.body\.dataset\.immerse !== "1"\);/.test(html) &&
    !/stack\.hidden = !\(state\.note && document\.body\.dataset\.immerse/.test(html));
 eq("the three edge arrows still exist",
    /id="edgeList"/.test(html) && /id="edgeSec"/.test(html) && /id="edgeRail"/.test(html));

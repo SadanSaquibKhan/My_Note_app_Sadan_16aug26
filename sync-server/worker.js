@@ -203,6 +203,17 @@ const THINK = 30 * 86400000;
 /* A table that the server of b247 has made has no column `gone` yet: it gets one the first time it is missed. */
 const noGone = (e) => /no such column|has no column/i.test(String(e && e.message));
 const addGone = (DB) => DB.prepare("ALTER TABLE people ADD COLUMN gone INTEGER NOT NULL DEFAULT 0").run().catch((e) => { if (!/duplicate column/i.test(String(e && e.message))) throw e; });
+/* The thirty days and one more are over: the shelf has emptied itself (it is told once more, should its alarm have been lost), and then the name in the owner's table goes too.
+   Only the number stays used, so that nobody else ever gets it. Looked at when the owner opens "People". */
+async function forgotten(env, now) {
+  const l = (await env.DB.prepare("SELECT n, room, gone FROM people WHERE gone > 0 AND gone <= ? AND room <> ''").bind(now - THINK - 86400000).all()).results || [];
+  for (const p of l) {
+    try { if (!(await env.SHELF.get(env.SHELF.idFromName(p.room)).fetch(new Request("https://shelf/", { headers: { [EMPTY]: String(p.gone + THINK) } }))).ok) continue; }
+    catch (e) { continue; }                                                                       // not now: then the next time
+    await env.DB.prepare("UPDATE people SET name = '', k = ?, room = '', off = 1, size = 0 WHERE n = ?").bind("x:" + hex(random(16)), p.n).run();
+  }
+  if (l.length) met.clear();
+}
 async function account(req, env, who) {
   if (req.method === "POST") {
     let in_ = null; try { in_ = await req.json(); } catch (e) {}
@@ -239,7 +250,7 @@ async function people(req, env) {
   if (!env.SHELF) return json({ error: "this server has no room for other people yet" }, 501);
   await DB.prepare(PEOPLE).run();
   if (path === "/people" && req.method === "GET") {
-    const list = () => DB.prepare("SELECT n, name, at, seen, off, mb, size, gone FROM people ORDER BY n").all();
+    const list = async () => { await forgotten(env, now); return DB.prepare("SELECT n, name, at, seen, off, mb, size, gone FROM people WHERE room <> '' ORDER BY n").all(); };
     let l; try { l = await list(); } catch (e) { if (!noGone(e)) throw e; await addGone(DB); l = await list(); }
     return json({ now, people: l.results || [] });
   }
@@ -257,7 +268,7 @@ async function people(req, env) {
     const r = await DB.prepare("INSERT INTO people (name, k, room, at) VALUES (?,?,?,?) RETURNING n").bind(name, k, "p-" + hex(random(16)), now).first();
     return json({ n: r.n, name, key });
   }
-  const n = Number(m[1]), p = await DB.prepare("SELECT n, name, off FROM people WHERE n = ?").bind(n).first();
+  const n = Number(m[1]), p = await DB.prepare("SELECT n, name, off FROM people WHERE n = ? AND room <> ''").bind(n).first();
   if (!p) return json({ error: "not found" }, 404);
   met.clear();
   const out = { n, name: p.name, off: !!p.off };
@@ -753,6 +764,7 @@ export class Shelf {
     await this.ctx.storage.deleteAll();
   }
   async empty(at) {
+    this.ctx.storage.sql.exec(SCHEMA); this.env.once = {};          // it may have emptied itself a moment ago and still be awake
     await prepare(this.env);
     if (at) this.ctx.storage.sql.exec("INSERT INTO info (k,v) VALUES ('empty',?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", at); else this.ctx.storage.sql.exec("DELETE FROM info WHERE k = 'empty'");
     if (at) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();

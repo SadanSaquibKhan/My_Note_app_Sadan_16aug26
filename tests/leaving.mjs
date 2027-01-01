@@ -29,4 +29,9 @@ await ask(A.key, "/hello", null, { "x-margin-empty": "1" }); await ask(B.key, "/
 Date.now = () => real() + 31 * 864e5; await box(A.n).object.alarm(); eq("after thirty days the shelf is empty", many(A.n) <= 0, many(A.n));
 eq("then there is no way back, and it says so", (await ask(A.key, "/account", { leave: false })).s === 410); Date.now = real;
 eq("nobody else has lost anything", others() === before, [others(), before]);
+/* the name too (b255) */
+{ const row = () => JSON.stringify(srv.db.prepare("SELECT * FROM people").all()), rooms = Object.keys(srv.shelves || {}).length; await ask("test-key", "/people"); eq("as long as he can change his mind, the owner's table keeps the name", row().includes("Asha"));
+  const was = Date.now; Date.now = () => real() + 31 * 864e5 + 60000; const l = (await ask("test-key", "/people")).j.people; eq("afterwards the owner's table has forgotten the name; the others stand there as before", !row().includes("Asha") && l.length === 1 && l[0].name === "Bela", [l, row()]);
+  eq("his number is open to nobody: no new link can be made for it", (await ask("test-key", "/people/" + A.n, { newkey: true })).s === 404 && (await ask(A.key, "/hello")).s === 401); Date.now = was;
+  eq("and nobody else has lost anything", many(B.n) > 0 && (await ask(B.key, "/hello")).s === 200 && others() === before); }
 for (const d of D) { d.E.close(); d.C.close(); } await srv.close(); console.log("\n" + ok + " passed, " + bad + " failed"); process.exit(bad ? 1 : 0);
