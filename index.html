@@ -4576,11 +4576,12 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
   "use strict";
   var root = document.documentElement, E = window.Element && Element.prototype, R = window.Range && Range.prototype;
   function box(css, inside){ var d = document.createElement("div"); d.style.cssText = css; if (inside) d.appendChild(inside); return d; }
-  var kind = "none";                                                /* new: points of the screen; old: the page's own units; none: this browser cannot zoom a page at all */
+  var kind = "new";                                                 /* new: points of the screen; old: the page's own units; none: this browser cannot zoom a page at all. Not to be measured (no room on the screen yet): taken for new, never for too old */
   try {
     var inner = box("width:10px;height:10px"), outer = box("position:absolute;left:0;top:0;visibility:hidden", box("zoom:2", inner));
     root.appendChild(outer);
-    if (Math.abs(outer.getBoundingClientRect().width - 20) < 1) kind = Math.abs(inner.getBoundingClientRect().width - 20) < 1 ? "new" : "old";
+    var all = outer.getBoundingClientRect().width, own = inner.getBoundingClientRect().width;
+    if (Math.abs(all - 20) < 1 && Math.abs(own - 10) < 1) kind = "old"; else if (Math.abs(all - 10) < 1) kind = "none";
     root.removeChild(outer);
   } catch (e) {}
   if (kind === "old" && E && R && window.DOMRect){
@@ -4629,13 +4630,18 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
   window.MarginBrowser.up = function(){ window.MarginBrowser.isUp = true; clearTimeout(upTimer); var d = document.getElementById("anyBrowserSays"); if (d) d.parentNode.removeChild(d); };      /* it was only slow: the words go again */
   function notUp(){
     if (window.MarginBrowser.isUp) return;
+    /* opened behind another window: a browser lets such a page wait. The clock begins when it is looked at. */
+    if (document.visibilityState === "hidden"){ document.addEventListener("visibilitychange", function seen(){ document.removeEventListener("visibilitychange", seen); clearTimeout(upTimer); upTimer = setTimeout(notUp, 10000); }); return; }
     var l = [["Start again", function(){ location.reload(); }],
       ["Fetch the app anew, then start", function(b){
-        b.disabled = true;
+        b.disabled = true; var word = b.textContent;
+        /* first a look whether there is a way to fetch it: without the internet the copy on this device is all there is */
+        fetch("index.html?fresh=" + Date.now(), { cache: "no-store" }).then(function(r){ if (!r.ok) throw 0; return r.text(); }).then(function(){
         /* only the app's own files: its boxes are called margin-20…, what was shared with it lies in another */
         var done = function(){ location.reload(); }, c = window.caches ? caches.keys().then(function(k){ return Promise.all(k.filter(function(x){ return /^margin-20/.test(x); }).map(function(x){ return caches.delete(x); })); }) : Promise.resolve();
         var w = navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? navigator.serviceWorker.getRegistrations().then(function(r){ return Promise.all(r.map(function(x){ return x.unregister(); })); }) : Promise.resolve();
         Promise.all([c, w]).then(done, done);
+        }, function(){ b.textContent = word + ": there is no internet just now"; b.disabled = false; });
       }]];
     var C = window.MarginCore;                                       /* the part that knows the notes, without any window: when only the other part is broken, it can still write the file */
     if (C && C.exportFile) l.push(["Save all notes as a file", function(b){
@@ -4682,7 +4688,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b258";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b259";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
