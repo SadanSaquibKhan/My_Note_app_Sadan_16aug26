@@ -23264,7 +23264,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return moved.shift();
       });
       lasso.picked = S.strokes.filter(function(s){ return ids[s.id]; });
-      dropBounds(S.strokes);
+      dropBounds(lasso.picked);                     /* only what has moved: on a full page thousands were measured anew for twelve (17-5) */
     }
     (lasso.pickedEls || []).forEach(function(el){ lassoMoveEl(el, dx, dy); });
     if (lasso.poly){

@@ -37,7 +37,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 |---|---|---|
 | 31-1 | `lineHeight` of the join, page made small (b249 to b251) | a line written with the pen just under the last page at a small zoom lands about 7 px (the height of the line between two pages) higher than the nib. |
 | 02-10 | 5227 (sectionNumber) | a section called "EE2024 lectures" gives pages "S2024P1", "3D printing" gives "S3P1". Any figure in the name counts. proved open (a wish, not a fault) |
-| 17-5 | 21165, 21290, 30978 dropBounds(S.strokes) | dragging or pulling something caught throws away the frames of ALL strokes at every report, though the moved ones are new objects; 5,000 are measured again for the 12 that moved. |
 | 22-3 | #body | Tab goes into the page and stays: 43 of 90 presses ended in #body (Tab indents). No Tab way out. measured; typing behaviour, not changed |
 | 22-4 | #cgDlg .ffbody is focus target without tabin | measured, probably harmless |
 | 22-5 | 2448 .favpop slides in, :1588/:1625/:1655 sh | read, not yet |
@@ -80,8 +79,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 - **11-21** 41079 + 41104-41105: cgSee marks ALL fresh changes seen, also when "waiting" is tapped.
   fix: cgSeen() -> cgSeen(n): push only n.n.id-equivalent (`n.id`) if it is in s.fresh; `s.fresh = s.fresh.filter(function(x){ return x.n.id !== n.id; })`. Risk small. Node with stubs.
 - **31-1** UNCLEAR - needs browser: small zoom, pen stroke just under the last page, compare nib y with stored y.
-- **17-5** 23257 (lassoMove) and 23382 (scale) dropBounds(S.strokes).
-  fix: -> `dropBounds(lasso.picked);` (moved ones are new objects). Risk small. Node (count) / browser.
 - **22-3** Tab in #body indents (29582); no keyboard way out. Typing behaviour; owner's choice.
 - **22-4** UNCLEAR - measured harmless; not re-looked.
 - **03-12** 9746/9757 restoreNote brings back every deleted asset of the page, also ones thrown away earlier on purpose.
