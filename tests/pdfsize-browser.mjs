@@ -60,13 +60,17 @@ try {
   const ink = id => call(cdp, async id => { const a = await MarginCore.getPageInk(id); return ((a && a.strokes) || []).map(s => { const b = MarginCore.inkBounds([s]); return [Math.round(b.minY), Math.round(b.maxY)]; }); }, id);
   let s1 = await ink(p[2].id); T.eq("it is kept where it was written, and the page is no longer for it", s1.length === 1 && near(s1[0][0], yu, 12) && near((await now()).page.h, 900, 2), [s1, yu]);
 
+  T.head("twice with the pen at the foot, as on every page: the window at the nib offers half a page more");
+  await open({ nbId: fx.nbId, pages: p }, 1); await top(); q = await now(); const offers = async y => { for (let k = 0; k < 2; k++){ await penStroke(cdp, [[W / 2 + 40, y]]); await sleep(90); } await sleep(700); return call(cdp, function(){ const b = [...document.querySelectorAll("button")].filter(b => /half a sheet longer/.test(b.title || b.getAttribute("aria-label") || "") && b.getBoundingClientRect().width)[0]; if (b) b.setAttribute("data-t", "more"); return !!b; }); }, shut = async () => { await ev(cdp, `document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); 1`); await sleep(500); };
+  const onSheet = await offers(q.page.top + 300 * q.z); await shut(); const foot = q.page.b - 24 * q.z < H - 8, atFoot = foot && await offers(q.page.b - 24 * q.z); if (atFoot){ await ev(cdp, `document.querySelector('[data-t="more"]').click(); 1`); await sleep(900); } const longer = (await now()).page.h; T.eq("not on the sheet, but under it, and the page is half a page longer then", !onSheet && (!foot || (atFoot && near(longer, 1650, 3))), [onSheet, atFoot, longer]); await shut();
+
   T.head("a device with an older build wrote below the foot:");
   await call(cdp, async function(id){ const C = MarginCore, s = C.newStroke("pen", "ink", 3); s.pts = []; for (let i = 0; i <= 20; i++) s.pts.push(200 + i * 10, 1290 + (i % 3), .5); await C.saveInk(id, { strokes: [s] }); }, p[3].id);
   await open({ nbId: fx.nbId, pages: p }, 3); await sleep(900); a = await now(); T.eq("the page has become long enough for it", (await ink(p[3].id)).some(x => x[0] > 1200) && a.page.h >= 1300 && a.page.h < 1400, [a.page, await ink(p[3].id)]);
   T.eq("the other device is told", (await call(cdp, id => MarginCore.getMeta("px:" + id, 0), p[3].id)) > 300);
 
   T.head("a PDF from before (b256):");
-  await call(cdp, async function(id){ const n = await MarginCore.getNote(id); await MarginCore.saveNote(id, { look: { f: 1 } }); }, p[1].id); await open({ nbId: fx.nbId, pages: p }, 1); a = await now(); T.eq("keeps the length it had", near(a.page.h, 1500, 2), a.page);
+  await call(cdp, async function(id){ const n = await MarginCore.getNote(id); await MarginCore.saveNote(id, { look: { f: 1 } }); }, p[4].id); await open({ nbId: fx.nbId, pages: p }, 4); a = await now(); T.eq("keeps the length it had", near(a.page.h, 1500, 2), a.page);
   T.eq("nothing went wrong unseen", !(await errs()).length, await errs());
 } catch (e) { T.eq("the run went to its end", false, String(e && e.stack || e).slice(0, 500)); await snap("fail"); }
 const bad = T.done(); await tab.close(); process.exit(bad ? 1 : 0);
