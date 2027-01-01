@@ -14,6 +14,11 @@ const SHELL = ["./", "./index.html", "./manifest.webmanifest",
    Kept out of SHELL deliberately: a failed fetch of these would otherwise
    fail addAll() and leave the whole app uninstalled. */
 const EXTRA = ["./pdf.min.js", "./pdf.worker.min.js", "./sync-client.js", "./news.json", "./privacy.html", "./licences.html"];
+/* Programs of others, and they never change under the same name: a newer one of them gets a new file name (tests/same.mjs knows their fingerprints). What the build before has laid by is
+   taken over from it. So an update does not fetch 1.4 MB of the PDF reader once more, and pdf-lib, which is only fetched the first time a PDF is saved, is still there after an update
+   when there is no internet. */
+const SAME = ["./pdf.min.js", "./pdf.worker.min.js", "./pdf-lib.min.js"];
+const had = (c, u) => caches.match(new URL(u, self.location).href).then(hit => hit && hit.ok && /javascript/.test(hit.headers.get("content-type") || "") ? c.put(new URL(u, self.location).href, hit).then(() => true) : false).catch(() => false);
 
 /* What another app shares with Margin (a file from Claude, a picture, a text) comes in as a form.
    It is laid into a box of its own, on this device only, and the app is opened: it takes the box
@@ -45,7 +50,8 @@ self.addEventListener("install", e => {
     caches.open(CACHE)
       .then(c => Promise.all(SHELL.map(u => c.add(fresh(u)))).then(() => {
         /* best effort, never fatal */
-        return Promise.all(EXTRA.map(u => c.add(fresh(u)).catch(() => {})));
+        return Promise.all(EXTRA.filter(u => !SAME.includes(u)).map(u => c.add(fresh(u)).catch(() => {}))
+          .concat(SAME.map(u => had(c, u).then(there => there || !EXTRA.includes(u) ? null : c.add(fresh(u)).catch(() => {})))));
       }))
       .then(() => self.skipWaiting())
   );
@@ -63,7 +69,6 @@ function keep(e, res){
   if (res.ok){
     const copy = res.clone();
     e.waitUntil(caches.open(CACHE).then(c => c.put(e.request.url.split("#")[0], copy)).catch(() => {}));
-/* Kept without what stands behind the "#": an invitation (#join=...) is the key to the notes of somebody, and a cache keeps the whole address. */
   }
   return res;
 }

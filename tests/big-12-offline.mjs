@@ -54,4 +54,11 @@ w = await ready(); w.net = u => new Promise(r => { answer = () => r(new Response
 
 w = world(); w.net = good("b1"); w.box("margin-2026-08-16-v1"); w.box("margin-shared"); w.box("stopwatch-v3"); await w.event("install"); await w.event("activate");
 eq("an old build's box is emptied, the shared files' and another app's stay", [...w.boxes.keys()].sort().join() === [CACHE, "margin-shared", "stopwatch-v3"].sort().join(), [...w.boxes.keys()]);
+/* the programs of others are taken over from the build before (b260) */
+{ const js = t => new Response(t, { headers: { "content-type": "text/javascript" } }), was = BASE + "pdf-lib.min.js"; w = world(); const asked = []; w.net = async u => { asked.push(u.slice(BASE.length)); return js("new " + u.slice(BASE.length)); };
+  const old = w.box("margin-2026-08-16-v1"); await old.put(BASE + "pdf.min.js", js("old reader")); await old.put(was, js("old pdf-lib")); await old.put(BASE + "pdf.worker.min.js", new Response("<html>a page that stood in the way</html>", { headers: { "content-type": "text/html" } })); await old.put(BASE + "sync-client.js", js("old sync"));
+  await w.event("install"); await w.event("activate"); w.net = async () => { throw new TypeError("offline"); };
+  eq("an update does not fetch the PDF reader once more", await w.open("pdf.min.js") === "old reader" && !asked.includes("pdf.min.js"), asked); eq("what was fetched on one occasion is still there without the net", await w.open("pdf-lib.min.js") === "old pdf-lib");
+  eq("but the app's own code is always fetched, and a copy that is no program as well", await w.open("sync-client.js") === "new sync-client.js" && await w.open("pdf.worker.min.js") === "new pdf.worker.min.js", asked);
+  w = await ready(); w.net = async () => { throw new TypeError("offline"); }; eq("and nobody is made to fetch what he never used", await w.open("pdf-lib.min.js") === "network error"); }
 console.log(bad ? "\n" + bad + " failed" : "\nall service-worker checks passed"); process.exit(bad ? 1 : 0);

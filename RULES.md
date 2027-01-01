@@ -1085,6 +1085,7 @@ Until b259 every sheet was one picture with 200 dots to the inch. A page out of 
 - **Never more than the pages that are there.** `tcBare` takes the page apart before it is copied: no link to another page (it would bring that page along), only links to the internet; of the store of pictures, drawings and fonts only what this page uses, also inside drawings; of a note stuck on it only how it looks. The erased sheet is looked for in the finished file by the test.
 - A picture as before, without a word: locked, damaged, over 40 MB, with layers, cut or turned, typed words or another picture on the page, no net when the program was never fetched, a notebook that travels in the file (`inside`). If putting it together fails at the end, the whole file is made once more that way (`tc.noSrc`).
 - Printing and the sheets for Claude are pictures as before.
+- **The programs of others are taken over from the build before** (`SAME` in `sw.js`: the PDF reader, its worker, pdf-lib): an update fetched 1.4 MB of them once more, and pdf-lib would have been gone after each. So none of them may ever change under its name: a newer one gets a new file name (`tests/same.mjs` holds their fingerprints).
 - Compared on 1 Jan 2027: 154 pages out of 110 PDFs of a TeX system and others, taken out with `tcBare`: the same picture, the same words, all but one file, which cannot be opened. Tests: `pdfout-browser.mjs`.
 
 ### Files from outside that are not what they should be (night of 30 Dec 2026)
