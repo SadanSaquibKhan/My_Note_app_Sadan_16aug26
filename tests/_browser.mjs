@@ -80,7 +80,7 @@ export async function waitFor(cdp, expr, label, timeout = 20000){
    by default since b213, and a suite that writes anywhere on the page would write on
    it. The joins suite looks at the bars themselves and asks for true.
    Since b251 both bars stand in a strip beside the page, which begins 45 points further in for it. float: true for a suite about bars that float over the page. */
-export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, float = false, android = false, red = true } = {}){
+export async function openTab({ width = 876, height = 1300, dpr = 1, bars = false, float = false, android = false, red = true, wall = true } = {}){
   if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
   if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
   if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
@@ -90,6 +90,7 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
   await cdp.send("Network.enable");
   await cdp.send("Network.setBypassServiceWorker", { bypass: true });
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+  if (!wall) await cdp.send("Page.setBypassCSP", { enabled: true });              /* without the browser's own rule against scripts in the markup (b261): does the app's hold alone? */
   await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false, screenWidth: width, screenHeight: height });
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   /* android: the app is told it runs in Chrome on the tablet (what the pen's side button does there, see _chromepen.mjs) */

@@ -35,7 +35,7 @@ const PAGES = []; { const calm = S.map((s, n) => [s, n]).filter(x => !GREEDY.tes
 
 /* the service worker stays away: when it is ready the app loads itself again, in the middle of a question */
 const INIT = `window.__ran = window.__ran || {}; try { navigator.serviceWorker.register = () => new Promise(() => {}); } catch (e) {}`;
-const tab = await openTab({ width: 779, height: 1244 }), cdp = tab.cdp;
+const tab = await openTab({ width: 779, height: 1244, wall: false }), cdp = tab.cdp;               /* the second wall (b261) is switched off: the first has to hold alone. The second: doors-browser.mjs */
 await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: INIT }); await ev(cdp, INIT + "true");
 /* touch, focus, hover and tap everything that is on a page or in a window over it */
 const poke = c => call(c, async function(){
@@ -134,7 +134,7 @@ try {
   T.head("from another device, and from Claude:");
   const srvDir = process.env.MARGIN_SYNCSRV || path.join(here, "../sync-server");
   srv = await startSyncServer({ workerPath: path.join(srvDir, "worker.js"), schemaPath: path.join(srvDir, "schema.sql"), r2: true });
-  A = await openDevice("other", { width: 900, height: 1200 }); B = await openDevice("tablet", { width: 779, height: 1244 });
+  A = await openDevice("other", { width: 900, height: 1200, wall: false }); B = await openDevice("tablet", { width: 779, height: 1244, wall: false });
   await B.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: INIT }); for (const d of [A, B]) await ev(d.cdp, INIT + "true");
   const P = await A.call(async function(pages, S){ const C = MarginCore, nb = await C.createNotebook(S[1], "slate"), ids = []; const plain = await C.createNote(nb.id, "S1P1", null); await C.saveNote(plain.id, { html: "<p>first</p><p>second</p>" });
     for (let i = 0; i < pages.length; i++){ const n = await C.createNote(nb.id, "S1P" + (i + 2), null); await C.saveNote(n.id, { html: pages[i], tags: [S[1]] }); ids.push(n.id); } return { nb: nb.id, plain: plain.id, ids }; }, PAGES, S);

@@ -29,7 +29,7 @@ const skewScript = ms => `(function(){
   window.Date = SD; window.__realNow = rn;
 })();`;
 
-export async function openDevice(name, { width = 876, height = 1300, dpr = 1, skew = 0, url = APP, touch = true } = {}){
+export async function openDevice(name, { width = 876, height = 1300, dpr = 1, skew = 0, url = APP, touch = true, wall = true } = {}){
   if (process.env.MARGIN_W) width = Number(process.env.MARGIN_W);
   if (process.env.MARGIN_H) height = Number(process.env.MARGIN_H);
   if (process.env.MARGIN_DPR) dpr = Number(process.env.MARGIN_DPR);
@@ -45,7 +45,7 @@ export async function openDevice(name, { width = 876, height = 1300, dpr = 1, sk
       if (m.method === "Runtime.exceptionThrown"){ const d = m.params.exceptionDetails; dev.errors.push(String((d.exception && d.exception.description) || d.text).slice(0, 400)); } });
     await Promise.all([cdp.send("Page.enable"), cdp.send("Runtime.enable"), cdp.send("Network.enable")]);
     await cdp.send("Network.setBypassServiceWorker", { bypass: true });
-    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true }); if (!wall) await cdp.send("Page.setBypassCSP", { enabled: true });
     /* two windows, and neither of them may think it is the one in the background */
     await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false, screenWidth: width, screenHeight: height });
