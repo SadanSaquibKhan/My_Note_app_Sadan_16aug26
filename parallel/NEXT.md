@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 16:52, written by chat MG-01. `main` is **b255**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 18:31, written by chat MG-01. `main` is **b256**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -35,8 +35,7 @@ does not know it passes on untouched · a page keeps the look it was written wit
 - [x] **F1. Typed words break their lines at the same place on every device**: b252 (`look`, `pagefont`, `onefont-browser`). Rules: "The look of a page".
 - [ ] **F2. Handwriting packed before it is sent** (level: must before other people write a lot; he said yes on 31 Dec 2026). Reading is in every program since b252. **What is left: switch the sending on.** Not before 5 January 2027, and only when tablet, laptop and the other PCs have run b252 or later (Settings, Sync and backup says which build a device has): `packs: true` in the
   `SyncCore.makeEngine({…})` call of `index.html`; `MARGIN_PACKS=1` with `syncsim`, `syncfaults`, `joint`, `disaster`, `big-12-sync`; `realserver`. From then on the way back leads only to b252 or later: say so in the log line. Rules: "Packed handwriting on its way".
-- [ ] **F3. Nobody writes for long without a second copy** (level: must before strangers). The notes lie in the browser; who clears its data has nothing. After the first pages, not in the first minute, and in one tap: a folder on this device (Chrome on Android can write into one since version 132: does `showDirectoryPicker` work on his tablet? He has to try), or sync. Then say in one
-  quiet line where the last copy is. `folderBtn`, `backupBar`, `Settings, Sync and backup` are there.
+- [x] **F3. Nobody writes for long without a second copy**: b256 (`secondcopy-browser`, rules: "The way back after a disaster"). Open, and only he can try it: whether Chrome on his tablet lets a folder be chosen ("Waits for him").
 - [x] **F4. Five screens and a slow processor**: b255 (`firstlook-browser`, rules: "The first look, and a screen with room for one thing"). Walked through as a stranger at 360 x 740, 740 x 340, 800 x 1230, 1280 x 750, 1366 x 660 and 1536 x 760; the worst things are repaired (on every phone the three dots were out of sight, and the pages of all sections but one).
   Speed, with a library of 400 pages, the processor 1, 4 and 6 times slower (milliseconds): the first ink after 142 / 424 / 624 · a page turn 60 / 267 / 335 · Home 59 / 172 / 204 · back to the page 90 / 383 / 574 · longest block while writing 69 / 299 / 467, nearly all of it painting, which this machine does without a graphics chip; Margin's own work for one movement of the pen is 2.8 at six times slower.
   Nothing in it asks for a repair. It needs Chrome 111 (March 2023) or a browser built on it. Samsung Internet and Edge were not to be had here: open.
@@ -99,6 +98,7 @@ The real tablet with the real pen (only he can), a second real person, an iPhone
 
 ## Log (newest first)
 
+- 1 Jan 2027, 18:31 · MG-01 · b256 (F3; called Nibleaf for now, new icon). **Next: F9**, then F5.
 - 1 Jan 2027, 16:52 · MG-01 · b255 (his change 29; F4). On `claude/mg01-b256`, built and not released yet: F3 (the second copy), and the name and icon for now. **Next: release b256**, then F9.
 - 1 Jan 2027, 04:50 · nightly run · b254 (F7: the PDF itself stays) built and tested on `claude/f7-original-pdf`, not released: the push to `main` was stopped by the session's permission check. F9 is new: what can be made of it. **Next: release F7**, then F4, then F8.
 - 1 Jan 2027, 01:23 · MG-01 · b253 (his change 28; pictures sharp; `penforever`; the museum with backup files). **Next: F7.**
