@@ -39513,6 +39513,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).catch(function(){});
   }
   setTimeout(instSafari, 6000);
+  /* A private window of Safari takes words and refuses every picture, PDF and recording with an error that names no reason (it was called a full device, b259); and when it is closed, all
+     of it is gone. Asked once at the start, with a file of one letter in a storage of its own. */
+  function instPrivate(){
+    if (!/Apple/.test(navigator.vendor || "") || !window.indexedDB) return Promise.resolve(false);
+    return new Promise(function(res){
+      var q = indexedDB.open("margin-try", 1); q.onupgradeneeded = function(){ q.result.createObjectStore("s"); }; q.onerror = function(){ res(false); };
+      q.onsuccess = function(){ var db = q.result, done = function(v){ db.close(); try { indexedDB.deleteDatabase("margin-try"); } catch (e) {} res(v); }; try { var t = db.transaction("s", "readwrite"); t.objectStore("s").put({ b: new Blob(["x"]) }, "x"); t.oncomplete = function(){ done(false); }; t.onabort = t.onerror = function(){ done(true); }; } catch (e) { done(true); } };
+    });
+  }
+  instPrivate().then(function(yes){ if (yes) ffReady(function(){ say("This is a private window. Words are kept in it until you close it, pictures, PDFs and recordings not at all. Open Nibleaf in an ordinary window."); }); }, function(){});
   /* "Open with Nibleaf" on a computer (file_handlers in manifest.webmanifest): the file comes in like one that is dropped on the page */
   if (window.launchQueue && launchQueue.setConsumer) launchQueue.setConsumer(function(p){
     var l = p && p.files ? Array.prototype.slice.call(p.files) : []; if (!l.length) return;

@@ -81,6 +81,9 @@ let fx; try {
     const r = await t.ev(`(async () => { const C = MarginCore, f = await C.exportFile({ bytes: "all" }), s = JSON.parse(await f.text()); return [f.size, (s.notes || []).length, Object.keys(s).join(" ").slice(0, 120)]; })()`); T.eq("a backup file is written and can be read", r[0] > 2000 && r[1] >= 6, r);
     const k = await t.ev(`(async () => { const C = MarginCore, f = await C.exportFile({ bytes: "all" }), was = (await C.notesIn(${JSON.stringify(fx.nb)})).length; const o = await C.importFile(f, { mode: "merge" }); return [was, (await C.notesIn(${JSON.stringify(fx.nb)})).length, JSON.stringify(o).slice(0, 200)]; })()`); T.eq("opened again it doubles nothing", k[0] === k[1], k);
   });
+  await part("a private window:", async () => {
+    T.eq("an ordinary one is not taken for it", await t.ev(`!/private window/.test(document.getElementById("noticeText").textContent)`)); const p = await start({ shut: true }); try { await p.go(U); await sleep(2500); const w = await p.ev(`document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`); T.eq("it is said that nothing stays in it", /private window/.test(w), w); } finally { await p.stop(); }
+  });
   await part("the rest:", async () => {
     await press("setBtn"); await sleep(700); const rows = await t.ev(`(() => { const d = document.getElementById("setDlg"); return [d.open, Math.round(d.getBoundingClientRect().height), d.innerText.length]; })()`); T.eq("Settings opens, tall enough to use", rows[0] && rows[1] > 700 && rows[2] > 200, rows); await shot("8-settings"); await press("setX"); await sleep(300);
     const f = await t.ev("MarginFaults.list()"); T.eq("nothing went wrong unheard", !f.length, f);
