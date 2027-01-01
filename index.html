@@ -36,7 +36,7 @@
     --panel:#f5f7f4;
     --field:#ffffff;
     --ink:#121614;
-    --ink-2:#5c6863;
+    --ink-2:#56625d;
     --rule:#c3cbc5;
     --live:#1b3fe0;
     --live-soft:rgba(27,63,224,.10);
@@ -4651,7 +4651,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
         b.textContent = "Saved among your downloads: " + n; b.disabled = false;
       }).catch(function(e){ b.textContent = "That did not work: " + String(e && e.message || e).slice(0, 120); b.disabled = false; });
     }]);
-    tell("Nibleaf did not start", ["Something went wrong while it was starting. Your notes are still on this device; nothing was deleted.", "Try the first button, then the second one (it needs the internet)."], l);
+    tell("Nibleaf has not started yet", ["Your notes are still on this device; nothing was deleted. If it is only slow today, these words go away by themselves.", "Otherwise the first button, and if that does not help, the second one (it needs the internet)."], l);
   }
   window.addEventListener("load", function(){ upTimer = setTimeout(notUp, window.__marginPatience || 15000); });
 })();

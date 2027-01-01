@@ -1076,6 +1076,17 @@ from the kept file, point for point, on a canvas over the picture. Measured at 3
 - The bands had 20vh of padding under a PDF's page that the page in hand has not (`.peekpage:has(figure.pdfpage)`): nobody saw it while 1,500 was longer than everything.
 - Tests: `pdfsize-browser.mjs` (every frame of a pull through all pages, both ways: no picture moves against another, no hole).
 
+### "Save as a PDF": lines, and the PDF's own pages (b260)
+
+Until b259 every sheet was one picture with 200 dots to the inch. A page out of a PDF went out as a photograph of itself: no word in it could be marked, and a lecture became five times as heavy.
+- **Handwriting as lines** (`tcLines`, `tcCtx`, `TcPath`, `tcCurves`). The strokes are drawn by `drawStroke`, the code of the screen; here it draws into something that writes down what a PDF calls it. `Path2D` is exchanged for ours while that runs (nothing waits in between). Outlines become curves that stay within a tenth of a unit, less for something as small as a full stop:
+  a page of 260 written words takes 300 KB instead of 650. What it does not know (a colour that is no `#rrggbb`, another path) is an error, and that sheet is a picture as before. **A new kind of pen has to be looked at in a PDF** (`KEEP=<folder>` with `pdfout`).
+- **The pages of a PDF come out of the kept file** (`tcOwnPage`, `tcBare`, `tcMerge`; pdf-lib 1.17.1, fetched when it is needed and then kept by `sw.js`). `tcPdf` leaves an empty page, `tcMerge` fills it, so the list of pages beside the PDF still leads to it. The box of the page is the PDF's own; it grows where there is writing beside or below, or room for notes.
+- **Never more than the pages that are there.** `tcBare` takes the page apart before it is copied: no link to another page (it would bring that page along), only links to the internet; of the store of pictures, drawings and fonts only what this page uses, also inside drawings; of a note stuck on it only how it looks. The erased sheet is looked for in the finished file by the test.
+- A picture as before, without a word: locked, damaged, over 40 MB, with layers, cut or turned, typed words or another picture on the page, no net when the program was never fetched, a notebook that travels in the file (`inside`). If putting it together fails at the end, the whole file is made once more that way (`tc.noSrc`).
+- Printing and the sheets for Claude are pictures as before.
+- Compared on 1 Jan 2027: 154 pages out of 110 PDFs of a TeX system and others, taken out with `tcBare`: the same picture, the same words, all but one file, which cannot be opened. Tests: `pdfout-browser.mjs`.
+
 ### Files from outside that are not what they should be (night of 30 Dec 2026)
 
 - **A backup file is read twice only for "Take the one from the file"** (`importFile`); with the other ways what is whole in a broken file comes in (`readBackupFile`), words first, and the rest is counted.
