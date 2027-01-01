@@ -12587,6 +12587,22 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var SAFE_GONE = /^(?:script|style|i?frame|frameset|object|embed|applet|portal|fencedframe|base|meta|link|template|noscript|noembed|noframes|xmp|plaintext|set|animate\w*|handler|listener)$/i;
   var SAFE_GOES = /^(?:(?:xlink:)?href|src|action|formaction|data|background|poster|ping|from|to|by|values)$/i;
   var SAFE_LOOK = /<(?:script|style|i?frame|object|embed|applet|portal|fencedframe|base|meta|link|template|no(?:script|embed|frames)|xmp|plaintext|set|animate|handler|listener|form)|[\s"'\/]on[a-z]+\s*=|[\s"'\/]srcdoc|[\s"'\/](?:(?:xlink:)?href|src|action|formaction|data|background|poster|ping|from|to|by|values)\s*=\s*(?!"(?:#|https?:|mailto:|"))/i;
+  /* Not only what runs does harm (F5, b261). A part of a page that bears the name of a part of the app is found in its place, a picture called "getElementById" takes that very function away from the
+     browser, and what is fastened to the screen lies over every button. And since the page of last time opens by itself, the app stays like that at every start. So such a name is changed, with everything in the
+     page that points to it, and such a place is given up; the words stay. SAFE_OVER: the looks of ours that are fastened to the screen (tests/doors.mjs compares it with the style sheet). */
+  var SAFE_OVER = "lassobar lassostyle hovernib blockwall tabundo favbar zoompop pentip favdot navchip endkit flowcue dropmark edgetab edgestack viewer holdmenu immerseout shortstrip pracsheet dockrail sayover spaceband lasercv m5readbar inktools fmtbar m5menu pulled mvghost mvmark pcbar ffstage adpill recfloat hearhere ctact";
+  var SAFE_MORE = (function(){
+    function inside(what){ return "\\s*=\\s*(?:\"[^\"]*(?:" + what + ")|'[^']*(?:" + what + ")|[^\\s\"'>]*(?:" + what + "))"; }
+    return new RegExp("&#|[\\s\"'/](?:name\\s*=|id\\s*=\\s*(?!\"sp_)|style" + inside("fixed|sticky|\\\\|&(?!quot;|amp;)") + "|class" + inside("&|\\b(?:" + SAFE_OVER.replace(/ /g, "|") + ")\\b") + ")", "i");
+  })();
+  var safeOwn = Object.create(null), safeOwnAll = false;
+  Array.prototype.forEach.call(document.querySelectorAll("[id]"), function(e){ safeOwn[e.id] = 1; });      /* no page is on the screen yet */
+  function safeMine(id){
+    if (!safeOwnAll){                                                                    /* and the names of what is only made later: they stand in this very program */
+      safeOwnAll = true; var me = document.getElementById("ui"), re = /\.id\s*=\s*"([\w-]+)"/g, m; while (me && (m = re.exec(me.textContent))) safeOwn[m[1]] = 1;
+    }
+    return !!safeOwn[id];
+  }
   function safeGoes(el, v){
     var m = /^([^\/?#:]*):/.exec(String(v).replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\u3000\ufeff]/g, "").toLowerCase());
     if (!m) return true;
@@ -12594,18 +12610,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function safeHtml(html){
     var s = String(html || ""), was = s, box, n, hit;
-    if (!SAFE_LOOK.test(s)) return s;
+    if (!SAFE_LOOK.test(s) && !SAFE_MORE.test(s)) return s;
     box = document.implementation.createHTMLDocument("").createElement("div");         /* a document of its own: nothing in it runs or loads */
     for (n = 0; n < 8; n++){                                                            /* until reading it again brings nothing new */
-      box.innerHTML = s; hit = false;
+      box.innerHTML = s; hit = false; var moved = [];
       Array.prototype.forEach.call(box.querySelectorAll("*"), function(el){
         if (SAFE_GONE.test(el.localName)){
           hit = true; el.replaceWith(/^(?:noscript|object|xmp|plaintext)$/i.test(el.localName) ? el.textContent : ""); return;
         }
         if (/^form$/i.test(el.localName)){ hit = true; el.replaceWith.apply(el, Array.prototype.slice.call(el.childNodes)); return; }      /* sent off, it would take the app away with it */
         Array.prototype.slice.call(el.attributes).forEach(function(a){
-          if (/^on|^srcdoc$/i.test(a.name) || (SAFE_GOES.test(a.name) && !safeGoes(el, a.value))){ hit = true; el.removeAttributeNode(a); }
+          if (/^on|^srcdoc$/i.test(a.name) || (SAFE_GOES.test(a.name) && !safeGoes(el, a.value)) || (a.name === "name" && el.localName !== "a")){ hit = true; el.removeAttributeNode(a); }
         });
+        if (el.id && safeMine(el.id)){ hit = true; moved.push(el.id); el.id = "pg-" + el.id; }
+        if (el.style && /fixed|sticky/i.test(el.style.position)){ hit = true; el.style.removeProperty("position"); }
+        if (el.classList && el.classList.length) SAFE_OVER.split(" ").forEach(function(c){ if (el.classList.contains(c)){ hit = true; el.classList.remove(c); } });
+      });
+      if (moved.length) Array.prototype.forEach.call(box.querySelectorAll("*"), function(el){
+        Array.prototype.forEach.call(el.attributes, function(a){ if (a.value.indexOf("#") >= 0 && !/^data-/.test(a.name)) a.value = a.value.replace(new RegExp("#(" + moved.join("|") + ")(?![\\w-])", "g"), "#pg-$1"); });
       });
       if (!hit) return n ? s : was;
       s = box.innerHTML;
@@ -39436,6 +39458,24 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     }).then(function(files){ ffReady(function(){ if (files.length) ffOpen(files); else say("Nothing arrived from the other app: the file is empty, or too large to be handed over. Save it on this device, then open it here with \u201cOpen a file\u201d."); }); }).catch(function(e){ console.error("shared", e); });
   }
   /* once the notebooks are there and the last page is open again */
+  /* ---- a page that takes the app down with it (F5, b261) ----
+     The page of last time opens by itself. One that is more than this device can hold (a picture of two hundred megapixels, a drawing that repeats itself without end) would close the app at every start, and every
+     other note with it. So a mark is put down before that first page is drawn, and taken away when it has stood for four seconds, or when the app is laid aside by hand: a browser that dies or hangs does neither.
+     Where the mark is found at the next start, that page stays closed for once: Home, and a line with the way in. */
+  var DOOR = "margin.door";
+  function doorMark(id){ try { if (id) localStorage.setItem(DOOR, id); else localStorage.removeItem(DOOR); } catch (e) {} }
+  function doorLook(){
+    var back = location.hash || "", m = /\/note\/([\w-]+)/.exec(back), was = "", t = 0; try { was = localStorage.getItem(DOOR) || ""; } catch (e) {}
+    if (!m){ if (was) doorMark(""); return; }
+    if (was === m[1]){
+      doorMark(""); history.replaceState(null, "", "#/home"); C.setMeta("lastHash", "#/home");
+      ffReady(function(){ say("Nibleaf was closed while it opened the page of last time. That page stays closed for now; everything else is here.", "Open it", function(){ location.hash = back; }, "Not now"); }); return;
+    }
+    function done(){ clearTimeout(t); doorMark(""); window.removeEventListener("pagehide", done); document.removeEventListener("visibilitychange", hid); }
+    function hid(){ if (document.hidden) done(); }
+    doorMark(m[1]); t = setTimeout(done, 4000); window.addEventListener("pagehide", done); document.addEventListener("visibilitychange", hid);
+  }
+
   function ffReady(fn){ var n = 0; (function look(){ if (state.notebooks && state.allNotes && (n > 8 || state.view)) return setTimeout(fn, 350); if (n++ < 100) setTimeout(look, 200); })(); }
 
   function ffStart(){
@@ -41540,6 +41580,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if ((!cur || cur === "#" || cur === "#/") && h && h.length > 2 && h !== "#/"){
         history.replaceState(null, "", h);
       }
+      doorLook();
       return render();
     });
   }).then(function(){
@@ -41564,6 +41605,13 @@ if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
     navigator.serviceWorker.register("sw.js").catch(function(){});
   });
 }
+/* The second wall (F8, b261). Everything of the app that stands in this file has been read by now, and no page has been drawn yet: from here on the browser itself refuses every script, every "on…=" and every
+   "javascript:" that turns up in the markup, whatever safeHtml may have missed. Only files that lie beside this one run (the readers for PDFs), and what the app makes itself as a blob (the ear of the microphone).
+   Set here and not at the top, with the prints of our scripts in it: one wrong print there, after a hurried change, and the app would not start anywhere. Nothing can go wrong with it in this place. */
+(function(){
+  var m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy";
+  m.content = "script-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.appendChild(m);
+})();
 </script>
 </body>
 </html>
