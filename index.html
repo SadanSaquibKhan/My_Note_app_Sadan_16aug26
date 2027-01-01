@@ -12364,7 +12364,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var t = document.createElement("span"); t.className = "rowtitle";
       t.textContent = markLabel(n);
       var s = document.createElement("span"); s.className = "rowsub";
-      s.textContent = C.preview(n, 60) || "Empty page";
+      s.textContent = rowSays(n, 60) || "Empty page";
       m.appendChild(t); m.appendChild(s);
       b.appendChild(m);
       b.addEventListener("click", function(){
@@ -12437,7 +12437,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var s = document.createElement("span"); s.className = "rowsub";
       /* a page full of handwriting is not an empty note */
       if (!state.inkNotes[n.id]) markWanted(n.id);
-      s.textContent = C.preview(n) || (state.inkNotes && state.inkNotes[n.id] ? "Handwriting" : "Empty note");
+      s.textContent = rowSays(n) || (state.inkNotes && state.inkNotes[n.id] ? "Handwriting" : "Empty note");
       m.appendChild(t); m.appendChild(s);
       if (n.pinned){
         var p = document.createElement("span"); p.className = "pinmark"; p.textContent = "\u25C6";
@@ -12532,6 +12532,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       host.appendChild(head);
       if (!folded) g.notes.forEach(paintNoteRow);
     });
+  }
+
+  /* The line under a page's name. A page that came out of a PDF, or holds only a picture, was called "Empty page" (b262). */
+  function rowSays(n, len){
+    var t = C.preview(n, len), h = (n && n.html) || "", w = String((n && n.words) || "").trim(); len = len || 90; if (t) return t;
+    if (w) return w.length > len ? w.slice(0, len) + "\u2026" : w;
+    return /data-pdfpage/.test(h) ? "Page of a PDF" : /data-img=/.test(h) ? "Picture" : "";
   }
 
   /* Which chunks are folded on this device right now. */
