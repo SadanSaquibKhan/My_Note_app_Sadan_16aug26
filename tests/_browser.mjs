@@ -87,10 +87,13 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
         if (id) window.__tf[id] = { a: a, d: d, e: e, f: f, frame: window.__frame };
         return st.apply(this, arguments); }; })();` });
   if (!bars) await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem("margin-bars")) localStorage.setItem("margin-bars", '{"favBar":false}'); } catch (e) {}` });
+  /* An app in which nobody has written yet begins with bare paper since b255. A suite that asks for the bars gets what every other device has: both of them up, two small
+     buttons on a phone. How a really new device looks is the business of firstlook-browser.mjs, which opens windows of its own. */
+  if (bars && !float) await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!sessionStorage.getItem("__bars")){ sessionStorage.setItem("__bars", "1"); localStorage.removeItem("margin-bars"); }
+    if (!localStorage.getItem("margin-bars")){ var small = Math.min(innerWidth, innerHeight) < 600; localStorage.setItem("margin-bars", JSON.stringify({ favBar: true, jumpBar: true, favMin: small, jumpMin: small })); } } catch (e) {}` });
   if (float) await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem("margin-bars")) localStorage.setItem("margin-bars", '{"favBar":true,"favMin":false,"jumpBar":true,"jumpMin":false,"favSide":false,"jumpSide":false}'); } catch (e) {}` });
   await cdp.send("Page.navigate", { url: APP + "?boot=" + Date.now() });
   await waitFor(cdp, `document.readyState === "complete" && typeof MarginCore === "object"`, "boot");
-  if (bars && !float) await ev(cdp, `(function(){ try { localStorage.removeItem("margin-bars"); } catch (e) {} return true; })()`);
   /* each tab gets a database of its own name-space by using a new notebook;
      a stale service worker from an earlier run is cleared so the working
      build is what is tested */

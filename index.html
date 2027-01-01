@@ -20212,7 +20212,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     eraseFelt: false,  /* the eraser takes only highlighter (true) or only tape ("tape"), whichever way it rubs (b235, b236) */
     jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
     edgeSize: 46,      /* and the three tabs at the edge: pages, sections, notebooks (b242) */
-    edgeTabs: true,    /* whether those stand over the page at all; in the strip they always do (b255) */
+    edgeTabs: true,    /* whether those are there at all. With only the page on the screen they are, whatever this says: they are the way back (b255) */
     favSee: 0,         /* how far the page shows through each of the three, per cent (b242) */
     jumpSee: 0,
     edgeSee: 0,
@@ -20295,7 +20295,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return firstEver(saved).then(function(born){ newHere.on = newHere.on || born; return [saved, born]; });
     }).then(function(r){
       var saved = r[0]; pensRead.cfg = true;
-      barsOfThisDevice(r[1]);
+      barsOfThisDevice(r[1], saved);
       var moved = migrateCfg(saved);
       moved = migratePen(saved) || moved;
       applyCfg();
@@ -20337,19 +20337,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function firstWords(){
     if (!state.note) return;
-    hint(!(window.matchMedia && matchMedia("(any-pointer: coarse)").matches) ? "Click the page twice, and you can type." : Math.min(window.innerWidth, window.innerHeight) < 600 ? "Tap the page twice to type. To draw, just begin." : "Write with the pen, or tap the page twice and type.", 6000);
+    hint(!(window.matchMedia && matchMedia("(any-pointer: coarse)").matches) ? "Click the page twice, and you can type." : Math.min(window.innerWidth, window.innerHeight) < 600 ? "Tap the page twice to type, or draw on it with a pen or a finger." : "Write with the pen, or tap the page twice and type.", 6000);
   }
+  var SIMPLE = ["favBar", "jumpBar", "edgeTabs"];
   function keepBars(){
     var b = {};
+    if (simpleStart() && !cfg.favBar && cfg.jumpBar === false && cfg.edgeTabs === false) b.fresh = 1;          /* still as it began: none of the three has been asked for */
     BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
     try { localStorage.setItem("margin-bars", JSON.stringify(b)); } catch (e){}
   }
-  function barsOfThisDevice(born){
+  function barsOfThisDevice(born, saved){
     var b = null, small = Math.min(window.innerWidth, window.innerHeight) < 600;
     try { b = JSON.parse(localStorage.getItem("margin-bars")); } catch (e){}
-    if (b && !b.fresh) BAR_KEYS.forEach(function(k){ if (k in b) cfg[k] = b[k]; });
-    /* begun simply, and nothing changed here since: if the settings of another device have come and want the bars, they come up */
-    else if (b){ if (cfg.favBar || cfg.jumpBar !== false){ cfg.favMin = cfg.jumpMin = small; keepBars(); } }
+    if (b) BAR_KEYS.forEach(function(k){ if (k in b && !(b.fresh && SIMPLE.indexOf(k) >= 0)) cfg[k] = b[k]; });
+    if (b && b.fresh){
+      /* begun simply, and none of the three asked for since: if the settings of another device have come and want the bars, they come up */
+      if (!saved) simpleLook(cfg);
+      else if (cfg.favBar || cfg.jumpBar !== false){ cfg.favMin = cfg.jumpMin = small; keepBars(); }
+    }
+    else if (b){}
     else if (born){ simpleLook(cfg); try { localStorage.setItem("margin-bars", JSON.stringify({ fresh: 1, favBar: false, jumpBar: false, edgeTabs: false })); } catch (e){} }
     /* On a phone the two of them covered a third of the page before a word was written: there they begin as two small round buttons. */
     else { cfg.favBar = cfg.jumpBar = true; cfg.favMin = cfg.jumpMin = small; keepBars(); }
@@ -32073,7 +32079,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        hidden in Immerse too (`&& immerse !== "1"`), which removed the only handle
        out exactly when it was needed. Show them whenever a note is open, the same
        as Focus mode already does; Immerse still hides the bars and panes via CSS. */
-    if (stack) stack.hidden = (!state.note || (cfg.edgeTabs === false && document.body.dataset.immerse !== "1")) && !sideIn(stack);
+    if (stack) stack.hidden = (!state.note && !sideIn(stack)) || (cfg.edgeTabs === false && document.body.dataset.immerse !== "1");
     if (newHere.on && state.note){ newHere.on = false; setTimeout(firstWords, 900); }
     if (prac && prac.open) clearHead();
     if ($("edgeList")){
