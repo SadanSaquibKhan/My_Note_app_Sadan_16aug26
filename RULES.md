@@ -1374,6 +1374,26 @@ to a user-chosen subset of tools. All bars:
 - **Typing on a phone** brings the words to fifteen points, with the place he tapped under his finger (`typeNear`), and back with the pen or another page (`typeFar`). It is not his zoom: no page remembers it (`loadNoteZoom` takes it back first).
 - `firstlook-browser` opens windows with nothing in them (a browser context of their own). Every other suite: `openTab` with `bars: true` has both bars, as a device with notes in it has.
 
+### Other browsers, the app among one's apps, a net under the start (b259)
+
+**Which browsers.** Chrome, Edge and everything built on them from 105 (2022) on; Safari's engine; Firefox from 126, which nobody has tried. Tried for real: Chromium 111, 126, 131 (`@sparticuz/chromium` on npm has them as one file each; `CHROME=<file> node tests/all.mjs core`) and WebKit 2.52
+(`tests/webkit.mjs`, 31 checks; `_webkit.mjs` says what to install). Not tried by anybody: an iPad with its pencil, a Mac, Firefox, Samsung Internet.
+- **How a zoomed page is measured changed in Chrome 128** (summer 2024): before, `getBoundingClientRect` and `getClientRects` of anything inside `zoom` answered in the page's own units, since then in points of the screen. Everything here counts in points of the screen; on an older browser strokes lay
+  up to 212 points beside their place, and that is how they were KEPT. `<script id="anybrowser">`, before all other code, measures which way the browser has and turns the old answer into the new one, for elements and ranges. Nothing else differs (offset, client and scroll sizes, events, `elementFromPoint`: compared one by one).
+  **Never read a place from anything else than these two.**
+- **No `max-height:100%` (or any share of a height) on what stands in a box whose height comes from its content:** Safari takes it as nothing. Every window was a thin line there, and somebody with an iPad would have been stuck at "New notebook".
+- `color-mix` is not there before Chrome 111 (Windows 7 and 8 end at 109): a colour made with it gets a plain one under `@supports not`.
+- **Safari and the last saving:** going to another address of the app in the same tab, Safari lays the old page aside with its last write half done, and the new page waits for the storage until the old one is thrown away. Nothing in the app leads there, reloading does not do it, an installed app has no tabs. Keep it so: no link from the app to itself with another `?…`.
+- In a private window Safari keeps no Blob: words only.
+- **Too old** (`MarginBrowser.runs`): said over everything, and `ui` does not start. What cannot be measured is taken for new, never for too old: this check may not lock out anybody it does not understand.
+- **Not started** (`MarginBrowser.up`, called at the end of the start): fifteen seconds after the page is there, only while somebody looks at it, the words "has not started yet" with three ways on: again; fetch the app's files anew (asks first whether the net is there, or the only copy would be gone); all notes as a file, written by `core` alone. They go away by themselves when it was only slow.
+  This is the net for a release that is broken: **keep `exportFile` in `core`, without any window.**
+- Chrome's "Desktop site" is only looked for in Chrome on Android: every Windows window smaller than the screen was told about it.
+
+**As an app** (`inst…`). `beforeinstallprompt` is kept and asked with one press (the first card on Home; Settings, About); where the browser offers nothing, the way is said in words for the browser at hand. On an iPad and a Mac with the reason: Safari empties the store of a website after seven days without a visit, not that of an app on the Home Screen, and that app begins
+with an empty store of its own, so first install, then write. `instSafari` says it once a day to somebody who writes in a tab there. `file_handlers` in the manifest and `launchQueue`: "Open with" on a computer; no `launch_handler`, because with `focus-existing` a file shared from another app on Android would never arrive.
+Tests: `anybrowser-browser.mjs` (makes today's browser answer like an old one, a browser without `PointerEvent`, an app broken on purpose).
+
 ### The name and the icon of the app (b256)
 
 - **The app is called Nibleaf for now** (his word of 1 Jan 2027: "tentatively"). The project, its code and its papers go on saying Margin. `python3 tests/name.py . "New Name"` changes the name wherever a person can read it, in the app and in what the tests expect; without a name it only counts.
