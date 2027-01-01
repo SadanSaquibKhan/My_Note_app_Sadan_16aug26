@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 2 Jan 2027, 01:13, written by chat MG-01. `main` is **b259**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 02:30, written by chat MG-01. `main` is **b260**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -43,8 +43,7 @@ does not know it passes on untouched · a page keeps the look it was written wit
   press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
 - [x] **F7. The PDF itself stays beside its pages**: b254. Rules: "The PDF itself is kept with its pages". What can be made of it: F9.
 - [ ] **F9. Use the PDF that is kept** (level: should; one of these in a night, in this order). (a) Sharp at any size: **done, b257** (`pdflens-browser`, rules: "A lens over a PDF's page"); not there yet on working sheets and short notes.
-  (b) **"Save as a PDF" as good as it came in:** the pages out of the file, the handwriting on them as lines; only pages that are there, never the whole file. Today "Save as a PDF" puts each page in as a picture: large, and no word in it can be marked. **Tried on 1 Jan in Node:** `pdf-lib` 1.17.1 (MIT, one file of 525 KB, 207 KB packed, last release 2021) and its maintained branch `@cantoo/pdf-lib` 2.11.1 (MIT, 617 KB) take two pages out of a PDF of 200 (`copyPages`), draw a stroke
-  as a filled outline and a marker with `BlendMode.Multiply` on them (`drawSvgPath`): 12 KB, every word can be marked, nothing of the other 198 pages is in the file (`qpdf --qdf` looked for it), 50 ms. To be loaded only when it is needed, like pdf.js, and named in `licences.html`. A page without its file, with `orig`, locked with a password, or with more on it than handwriting: as today. (c) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen. (d) **Links in it.**
+  (b) "Save as a PDF" as good as it came in: **done, b260** (`pdfout-browser`, rules: '"Save as a PDF": lines, and the PDF's own pages'); not for a page with typed words on the PDF's own page, and not for the sheets for Claude. (c) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen. (d) **Links in it.**
 - [ ] **F10. Pages shorter than half a screen** (level: consider). A slide's page is 900 units since b257, half of it lines, because only one page above and one below the page in hand is drawn: with slides at their real 447 a third of his screen would be empty. Two pages below the one in hand, as a still picture, would be enough. And: pages of PDFs from before b257 could be given the height of their sheet
   if he wants that, page by page, where nothing is written below.
 - [ ] **F8. A strict rule in the page about what may run** (level: should before strangers). `safeHtml` cleans what comes from outside; a Content-Security-Policy with the prints of our own scripts would be the second wall. The prints have to be written by `tests/bump.py`, the suites switch the rule off (`Page.setBypassCSP`) except one, and a wrong print means an app that does not start: so only together
@@ -100,6 +99,7 @@ The real tablet with the real pen (only he can), a second real person, a real iP
 
 ## Log (newest first)
 
+- 2 Jan 2027, 02:30 · MG-01 · b260 (F9 b). b261 (F5 and F8: the locks against foreign pages) stands on `claude/mg01-doors`; its whole run is the next step.
 - 2 Jan 2027, 01:13 · MG-01 · b259 (other browsers, an app among one's apps, a net under the start). b260 (F9 b) stands on `claude/f9b-pdf-out`, built and tested, its whole run is the next step; then F5 and F8. MG-01 works through this night: the nightly run finds a young commit here and stops.
 - 1 Jan 2027, 22:23 · MG-01 · b258 (his change 30: the window for shortening). Nothing of his is open. **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 20:59 · MG-01 · b257 (F9 a; a PDF's page as tall as its sheet). **Next: F9 (b)**, then F5.

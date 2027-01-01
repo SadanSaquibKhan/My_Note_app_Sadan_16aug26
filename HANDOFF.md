@@ -42,12 +42,17 @@ That's it. Everything it needs to catch up is in those three files.
 **Where things stand right now (keep this line honest — update it each build).**
 - **Who builds (31 Dec 2026, noon):** any chat the owner says, in either Claude account; one release at a time. What is open: **`parallel/NEXT.md`**. The four chats of the night of 30 to 31 Dec are finished, their work is in b247;
   their whole history lies as `git bundle` files in the owner's Drive folder `1_2_Margin_night_bundles_30dec26`. One part of that night is kept out of this public repo on purpose: ask chat MG-01.
-- Current build: **b259 — live since 2 Jan 2027, 01:13** (chat MG-01; his message of 1 Jan, 22:41: most Android tablets, Windows, in Chrome and as an app; iPad and Mac only if it is easy).
+- Current build: **b260 — live since 2 Jan 2027, 02:30** (chat MG-01; piece F9 (b) of `parallel/NEXT.md`).
+  **"Save as a PDF" gives a good PDF:** handwriting as lines, sharp at any size; a page that came out of a PDF goes out as that very page, its words can be marked and found; only the pages that are there, and small. What it cannot do that way (typed words or a picture on a PDF's page, a locked PDF) goes out as a picture, as before.
+  **An update fetches less:** the readers for PDFs, which do not change, are taken over from the build before.
+  *Does this touch stored data? Is there a migration?* No, neither. The PDF is made out of what is stored; nothing of it is changed.
+  **The way back to b259:** `git checkout 635eda2 -- index.html sw.js licences.html`, `python tests/bump.py . <next number>`, commit those files, push.
+- Before it: **b259 — 2 Jan 2027, 01:13** (chat MG-01; his message of 1 Jan, 22:41: most Android tablets, Windows, in Chrome and as an app; iPad and Mac only if it is easy).
   **Right in older browsers, walked through in Safari's engine, one press to have it among one's apps, and a net under the start.** Real Chromes of 2023 and 2024 and WebKit were driven by the suites. Three real faults came out: in every Chrome or Edge before summer 2024 handwriting lay up to 212 points beside its place as soon as the page was made larger; in Safari every window was a
   thin line; every Windows window smaller than the screen was told about "Desktop site". All three are repaired. Not tried by anybody: a real iPad with its pencil, a Mac, Firefox, Samsung Internet.
   *Does this touch stored data? Is there a migration?* No, neither. Only the place where an old browser puts NEW handwriting is right now; what was written wrongly in such a browser stays where it lies (on his tablet and laptop, both up to date, there is none).
   **The way back to b258:** `git checkout 334cfcd -- index.html sw.js manifest.webmanifest`, `python tests/bump.py . <next number>`, commit those files, push.
-- Before it: **b258 — 1 Jan 2027, 22:23** (chat MG-01; his change 30, told in the app on 1 Jan at 18:58).
+- Before that: **b258 — 1 Jan 2027, 22:23** (chat MG-01; his change 30, told in the app on 1 Jan at 18:58).
   **Shortening a recording says what stays and what goes.** He had put the two handles around the useless end and it was the good first hour that was taken out: the handles stood around what stays, and nothing said so. Now they mark a part, two buttons say what happens to it ("Remove the marked part", "Keep only the marked part"), and every stretch of the picture carries its word: marked, removed, stays.
   *Does this touch stored data? Is there a migration?* No. `cut` in the record is written as before; only the window is new.
   **The way back to b257:** `git checkout 0aa98df -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those files, push.
@@ -796,6 +801,8 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b260** `a20767a` - **"Save as a PDF": lines, and the PDF's own pages** (chat MG-01, 2 Jan 2027, 02:30; F9 (b)). `pdfout` 17 is new. 154 pages out of 110 PDFs of all kinds, taken out and put in again: the same picture, the same words, save for one file that cannot be opened at all.
+  *Stored data?* Nothing changed, no migration. The way back: `635eda2` (`index.html`, `sw.js`, `licences.html`). The whole run was made with b261, which holds all of this: 156 plain files and 126 browser suites, nothing new failed; `pdfout`, `toclaude`, `share`, `anybrowser` and the plain tests once more on b260 itself.
 - **b259** `2b6bfd0` - **older browsers, Safari's engine, the app among one's apps, a net under the start** (chat MG-01, 2 Jan 2027, 01:13; his message of 1 Jan, 22:41). `anybrowser` 27 and `webkit` 28 are new; in real Chromium 111 and 126 the suites with strokes, pictures, windows, two devices pass, save for what that make of browser does by itself (its fonts and its timing).
   *Stored data?* Nothing changed, no migration. The way back: `334cfcd` (`index.html`, `sw.js`, `manifest.webmanifest`). The whole run, upright: 154 plain files and all 125 browser suites; three had failed beside each other on a full machine or for a line too much in Settings, and pass alone.
 - **b258** `82dcfa6` - **shortening a recording: a part is marked, two buttons say what happens to it** (chat MG-01, 1 Jan 2027, 22:23; his change 30). `recshort` 45, looked at in the light, in the dark and on a phone.
