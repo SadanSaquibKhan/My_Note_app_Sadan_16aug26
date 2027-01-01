@@ -2051,6 +2051,12 @@
     body[data-view="starred"] .icon{display:flex}
     .wordmark{display:none}
     body[data-view="home"] .wordmark{display:block}
+    /* Until b254 a phone showed the pages of the section in hand and no sections: all other pages of the notebook seemed to be gone (b255) */
+    body[data-view="notebook"]:not(.onesec) #secPane{display:flex; flex:0 0 124px; min-width:0}
+    body[data-view="notebook"] #listPane, body[data-view="trash"] #listPane, body[data-view="search"] #listPane, body[data-view="starred"] #listPane,
+    body[data-view="marks"] #listPane, body[data-view="weak"] #listPane, body[data-view="pracAll"] #listPane{flex:1 1 0; min-width:0}
+    body[data-view="notebook"] .panegrip, body[data-view="notebook"] #secPane #secTog, body[data-view="notebook"] #secPane .count{display:none !important}
+    body[data-view="notebook"] #secPane .panehead{padding-left:10px; padding-right:4px}
   }
   @media (max-width:1200px) and (min-width:1000px){
     .rail{flex:0 0 210px}
@@ -2306,6 +2312,17 @@
     background:var(--panel); border-bottom:1px solid var(--m5-line);
   }
   @media (max-width:700px){ .m5top{ overflow-x:auto; scrollbar-width:none } .m5top > *{ flex-shrink:0 !important } }
+  /* A page on a narrow screen (b255). The row was 750 points long on a phone of 360: the microphone, the paperclip, the search and the three dots themselves lay behind its edge, and
+     nothing showed that one could push it. Now everything in it is in sight, and what has no place stands at the top of the three dots (m5Away). */
+  @media (max-width:700px){
+    body.m5.m5 .m5top{ overflow:hidden }
+    body.m5.m5 .m5top #noteTitle, body.m5.m5 .m5top #chromeNew, body.m5.m5 .m5top #switchBtn, body.m5.m5 .m5top #saveState, body.m5.m5 .m5top #buildTag, body.m5.m5 .m5top #cgBtn, body.m5.m5:not(.m5nopage) .m5top #syncChip{ display:none !important }
+    body.m5.m5 .m5top .chrometabs{ flex:1 1 60px !important; min-width:0; overflow:hidden } body.m5.m5 .m5top .nbpill{ flex:0 1 auto; max-width:none } body.m5.m5 .m5top .nbpill, body.m5.m5 .m5top .nbpill > span{ min-width:0 }
+    body.m5.m5 .m5top .docbar{ flex:0 0 auto } body.m5.m5 .m5top #switchBtn{ display:none !important }
+    body.m5.m5[data-view="notebook"] .m5top #switchBtn{ display:inline-flex !important }
+  }
+  @media (max-width:560px){ body.m5.m5:not(.m5nopage) .m5top #pracBtn, body.m5.m5:not(.m5nopage) .m5top #sumBtn, body.m5.m5:not(.m5nopage) .m5top #soundBtn{ display:none !important } }
+  @media (max-width:400px){ body.m5.m5:not(.m5nopage) .m5top #gRedo{ display:none !important } }
   body.m5 .m5top .chrometabs[hidden] ~ .top{ order:-1; margin:0 !important } body.m5 .m5top .chrometabs[hidden] ~ .top .topright{ display:none } body.m5 .m5top .chrometabs[hidden] ~ .top .m5tr{ display:inline-flex }
   .m5btn, .m5top .ghost, .m5top .chromenew, .m5top .icon{
     flex:none; width:40px; min-width:40px; height:40px; min-height:40px; padding:0; margin:0;
@@ -2908,6 +2925,9 @@
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   /* home: the buttons stand beside the word, as with the folders, and not under the floating bar at the edge */
   body.m5 .lhbar .homesub{ flex:none; margin-right:8px }
+  .lhbar .ghost{ white-space:nowrap } @media (max-width:430px){ .lhbar .ghost{ padding:0 8px !important; font-size:13px !important } body.m5 .lhbar .homesub{ margin-right:0 } .lhbar{ gap:0 } }
+  /* the folder of a notebook was nineteen points high: a finger passed it by (b255) */
+  dialog .field select{ min-height:42px; max-width:100%; padding:0 10px; border:1px solid var(--line-2, rgba(0,0,0,.2)); border-radius:10px; background:var(--panel); color:var(--ink); font-family:inherit; font-size:15px }
   /* Files that become pages ==== end */
   /* Pages for Claude ==== begin */
   body.m5{
@@ -3966,6 +3986,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
           <input type="range" id="setEdgeSize" min="24" max="72" step="2">
           <label for="setEdgeSee">See-through <b id="edgeSeeOut"></b></label>
           <input type="range" id="setEdgeSee" min="0" max="85" step="5">
+          <label class="check"><input type="checkbox" id="setEdgeTabs"> Pages, sections and notebooks as three tabs at the edge of the page</label>
           <label class="check"><input type="checkbox" id="setDockTabs"> The last working sheet and short note as small tabs at the foot of the page</label>
           <p class="hint">A small bar you can drag and shrink. It has Home
           (open another notebook without closing this one), Open (the
@@ -11873,12 +11894,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   if ($("homeAddGroup")) $("homeAddGroup").addEventListener("click", function(){ openGroupDialog(null); });
   if ($("homeAddNb")) $("homeAddNb").addEventListener("click", function(){ openNbDialog(null); });
 
+  /* A screen too narrow for a list beside the page: one of them at a time (b255). What is folded away elsewhere has no meaning here, and no width that was pulled. */
+  function onePane(){ return window.innerWidth < 700; }
   function applyPanes(){
-    var inBook = !!state.nbId;
+    var inBook = !!state.nbId, one = onePane();
     var focused = document.body.dataset.focus === "1";
     document.body.classList.toggle("railmin", !focused && inBook && cfg.railMin !== false);
-    document.body.classList.toggle("secmin", !focused && (cfg.secMin === true || !inBook));
-    document.body.classList.toggle("listmin", !focused && (cfg.listMin === true || !inBook));
+    document.body.classList.toggle("secmin", !focused && ((cfg.secMin === true && !one) || !inBook));
+    document.body.classList.toggle("listmin", !focused && ((cfg.listMin === true && !one) || !inBook));
+    document.body.classList.toggle("onesec", C.ordinarySections(state.sections || []).length < 2);
     if ($("secPane")) $("secPane").hidden = !inBook;
     if ($("railTog")) $("railTog").textContent = (inBook && cfg.railMin !== false) ? "›" : "‹";
     if ($("secTog")) $("secTog").textContent = (inBook && cfg.secMin === true) ? "›" : "‹";
@@ -11913,6 +11937,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var railOff = document.body.classList.contains("railmin");
     var secOff = document.body.classList.contains("secmin") || ($("secPane") && $("secPane").hidden);
     var listOff = document.body.classList.contains("listmin");
+    if (onePane()) railOff = secOff = listOff = true;
     setPaneBox($("railPane"), paneWantW("rail"), railOff);
     setPaneBox($("secPane"), paneWantW("sec"), secOff);
     setPaneBox($("listPane"), paneWantW("list"), listOff);
@@ -12001,6 +12026,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         }
         state.sectionId = s.id;
         paintSections(); paintNotes();
+        if (onePane() && state.view === "notebook") return;            /* the list is all that stands here: he chooses the page (b255) */
         var last = (state.secPlace || {})[s.id];
         var here = (state.notes || []).filter(function(n){ return n.sectionId === s.id; });
         here = C.sortPages(here);
@@ -17749,6 +17775,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("inkTools").hidden = (m === "type");
     if (typeof buildFavBar === "function") buildFavBar();
     updateTouchAction(); paintInkTools();
+    if (m !== "type" && nearBy) typeFar();
   }
   holdRepeat($("inkUndo"), function(){ globalUndo(); });
   $("inkRedo").addEventListener("click", function(){ globalRedo(); });
@@ -20185,6 +20212,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     eraseFelt: false,  /* the eraser takes only highlighter (true) or only tape ("tape"), whichever way it rubs (b235, b236) */
     jumpSize: 42,      /* and those of the shortcuts bar; both are pulled by the lower end of the bar, and belong to the device (b234) */
     edgeSize: 46,      /* and the three tabs at the edge: pages, sections, notebooks (b242) */
+    edgeTabs: true,    /* whether those stand over the page at all; in the strip they always do (b255) */
     favSee: 0,         /* how far the page shows through each of the three, per cent (b242) */
     jumpSee: 0,
     edgeSee: 0,
@@ -20250,7 +20278,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* the settings as a device has them that was opened for the first time and nobody has chosen anything on (sync asks: see `born` there) */
   function cfgBorn(){
     var his = cfg; cfg = JSON.parse(JSON.stringify(CFG_DEFAULTS));
-    try { migrateCfg(null); return cfg; } finally { cfg = his; }
+    try { migrateCfg(null); if (simpleStart()) simpleLook(cfg); return cfg; } finally { cfg = his; }
   }
   /* "Steady my hand" was 30 for everybody, and the line trailed the nib and cut
      its corners because of it. Anyone still on exactly that number never chose
@@ -20264,8 +20292,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function loadCfg(){
     return C.getMeta("cfg", null).then(function(saved){
       if (saved) CFG_KEYS.forEach(function(k){ if (k in saved) cfg[k] = saved[k]; });
-      pensRead.cfg = true;
-      barsOfThisDevice();
+      return firstEver(saved).then(function(born){ newHere.on = newHere.on || born; return [saved, born]; });
+    }).then(function(r){
+      var saved = r[0]; pensRead.cfg = true;
+      barsOfThisDevice(r[1]);
       var moved = migrateCfg(saved);
       moved = migratePen(saved) || moved;
       applyCfg();
@@ -20288,18 +20318,41 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      share, so shrinking or hiding a bar on the laptop took it off the tablet at
      the next sync, which looked as if a new build had lost it. The first time a
      device comes here both are up; from then on only your hand changes that. */
-  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize", "edgeSize", "favSee", "jumpSee", "edgeSee", "favSide", "jumpSide", "sideAt", "sideSize"];
+  var BAR_KEYS = ["favBar", "favMin", "favPos", "jumpBar", "jumpMin", "jumpPos", "favSize", "jumpSize", "edgeSize", "favSee", "jumpSee", "edgeSee", "favSide", "jumpSide", "sideAt", "sideSize", "edgeTabs"];
+  /* ---- the first look of somebody new (b255) ----
+     Two lists with one section and one page in them took five hundred points of the eight hundred that a tablet has, the strip showed the same pens a second time, and three tabs lay on
+     the paper: what was left of the first page was a stripe. So an app in which nobody has ever written begins with the page, and nothing beside it. All the rest is one tap
+     away: the lists behind the first sign at the top left, the bars in Settings. A laptop has the room for the lists: there they stand.
+     It is the look of a device, not of a library: whoever opens his own notes on a new device gets his bars with his settings (`b.fresh` above, `cfgBorn`). */
+  var newHere = { on: false };
+  function firstEver(saved){
+    try { if (saved || localStorage.getItem("margin-bars")) return Promise.resolve(false); } catch (e){ return Promise.resolve(false); }
+    return C.allNotes({ includeDeleted: true }).then(function(l){ return !l.length; }, function(){ return false; });
+  }
+  function simpleStart(){ try { return !!(JSON.parse(localStorage.getItem("margin-bars")) || {}).fresh; } catch (e){ return false; } }
+  function simpleLook(c){
+    c.favBar = c.jumpBar = c.edgeTabs = false;
+    if (window.innerWidth < 1100 || (window.matchMedia && matchMedia("(pointer: coarse)").matches)) c.listMin = c.secMin = true;
+    return c;
+  }
+  function firstWords(){
+    if (!state.note) return;
+    hint(!(window.matchMedia && matchMedia("(any-pointer: coarse)").matches) ? "Click the page twice, and you can type." : Math.min(window.innerWidth, window.innerHeight) < 600 ? "Tap the page twice to type. To draw, just begin." : "Write with the pen, or tap the page twice and type.", 6000);
+  }
   function keepBars(){
     var b = {};
     BAR_KEYS.forEach(function(k){ b[k] = cfg[k]; });
     try { localStorage.setItem("margin-bars", JSON.stringify(b)); } catch (e){}
   }
-  function barsOfThisDevice(){
-    var b = null;
+  function barsOfThisDevice(born){
+    var b = null, small = Math.min(window.innerWidth, window.innerHeight) < 600;
     try { b = JSON.parse(localStorage.getItem("margin-bars")); } catch (e){}
-    if (b) BAR_KEYS.forEach(function(k){ if (k in b) cfg[k] = b[k]; });
+    if (b && !b.fresh) BAR_KEYS.forEach(function(k){ if (k in b) cfg[k] = b[k]; });
+    /* begun simply, and nothing changed here since: if the settings of another device have come and want the bars, they come up */
+    else if (b){ if (cfg.favBar || cfg.jumpBar !== false){ cfg.favMin = cfg.jumpMin = small; keepBars(); } }
+    else if (born){ simpleLook(cfg); try { localStorage.setItem("margin-bars", JSON.stringify({ fresh: 1, favBar: false, jumpBar: false, edgeTabs: false })); } catch (e){} }
     /* On a phone the two of them covered a third of the page before a word was written: there they begin as two small round buttons. */
-    else { cfg.favBar = cfg.jumpBar = true; cfg.favMin = cfg.jumpMin = Math.min(window.innerWidth, window.innerHeight) < 600; keepBars(); }
+    else { cfg.favBar = cfg.jumpBar = true; cfg.favMin = cfg.jumpMin = small; keepBars(); }
     /* both ways to fill the screen are on the shortcuts bar */
     if ((cfg.favTools || []).indexOf("immerse") >= 0) cfg.favTools = cfg.favTools.filter(function(k){ return k !== "immerse"; });
   }
@@ -20643,6 +20696,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     buildFavPick();
     $("setKeepFoot").checked = cfg.keepFoot === true;
     if ($("setDockTabs")) $("setDockTabs").checked = cfg.dockTabs === true;
+    if ($("setEdgeTabs")) $("setEdgeTabs").checked = cfg.edgeTabs !== false;
     $("setTapType").checked = cfg.tapToType;
     $("setDblType").checked = cfg.dblType !== false;
     $("setSpell").checked = cfg.spellcheck !== false;
@@ -21004,6 +21058,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("setSide")) $("setSide").addEventListener("change", function(){ cfg.jumpSide = this.checked; sideSet("fav", this.checked); });
     if ($("setSideSize")) $("setSideSize").addEventListener("input", function(){ sideSize(Number(this.value)); });
     if ($("setDockTabs")) $("setDockTabs").addEventListener("change", function(){ cfg.dockTabs = this.checked; saveCfg(); paintDockRail(); });
+    if ($("setEdgeTabs")) $("setEdgeTabs").addEventListener("change", function(){ cfg.edgeTabs = this.checked; saveCfg(); paintEdge(); });
     bindCheck("setHoldErase", "holdErase");
     $("setSpringErase").addEventListener("change", function(){
       cfg.holdEraseMode = this.checked ? "spring" : "latch";
@@ -26523,12 +26578,28 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     backToType.last = t; backToType.x = e.clientX; backToType.y = e.clientY;
   });
 
+  /* A phone shows a page in its whole width, and typed words are seven points high there. Who begins to type gets them at a size that can be read, with the place he tapped held under
+     his finger; the browser moves the page along with the cursor. When the pen or another page comes, the page is as it was (b255). It is not his zoom: neither this page nor the next
+     one remembers it. */
+  var nearBy = null;
+  function typeNear(e){
+    var size = parseFloat(getComputedStyle($("body")).fontSize) || 16, z = state.zoom || 1;
+    if (!onePane() || nearBy || size * z >= 13 || !state.noteId) return;
+    nearBy = { zr: state.zr, note: state.noteId };
+    applyZoom(15 / size, { at: { x: Math.min(e.clientX, 40 + (e.clientX - 40) * .5), y: e.clientY } }); nearBy.to = state.zr;
+  }
+  function typeFar(){
+    var n = nearBy; nearBy = null;
+    if (n && n.note === state.noteId && Math.abs(state.zr - n.to) < .02) applyZoom(n.zr * (baseScale() || 1));          /* unless he has zoomed himself since */
+  }
+
   /* the keyboard at the place that was tapped, on the page or on the sheet that lies over it */
   function typeOn(e, sheet){
     setMode("type"); setTypingEnabled(true); if (sheet) ink.active = "practice";
     var host = sheet ? $("pracText") : $("body"), r = sheet ? caretAtPoint(e.clientX, e.clientY, host) : caretAtPoint(e.clientX, e.clientY), sel = window.getSelection();
     if (r && sel){ sel.removeAllRanges(); sel.addRange(r); }
     host.focus({ preventScroll: true });
+    if (!sheet) typeNear(e);
     hint(sheet ? "Typing on the sheet. The Write button puts the pen back." : "Typing. The Write button puts the pen back.");
   }
 
@@ -29436,6 +29507,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        record cannot be told from a deliberate one. Nothing is deleted; every
        page simply starts from the zoom you are using now, and remembers
        correctly from here on. */
+    if (nearBy){ if (Math.abs(state.zr - nearBy.to) < .02) state.zr = nearBy.zr; nearBy = null; }          /* what typing on a phone had brought nearer */
     if (arrivedByScrolling()){
       if (state && state.zr > 0){
         C.setMeta("zr:" + id, state.zr);
@@ -32001,7 +32073,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        hidden in Immerse too (`&& immerse !== "1"`), which removed the only handle
        out exactly when it was needed. Show them whenever a note is open, the same
        as Focus mode already does; Immerse still hides the bars and panes via CSS. */
-    if (stack) stack.hidden = !state.note && !sideIn(stack);
+    if (stack) stack.hidden = (!state.note || (cfg.edgeTabs === false && document.body.dataset.immerse !== "1")) && !sideIn(stack);
+    if (newHere.on && state.note){ newHere.on = false; setTimeout(firstWords, 900); }
     if (prac && prac.open) clearHead();
     if ($("edgeList")){
       $("edgeList").classList.toggle("on", cfg.listMin !== true && !off);
@@ -32027,6 +32100,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function toggleEdge(which){
     if (edgeHold.fired){ edgeHold.fired = false; return; }
+    if (m5Phone()) return;
     var gone = panelsHidden();                 /* all of them put away to write: a tap means "show this one", whatever it was before (b242; it used to hide it for good and show the others) */
     if (document.body.dataset.immerse === "1") setImmerse(false);
     setFocus(false);
@@ -32311,14 +32385,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the running commentary is just something moving in the corner of the eye.
      Only these are silenced: say() carries the things that actually need an
      answer and is never suppressed. */
-  function hint(msg){
+  function hint(msg, ms){
     if (cfg && cfg.hints === false) return;
     var h = $("hint");
     if (!h) return;
     h.textContent = msg;
     h.hidden = false;
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(function(){ h.hidden = true; }, 2600);
+    hintTimer = setTimeout(function(){ h.hidden = true; }, ms || 2600);
   }
 
   /* ---- 4. how tall a page is ----
@@ -35759,8 +35833,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     return s;
   }
+  /* what stands in the row at the top elsewhere, and has no place in it on this screen (b255) */
+  function m5Away(page){
+    return (page ? ["gRedo", "soundBtn", "pracBtn", "sumBtn"] : []).concat(["chromeNew", "cgBtn"]).filter(function(id){ var e = $(id); return e && !e.hidden && e.parentNode && !e.parentNode.hidden && getComputedStyle(e).display === "none"; }).map(function(id){
+      if (id !== "cgBtn") return m5Item(id);
+      if (document.body.classList.contains("ppguest")) return null;
+      var b = m5El("button", "m5item", "Tell a change"); b.type = "button"; b.style.setProperty("--ico", "var(--i-message-circle-plus)"); b.addEventListener("click", function(){ m5Close(); $("cgBtn").click(); }); return b;
+    });
+  }
   function m5More(m){
     var page = !document.body.classList.contains("m5nopage");
+    if (window.innerWidth <= 700) m5Items(m, "", m5Away(page));
     if (page){
       var rd = m5El("button", "m5item" + (ink.reading ? " on" : ""), ink.reading ? "Write again" : "Only read"); rd.type = "button"; rd.dataset.for = "m5Read"; rd.style.setProperty("--ico", "var(--i-book-open)");
       rd.addEventListener("click", function(){ m5Close(); m5Read(!ink.reading); });
@@ -36321,7 +36404,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
   }
   /* one tap for the lists, whichever way they are */
+  /* One pane at a time: the button goes to the notebook's list, and from there back to the page one came from (b255; on a phone it did nothing at all). */
+  function m5Phone(){
+    if (!onePane() || !state.nbId || (state.view !== "note" && state.view !== "notebook")) return false;
+    if (document.body.dataset.immerse === "1") setImmerse(false);
+    if (state.note){ m5.was = { nb: state.nbId, id: state.note.id }; flush(); go({ nbId: state.nbId, sectionId: state.sectionId }); }
+    else if (m5.was && m5.was.nb === state.nbId) go({ nbId: m5.was.nb, noteId: m5.was.id });
+    return true;
+  }
   function m5Lists(){
+    if (m5Phone()) return;
     if (state.view === "home"){ cfg.homeRail = cfg.homeRail !== true; saveCfg(); applyPanes(); lhPlace(); return; }
     if (document.body.dataset.immerse === "1") setImmerse(false);
     if (!panelsHidden()) return setFocus(true);
@@ -36660,7 +36752,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sl", "setJumpSize", "jumpSizeOut", "Size of the shortcuts bar", "A tap on the six dots of a bar brings these here too."],
       ["sl", "setJumpSee", "jumpSeeOut", "See-through", ""],
       "At the edges of the page",
-      ["sl", "setEdgeSize", "edgeSizeOut", "Size of the three tabs", "Pages, sections, notebooks."],
+      ["sw", "setEdgeTabs", "Three tabs for the lists", "Pages, sections, notebooks. Without them: the first sign at the top left. In the strip they always stand."],
+      ["sl", "setEdgeSize", "edgeSizeOut", "Size of the three tabs", ""],
       ["sl", "setEdgeSee", "edgeSeeOut", "See-through", ""],
       ["sw", "setDockTabs", "Tabs of the sheets you put away", "The last working sheet and short note, at the foot of the page. Without them: the flag on the shortcuts bar has both."],
       "The rows at the top",
@@ -37145,6 +37238,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if ($("ffBtn")) lhRow(m, "Open a file as pages", "file-input", function(){ $("ffBtn").click(); });
     if ($("tcBtn")) lhRow(m, "Give pages to Claude", "file-output", function(){ $("tcBtn").click(); });
     if (tc.on) lhRow(m, "Save the notebook as a PDF", "file-down", function(){ tcOpen({ pdf: true, book: true }); });
+    if (onePane()) lhRow(m, "New section", "layers", function(){ $("addSectionBtn").click(); });
     lhRow(m, "Start a new chunk at this page", "layers", function(){ $("addChunkBtn").click(); });
     lhRow(m, "Number the pages S1P1, S1P2 \u2026", "list-ordered", function(){ $("fixNamesBtn").click(); });
     shFavItem(m);
