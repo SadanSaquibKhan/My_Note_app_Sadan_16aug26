@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 2 Jan 2027, 02:30, written by chat MG-01. `main` is **b260**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 02:38, written by chat MG-01. `main` is **b261**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -46,9 +46,8 @@ does not know it passes on untouched · a page keeps the look it was written wit
   (b) "Save as a PDF" as good as it came in: **done, b260** (`pdfout-browser`, rules: '"Save as a PDF": lines, and the PDF's own pages'); not for a page with typed words on the PDF's own page, and not for the sheets for Claude. (c) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen. (d) **Links in it.**
 - [ ] **F10. Pages shorter than half a screen** (level: consider). A slide's page is 900 units since b257, half of it lines, because only one page above and one below the page in hand is drawn: with slides at their real 447 a third of his screen would be empty. Two pages below the one in hand, as a still picture, would be enough. And: pages of PDFs from before b257 could be given the height of their sheet
   if he wants that, page by page, where nothing is written below.
-- [ ] **F8. A strict rule in the page about what may run** (level: should before strangers). `safeHtml` cleans what comes from outside; a Content-Security-Policy with the prints of our own scripts would be the second wall. The prints have to be written by `tests/bump.py`, the suites switch the rule off (`Page.setBypassCSP`) except one, and a wrong print means an app that does not start: so only together
-  with a check before every release that opens the page as a stranger would.
-- [ ] **F5. One evening of attacks a month** (level: should): somebody else's notes, an old or stolen link, filling the server, running code in somebody's Margin by a file, a link or a pasted page. Every attack becomes a test, also the ones that fail.
+- [x] **F8. A strict rule in the page about what may run**: b261, and without the danger that was seen here: it is set by the last line of `index.html`, when every script of ours has been read, so no print of a script can be wrong. The new home sends its own, stricter one as well.
+- [ ] **F5. One evening of attacks a month** (level: should). First evening 2 Jan 2027 (b261): what a page can do without running anything, packed files that swell, a page that closes the app. Next: an old or stolen link, filling the server, the Claude link (`people`, `whose`, `realserver` hold what was tried in December). Every attack becomes a test, also the ones that fail.
 
 ## Part A: before the first person is invited
 
@@ -99,6 +98,7 @@ The real tablet with the real pen (only he can), a second real person, a real iP
 
 ## Log (newest first)
 
+- 2 Jan 2027, 02:38 · MG-01 · b261 (F8, the first evening of F5). **Next: F9 (c)**, then F10.
 - 2 Jan 2027, 02:30 · MG-01 · b260 (F9 b). b261 (F5 and F8: the locks against foreign pages) stands on `claude/mg01-doors`; its whole run is the next step.
 - 2 Jan 2027, 01:13 · MG-01 · b259 (other browsers, an app among one's apps, a net under the start). b260 (F9 b) stands on `claude/f9b-pdf-out`, built and tested, its whole run is the next step; then F5 and F8. MG-01 works through this night: the nightly run finds a young commit here and stops.
 - 1 Jan 2027, 22:23 · MG-01 · b258 (his change 30: the window for shortening). Nothing of his is open. **Next: F9 (b)**, then F5.
