@@ -120,6 +120,8 @@ export async function openTab({ width = 876, height = 1300, dpr = 1, bars = fals
     } catch (e) {} return true; })()`);
   /* The red question about a backup has always stood over the page in these suites, and the places many of them measure begin under it. Since the app no longer
      asks somebody who has just begun (31 Dec 2026), the last backup here is ten days old. red: false for the first minutes of somebody new. */
+  /* in an old browser (the suites can be run in one: CHROME=…, b259) the app says once that it is old, and that line pushes the page down: these suites have seen it */
+  await ev(cdp, `MarginCore.setMeta("hideOldTip", 1).then(() => true, () => true)`);
   if (red) await ev(cdp, `(async () => { try { if (!await MarginCore.getMeta("lastBackup", 0)) await MarginCore.setMeta("lastBackup", Date.now() - 10 * 864e5);
       const red = document.getElementById("backupBar"); if (red){ document.getElementById("backupText").textContent = "It has been 10 days since your last backup. Save one now?"; red.hidden = false; } } catch (e) {} return true; })()`);
   return { cdp, id: t.id, close: async () => { try { await fetch(`${CDP}/json/close/${t.id}`); } catch (_) {} } };
