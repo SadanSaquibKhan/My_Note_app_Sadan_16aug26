@@ -468,7 +468,10 @@ Everything stands in one block of `index.html`, "a recording, and hearing it aga
 - **Whatever leaves Margin is really cut** (`C.soundMade`): sending, saving as a file, a notebook for somebody else. What cannot be cut (not Chrome's WebM) does not go at all, and that is said: what he cut away never leaves by accident.
 - **The file** (`soundParse`, `soundTake`, `soundWebm`, `soundOgg`): packets of Opus are left out and the rest counted anew; nothing is decoded. Out it goes as Ogg: WhatsApp, phones and Windows play that, WebM is taken for a film.
   `soundClock` turns a part taken out into a pause, so that every word is found at its sound again.
-- **The window** (`cutOpen`, `ct`): works on what is left, in shown time. `cutLevels` decodes a minute at a time at 8 kHz (a whole lecture at once is more than a gigabyte) and is kept while the app is open, never stored. `cutQuiet` offers where the talking stops, `soundWrote` where he wrote last.
+- **The window** (`cutOpen`, `ct`; b255, his change 29: "I should be able to listen to it while shortening"): a small player over the picture of the sound. It works on what is left, in shown time: `keep` is the list of the parts that stay, `head` the place he hears.
+  Two strips: the whole length, and a minute around `head` (from 150 seconds on) where a point is a seventh of a second. A tap or a drag goes there **and plays on**, unless he has pressed Pause (`hush`); an edge that is let go plays its last three seconds.
+  `side(way)` says what lies before and after `head`, kept or out; "Take out" and "Bring back" (`take`) work on just that stretch, so a recording may lose as many parts as it likes in one go. Nothing is stored before "Leave …".
+  A jump takes 10 to 100 ms, also in three and a half hours (measured): no index is needed in the file. `cutLevels` decodes a minute at a time at 8 kHz (a whole lecture at once is more than a gigabyte) and is kept while the app is open, never stored. `cutQuiet` offers where the talking stops, `soundWrote` where he wrote last.
 - **Forgotten to stop** (`recHand`, `alone`, `cfg.recAlone`, 40 minutes): it says so, buzzes, and offers "Stop and shorten". **It never stops a recording by itself:** a lecture during which nobody touches the tablet would lose its end.
 - Delete has Undo: the record stays thirty days like everything thrown away.
 - Tests: `reccut.mjs` (the reckoning, the clock, the file), `recshort-browser.mjs` (forty minutes out of Chrome's own recorder; `SHOT=<folder>`).
@@ -694,6 +697,7 @@ The plan and the design: `parallel/ACCOUNTS.md`. What must never be undone:
 - **A full shelf** (`full`): words and deletions still go in for a while, or nobody could make room again. The app looks for what is in the way, as with a 500.
 - **The way back of the server is a push, not "Rollback" in the dashboard:** Cloudflare does not go back behind the version that made the class `Shelf`. Old `worker.js` plus one line `export class Shelf { fetch() { return new Response("", { status: 503 }); } }`, `wrangler.toml` stays.
 - Tests: `server2.mjs` (everything twice, over both kinds of database), `people.mjs` (an attacker, written without knowing the code), `whose.mjs` (five devices of three people), `quietservers.mjs`, `realserver.mjs` (Cloudflare's own engine), `people-browser.mjs`.
+- **After the thirty days of "Delete my account"** the shelf empties itself; a day later the name, the key and the room go out of the owner's table too (`forgotten`, b255, looked at when he opens People). Only the number stays used. The shelf is told once more before its name is thrown away.
 
 ### The way back after a disaster (`tests/disaster.mjs`, `tests/disaster-browser.mjs`; for the owner: `parallel/DISASTER.md`)
 
@@ -1332,6 +1336,16 @@ to a user-chosen subset of tools. All bars:
 - `sideIn(el)` is the question "does it stand in the strip?"; everything that moves floating things aside asks it (`barsApart`, `clearHead`, `m5Clear`, `placeFavBar`, `placeJumpBar`). In the strip a bar is up whatever is open: **`favBar.hidden` is no sign any more that the lists are open**, `body.panelsoff` is.
 - No swipe from the edge opens the lists where the strip stands (09-2: the ball of the hand did it).
 - Tests: `sidestrip-browser`. `openTab({ float: true })` for a suite about bars that float. In the others the page begins 45 points further in: places on the page are asked, never counted from the edge of the window.
+
+### The first look, and a screen with room for one thing (b255)
+
+- **Somebody new begins with the page and nothing beside it** (`firstEver`: no settings, no `margin-bars`, no notes; `simpleLook`): no bar, no tabs, and the lists folded where a finger works or the window is narrower than 1,100. `margin-bars` says `fresh` until one of the three has been asked for:
+  if settings of another device come in by then and want the bars, they come up (`barsOfThisDevice`; `cfgBorn` starts from the same look, so the joining sees what was really chosen). A device with notes in it is never touched by this.
+- **The three tabs can be switched off** (`cfg.edgeTabs`, this device only), never with only the page on the screen: there they are the way back (`paintEdge`).
+- **On 700 points or less the row at the top loses what the three dots can hold** (`m5Away` puts it there, in this order). The three dots are never pushed out of sight: until b254 they were, on every phone.
+- **Below 700 points there is one pane at a time** (`onePane`): folded lists and pulled widths have no meaning there. The button for the lists goes to the notebook's list, and from there back to the page one came from (`m5Phone`); sections stand beside the pages, and a tap on a section only changes the list.
+- **Typing on a phone** brings the words to fifteen points, with the place he tapped under his finger (`typeNear`), and back with the pen or another page (`typeFar`). It is not his zoom: no page remembers it (`loadNoteZoom` takes it back first).
+- `firstlook-browser` opens windows with nothing in them (a browser context of their own). Every other suite: `openTab` with `bars: true` has both bars, as a device with notes in it has.
 
 ### What must outlive every change (31 Dec 2026)
 

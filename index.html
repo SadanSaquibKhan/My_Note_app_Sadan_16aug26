@@ -3080,12 +3080,16 @@
   .hearhere[hidden]{ display:none }
   .hearhere::before{ content:""; width:15px; height:15px; background:currentColor; -webkit-mask:var(--i-play) center / contain no-repeat; mask:var(--i-play) center / contain no-repeat }
   .soundrow{ display:flex; align-items:center; gap:2px } .soundrow > .ffrow{ flex:1 1 0; min-width:0 } .soundrow > .m5btn{ flex:none }
-  .ctbox{ margin:0 10px; height:124px } .ctbox canvas{ display:block; width:100%; height:100%; color:var(--ink); touch-action:none; cursor:ew-resize }
-  .ctends{ display:flex; justify-content:space-between; gap:10px; margin:6px 10px 0 } .ctend{ min-height:42px; padding:0 16px; border:1.5px solid var(--m5-line); border-radius:21px; background:transparent; color:var(--ink); font:inherit; font-size:15.5px; font-weight:600; font-variant-numeric:tabular-nums } .ctend[aria-pressed="true"]{ border-color:var(--live); background:var(--m5-on) }
-  .ctfine{ display:flex; gap:6px; margin:8px 10px 0 } .ctstep{ flex:1 1 0; min-width:0; min-height:44px; padding:0 2px; border:0; border-radius:12px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:14px; white-space:nowrap } .ctstep.cthear{ flex:1.5 1 0; background:var(--m5-on); color:var(--live); font-weight:600 }
-  .ctoffer{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 10px 14px; min-height:44px } .ctchip{ min-height:42px; padding:0 16px; border:1.5px solid var(--live); border-radius:21px; background:transparent; color:var(--live); font:inherit; font-size:14.5px; font-weight:600 } .ctbusy{ font-size:13.5px; color:var(--ink-2) }
+  .ctbox{ margin:0 10px } .ctbox canvas{ display:block; width:100%; color:var(--ink); touch-action:none; outline:none } .ctbox canvas:focus-visible{ box-shadow:0 2px 0 var(--live) } .ctbox canvas[hidden]{ display:none } .ctall{ height:96px; cursor:pointer } .ctnear{ height:84px; margin-top:8px; cursor:grab; border-radius:10px }
+  .ctplay{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin:10px 10px 0 } .cttime{ font-size:21px; font-weight:600; font-variant-numeric:tabular-nums } .ctmid{ display:flex; align-items:center; gap:12px }
+  .ctstep{ min-width:58px; min-height:44px; padding:0 8px; border:0; border-radius:22px; background:var(--m5-soft); color:var(--ink); font:inherit; font-size:14px; white-space:nowrap }
+  .ctgo{ flex:none; width:60px; height:60px; padding:0; border:0; border-radius:50%; background:var(--live); color:var(--panel); display:flex; align-items:center; justify-content:center }
+  .ctgo::before{ content:""; width:26px; height:26px; background:currentColor; -webkit-mask:var(--i-play) center / contain no-repeat; mask:var(--i-play) center / contain no-repeat } .ctgo.on::before{ -webkit-mask-image:var(--i-pause); mask-image:var(--i-pause) }
+  .ctfast{ justify-self:end; min-width:52px; min-height:44px; padding:0 12px; border:1.5px solid var(--m5-line); border-radius:22px; background:transparent; color:var(--ink); font:inherit; font-size:15px; font-weight:600 }
+  .ctdeeds{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 10px 0 } .ctdeeds .tcone{ min-height:58px } .ctdeeds .tcone:disabled{ opacity:.45 } .ctdeeds .tcone[data-back="1"]{ border-color:var(--live) } .ctdeeds .tcone b, .ctdeeds .tcone small{ display:block } .ctdeeds .tcone small{ font-variant-numeric:tabular-nums }
+  .ctoffer{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 10px 0; min-height:42px } .ctchip{ min-height:42px; padding:0 16px; border:1.5px solid var(--live); border-radius:21px; background:transparent; color:var(--live); font:inherit; font-size:14.5px; font-weight:600 } .ctchip[hidden]{ display:none } .ctchip[aria-pressed="true"]{ background:var(--m5-on) } .ctbusy{ font-size:13.5px; color:var(--ink-2) }
   #cutDlg .ffsum{ max-width:calc(100% - 66px) } #cutDlg .tcfoot{ margin-top:12px } .tcgo:disabled{ opacity:.4 }
-  @media (max-width:560px){ .ctfine{ flex-wrap:wrap } .ctstep{ flex:1 1 28% } .ctstep.cthear{ flex:1 1 100%; order:1 } #cutDlg .tcone small{ white-space:normal } }
+  @media (max-width:420px){ .ctplay{ gap:4px } .cttime{ font-size:17px } .ctmid{ gap:5px } .ctstep{ min-width:46px; padding:0 4px; font-size:13px } .ctgo{ width:56px; height:56px } .ctfast{ min-width:46px; padding:0 6px } .ctdeeds .tcone{ min-height:92px; padding-left:10px; padding-right:8px } }
   .soundrow.open{ display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:var(--m5-r); background:var(--m5-soft) }
   .soundname{ grid-column:1 / -1; display:flex; gap:6px; padding:4px } .soundname input{ flex:1 1 0; min-width:0; height:42px; padding:0 11px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); color:var(--ink); font-family:inherit; font-size:15px }
   .soundname button{ height:42px; padding:0 15px; border:0; border-radius:var(--m5-r); background:var(--live); color:var(--panel); font-family:inherit; font-size:14px; font-weight:600 }
@@ -4558,7 +4562,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b254";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b255";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -28744,9 +28748,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   $("hearHere").addEventListener("click", function(){ var w = hear.word; hearOffer(null); if (w) playAudio(w.audio, w.at); });
 
-  /* ---- 6. shorter (b253) ----
-     The sound as a picture, over the whole length that is left; two handles; below it blue where he wrote. "Keep this part" or "Take this part out". Two places are offered with one tap: where he
-     wrote last, and where the talking stops. What is chosen can be heard before it is done, and nothing is lost by it: `cut` in the record only says what is passed over. */
+  /* ---- 6. shorter (b253; b255: his change 29, "I should be able to listen to it while shortening") ----
+     A small player over the picture of the sound. Above the whole length, below it a minute around the place where he is; both can be dragged, and where he lets go it plays on, so that he hears what
+     is there. At the place he hears: "Take out what is before", "Take out what comes after", or bring it back: so he goes through a long recording once and keeps what is useful, in as many parts as it
+     has. Two places are offered with one tap: where he wrote last, and where the talking stops. Nothing is lost by it: `cut` in the record only says what is passed over. */
   var ct = { dlg: null, body: null, a: null, lev: {}, run: 0 };
   function cutSave(a, cut){
     var was = a.cut || null, put = function(v){ return C.saveAsset(a.id, { cut: v }).then(function(x){
@@ -28781,59 +28786,126 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!a || !a.blob || !ff.on) return Promise.resolve();
     if (!ct.dlg){
       var D0 = ct.dlg = document.createElement("dialog"), x0 = m5Btn("x", "Close", function(){ D0.close(); }); D0.id = "cutDlg"; D0.className = "ffdlg"; D0.setAttribute("aria-label", "Shorten the recording"); x0.classList.add("ffx"); ct.body = m5El("div", "ffbody"); D0.appendChild(x0); D0.appendChild(ct.body); document.body.appendChild(D0);
-      D0.addEventListener("click", function(e){ if (e.target === D0) D0.close(); }); D0.addEventListener("close", function(){ ct.run++; if (ct.au){ ct.au.pause(); URL.revokeObjectURL(ct.url); ct.au = null; } ct.body.textContent = ""; ct.a = null; });
+      D0.addEventListener("click", function(e){ if (e.target === D0) D0.close(); }); D0.addEventListener("close", function(){ ct.run++; if (ct.raf) cancelAnimationFrame(ct.raf); ct.raf = 0; if (ct.au){ ct.au.pause(); URL.revokeObjectURL(ct.url); ct.au = null; } ct.body.textContent = ""; ct.a = ct.key = null; });
+      D0.addEventListener("keydown", function(e){ if (ct.key) ct.key(e); });
     }
-    var D = ct.dlg, body = ct.body, K = C.soundKept(a), parts = C.soundParts(a), s = 0, e = K, now = "e", out = false, view = null, wrote = [], last = 0, quiet = 0, run = ++ct.run, busy = "Listening through it\u2026", drag = null; if (!(K > 2)){ hint("It is only " + fmtTime(K) + " long: there is nothing to shorten."); return Promise.resolve(); } if (playing()) play.audio.pause(); ct.a = a;
-    body.textContent = ""; body.appendChild(m5El("h3", "", "Shorten \u201c" + soundName(a) + "\u201d")); body.appendChild(m5El("p", "ffsum", fmtTime(K) + " long. Drag the two handles. Nothing is lost by it: the whole recording can be brought back."));
-    var seg = m5El("div", "tcwhat"), box = m5El("div", "ctbox"), cv = document.createElement("canvas"), ends = m5El("div", "ctends"), fine = m5El("div", "ctfine"), offer = m5El("div", "ctoffer"), foot = m5El("div", "tcfoot"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "The recording as a picture"); box.appendChild(cv);
-    [["", "Keep this part", "what is outside goes"], ["1", "Take this part out", "what is outside stays"]].forEach(function(c){ var q = m5El("button", "tcone"); q.type = "button"; q.dataset.out = c[0]; q.appendChild(m5El("b", "", c[1])); q.appendChild(m5El("small", "", c[2])); q.addEventListener("click", function(){ if (out === !!c[0]) return; out = !!c[0]; if (out && e - s > K - 1){ s = K * .4; e = K * .6; } else if (!out){ s = 0; e = K; } paint(); }); seg.appendChild(q); });
-    [box, ends, fine, offer, seg, foot].forEach(function(q){ body.appendChild(q); });
-    ["s", "e"].forEach(function(k){ var q = m5El("button", "ctend"); q.type = "button"; q.dataset.k = k; q.addEventListener("click", function(){ now = k; paint(); }); ends.appendChild(q); });
-    [[-60, "\u22121 min"], [-10, "\u221210 s"], [-1, "\u22121 s"], [0, "Hear it"], [1, "+1 s"], [10, "+10 s"], [60, "+1 min"]].forEach(function(c){ var q = m5El("button", c[0] ? "ctstep" : "ctstep cthear", c[1]); q.type = "button"; q.addEventListener("click", function(){ if (c[0]) move((now === "s" ? s : e) + c[0]); else hear1(); }); fine.appendChild(q); });
-    var go1 = m5El("button", "tcgo"); go1.type = "button"; go1.addEventListener("click", done); foot.appendChild(go1);
-    function move(t){ t = Math.max(0, Math.min(K, t)); if (now === "s") s = Math.min(t, e - 1); else e = Math.max(t, s + 1); paint(); }
+    /* All times here are places in what is left of the recording, 0 to K. keep: the parts that stay. head: the place he hears. hush: he has pressed Pause, so a drag does not start the sound again. */
+    var D = ct.dlg, body = ct.body, K = C.soundKept(a), parts = C.soundParts(a), keep = [[0, K]], head = 0, hush = false, only = false, rate = 1, view = null, peak = 0, wrote = [], last = 0, quiet = 0, run = ++ct.run, busy = "Listening through it\u2026", drag = null, NEAR = 60, face = "";
+    if (!(K > 2)){ hint("It is only " + fmtTime(K) + " long: there is nothing to shorten."); return Promise.resolve(); } if (playing()) play.audio.pause(); ct.a = a;
+    body.textContent = ""; body.appendChild(m5El("h3", "", "Shorten \u201c" + soundName(a) + "\u201d")); body.appendChild(m5El("p", "ffsum", fmtTime(K) + " long. Tap a place to hear it, and take out what you do not need. Nothing is lost by it: the whole recording can be brought back."));
+    var box = m5El("div", "ctbox"), all = document.createElement("canvas"), near = document.createElement("canvas"), row = m5El("div", "ctplay"), time = m5El("b", "cttime"), deeds = m5El("div", "ctdeeds"), offer = m5El("div", "ctoffer"), foot = m5El("div", "tcfoot");
+    all.className = "ctall"; near.className = "ctnear"; near.hidden = K < 150; all.setAttribute("aria-label", "The whole recording as a picture"); near.setAttribute("aria-label", "A minute of it, around the place you hear");
+    [all, near].forEach(function(c){ c.tabIndex = 0; c.setAttribute("role", "slider"); c.setAttribute("aria-valuemin", "0"); c.setAttribute("aria-valuemax", String(Math.round(K))); box.appendChild(c); });
+    [box, row, deeds, offer, foot].forEach(function(q){ body.appendChild(q); });
+    function btn(cls, words, title, fn){ var q = m5El("button", cls, words); q.type = "button"; if (title){ q.title = title; q.setAttribute("aria-label", title); } q.addEventListener("click", fn); return q; }
+    var mid = m5El("div", "ctmid"), go = btn("ctgo", "", "Play", function(){ if (sounding()){ hush = true; stop(); } else { hush = false; start(head >= K - .3 ? keep[0][0] : head); } }), fast = btn("ctfast", "1\u00d7", "How fast it plays", function(){ rate = rate === 1 ? 1.5 : rate === 1.5 ? 2 : rate === 2 ? 3 : 1; fast.textContent = String(rate).replace(".", "\u00b7") + "\u00d7"; if (ct.au) ct.au.defaultPlaybackRate = ct.au.playbackRate = rate; });
+    mid.appendChild(btn("ctstep", "\u221210 s", "Ten seconds back", function(){ hop(head - 10); })); mid.appendChild(go); mid.appendChild(btn("ctstep", "+10 s", "Ten seconds on", function(){ hop(head + 10); })); [time, mid, fast].forEach(function(q){ row.appendChild(q); });
+    var deed = [-1, 1].map(function(way){ var q = btn("tcone", "", "", function(){ take(way); }); q.dataset.way = way; q.appendChild(m5El("b")); q.appendChild(m5El("small")); deeds.appendChild(q); return q; });
+    var go1 = btn("tcgo", "", "", done); foot.appendChild(go1);
+
+    /* ---- what stays ---- */
+    function partAt(t){ for (var i = 0; i < keep.length; i++) if (t > keep[i][0] && t < keep[i][1]) return i; return -1; }
+    /* the stretch before (way -1) or after (way 1) the place he hears, as far as it is all kept or all out: [from, to, kept] */
+    function side(way){
+      var t = Math.max(0, Math.min(K, head + way * .12)), i = partAt(t), f = 0, e = K; if (i >= 0) return way < 0 ? [keep[i][0], head, true] : [head, keep[i][1], true];
+      keep.forEach(function(p){ if (p[1] <= t) f = Math.max(f, p[1]); if (p[0] >= t) e = Math.min(e, p[0]); }); return way < 0 ? [f, head, false] : [head, e, false];
+    }
+    function setKeep(l){ l = l.filter(function(p){ return p[1] - p[0] > .25; }).sort(function(x, y){ return x[0] - y[0]; }); keep = []; l.forEach(function(p){ var q = keep[keep.length - 1]; if (q && p[0] - q[1] < .05) q[1] = Math.max(q[1], p[1]); else keep.push(p.slice()); }); }
+    function out(f, e){ var l = []; keep.forEach(function(p){ if (p[1] <= f || p[0] >= e) return l.push(p); if (p[0] < f) l.push([p[0], f]); if (p[1] > e) l.push([e, p[1]]); }); setKeep(l); }
+    function take(way){ var q = side(way); if (q[1] - q[0] < .25) return; if (q[2]) out(q[0], q[1]); else setKeep(keep.concat([[q[0], q[1]]])); paint(); }
+    function left(){ return keep.reduce(function(n, p){ return n + p[1] - p[0]; }, 0); }
     function place(t, end){ return end && t >= K - .01 ? a.dur : C.soundPlace(a, t); }
-    function cuts(){ var l = C.soundCuts(a); if (out) l.push([place(s), place(e, true)]); else { if (s > .05) l.push([0, place(s)]); if (e < K - .05) l.push([place(e, true), a.dur]); } return C.soundCuts({ dur: a.dur, cut: l }); }
-    function left(){ return out ? K - (e - s) : e - s; }
-    /* the same in whole seconds, so that what he reads adds up: [what stays, what goes] */
-    function said(){ var q = Math.round(e) - Math.round(s), t = Math.round(K); return out ? [t - q, q] : [q, t - q]; }
+    function cuts(){ var l = C.soundCuts(a), f = 0; keep.forEach(function(p){ if (p[0] - f > .05) l.push([place(f), place(p[0])]); f = p[1]; }); if (K - f > .05) l.push([place(f, true), a.dur]); return C.soundCuts({ dur: a.dur, cut: l }); }
+    /* in whole seconds, so that what he reads adds up: [what stays, what goes] */
+    function said(){ var q = Math.round(left()), t = Math.round(K); return [q, t - q]; }
+
+    /* ---- the sound ---- */
+    function sounding(){ return !!(ct.au && !ct.au.paused && !ct.au.ended); }
+    function stop(){ if (ct.au) ct.au.pause(); paint(); }
+    function start(t){
+      if (!ct.au){ ct.url = URL.createObjectURL(a.blob); ct.au = new Audio(ct.url); ct.au.defaultPlaybackRate = ct.au.playbackRate = rate; ["timeupdate", "play", "pause", "ended"].forEach(function(n){ ct.au.addEventListener(n, function(){ if (run !== ct.run || !ct.au) return; if (n === "timeupdate") follow(); else paint(); }); }); }
+      head = Math.max(0, Math.min(K, t)); ct.au.currentTime = place(head); ct.au.play().catch(function(){}); paint(); if (!ct.raf) ct.raf = requestAnimationFrame(loop);
+    }
+    /* to another place, and on playing unless he has pressed Pause */
+    function hop(t){ head = Math.max(0, Math.min(K, t)); if (hush){ if (ct.au) ct.au.currentTime = place(head); paint(); } else start(head); }
+    function follow(){
+      var au = ct.au, g, i, t; if (!au || au.paused || drag) return; g = C.soundGone(a, au.currentTime); if (g){ if (g >= a.dur - .05){ au.pause(); head = K; return paint(); } au.currentTime = g; return; }
+      head = Math.min(K, C.soundShown(a, au.currentTime));
+      if (only && partAt(head) < 0){ t = null; for (i = 0; i < keep.length; i++) if (keep[i][0] >= head - .05){ t = keep[i][0]; break; } if (t == null){ au.pause(); return paint(); } au.currentTime = place(t); head = t; }
+      if (head >= K - .03) au.pause();
+    }
+    function loop(){ ct.raf = 0; if (run !== ct.run || !ct.au) return; follow(); paint(); if (sounding() || drag) ct.raf = requestAnimationFrame(loop); }
+
+    /* ---- what he sees ---- */
     function paint(){
-      Array.prototype.forEach.call(seg.children, function(q){ q.setAttribute("aria-pressed", String(!!q.dataset.out === out)); });
-      Array.prototype.forEach.call(ends.children, function(q){ var k = q.dataset.k; q.textContent = (k === "s" ? "from " : "to ") + fmtTime(k === "s" ? s : e); q.setAttribute("aria-pressed", String(now === k)); });
-      go1.disabled = left() > K - .5 || left() < 1; go1.textContent = go1.disabled ? (left() < 1 ? "Nothing would be left" : "Choose what goes") : "Leave " + fmtTime(said()[0]) + ", " + fmtTime(said()[1]) + " goes"; draw();
+      var q = [side(-1), side(1)], is = sounding(), key = [Math.floor(head), is, keep.map(function(p){ return p[0].toFixed(1) + "-" + p[1].toFixed(1); }).join(), q[0][2], q[1][2], only].join("|");
+      if (key !== face){
+        face = key; time.textContent = fmtTime(head); go.classList.toggle("on", is); go.title = is ? "Pause" : "Play"; go.setAttribute("aria-label", go.title);
+        deed.forEach(function(b, i){ var x = q[i], none = x[1] - x[0] < .25; b.disabled = none; b.firstChild.textContent = (x[2] || none ? "Take out" : "Bring back") + (i ? " what comes after" : " what is before"); b.lastChild.textContent = none ? "\u2013" : fmtTime(x[0]) + " to " + fmtTime(x[1]); b.dataset.back = x[2] || none ? "" : "1"; });
+        var s1 = said(); go1.disabled = left() > K - .5 || left() < 1; go1.textContent = go1.disabled ? (left() < 1 ? "Nothing would be left" : "Choose what goes") : "Leave " + fmtTime(s1[0]) + ", " + fmtTime(s1[1]) + " goes";
+        if (offer.querySelector(".ctonly")) offer.querySelector(".ctonly").hidden = left() > K - .5; [all, near].forEach(function(c){ c.setAttribute("aria-valuenow", String(Math.round(head))); c.setAttribute("aria-valuetext", fmtTime(head) + (partAt(head) < 0 ? ", goes" : ", stays")); });
+      }
+      strip(all, 0, K); if (!near.hidden){ var s0 = span(near); strip(near, s0[0], s0[1], true); }
     }
     /* the levels of what is left, one after the other */
-    function look(l){ var o = []; parts.forEach(function(p){ for (var i = Math.floor(p[0] * 4); i < Math.min(l.length, Math.floor(p[1] * 4)); i++) o.push(l[i]); }); return o; }
-    function draw(){
-      var w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1, x = cv.getContext("2d"), css = getComputedStyle(cv), live = css.getPropertyValue("--live"), n = Math.floor(w / 4), i, j, m, top = 0; if (!w || !h) return;
-      if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); } x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
-      var X = function(t){ return t / K * w; }, a0 = X(s), a1 = X(e), mid = (h - 14) / 2, bars = [];
-      if (view && view.length){ for (i = 0; i < n; i++){ m = 0; for (j = Math.floor(i / n * view.length); j < Math.max(Math.floor(i / n * view.length) + 1, Math.floor((i + 1) / n * view.length)); j++) m = Math.max(m, view[j] || 0); bars.push(m); } top = bars.slice().sort(function(p, q){ return q - p; })[Math.floor(n * .04)] || 0; }
-      x.fillStyle = css.getPropertyValue("--m5-soft"); if (out) x.fillRect(a0, 0, a1 - a0, h - 12); else { x.fillRect(0, 0, a0, h - 12); x.fillRect(a1, 0, w - a1, h - 12); }
-      for (i = 0; i < n; i++){ var q = (i + .5) * 4, stays = (q >= a0 && q <= a1) !== out, b = bars.length && top ? Math.max(2, Math.min(1, Math.pow(bars[i] / top, .7)) * (h - 24)) : 2; x.globalAlpha = stays ? .9 : .28; x.fillStyle = css.color; x.fillRect(i * 4 + .5, mid - b / 2, 3, b); }
-      x.globalAlpha = 1; x.fillStyle = live; wrote.forEach(function(t){ x.fillRect(X(t) - 1, h - 9, 2.5, 7); });
-      [["s", a0], ["e", a1]].forEach(function(k){ var c = Math.max(1.5, Math.min(w - 1.5, k[1])); x.fillStyle = live; x.fillRect(c - 1.5, 0, 3, h - 12); x.beginPath(); x.arc(Math.max(12, Math.min(w - 12, k[1])), mid, now === k[0] ? 12 : 9, 0, 7); x.fill(); x.fillStyle = css.getPropertyValue("--panel"); x.fillRect(Math.max(12, Math.min(w - 12, k[1])) - 3, mid - 5, 2, 10); x.fillRect(Math.max(12, Math.min(w - 12, k[1])) + 1, mid - 5, 2, 10); });
+    function look(l){ var o = [], i, n = 0, v; parts.forEach(function(p){ for (i = Math.floor(p[0] * 4); i < Math.min(l.length, Math.floor(p[1] * 4)); i++) o.push(l[i]); }); v = o.filter(function(x){ return x > 0; }).sort(function(x, y){ return x - y; }); n = v.length; peak = n ? v[Math.floor((n - 1) * .985)] : 0; view = o; }
+    /* which stretch a strip shows. The lower one stands still while an edge is moved in it. */
+    function span(c){ var m; if (c === all) return [0, K]; m = drag && drag.c === near && drag.edge ? drag.from : head; return [m - NEAR / 2, m + NEAR / 2]; }
+    function edges(){ var l = []; keep.forEach(function(p, i){ l.push({ i: i, k: 0, t: p[0] }, { i: i, k: 1, t: p[1] }); }); return l; }
+    function strip(c, t0, t1, close){
+      var w = c.clientWidth, h = c.clientHeight, d = window.devicePixelRatio || 1, x = c.getContext("2d"), css = getComputedStyle(c), live = css.getPropertyValue("--live"), panel = css.getPropertyValue("--panel"), soft = css.getPropertyValue("--m5-soft"), low = close ? 17 : 11, H = h - low, half = H / 2, i, j, n = Math.ceil(w / 4) + 1; if (!w || !h) return;
+      if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)){ c.width = Math.round(w * d); c.height = Math.round(h * d); } x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+      var px = w / (t1 - t0), X = function(t){ return (t - t0) * px; }, step = 4 / px, first = close ? Math.floor(t0 / step) * step : 0;
+      x.fillStyle = soft; var f = 0; keep.concat([[K, K]]).forEach(function(p){ if (p[0] > f) x.fillRect(X(f), 0, X(p[0]) - X(f), H); f = p[1]; });
+      for (i = 0; i < n; i++){
+        var t = first + i * step, m = 0, b, l0 = Math.floor(t * 4), l1 = Math.max(l0 + 1, Math.floor((t + step) * 4)); if (t + step < 0 || t > K) continue;
+        if (view) for (j = Math.max(0, l0); j < l1; j++) m = Math.max(m, view[j] || 0);
+        b = peak && m ? Math.max(2, Math.min(1, Math.pow(m / peak, .7)) * (H - 12)) : 2; x.globalAlpha = partAt(t + step / 2) >= 0 ? .9 : .26; x.fillStyle = css.color; x.fillRect(X(t) + .5, half - b / 2, 3, b);
+      }
+      x.globalAlpha = 1; x.fillStyle = live; wrote.forEach(function(t){ if (t >= t0 && t <= t1) x.fillRect(X(t) - 1, H + 2, 2.5, close ? 4 : 7); });
+      if (close){ x.fillStyle = css.getPropertyValue("--ink-2"); x.font = "10.5px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "alphabetic"; for (t = Math.ceil(Math.max(0, t0) / 10) * 10; t <= Math.min(K, t1); t += 10){ x.globalAlpha = .5; x.fillRect(X(t) - .5, H - 4, 1, 4); x.globalAlpha = 1; if (X(t) > 20 && X(t) < w - 20) x.fillText(fmtTime(t), X(t), h - 1); } }
+      edges().forEach(function(k){ if (k.t < t0 || k.t > t1) return; var q = X(k.t), g = Math.max(11, Math.min(w - 11, q)), l = Math.max(1.5, Math.min(w - 1.5, q)); x.fillStyle = live; x.fillRect(l - 1.5, 0, 3, H); x.beginPath(); x.arc(g, half, 11, 0, 7); x.fill(); x.fillStyle = panel; x.fillRect(g - 3, half - 5, 2, 10); x.fillRect(g + 1, half - 5, 2, 10); });
+      /* where he is */
+      var z = Math.max(1, Math.min(w - 1, X(head))); x.fillStyle = panel; x.fillRect(z - 2.5, 0, 5, H); x.fillStyle = css.getPropertyValue("--danger") || "#c33"; x.fillRect(z - 1, 0, 2, H); x.beginPath(); x.moveTo(z - 6, 0); x.lineTo(z + 6, 0); x.lineTo(z, 8); x.fill();
     }
-    function at(ev1){ var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(K, (ev1.clientX - r.left) / r.width * K)); }
-    cv.addEventListener("pointerdown", function(ev1){ ev1.preventDefault(); var t = at(ev1); now = Math.abs(t - s) < Math.abs(t - e) || (s === e && t < s) ? "s" : "e"; drag = ev1.pointerId; try { cv.setPointerCapture(drag); } catch (x1) {} move(t); });
-    cv.addEventListener("pointermove", function(ev1){ if (drag === ev1.pointerId) move(at(ev1)); }); ["pointerup", "pointercancel"].forEach(function(k){ cv.addEventListener(k, function(ev1){ if (drag === ev1.pointerId) drag = null; }); });
-    /* the four seconds that matter: before the end, after the beginning, or over the join */
-    function hear1(){
-      if (!ct.au){ ct.url = URL.createObjectURL(a.blob); ct.au = new Audio(ct.url); }
-      var au = ct.au, p = out ? [[Math.max(0, s - 2.5), s], [e, Math.min(K, e + 2.5)]] : now === "s" ? [[s, Math.min(e, s + 4)]] : [[Math.max(s, e - 4), e]], k = 0; p = p.filter(function(q){ return q[1] - q[0] > .1; }); if (!p.length) return; clearInterval(ct.t);
-      au.currentTime = place(p[0][0]); au.play().catch(function(){}); ct.t = setInterval(function(){ if (!ct.au) return clearInterval(ct.t); if (C.soundShown(a, au.currentTime) < p[k][1] - .03 && !au.ended){ var g = C.soundGone(a, au.currentTime); if (g) au.currentTime = g; return; } if (++k < p.length) au.currentTime = place(p[k][0]); else { au.pause(); clearInterval(ct.t); } }, 60);
-    }
+
+    /* ---- the finger ---- */
+    [all, near].forEach(function(c){
+      function at(ev1, q){ var r = c.getBoundingClientRect(); return q[0] + (ev1.clientX - r.left) / r.width * (q[1] - q[0]); }
+      c.addEventListener("pointerdown", function(ev1){
+        if (drag) return; ev1.preventDefault(); if (ev1.pointerType === "mouse") c.focus({ preventScroll: true }); var q = span(c), t = at(ev1, q), px = c.clientWidth / (q[1] - q[0]), best = null, m = 25; edges().forEach(function(k){ var far = Math.abs(k.t - t) * px; if (far < m){ m = far; best = k; } });
+        /* in the minute the strip itself is what one moves, so an edge has to be met more exactly there */
+        if (c === near && m > 16) best = null; if (ct.au) ct.au.pause(); drag = { id: ev1.pointerId, c: c, edge: best, from: head, x: ev1.clientX, span: q, px: px, far: false }; try { c.setPointerCapture(ev1.pointerId); } catch (x1) {} if (!best && c === all) head = Math.max(0, Math.min(K, t)); paint();
+      });
+      c.addEventListener("pointermove", function(ev1){
+        var g = drag, t, p; if (!g || g.id !== ev1.pointerId || g.c !== c) return; if (Math.abs(ev1.clientX - g.x) > 4) g.far = true; if (!g.far) return;
+        if (g.edge){ p = keep[g.edge.i]; t = at(ev1, g.span); t = g.edge.k ? Math.max(p[0] + .5, Math.min(keep[g.edge.i + 1] ? keep[g.edge.i + 1][0] : K, t)) : Math.min(p[1] - .5, Math.max(g.edge.i ? keep[g.edge.i - 1][1] : 0, t)); p[g.edge.k] = t; head = t; }
+        else if (c === all) head = Math.max(0, Math.min(K, at(ev1, g.span))); else head = Math.max(0, Math.min(K, g.from - (ev1.clientX - g.x) / g.px)); paint();
+      });
+      ["pointerup", "pointercancel"].forEach(function(n){ c.addEventListener(n, function(ev1){
+        var g = drag; if (!g || g.id !== ev1.pointerId || g.c !== c) return; drag = null;
+        if (g.edge && g.far){ setKeep(keep); hop(g.edge.k ? Math.max(0, head - 3) : head); }                       /* the end of a part: its last three seconds, and what comes then */
+        else if (g.edge) hop(g.edge.k ? Math.max(0, g.edge.t - 3) : g.edge.t); else if (c === near && !g.far) hop(at(ev1, g.span)); else hop(head);
+      }); });
+    });
+    ct.key = function(ev1){
+      var k = ev1.key; if (k === " " && ev1.target.tagName !== "BUTTON"){ ev1.preventDefault(); go.click(); } else if ((k === "ArrowLeft" || k === "ArrowRight") && ev1.target.tagName === "CANVAS"){ ev1.preventDefault(); hop(head + (k === "ArrowLeft" ? -1 : 1) * (ev1.shiftKey ? 10 : 1)); }
+    };
+
+    /* the end there, whatever was the end before; parts taken out further in front stay out */
+    function endAt(t){ var l = keep.filter(function(p){ return p[0] < t - 1; }); if (!l.length) l = [[0, t]]; l[l.length - 1][1] = t; setKeep(l); head = Math.max(0, t - 3); if (sounding()) hop(head); else if (ct.au) ct.au.currentTime = place(head); paint(); }
     function offers(){
-      var q = quiet, l = []; offer.textContent = ""; if (last && last < K - 90) l.push(["End where I wrote last", last + 2]); if (q && q < K - 60) l.push(["End where the talking stops", q]);
-      l.forEach(function(c){ var b = m5El("button", "ctchip", c[0] + " \u00b7 " + fmtTime(c[1])); b.type = "button"; b.addEventListener("click", function(){ out = false; now = "e"; s = Math.min(s, c[1] - 1); e = Math.min(K, c[1]); paint(); }); offer.appendChild(b); });
-      if (busy) offer.appendChild(m5El("span", "ctbusy", busy)); if (ask && q && q < K - 60 && e === K){ out = false; now = "e"; e = q; } else if (ask && !busy && last && last < K - 90 && e === K){ out = false; now = "e"; e = Math.min(K, last + 60); }
+      var l = []; offer.textContent = ""; if (last && last < K - 90) l.push(["End where I wrote last", last + 2]); if (quiet && quiet < K - 60) l.push(["End where the talking stops", quiet]);
+      l.forEach(function(c){ offer.appendChild(btn("ctchip", c[0] + " \u00b7 " + fmtTime(c[1]), "", function(){ endAt(c[1]); })); });
+      var o = btn("ctchip ctonly", "Hear only what stays", "", function(){ only = !only; o.setAttribute("aria-pressed", String(only)); if (only && partAt(head) < 0 && sounding()) follow(); paint(); }); o.setAttribute("aria-pressed", String(only)); o.hidden = left() > K - .5; offer.appendChild(o);
+      if (busy) offer.appendChild(m5El("span", "ctbusy", busy)); if (ask && left() > K - .5){ if (quiet && quiet < K - 60) endAt(quiet); else if (!busy && last && last < K - 90) endAt(Math.min(K, last + 60)); }
     }
     function done(){ var c = cuts(), k = said()[0]; D.close(); cutSave(a, c.length ? c : null).then(function(){ hint(fmtTime(k) + " is left. \u201cThe whole recording again\u201d brings the rest back."); }); }
-    offers(); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(paint);
+    offers(); paint(); if (!D.open) D.showModal(); body.scrollTop = 0; requestAnimationFrame(function(){ face = ""; paint(); });
     var gone = function(){ return run !== ct.run; }, shown = function(t){ var o = C.offsetInAudio(a, t); return o == null || C.soundGone(a, o) ? null : C.soundShown(a, o); };
     soundWrote(a, gone).then(function(w){ if (gone()) return; Object.keys(w).forEach(function(id){ w[id].forEach(function(t){ var o = shown(t); if (o != null) wrote.push(o); }); }); wrote.sort(function(x, y){ return x - y; }); last = wrote.length ? wrote[wrote.length - 1] : 0; offers(); paint(); }).catch(function(){});
-    return cutLevels(a, function(l, p){ if (gone()) return; view = look(l); busy = "Listening through it\u2026 " + Math.round(p * 100) + " %"; var b = offer.querySelector(".ctbusy"); if (b) b.textContent = busy; draw(); })
-      .then(function(l){ if (gone()) return; view = look(l); busy = ""; quiet = cutQuiet(view); offers(); paint(); }).catch(function(er){ if (gone()) return; busy = ""; if (!/stopped/.test(er && er.message)) console.warn("a recording as a picture", er); offers(); paint(); });
+    return cutLevels(a, function(l, p){ if (gone()) return; look(l); busy = "Listening through it\u2026 " + Math.round(p * 100) + " %"; var b = offer.querySelector(".ctbusy"); if (b) b.textContent = busy; paint(); })
+      .then(function(l){ if (gone()) return; look(l); busy = ""; quiet = cutQuiet(view); offers(); paint(); }).catch(function(er){ if (gone()) return; busy = ""; if (!/stopped/.test(er && er.message)) console.warn("a recording as a picture", er); offers(); paint(); });
   }
 
   /* ---- it runs on without him ----
