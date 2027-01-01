@@ -1042,7 +1042,7 @@ prints, copies or sends a page has to know of it, nor an older build. Not rememb
 
 ### The PDF itself is kept with its pages (b254)
 
-Up to b253 the file was thrown away once its pages were pictures. What it could still have given (sharp at any size, words to mark, links, a PDF that goes out as good as it came in) cannot be made good later, so since b254 it stays. Nothing uses it yet but one line in the three dots, "The PDF as it came" (`srcItem`, `srcOpen`).
+Up to b253 the file was thrown away once its pages were pictures. What it could still have given (sharp at any size, words to mark, links, a PDF that goes out as good as it came in) cannot be made good later, so since b254 it stays. What uses it: one line in the three dots, "The PDF as it came" (`srcItem`, `srcOpen`), and the lens (b257, below).
 - **Two records.** The file: `kind: "file"`, `role: "source"`, `n` pages, up to 60 MB (`SOURCE_MOST`; a backup writes it as one text). Each picture made from it: `src: { f: the file, p: which page }`, and with room beside the PDF `x`, `w`: where in the picture the page begins and how wide it is
   (`pdfRoom`; nobody could tell later). A picture with `orig` was cut or turned since: `src` is still true, `x` and `w` are about `orig`.
 - **A file with a `role` is not a file of a page** (`isSource`, `goesAlong`). It stands in no page's words, so chips, clippings, printing and `shareNotebook` never meet it. `filesFor`, `pageMarks`, every copy of a page, `takeShared` and the Claude link pass over it. **Whatever new lists, counts, copies or gives away files asks `goesAlong` or `!a.role`.**
@@ -1052,6 +1052,26 @@ Up to b253 the file was thrown away once its pages were pictures. What it could 
 - **On its way to the other device it is the last** (`sync-client.js`, `role`): never put ready ahead, Wi-Fi only, after every recording and attached file, at most `LAST` = 16 halves of a megabyte of all such files on the tray, and no word when there is no room for it. With the rule for attached files one PDF would have filled the tray for four days.
 - An older Margin beside it keeps it like an attached file; if it erases the first page there, the file comes back from here.
 - Tests: `pdfsource.mjs` (storage), `pdftwo.mjs` (two devices, and b253 on one of them), `pdfkeep-browser.mjs`, the end of `tray-browser.mjs`, `museum-browser.mjs` (b254).
+
+### A lens over a PDF's page, and a page as tall as its sheet (b257)
+
+**The lens** (`lens…`, behind `pdfPut`). The picture of a PDF's page is 2,000 points across: soft as soon as he goes nearer than the width of his tablet. When the page stands still (180 ms) and the picture is stretched by more than 12 %, the part in sight is drawn anew
+from the kept file, point for point, on a canvas over the picture. Measured at 300 %: the edge of a black field takes 0 points instead of 4; there after 0.35 to 1 s, a scanned sheet of 2,480 x 3,508 as well; with the processor four times slower 0.7 to 1.1 s, a drawing of 60,000 lines 2.9 s.
+- **The picture stays** underneath and stays what is printed, sent, shown small and read by an older build. No file here, a picture with `orig`, a damaged file: as before, and not a word about it (`lens.none`).
+- **It lies beside `#body`, never in it**, or it would be saved with the page: in a `.lensbed` without height, the first thing in `.sheet` / `.peekpage`. Not without the bed: a thing with `position:absolute` and no `top` stands somewhere else in Chrome when its box is zoomed and the parent is not. Height in the pile: picture, lens 1, a dragged picture 2, handwriting 6.
+- **Its place is a share of the picture** (`x0` … `y1`), not points of the screen. A page that is turned takes it along in the same moment (`lensMoved`, a MutationObserver on the three bodies): never a lens over another page's picture.
+- **The pen comes first:** nothing is drawn while `pageMoving()`; pdf.js goes on in slices of 15 ms (`onContinue`).
+- **Memory:** eight million points for everything in sight together (four on a device with less than 4 GB), one file at a time, read in pieces (`PDFDataRangeTransport`), let go 30 s after it was needed and at once when the app goes behind another one.
+- Not there yet: on working sheets and short notes. Tests: `pdflens-browser.mjs`.
+
+**As tall as its sheet.** "… the same size as the PDF pages" (his change 16): the pictures had the right shape since b241, the pages were 1,500 units long like every other one, so each sheet of A4 had a quarter of a page of lines under it, a slide two thirds. Since b257 a page made from a PDF has
+`look.t`, its own height (`pdfTall`: the picture and one line; at least 900). `pageHeightOf` is still the only place that says how tall a page is; it asks `pageTall`, which `tallKnow` fills from the lists, from `lookOn` and from `patchListRecord`.
+- **Only pages that come in from now on.** A page keeps the look it was written with: what stands under an older sheet would lie under the next page.
+- **At least 900**, because above and below the page in hand only one other page is drawn: two slides of 447 would leave a third of his screen empty. Pages as small as slides need more neighbours first.
+- An older build passes `t` over and shows 1,500. What is written there wholly below the foot makes the page longer here when it arrives (`inkFits`, `px:`). `t` is a share of `look`, so it travels, is copied and shared with it.
+- `--last-h` on `#paper` (`roomBelow`) is the height that the room under the last page counts with; with `--page-h` a short last page could not come up and the page above took over.
+- The bands had 20vh of padding under a PDF's page that the page in hand has not (`.peekpage:has(figure.pdfpage)`): nobody saw it while 1,500 was longer than everything.
+- Tests: `pdfsize-browser.mjs` (every frame of a pull through all pages, both ways: no picture moves against another, no hole).
 
 ### Files from outside that are not what they should be (night of 30 Dec 2026)
 

@@ -116,7 +116,7 @@ eq("first-page prevPeek is thin, so chipPeekReady(-1) fails",
 eq("section-boundary peeks get a label via markSectionJoin",
    /function markSectionJoin/.test(html) && /secjoin/.test(html));
 eq("pageHeightOf is sheet floor + extra, not live ink (bands share that)",
-   /function pageHeightOf\(id\)\{[\s\S]*?pageFloorPx\(\) \+ \(\(id && pageExtra\[id\]\) \|\| 0\)/.test(html));
+   /function pageHeightOf\(id\)\{\s*return \(\(id && pageTall\[id\]\) \|\| pageFloorPx\(\)\) \+ \(\(id && pageExtra\[id\]\) \|\| 0\);\s*\}/.test(html));
 
 console.log("\nH. forbidden designs still absent");
 eq("scrollToJoin / noLandUntil / lastJoin / justLeft stay gone",

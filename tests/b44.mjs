@@ -230,7 +230,7 @@ console.log("first scroll into a neighbour is pre-sized:");
 {
   const disk = {};
   const api = new Function("C", "state", "pageFloorPx", "growForInk", "hint",
-    "var pageExtra = {};" + fnSrc("pageHeightOf") + fnSrc("savePageExtra") + fnSrc("addPageHalf") +
+    "var pageExtra = {}, pageTall = {};" + fnSrc("pageHeightOf") + fnSrc("savePageExtra") + fnSrc("addPageHalf") +
     "\nreturn { pageHeightOf, addPageHalf };")(
     { setMeta: (k, v) => { disk[k] = JSON.parse(JSON.stringify(v)); } }, { noteId: "p1" }, () => 1500, () => {}, () => {});
   api.addPageHalf();
@@ -238,7 +238,7 @@ console.log("first scroll into a neighbour is pre-sized:");
   eq("it is loaded on boot", has(/C\.getMeta\("pageExtra"[\s\S]{0,120}pageExtra = ex;/));
   const open = between(/if \(typeof pageHeightOf === "function"\)\{\s*\n\s*\$\("body"\)\.style\.minHeight[^\n]*\n\s*\}/, "open height");
   const body = { style: {} };
-  new Function("pageHeightOf", "state", "$", open)(api.pageHeightOf, { note: { id: "p1" } }, () => body);
+  new Function("pageHeightOf", "state", "$", "roomBelow", open)(api.pageHeightOf, { note: { id: "p1" } }, () => body, () => {});
   eq("a page opens already at that height", body.style.minHeight === "2250px");
 }
 eq("neighbours are still warmed", has(/function warmNeighbourInk\(\)/));
