@@ -41611,7 +41611,7 @@ if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
    Set here and not at the top, with the prints of our scripts in it: one wrong print there, after a hurried change, and the app would not start anywhere. Nothing can go wrong with it in this place. */
 (function(){
   var m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy";
-  m.content = "script-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.appendChild(m);
+  m.content = "script-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'"; document.head.appendChild(m);
 })();
 </script>
 </body>
