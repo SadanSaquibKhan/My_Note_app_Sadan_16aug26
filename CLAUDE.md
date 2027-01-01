@@ -105,9 +105,14 @@ Several `tests/*.mjs` pin the exact text of a design. When you replace a design 
   untracked and ignore rules added, but they are still in git history. A
   history rewrite was offered and never actioned — ask the user before doing
   one, it's destructive to shared history.
-- `pdf.min.js` / `pdf.worker.min.js` are vendored pdf.js, loaded lazily and
-  cached via the service worker's `EXTRA` list (best-effort — a failure to
-  cache them must not break install).
+- `pdf.min.js` / `pdf.worker.min.js` are vendored pdf.js, `pdf-lib.min.js` is
+  pdf-lib (b260); loaded lazily and cached via the service worker's `EXTRA`
+  list (best-effort — a failure to cache them must not break install). They
+  never change without a new name: an update takes them over from the build
+  before (`SAME` in `sw.js`, prints in `tests/same.mjs`).
+- **Since b261 the browser refuses scripts in markup** (last line of
+  `index.html`): no `onclick="…"`, no `javascript:`, no `eval`, no program from
+  another address. Use `addEventListener`; a library lies beside `index.html`.
 - Never commit the Windows Temp `mtest` scratch folder. The real suite is
   `tests/` in this repo. Do not commit `node_modules`, `*.bak`, or personal
   documents.

@@ -7,7 +7,8 @@ import { createServer } from "node:http"; import { readFile } from "node:fs/prom
 import { start, sleep, DRIVER, MINI, XVFB, CTRL, ENTER } from "./_webkit.mjs"; import { kit } from "./_browser.mjs";
 if (!DRIVER || !MINI || !XVFB) { console.log("skipped: Safari's engine is not here (apt-get install webkit2gtk-driver xvfb)"); process.exit(0); }
 const T = kit(), root = normalize(join(dirname(fileURLToPath(import.meta.url)), "..")), TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", webmanifest: "application/manifest+json", png: "image/png", json: "application/json" };
-const srv = createServer(async (q, a) => { try { const p = decodeURIComponent(q.url.split("?")[0]).slice(1) || "index.html", b = await readFile(join(root, normalize(p))); a.writeHead(200, { "content-type": TYPES[p.split(".").pop()] || "application/octet-stream", "cache-control": "no-store" }); a.end(b); } catch (e) { a.writeHead(404); a.end(); } });
+const srv = createServer(async (q, a) => { try { const p = decodeURIComponent(q.url.split("?")[0]).slice(1) || "index.html", raw = await readFile(join(root, normalize(p))), b = p === "index.html" ? raw.toString().replace("script-src 'self' blob:;", "script-src 'self' blob: 'unsafe-eval';") : raw;       /* WebDriver asks its questions with eval; the rest of the rule stays (b261) */
+  a.writeHead(200, { "content-type": TYPES[p.split(".").pop()] || "application/octet-stream", "cache-control": "no-store" }); a.end(b); } catch (e) { a.writeHead(404); a.end(); } });
 await new Promise(r => srv.listen(0, "127.0.0.1", r)); const U = `http://127.0.0.1:${srv.address().port}/index.html`, t = await start(); console.log("WebKit " + t.version);
 const shot = async n => { if (process.env.SHOTS) await t.shot(process.env.SHOTS + "/" + n + ".png"); };
 /* a picture of the window, as points */
@@ -83,6 +84,10 @@ let fx; try {
   });
   await part("a private window:", async () => {
     T.eq("an ordinary one is not taken for it", await t.ev(`!/private window/.test(document.getElementById("noticeText").textContent)`)); const p = await start({ shut: true }); try { await p.go(U); await sleep(2500); const w = await p.ev(`document.getElementById("notice").hidden ? "" : document.getElementById("noticeText").textContent`); T.eq("it is said that nothing stays in it", /private window/.test(w), w); } finally { await p.stop(); }
+  });
+  await part("the second wall (b261):", async () => {
+    const l = await t.ev(`(async () => { window.__w = []; const d = document.createElement("div"); document.getElementById("homeBoard").appendChild(d); d.innerHTML = '<img src="x" onerror="__w.push(1)"><a href="javascript:__w.push(2)">a</a><button onclick="__w.push(3)">b</button>'; d.querySelector("a").click(); d.querySelector("button").click(); const s = document.createElement("script"); s.textContent = "__w.push(4)"; d.appendChild(s); await new Promise(r => setTimeout(r, 700)); d.remove(); return window.__w; })()`);
+    T.eq("no handler, no javascript: link and no script that turns up in the markup runs", Array.isArray(l) && l.length === 0, l);
   });
   await part("the rest:", async () => {
     await press("setBtn"); await sleep(700); const rows = await t.ev(`(() => { const d = document.getElementById("setDlg"); return [d.open, Math.round(d.getBoundingClientRect().height), d.innerText.length]; })()`); T.eq("Settings opens, tall enough to use", rows[0] && rows[1] > 700 && rows[2] > 200, rows); await shot("8-settings"); await press("setX"); await sleep(300);

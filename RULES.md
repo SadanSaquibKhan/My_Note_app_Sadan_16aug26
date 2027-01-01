@@ -1088,6 +1088,19 @@ Until b259 every sheet was one picture with 200 dots to the inch. A page out of 
 - **The programs of others are taken over from the build before** (`SAME` in `sw.js`: the PDF reader, its worker, pdf-lib): an update fetched 1.4 MB of them once more, and pdf-lib would have been gone after each. So none of them may ever change under its name: a newer one gets a new file name (`tests/same.mjs` holds their fingerprints).
 - Compared on 1 Jan 2027: 154 pages out of 110 PDFs of a TeX system and others, taken out with `tcBare`: the same picture, the same words, all but one file, which cannot be opened. Tests: `pdfout-browser.mjs`.
 
+### What a page from somebody else may not do (F5 and F8, b261)
+
+A page comes from a shared notebook, a backup, the sync, Claude. That nothing in it runs was looked after before (big-19). What was left needs no script at all, and because the page of last time opens by itself, each of these would have met him at every start:
+- **Names.** A part of a page with the name of a part of the app is found in its place; `<img name="getElementById">` takes that function away from the whole document, and the app did not start any more. `safeHtml` gives such a part another name (`pg-…`), together with what points to it inside the page (the arrow head of a drawing), and takes `name` away. `safeMine` knows our
+  names by itself: those in the file, and every `.id = "…"` in the program.
+- **Places.** `position: fixed` or `sticky`, written in any way, and the looks of ours that are fastened to the screen: `SAFE_OVER`. **A new look with `position: fixed` has to be added there; `tests/doors.mjs` says so.**
+- `SAFE_MORE` decides on the raw text whether a page has to be taken apart at all. It may ask too often, never too seldom. An ordinary page still comes back letter by letter.
+- **The second wall** is the last line of `index.html`: from there on the browser refuses every script in the markup, every `on…=`, every `javascript:`, every `eval`, and every program from another address. **So: `addEventListener`, never `onclick="…"`; a library lies beside `index.html` and in the lists `EXTRA` and `SAME` of `sw.js`.**
+  It is set at the end and not in the head with the prints of our scripts: one wrong print after a hurried change, and the app would start nowhere. `big-19` switches it off (`Page.setBypassCSP`), because it asks whether the first wall holds alone.
+- **A page that takes the app down with it** (`doorLook`): a picture the memory cannot hold, a drawing that repeats itself without end. A mark in `localStorage` (`margin.door`) from the start until the first page has stood for four seconds; the browser that dies leaves it there, and the next start shows Home with the way in. Laying the app aside or loading it again takes the mark away.
+- **A packed file is counted while it unpacks** (`FF_MOST`, `nsFlow`): what it says of its own size need not be true.
+Tests: `doors.mjs`, `doors-browser.mjs` (on b260 seven of its checks fail; the first page of it leaves an app that does not start).
+
 ### Files from outside that are not what they should be (night of 30 Dec 2026)
 
 - **A backup file is read twice only for "Take the one from the file"** (`importFile`); with the other ways what is whole in a broken file comes in (`readBackupFile`), words first, and the rest is counted.
