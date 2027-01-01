@@ -1142,6 +1142,9 @@
      showing through it, no side padding shrinking it, and none of the tall
      run-off at the foot that a written page wants. The result is one PDF page
      filling one notebook page at its own proportions. */
+  /* the part in sight, drawn anew from the PDF itself while he is zoomed in (lensLook): over the page's picture, under a dragged picture (2) and the handwriting (6) */
+  .lensbed{position:relative; height:0} .pdflens{position:absolute; left:0; top:0; z-index:1; pointer-events:none; display:block}
+  @media print{ .lensbed{display:none !important} }
   body.pdfpaper .paper{background:var(--field)}
   body.pdfpaper .sheet{padding:0; max-width:none}
   body.pdfpaper #body{min-height:0; padding-top:0; padding-bottom:0}
@@ -17488,7 +17491,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function imgKeep(id, a){
     var old = warm.img[id];
-    var k = { url: URL.createObjectURL(a.blob), w: a.w, h: a.h, at: Date.now() }; if (a.src) k.src = a.src;
+    var k = { url: URL.createObjectURL(a.blob), w: a.w, h: a.h, at: Date.now() }; if (a.src){ k.src = a.src; k.cut = !!a.orig; lensSoon(300); }
     warm.img[id] = k;
     /* the address it replaces may still be loading into a picture somewhere */
     if (old && old.url) setTimeout(function(){ try { URL.revokeObjectURL(old.url); } catch (e) {} }, 5000);
@@ -17994,7 +17997,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (typeof redrawAll === "function"){
       try { redrawAll(); } catch (e) {}
     }
-    peekSharpSoon();
+    peekSharpSoon(); lensSoon();
   }
   function paintZoomLabel(){
     var z = state.zoom || 1;
@@ -24900,6 +24903,113 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       last: function(){ return list.reduce(function(ch, p){ return ch.then(function(){ return p.src && p.on ? C.keepSource(p.src.id, p.on, p.file, p.name, "application/pdf", p.n) : null; }); }, Promise.resolve()); } });
     });
   }
+
+  /* ---- a lens over a PDF's page (b257) ----
+     A page of a PDF is a picture, 2,000 points across: sharp as wide as his tablet, soft as soon as he goes nearer to write something small between the lines. Since b254 the file
+     itself is kept. So when the page stands still and its picture is stretched, the part in sight is drawn anew from the file, point for point, and laid over the picture.
+     - The picture stays where it is and stays what is printed, sent, shown small and read by an older build. The lens lies beside #body, never in it, so nothing of it is ever saved.
+       Should the browser take the canvas away, the picture shows through.
+     - No file here (another device has it, the page is from before b254), or a picture that was cut or turned since: as before, without a word.
+     - The file is read in pieces (PDFDataRangeTransport), one file at a time, and let go half a minute after it was needed: sixty megabytes beside the ink are what a small device does not survive.
+     - The pen comes first: the drawing goes on in slices of 15 ms, and waits while something is written, scrolled or zoomed.
+     - Turned a page: its figure stands in the other box now, and the lens goes along in the same moment (lensMoved). It remembers its place as a share of the picture, not as points of the screen. */
+  var LENS_FROM = 1.12, LENS_DOTS = ((navigator.deviceMemory || 8) < 4 ? 4 : 8) * 1e6, LENS_KEEP = 30000;
+  var lens = { t: 0, on: [], todo: [], job: null, file: "", open: null, task: null, pages: {}, none: {}, idle: 0 };
+  function lensSoon(ms){ if (!lens) return; clearTimeout(lens.t); lens.t = setTimeout(lensLook, ms || 180); }
+  /* the pages of PDFs that are in sight and stretched: each with the part that can be seen */
+  function lensWants(){
+    var box = $("paper").getBoundingClientRect(), dpr = window.devicePixelRatio || 1, out = [];
+    ["body", "prevPeekBody", "nextPeekBody"].forEach(function(h){
+      Array.prototype.forEach.call($(h).querySelectorAll("figure.pdfpage[data-img]"), function(fig){
+        var id = fig.getAttribute("data-img"), im = fig.querySelector("img"), k = im && imgKept(id), s = k && k.src; if (!s || k.cut || lens.none[s.f] > Date.now()) return;
+        var r = im.getBoundingClientRect(), across = r.width * dpr; if (!(across > k.w * LENS_FROM) || !(r.height > 1)) return;
+        var x = s.w ? s.x || 0 : 0, w = s.w || 1, l = Math.max(box.left, r.left + x * r.width), t = Math.max(box.top, r.top), e = Math.min(box.right, r.left + (x + w) * r.width), b = Math.min(box.bottom, r.bottom);
+        if (e - l < 8 || b - t < 8) return;
+        out.push({ id: id, host: h, fig: fig, src: s, x: x, w: w, r: r, across: across, dpr: dpr, l: l, t: t, e: e, b: b, x0: (l - r.left) / r.width, x1: (e - r.left) / r.width, y0: (t - r.top) / r.height, y1: (b - r.top) / r.height });
+      });
+    });
+    return out;
+  }
+  function lensHolds(o, w){ var e = .0008; return o.id === w.id && Math.abs(o.across / w.across - 1) < .02 && o.x0 <= w.x0 + e && o.x1 >= w.x1 - e && o.y0 <= w.y0 + e && o.y1 >= w.y1 - e; }
+  function lensLook(){
+    clearTimeout(lens.t);
+    if (state.view !== "note" || document.hidden){ lensClear(); return; }
+    if (pageMoving()){ lensSoon(120); return; }
+    var want = lensWants(), j = lens.job, all = 0;
+    lens.on.slice().forEach(function(o){ var w = want.filter(function(w){ return w.id === o.id; })[0]; if (!w) lensDrop(o); else lensHome(o, w.fig); });
+    want.forEach(function(w){ all += (w.e - w.l) * (w.b - w.t) * w.dpr * w.dpr; }); want.forEach(function(w){ w.room = LENS_DOTS / all; });
+    lens.todo = want.filter(function(w){ return !lens.on.some(function(o){ return lensHolds(o, w); }); });
+    if (j){
+      if (lens.todo.some(function(w){ return lensHolds(j, w); })) lens.todo = lens.todo.filter(function(w){ return w.id !== j.id; });      /* it is being drawn already */
+      else { j.off = true; if (j.task) j.task.cancel(); lens.job = null; }
+    }
+    clearTimeout(lens.idle); if (!want.length) lens.idle = setTimeout(lensShut, LENS_KEEP);
+    lensNext();
+  }
+  function lensNext(){ var w = !lens.job && lens.todo.shift(); if (w) lensDraw(w); }
+  function lensDraw(w){
+    /* a little more than can be seen, as far as there is room: a finger's width on, and it is still sharp */
+    var grow = Math.max(0, Math.min(1.5, Math.sqrt(w.room)) - 1) / 2, gx = (w.e - w.l) * grow, gy = (w.b - w.t) * grow, q = Math.min(1, Math.sqrt(w.room)), d = w.dpr, r = w.r;
+    var a = Math.ceil(Math.max(w.l - gx, r.left + w.x * r.width) * d - .02), z = Math.floor(Math.min(w.e + gx, r.left + (w.x + w.w) * r.width) * d + .02), t = Math.ceil(Math.max(w.t - gy, r.top) * d - .02), b = Math.floor(Math.min(w.b + gy, r.bottom) * d + .02);
+    var j = lens.job = { id: w.id, across: w.across, x0: (a / d - r.left) / r.width, x1: (z / d - r.left) / r.width, y0: (t / d - r.top) / r.height, y1: (b / d - r.top) / r.height, off: false, task: null, cv: null };
+    return lensPage(w.src).then(function(page){
+      if (j.off || !page) return;
+      var base = page.getViewport({ scale: 1 }), s = w.w * r.width * d * q / base.width, sy = r.height * d * q / base.height, cv = document.createElement("canvas"), ctx;
+      cv.className = "pdflens"; cv.setAttribute("aria-hidden", "true"); cv.width = Math.max(1, Math.round((z - a) * q)); cv.height = Math.max(1, Math.round((b - t) * q)); ctx = cv.getContext("2d"); if (!ctx) return;
+      j.cv = cv; j.task = page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: s }), transform: [1, 0, 0, sy / s, ((r.left + w.x * r.width) * d - a) * q, (r.top * d - t) * q] });
+      j.task.onContinue = function(go){ (function wait(){ if (j.off) return; if (pageMoving()) setTimeout(wait, 80); else go(); })(); };
+      return j.task.promise.then(function(){
+        var fig = !j.off && lensFig(j.id); if (!fig) return;
+        cv.addEventListener("contextlost", function(){ lens.on.filter(function(o){ return o.cv === cv; }).forEach(lensDrop); lensSoon(900); });
+        var was = lens.on.filter(function(o){ return o.id === j.id; }); lens.on.push(j); lensHome(j, fig); was.forEach(lensDrop);
+      });
+    }).catch(function(e){
+      if (!j.off && !(e && e.name === "RenderingCancelledException")){ console.warn("lens", e && e.message || e); lens.none[w.src.f] = Date.now() + 6e5; lens.todo = []; }
+    }).then(function(){
+      if (j.cv && lens.on.indexOf(j) < 0) j.cv.width = j.cv.height = 0;
+      if (lens.job === j){ lens.job = null; lensNext(); }
+    });
+  }
+  function lensFig(id){ var l = document.querySelectorAll('#body figure.pdfpage[data-img="' + id + '"], #prevPeekBody figure.pdfpage[data-img="' + id + '"], #nextPeekBody figure.pdfpage[data-img="' + id + '"]'); return Array.prototype.filter.call(l, function(f){ return f.closest("#body"); })[0] || l[0] || null; }
+  /* Laid where it belongs: in a bed without height, the first thing in the box of the page, so nothing else moves. (Without the bed: what is laid out of the flow and has no place of its
+     own stands somewhere else in Chrome as soon as the box is zoomed and its parent is not.) Its place is asked of the browser, not worked out. */
+  function lensHome(o, fig){
+    var im = fig.querySelector("img"), box = fig.closest(".sheet, .peekpage"), z = state.zoom || 1, st = o.cv.style, bed = box && box.firstElementChild, was = o.cv.parentNode, r, c; if (!im || !box) return;
+    if (!bed || bed.className !== "lensbed"){ bed = document.createElement("div"); bed.className = "lensbed"; box.insertBefore(bed, box.firstChild); }
+    if (was !== bed){ bed.appendChild(o.cv); if (was && !was.firstChild) was.remove(); }
+    r = im.getBoundingClientRect(); st.width = (o.x1 - o.x0) * r.width / z + "px"; st.height = (o.y1 - o.y0) * r.height / z + "px"; c = o.cv.getBoundingClientRect();
+    var dx = r.left + o.x0 * r.width - c.left, dy = r.top + o.y0 * r.height - c.top;
+    if (Math.abs(dx) > .02) st.left = (parseFloat(st.left) || 0) + dx / z + "px"; if (Math.abs(dy) > .02) st.top = (parseFloat(st.top) || 0) + dy / z + "px";
+  }
+  function lensDrop(o){ lens.on = lens.on.filter(function(x){ return x !== o; }); var bed = o.cv.parentNode; o.cv.remove(); o.cv.width = o.cv.height = 0; if (bed && !bed.firstChild) bed.remove(); }
+  /* the page was turned, or written anew: in the same moment, before anything is painted */
+  function lensMoved(){
+    if (!lens.on.length) return;
+    lens.on.slice().forEach(function(o){ var f = lensFig(o.id); if (f) lensHome(o, f); else lensDrop(o); }); lensSoon();
+  }
+  function lensClear(){ var j = lens.job; lens.todo = []; if (j){ j.off = true; if (j.task) j.task.cancel(); lens.job = null; } lens.on.slice().forEach(lensDrop); lensShut(); }
+  function lensShut(){ clearTimeout(lens.idle); var t = lens.task; lens.file = ""; lens.open = lens.task = null; lens.pages = {}; if (t) t.destroy().catch(function(){}); }
+  function lensPage(src){
+    if (lens.file !== src.f){ lensShut(); lens.file = src.f; }
+    if (!lens.open) lens.open = lensOpen(src.f);
+    var mine = lens.open; return mine.then(function(doc){ if (!doc || lens.open !== mine) return null; return lens.pages[src.p] || (lens.pages[src.p] = doc.getPage(src.p)); });
+  }
+  function lensOpen(f){
+    return C.getAsset(f).then(function(a){
+      var file = a && a.blob; if (!file || !file.size){ lens.none[f] = Date.now() + 6e4; return null; }                     /* not here, or not yet */
+      return loadPdfJs().then(function(lib){
+        if (lens.file !== f) return null;
+        var way = new lib.PDFDataRangeTransport(file.size, null), t;
+        way.requestDataRange = function(a, b){ file.slice(a, b).arrayBuffer().then(function(x){ way.onDataRange(a, new Uint8Array(x)); }, function(e){ lens.none[f] = Date.now() + 6e5; if (lens.task === t) lensClear(); }); };
+        t = lens.task = lib.getDocument({ range: way, rangeChunkSize: 262144, disableAutoFetch: true, disableStream: true, isEvalSupported: false });
+        return t.promise;
+      });
+    });
+  }
+  $("paper").addEventListener("scroll", function(){ lensSoon(); }, { passive: true });
+  window.addEventListener("resize", function(){ lensSoon(400); });
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) lensClear(); else lensSoon(500); });
+  if (typeof MutationObserver === "function") (function(){ var eye = new MutationObserver(lensMoved); ["body", "prevPeekBody", "nextPeekBody"].forEach(function(h){ eye.observe($(h), { childList: true }); }); })();
 
   /* ---- images ---- */
   /* How large a picture is kept (b253). What is thrown away here never comes back. Until b252 the longer side was cut to 1,600 points: a screenshot of his tablet (1752 x 2800) lost almost
