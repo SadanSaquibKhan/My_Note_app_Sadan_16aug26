@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 22:23, written by chat MG-01. `main` is **b258**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 01:13, written by chat MG-01. `main` is **b259**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -96,10 +96,11 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 ## Never tried by anybody
 
-The real tablet with the real pen (only he can), a second real person, an iPhone or an iPad, a real printer, putting Cloudflare's database back to an earlier day.
+The real tablet with the real pen (only he can), a second real person, a real iPhone or iPad with its pencil and a real Mac (their engine was, b259: `tests/webkit.mjs`), Firefox, Samsung Internet, a real printer, putting Cloudflare's database back to an earlier day.
 
 ## Log (newest first)
 
+- 2 Jan 2027, 01:13 · MG-01 · b259 (other browsers, an app among one's apps, a net under the start). b260 (F9 b) stands on `claude/f9b-pdf-out`, built and tested, its whole run is the next step; then F5 and F8. MG-01 works through this night: the nightly run finds a young commit here and stops.
 - 1 Jan 2027, 22:23 · MG-01 · b258 (his change 30: the window for shortening). Nothing of his is open. **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 20:59 · MG-01 · b257 (F9 a; a PDF's page as tall as its sheet). **Next: F9 (b)**, then F5.
 - 1 Jan 2027, 18:31 · MG-01 · b256 (F3; called Nibleaf for now, new icon). **Next: F9**, then F5.
