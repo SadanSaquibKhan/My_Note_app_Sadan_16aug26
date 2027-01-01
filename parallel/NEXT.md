@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 1 Jan 2027, 04:50, written by the nightly run on the branch `claude/f7-original-pdf`. `main` is **b253**. **b254 stands on this branch, finished and tested, and is not live yet:** see F7. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 1 Jan 2027, 14:55, written by chat MG-01. `main` is **b254**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -37,12 +37,10 @@ does not know it passes on untouched · a page keeps the look it was written wit
   `SyncCore.makeEngine({…})` call of `index.html`; `MARGIN_PACKS=1` with `syncsim`, `syncfaults`, `joint`, `disaster`, `big-12-sync`; `realserver`. From then on the way back leads only to b252 or later: say so in the log line. Rules: "Packed handwriting on its way".
 - [ ] **F3. Nobody writes for long without a second copy** (level: must before strangers). The notes lie in the browser; who clears its data has nothing. After the first pages, not in the first minute, and in one tap: a folder on this device (Chrome on Android can write into one since version 132: does `showDirectoryPicker` work on his tablet? He has to try), or sync. Then say in one
   quiet line where the last copy is. `folderBtn`, `backupBar`, `Settings, Sync and backup` are there.
-- [ ] **F4. Five screens and a slow processor** (level: should). **The next piece for the night, after the release of F7.** 360 x 800, 800 x 1280, 876 x 1351, 1400 x 827, 1366 x 768, once with the processor six times slower: time until the first page can be written on, a page turn, the pen. A table in this file, then the worst thing first. Also Samsung Internet and Edge, as far as they can be had.
+- [ ] **F4. Five screens and a slow processor** (level: should). 360 x 800, 800 x 1280, 876 x 1351, 1400 x 827, 1366 x 768, once with the processor six times slower: time until the first page can be written on, a page turn, the pen. A table in this file, then the worst thing first. Also Samsung Internet and Edge, as far as they can be had.
 - [ ] **F6. Notes of other apps can come in one day** (his wish of 31 Dec 2026: "not now, but in future"). Looked at that evening: how Samsung Notes (.sdocx) and Goodnotes (.goodnotes) keep their notes has been taken apart and published by others, with programs that run in a browser (`leivorn/sdocx`, `twangodev/sdocx`; `franzthiemann/goodparse`): strokes with width and
   press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
-- [ ] **F7. The PDF itself stays beside its pages: BUILT AND TESTED AS b254, NOT RELEASED.** It stands on the branch `claude/f7-original-pdf` (number, news line, rules, museum sample, hand-over: all in). The nightly run of 1 Jan was not allowed to push to `main` (the permission check of its session stopped it), so it needs the owner's word, or a chat that may.
-  **To release:** (1) `git fetch`; is `main` still `ec62658`, nothing has to be tested again, else merge it into the branch and run what the merge touched. (2) In `news.json` the time of the release at b254. (3) `git push origin claude/f7-original-pdf:main`. (4) Look whether it is online, and that the Claude link answers (its folder changed by one line). (5) In `HANDOFF.md`
-  put "live since …" in the place of "READY, NOT LIVE" (Part 1), the hash and the time into the log line, take the line under "Parked work" out; here a tick at F7. What it is: `RULES.md`, "The PDF itself is kept with its pages". Pages that came in before have no file.
+- [x] **F7. The PDF itself stays beside its pages**: b254. Rules: "The PDF itself is kept with its pages". What can be made of it: F9.
 - [ ] **F9. Use the PDF that is kept** (level: should; this is what he will see of F7; one of these in a night, in this order, each measured on b254 first). (a) **Sharp at any size:** the picture is 2,000 points across, fair up to twice the size, then soft. When he stays zoomed in, the part in sight is drawn anew from the file (pdf.js, `src.p`, `src.x`, `src.w`)
   and laid over the picture; the picture stays underneath and stays what is printed and sent. The file is opened only while it is needed: sixty megabytes in memory beside the ink is the danger, on a small phone above all. No file here, or a picture with `orig` (cut or turned): as today. (b) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen.
   (c) **Links in it.** (d) **"Save as a PDF" as good as it came in:** the pages out of the file, the handwriting on them as lines; only pages that are there, never the whole file.
@@ -86,7 +84,6 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 ## Waits for him
 
-- **His word to put b254 on `main`** (F7: finished, tested, on its branch).
 - **For F3, one minute on the tablet:** Settings, Sync and backup, "A backup file every day, into a folder", "Choose a folder…". Does a window open in which a folder can be chosen, and does a file lie in it afterwards? With that known, F3 can be built.
 - The name (and an icon, 1 to 5).
 - Which devices the first people he invites have. Nothing was ever tried on an iPhone or an iPad.

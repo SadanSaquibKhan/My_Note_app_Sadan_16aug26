@@ -42,12 +42,12 @@ That's it. Everything it needs to catch up is in those three files.
 **Where things stand right now (keep this line honest — update it each build).**
 - **Who builds (31 Dec 2026, noon):** any chat the owner says, in either Claude account; one release at a time. What is open: **`parallel/NEXT.md`**. The four chats of the night of 30 to 31 Dec are finished, their work is in b247;
   their whole history lies as `git bundle` files in the owner's Drive folder `1_2_Margin_night_bundles_30dec26`. One part of that night is kept out of this public repo on purpose: ask chat MG-01.
-- **READY, NOT LIVE: b254** on the branch `claude/f7-original-pdf` (the nightly run of 1 Jan 2027; piece F7 of `parallel/NEXT.md`, where the steps of the release stand).
+- Current build: **b254 — live since 1 Jan 2027, 14:50** (built by the nightly run of 1 Jan, piece F7 of `parallel/NEXT.md`; released by chat MG-01).
   **A PDF stays whole.** Its pages come in as pictures, as before; from now on the file itself is kept beside them, once, up to 60 MB. Until b253 it was thrown away, and with it everything it could still give one day: sharp at any size, words to mark, links. On the page nothing is new; in the three dots stands "The PDF as it came".
   It goes with the last of its pages, is in the backup, is never in a notebook for somebody else, and travels to the other device behind everything else (with the rule for attached files one large PDF would have kept a recording waiting for days).
   *Does this touch stored data? Is there a migration?* No migration. One more record for each PDF that comes in, and one optional field (`src`) at new pictures of PDF pages; every older build shows the pages as ever and keeps the file like an attached one (tried: b253 opens what b254 has stored, its storage and its backup file).
   **The way back to b253:** `git checkout 678ec5a -- index.html sw.js sync-client.js`, `python tests/bump.py . <next number>`, commit those three files, push. The Claude link may stay as it is.
-- Current build: **b253 — live since 1 Jan 2027, 01:23** (chat MG-01; his change 28).
+- Before it: **b253 — 1 Jan 2027, 01:23** (chat MG-01; his change 28).
   **A recording can be made shorter** (three dots at the recording, Shorten): the sound as a picture with two handles, "Keep this part" or "Take this part out"; two offers with one tap, "End where I wrote last" and "End where the talking stops". Nothing is lost by it, "The whole recording again" brings everything back. Also new there: Send (as Ogg, which WhatsApp and phones play), Rename, Save as a file, Delete with Undo.
   **When a recording runs on and nobody has touched the tablet for 40 minutes**, Margin says so, buzzes, and offers "Stop and shorten"; it never stops by itself (Settings, Recording).
   **Pictures stay sharp:** up to 2,000 points across; until b252 the longer side was cut to 1,600, so a screenshot lost almost half of its sharpness and a long one could not be read.
@@ -136,7 +136,6 @@ only thing they share, so the repo is the memory.**
    logged as `PENDING`; they were filled in from `git log` at b209.)
 
 **Parked work** (a branch someone must come back to — delete the line when merged):
-- `claude/f7-original-pdf` (1 Jan 2027, on b253): b254, the PDF itself is kept with its pages. Finished and tested; only the push to `main` is missing. The steps: `parallel/NEXT.md`, F7.
 - **What is open, all of it: `parallel/NEXT.md`** (31 Dec 2026). Nothing is half done on `main`. `claude/accounts` is in b247 and closed; not to be merged again.
 - **MG-07 is merged (b221) and closed.** Its branch `claude/mg07-claude-link` is not to be merged again. The link is finished on his side: GitHub is
   connected at Cloudflare for this one repo (builds for other branches are off), the password is typed there, the connector stands in Claude
@@ -772,7 +771,7 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
-- **b254** `NOT RELEASED YET` - **the PDF itself is kept with the pages made from it** (nightly run, built 1 Jan 2027, 04:50; piece F7, on his "do as you recommend" of 31 Dec). See "The PDF itself is kept with its pages" in `RULES.md`. `pdfkeep` 24 (16 of 23 fail on b253), `pdfsource` 35, `pdftwo` 22 (6 fail with the sync program of b253: a PDF put ready ahead stood in the way of a recording), `tray` 26, `museum` 164 with a sample of b254, and b253 opens that sample too. The Claude link does not name the file.
+- **b254** `49453e2` - **the PDF itself is kept with the pages made from it** (nightly run, built 1 Jan 2027, 04:50, live 14:50; piece F7, on his "do as you recommend" of 31 Dec). See "The PDF itself is kept with its pages" in `RULES.md`. `pdfkeep` 24 (16 of 23 fail on b253), `pdfsource` 35, `pdftwo` 22 (6 fail with the sync program of b253: a PDF put ready ahead stood in the way of a recording), `tray` 26, `museum` 164 with a sample of b254, and b253 opens that sample too. The Claude link does not name the file.
   *Does this touch stored data? Is there a migration?* No migration; one more record for each PDF, one optional field at new pictures of its pages. The way back: `678ec5a` (three files). Whole run of this state, upright: 120 browser suites with 3,195 checks, 153 plain files, nothing failed; on its side `pdfkeep`, `pdfpages`, `look`, `turnlook`, `barlook`, `sidestrip`, and `pdfkeep` at the size of a phone. Not tried: the real tablet, a real PDF of fifty megabytes on it.
 - **b253** `7cbceae` - **a recording made shorter, sent, forgotten; pictures kept sharp; old handwriting and old backup files, for ever** (chat MG-01, 1 Jan 2027, 01:23; his change 28). `reccut` 17, `recshort` 31, `picsharp` 10, `penforever` 17 (holds on b247 to b253, red for a changed curve or colour), `museum` with six backup files.
   *Stored data?* One optional field `cut`; no migration; older builds play the whole recording. The way back: `1b5eee7` (two files). Whole run: 270 files, 3,319 browser checks; `chipdrag` and `push` once beside a second browser, `big-19` once stood still (`OPEN.md`), alone all pass.
