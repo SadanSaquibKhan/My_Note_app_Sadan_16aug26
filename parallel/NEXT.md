@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 2 Jan 2027, 02:38, written by chat MG-01. `main` is **b261**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 04:09, written by chat MG-01. `main` is **b262**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -43,7 +43,7 @@ does not know it passes on untouched · a page keeps the look it was written wit
   press, typed text, pictures, shapes, PDF backgrounds, sound. Our records have room for all of it; what we have no place of our own for (sticky notes, text boxes that float, formulas) can come in as a picture or as words. When he says so: look at the licences first, then a reader for one kind of file in `ffRead`, with files he makes himself as samples (never into this repo).
 - [x] **F7. The PDF itself stays beside its pages**: b254. Rules: "The PDF itself is kept with its pages". What can be made of it: F9.
 - [ ] **F9. Use the PDF that is kept** (level: should; one of these in a night, in this order). (a) Sharp at any size: **done, b257** (`pdflens-browser`, rules: "A lens over a PDF's page"); not there yet on working sheets and short notes.
-  (b) "Save as a PDF" as good as it came in: **done, b260** (`pdfout-browser`, rules: '"Save as a PDF": lines, and the PDF's own pages'); not for a page with typed words on the PDF's own page, and not for the sheets for Claude. (c) **Words of the PDF that can be marked and copied**, with the finger or the mouse, never with the pen. (d) **Links in it.**
+  (b) "Save as a PDF" as good as it came in: **done, b260** (`pdfout-browser`, rules: '"Save as a PDF": lines, and the PDF's own pages'); not for a page with typed words on the PDF's own page, and not for the sheets for Claude. (c) Words of the PDF that can be marked and copied: **done, b262**, in a window of their own (`pdfwords-browser`). (d) **Links in it.**
 - [ ] **F10. Pages shorter than half a screen** (level: consider). A slide's page is 900 units since b257, half of it lines, because only one page above and one below the page in hand is drawn: with slides at their real 447 a third of his screen would be empty. Two pages below the one in hand, as a still picture, would be enough. And: pages of PDFs from before b257 could be given the height of their sheet
   if he wants that, page by page, where nothing is written below.
 - [x] **F8. A strict rule in the page about what may run**: b261, and without the danger that was seen here: it is set by the last line of `index.html`, when every script of ours has been read, so no print of a script can be wrong. The new home sends its own, stricter one as well.
@@ -98,6 +98,7 @@ The real tablet with the real pen (only he can), a second real person, a real iP
 
 ## Log (newest first)
 
+- 2 Jan 2027, 04:09 · MG-01 · b262 (F9 c; thirteen faults out of `OPEN.md`, which is up to date again). **Next:** his own findings first (B1), then F9 (d), F10, and F2 from 5 January on.
 - 2 Jan 2027, 02:38 · MG-01 · b261 (F8, the first evening of F5). **Next: F9 (c)**, then F10.
 - 2 Jan 2027, 02:30 · MG-01 · b260 (F9 b). b261 (F5 and F8: the locks against foreign pages) stands on `claude/mg01-doors`; its whole run is the next step.
 - 2 Jan 2027, 01:13 · MG-01 · b259 (other browsers, an app among one's apps, a net under the start). b260 (F9 b) stands on `claude/f9b-pdf-out`, built and tested, its whole run is the next step; then F5 and F8. MG-01 works through this night: the nightly run finds a young commit here and stops.
