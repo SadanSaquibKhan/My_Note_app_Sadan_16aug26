@@ -304,7 +304,7 @@
   .pinmark.conflictmark{color:var(--warn); font-weight:700}
 
   .welcome{ grid-column:1 / -1; max-width:560px; background:var(--panel); border:1px solid var(--rule); border-radius:16px; padding:20px 22px } .welcome h3{ margin:0 0 6px; font-size:19px } .welcome p{ margin:0 0 14px; font-size:15px; line-height:1.5; color:var(--ink-2) }
-  .welrow{ display:flex; flex-wrap:wrap; gap:10px } .welrow .btn{ min-height:44px } #homeBooks .empty, #homeFolders .empty{ grid-column:1 / -1 }
+  .welrow{ display:flex; flex-wrap:wrap; gap:10px } .welrow .btn{ min-height:44px } .welcome .welapp{ margin:16px 0 0; padding-top:14px; border-top:1px solid var(--rule); font-size:14px } .welapp .btn{ min-height:36px; margin-left:4px; color:var(--ink) } #homeBooks .empty, #homeFolders .empty{ grid-column:1 / -1 }
   .empty{padding:22px 16px; color:var(--ink-2); font-size:13.5px; line-height:1.55}
   .empty b{color:var(--ink); font-weight:600}
 
@@ -4072,7 +4072,8 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
           <input type="range" id="setUIScale" min="85" max="130" step="5">
         </div>
         <div class="field" data-adv="1">
-          <button type="button" class="btn" id="privacyBtn">Your notes and who can see them</button>
+          <button type="button" class="btn" id="installBtn">Put Nibleaf among my apps</button>
+        <button type="button" class="btn" id="privacyBtn">Your notes and who can see them</button>
           <button type="button" class="btn" id="licencesBtn">What Nibleaf is made with</button>
           <button type="button" class="btn" id="screenBtn">Check how the screen is being used</button>
           <div class="pressbox" id="screenBox" hidden>
@@ -4646,7 +4647,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
     }]);
     tell("Nibleaf did not start", ["Something went wrong while it was starting. Your notes are still on this device; nothing was deleted.", "Try the first button, then the second one (it needs the internet)."], l);
   }
-  window.addEventListener("load", function(){ upTimer = setTimeout(notUp, 15000); });
+  window.addEventListener("load", function(){ upTimer = setTimeout(notUp, window.__marginPatience || 15000); });
 })();
 </script>
 
@@ -9908,7 +9909,7 @@ var MarginCore = (function(){
      put the password on the server. */
   function localMetaKey(k){
     if (!k) return true;
-    if (k === "deviceId" || k === "lastBackup" || k === "backupSnooze") return true;
+    if (k === "deviceId" || k === "lastBackup" || k === "backupSnooze" || k === "backupSafari") return true;
     if (k === "lastHash" || k === "openNotebooks" || k === "recentNotebooks") return true;
     if (k === "secPlace" || k === "gFold" || k === "nbFold" || k === "sFold") return true;
     if (k === "pageInkDepth" || k === "pageExtra") return true;
@@ -11304,6 +11305,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 <script id="ui">
 (function(){
   "use strict";
+  if (window.MarginBrowser && !MarginBrowser.runs) return;            /* this browser is too old, and that has been said: nothing is opened behind the words */
   var C = MarginCore;
   var $ = function(id){ return document.getElementById(id); };
   var pp = ppEarly();              /* an invitation leaves the address before anything else looks there: "people (accounts)" */
@@ -12009,7 +12011,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var x = document.createElement("button"); x.type = "button"; x.className = "btn" + (b[2] ? " primary" : ""); x.textContent = b[0]; x.dataset.go = b[1];
       x.addEventListener("click", function(){ $(b[1]).click(); }); row.appendChild(x);
     });
-    c.appendChild(row); folderHost.innerHTML = ""; bookHost.innerHTML = ""; bookHost.appendChild(c);
+    c.appendChild(row);
+    if (!instOn()){                                                  /* in a tab: the other way to have it, and on an iPad the one that keeps the notes */
+      var a = document.createElement("p"), ab = document.createElement("button"), w = instWhere(); a.className = "welapp"; ab.type = "button"; ab.className = "btn"; ab.textContent = "As an app"; ab.addEventListener("click", instDo);
+      a.appendChild(document.createTextNode(w === "ipad" || w === "mac" ? "First put it among your apps: Safari empties the store of a website that was not opened for seven days, and the notes with it. " : "It can stand among your apps as well, with its own icon and the whole screen. "));
+      a.appendChild(ab); c.appendChild(a);
+    }
+    folderHost.innerHTML = ""; bookHost.innerHTML = ""; bookHost.appendChild(c);
   }
   if ($("homeAll")) $("homeAll").addEventListener("click", function(){
     state.homeGroupId = null;
@@ -36995,7 +37003,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   var SX_FRONT = [
     ["Your notes", ["sync"]],
     ["Writing", ["writing", "penbtn", "fingers", "pages", "typing"]],
-    ["The app", ["look", "bars", "rec"]],
+    ["The app", ["look", "bars", "rec", "asapp"]],
     ["Help", ["guide", "report", "about"]]
   ];
   /* Every page: its name, its icon, where its arrow leads, how it stands now, and its rows.
@@ -37185,6 +37193,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       ["sw", "setTapHear", "Tap a word with a finger to hear it", "A small button with the time appears beside the word. Nothing plays before you press it."],
       ["note", "With the screen off, or another app in front, the tablet may give Nibleaf no sound. For a lecture, leave Nibleaf open."]
     ] },
+    asapp: { name: "Nibleaf as an app", icon: "arrow-down-to-line", press: "installBtn", words: "install home screen icon desktop taskbar dock pwa", now: function(){ return instOn() ? "It is one" : "Its own icon, the whole screen"; } },
     guide: { name: "What can I do here?", icon: "circle-question-mark", press: "featGuideBtn", now: function(){ return "Every tool and gesture, one line each"; } },
     report: { name: "Report a problem", icon: "message-square-quote", press: "faultBtn", words: "error bug fault crash broken wrong", now: function(){ return "Write down what went wrong, and copy it"; } },
     about: { name: "About Nibleaf", icon: "info", now: function(){ return "Build " + String(C.BUILD || "").split("\u00b7").pop().trim(); }, rows: [
@@ -39444,6 +39453,71 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function ffTakes(files){ return ff.on && Array.prototype.some.call(files || [], function(f){ return /^(md|txt|html|svg|csv|docx|tex|ipynb|zip|pdf)$/.test(ffKind(f.name, f.type, "")); }); }
   try { ffStart(); } catch (e) { console.error("files as pages stay away", e); }
   /* ================= Files that become pages, end ================= */
+
+  /* ================= Nibleaf as an app (b259) =================
+     In a tab of the browser everything works. As an app it has an icon of its own and the whole screen, and the browser treats what it stores as something to keep.
+     Chrome, Edge and Samsung Internet offer it by themselves (beforeinstallprompt): then one press does it. Where nothing is offered, and in Safari and Firefox, the way is said in
+     words, for the browser at hand. On an iPad or a Mac it is more than comfort: Safari empties the store of a website that was not opened for seven days, but not that of an app on the
+     Home Screen or in the Dock. And that app begins with a store of its own, so it is best done first; notes that are here already go over as a file. */
+  var inst = { ask: null, said: 0 };
+  function instOn(){
+    var is = function(m){ try { return window.matchMedia("(display-mode: " + m + ")").matches; } catch (e) { return false; } };
+    return is("standalone") || is("minimal-ui") || is("window-controls-overlay") || navigator.standalone === true;
+  }
+  function instWhere(){
+    var u = navigator.userAgent, apple = /Apple/.test(navigator.vendor || "");
+    if (/iPhone|iPad|iPod/.test(u) || (apple && /Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return "ipad";      /* an iPad says that it is a Mac; no Mac has fingers */
+    if (apple && /Macintosh/.test(u)) return "mac";
+    if (/SamsungBrowser/.test(u)) return "samsung";
+    if (/Firefox/.test(u)) return "firefox";
+    if (/Android/.test(u) || /^Linux (arm|aarch)/i.test(navigator.platform || "")) return "android";
+    return /Edg\//.test(u) ? "edge" : /Chrome\//.test(u) ? "chrome" : "other";
+  }
+  function instHow(){
+    var w = instWhere(), own = " Do it before you write much: the app begins empty. Notes that are here already: Settings, Sync and backup, \u201cSave everything\u201d, and open that file in the app.",
+        same = " Is it among your apps already? Then open it there, the notes are the same.";
+    return ({
+      ipad: "Tap the Share button of the browser (the square with the arrow), then \u201cAdd to Home Screen\u201d." + own,
+      mac: "At the very top, in the menu of Safari: File, then \u201cAdd to Dock\u201d." + own,
+      samsung: "Tap the three lines at the bottom right, then \u201cAdd page to\u201d, then \u201cHome screen\u201d." + same,
+      android: "Tap the three dots at the top right, then \u201cAdd to Home screen\u201d, then \u201cInstall\u201d." + same,
+      firefox: "Firefox puts web pages among the apps on a phone or tablet (three dots, \u201cAdd to Home screen\u201d), on a computer not everywhere. In Chrome or Edge it is one press; the notes that are here go there as a file.",
+      edge: "Click the three dots at the top right, \u201cMore tools\u201d, \u201cApps\u201d, then \u201cInstall this site as an app\u201d." + same,
+      chrome: "Click the three dots at the top right, \u201cCast, save and share\u201d, then \u201cInstall page as app\u201d." + same
+    })[w] || "Look in the menu of this browser for \u201cInstall\u201d or \u201cAdd to Home screen\u201d.";
+  }
+  function instDo(){
+    if (instOn()) return say("It is one already: this is the app, not a tab of the browser.");
+    var q = inst.ask; if (!q) return say(instHow());
+    inst.ask = null;                                                 /* the browser lets it be asked once */
+    try { Promise.resolve(q.prompt()).then(function(){ return q.userChoice; }).then(function(c){ if (c && c.outcome !== "accepted") hint("Not now, then. Settings has it, under \u201cNibleaf as an app\u201d."); }, function(){ say(instHow()); }); }
+    catch (e) { say(instHow()); }
+  }
+  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); inst.ask = e; });
+  window.addEventListener("appinstalled", function(){ inst.ask = null; hint("Nibleaf is among your apps now, with the same notes."); var w = document.querySelector(".welapp"); if (w) w.remove(); });
+  if ($("installBtn")) $("installBtn").addEventListener("click", instDo);
+  /* Safari's seven days, said to somebody who has begun to write in a tab: once a day, until it is an app. Everywhere else a store that is never emptied by the calendar, and the question
+     about a second copy (b256), are enough. */
+  function instSafari(){
+    var w = instWhere(); if (instOn() || (w !== "ipad" && w !== "mac") || !(state.notebooks || []).length) return;
+    C.getMeta("backupSafari", 0).then(function(t){
+      if (Date.now() - (Number(t) || 0) < 864e5 || !$("notice").hidden) return;
+      C.setMeta("backupSafari", Date.now());
+      say("Safari empties the store of a website that was not opened for seven days, and your notes would be gone. As an app Nibleaf keeps them.", "How?", function(){ setTimeout(function(){ say(instHow()); }, 50); }, "Later");
+    }).catch(function(){});
+  }
+  setTimeout(instSafari, 6000);
+  /* "Open with Nibleaf" on a computer (file_handlers in manifest.webmanifest): the file comes in like one that is dropped on the page */
+  if (window.launchQueue && launchQueue.setConsumer) launchQueue.setConsumer(function(p){
+    var l = p && p.files ? Array.prototype.slice.call(p.files) : []; if (!l.length) return;
+    Promise.all(l.map(function(h){ return h.getFile(); })).then(function(files){ ffReady(function(){ ffOpen(files); }); }, function(){ say("That file could not be read."); });
+  });
+  /* Apple's pencil over something one can type into: iPadOS takes the strokes for itself and makes typed words of them. Not where the pen writes. Only Apple's touches say what kind they
+     are, so no other device comes here; on a real iPad nobody has tried it yet. */
+  if (window.Touch && "touchType" in Touch.prototype) ["touchstart", "touchmove"].forEach(function(k){
+    document.addEventListener(k, function(e){ var t = e.changedTouches[0]; if (t && t.touchType === "stylus" && ink.mode !== "type" && e.cancelable && t.target.closest && t.target.closest("#paper, #pracPaper")) e.preventDefault(); }, { passive: false, capture: true });
+  });
+  /* ================= Nibleaf as an app, end ================= */
 
   /* ================= Pages for Claude, begin (b223) =================
      Pages leave Margin as one file that Claude reads well and that anybody can open: a PDF. Every

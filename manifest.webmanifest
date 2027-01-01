@@ -17,6 +17,11 @@
     { "src": "icon-leaf-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-leaf-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "file_handlers": [
+    { "action": "./index.html",
+      "accept": { "application/pdf": [".pdf"], "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"], "text/markdown": [".md", ".markdown"],
+                  "application/x-ipynb+json": [".ipynb"], "application/x-tex": [".tex"], "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"] } }
+  ],
   "share_target": {
     "action": "./share", "method": "POST", "enctype": "multipart/form-data",
     "params": {
