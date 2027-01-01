@@ -38821,6 +38821,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
 
   /* ---- .zip, and .docx, which is one ----
      Its table of contents stands at the end; every file in it can be unpacked by itself. */
+  var FF_MOST = 120e6;
   function ffZip(buf){
     var v = new DataView(buf), n = v.byteLength, at = -1, i, p, list = [], dec = new TextDecoder();
     for (i = n - 22; i >= 0 && i > n - 65558; i--) if (v.getUint32(i, true) === 0x06054b50){ at = i; break; }
@@ -38834,11 +38835,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return { list: list, find: find, get: function(f){
       f = typeof f === "string" ? find(f) : f; if (!f) return Promise.resolve(null);
       if (f.locked) return Promise.reject(new Error("it has a password"));
-      if (f.full > 120e6) return Promise.reject(new Error("a file in it is too large")); 
+      if (f.full > FF_MOST) return Promise.reject(new Error("a file in it is too large"));
       var from = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), raw = new Uint8Array(buf, from, f.size);
       if (f.how === 0) return Promise.resolve(new Blob([raw]));
       if (f.how !== 8) return Promise.reject(new Error("a file in it is packed in a way this app does not know"));
-      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob().catch(function(){ throw new Error("it is damaged"); });
+      return nsFlow(new Blob([raw]), new DecompressionStream("deflate-raw"), FF_MOST).catch(function(e){ throw new Error(e && e.message === "too large" ? "a file in it is too large" : "it is damaged"); });      /* counted while it unpacks: what it says of its own size need not be true */
     } };
   }
   var FF_PIC = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif", svg: "image/svg+xml" };
@@ -40227,8 +40228,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function nsSize(n){ return n > 1e6 ? Math.round(n / 104857.6) / 10 + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
   function nsHome(){ return location.origin + location.pathname.replace(/index\.html$/, ""); }
   function nsFlow(b, how, most){
-    var n = 0, s = b.stream().pipeThrough(how); if (most) s = s.pipeThrough(new TransformStream({ transform: function(c, to){ n += c.byteLength; if (n > most) to.error(new Error("too large")); else to.enqueue(c); } }));
-    return new Response(s).blob();
+    var n = 0, big = null, s = b.stream().pipeThrough(how); if (most) s = s.pipeThrough(new TransformStream({ transform: function(c, to){ n += c.byteLength; if (n > most) to.error(big = new Error("too large")); else to.enqueue(c); } }));
+    return new Response(s).blob().catch(function(e){ throw big || e; });
   }
   function nsInside(head, file){
     var m = /^%PDF-1\.\d\n[^\n]{1,12}\n\d+ 0 obj\n<<\/Type\/MarginNotebook\/V (\d+)\/Length (\d+)\/Filter\/FlateDecode>>stream\n/.exec(head); if (!m) return null;

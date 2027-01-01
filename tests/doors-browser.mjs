@@ -2,7 +2,7 @@
    big-19-nothingruns looks after scripts. Here: names of the app and of the browser on parts of a page, things that are fastened to the screen and lie over every button, the browser's own rule that refuses
    scripts as a second wall, and a page that takes the whole app down with it each time it is opened (the page of last time opens by itself).
    Run: node tests/browser-run.mjs doors */
-import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+import zlib from "node:zlib"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 import { openTab, makeFixture, openNote, call, ev, sleep, kit, waitFor, APP } from "./_browser.mjs";
 const T = kit(), here = path.dirname(fileURLToPath(import.meta.url)), GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const html = fs.readFileSync(path.join(here, "../index.html"), "utf8"), IDS = [...new Set([...html.matchAll(/<[a-z]+[^<>\n]*?\sid="([\w-]+)"/g)].map(m => m[1]).concat([...html.matchAll(/\.id\s*=\s*"([\w-]+)"/g)].map(m => m[1])))].filter(i => i !== "body");
@@ -56,6 +56,18 @@ try {
     const one = s => new Promise(r => { const e = document.createElement("script"); e.src = s; e.onload = () => r(true); e.onerror = () => r(false); document.head.appendChild(e); }), u = URL.createObjectURL(new Blob(["window.__own = 1"], { type: "text/javascript" }));
     const a = await one("pdf.min.js") && !!window.pdfjsLib, b = await one("pdf-lib.min.js") && !!window.PDFLib, d = await one(u) && window.__own === 1; window.pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
     const w = await new Promise(r => { const k = new Worker("pdf.worker.min.js"); k.onerror = () => r(false); setTimeout(() => { k.terminate(); r(true); }, 900); }); return a && b && d && w; }));
+
+  T.head("a packed file that swells:");
+  /* 200 KB that become 200 MB, and say of themselves that they are a thousand letters */
+  const zip = (name, body, says) => { const raw = zlib.deflateRawSync(body, { level: 9 }), n = Buffer.from(name), h = Buffer.alloc(30), e = Buffer.alloc(46), z = Buffer.alloc(22), crc = zlib.crc32 ? zlib.crc32(body) : 0;
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(8, 8); h.writeUInt32LE(crc, 14); h.writeUInt32LE(raw.length, 18); h.writeUInt32LE(says, 22); h.writeUInt16LE(n.length, 26);
+    e.writeUInt32LE(0x02014b50, 0); e.writeUInt16LE(20, 4); e.writeUInt16LE(20, 6); e.writeUInt16LE(8, 10); e.writeUInt32LE(crc, 16); e.writeUInt32LE(raw.length, 20); e.writeUInt32LE(says, 24); e.writeUInt16LE(n.length, 28);
+    z.writeUInt32LE(0x06054b50, 0); z.writeUInt16LE(1, 8); z.writeUInt16LE(1, 10); z.writeUInt32LE(46 + n.length, 12); z.writeUInt32LE(30 + n.length + raw.length, 16); return Buffer.concat([h, n, raw, e, n, z]); };
+  const bomb = zip("a.md", Buffer.alloc(2e8, 65), 1000); await openNote(c, fx, 0, { immerse: false });
+  const said = await call(c, async function(b64, was){
+    const u = Uint8Array.from(atob(b64), x => x.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([u], "small.zip", { type: "application/zip" })); const i = document.getElementById("ffFile"); i.files = dt.files; i.dispatchEvent(new Event("change"));
+    for (let k = 0; k < 120; k++){ await new Promise(r => setTimeout(r, 250)); const n = document.getElementById("notice"), d = document.getElementById("ffDlg"); if (!n.hidden && /small|a\.md/.test(n.innerText)) return n.innerText; if (d && d.open && /large|could not/i.test(d.innerText)) return d.innerText; } return "nothing was said"; }, bomb.toString("base64"));
+  T.eq("it is stopped while it unpacks, and that is said", /too large/.test(said), said); await ev(c, `document.querySelectorAll("dialog[open]").forEach(d => d.close()), true`);
 
   T.head("a page that takes the app down with it:");
   const start = () => openTab({ width: 876, height: 1300, dpr: 1 });                  /* it starts the app without an address, as from the icon */
