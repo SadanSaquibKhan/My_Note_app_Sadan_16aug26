@@ -39678,7 +39678,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The outline of a stroke is a hundred and fifty short lines. Written down like that, a page full of writing took 650 KB; as curves that stay within a tenth of a unit (a fortieth of a
      millimetre) of them it takes a fifth of it. P. J. Schneider's way: one curve through a stretch, a look where it is farthest off, and two where one does not do. Corners stay corners. */
   function tcCurves(p){
-    var n = p.length / 2, out = [tcTen(p[0]) + " " + tcTen(p[1]) + " m"], q = [p[0], p[1]], i, TOL = .1 * .1;
+    var n = p.length / 2, out = [tcTen(p[0]) + " " + tcTen(p[1]) + " m"], q = [p[0], p[1]], i, lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (i = 0; i < p.length; i++){ lo[i&1] = Math.min(lo[i&1], p[i]); hi[i&1] = Math.max(hi[i&1], p[i]); }
+    var tol = Math.min(.1, .025 * Math.max(hi[0] - lo[0], hi[1] - lo[1])), TOL = tol * tol;      /* a full stop is two units wide: a tenth of one is much there */
     for (i = 1; i < n; i++) if (Math.abs(p[2*i] - q[q.length-2]) + Math.abs(p[2*i+1] - q[q.length-1]) > .02) q.push(p[2*i], p[2*i+1]);
     n = q.length / 2; if (n < 2) return out[0];
     var X = function(i){ return q[2*i]; }, Y = function(i){ return q[2*i+1]; }, unit = function(x, y){ var l = Math.sqrt(x * x + y * y) || 1; return [x / l, y / l]; };
