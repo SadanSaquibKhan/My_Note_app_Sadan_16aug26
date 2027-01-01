@@ -39581,13 +39581,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return C.reviveAsset(f.getAttribute("data-img")).then(function(){ return C.getAsset(f.getAttribute("data-img")); }).then(function(p){
           if (!p || !(p.blob instanceof Blob) || !p.blob.size){ tc.missing++; return null; }      /* said at the end: it was left out without a word (11-14) */
           if (p.w && p.h) reserveBox(f, p.w, p.h, im);
-          return lhBits(p.blob).then(function(src){ return src instanceof Blob ? createImageBitmap(src) : src; }).then(function(bm){ return { im: im, bm: bm, drawn: /svg/.test(p.blob.type) }; });
+          return lhBits(p.blob).then(function(src){ return src instanceof Blob ? createImageBitmap(src) : src; }).then(function(bm){ return { im: im, bm: bm, drawn: /svg/.test(p.blob.type), src: p.src && !p.orig ? p.src : null }; });
         }).catch(function(){ tc.missing++; return null; });
       })).then(function(pics){
         var pg = st.body.parentNode.getBoundingClientRect(), off = $("paper") && $("paper").clientWidth ? inkInset($("paper")) : (typeof ink.pin === "number" ? ink.pin : ink.insetSeen || 0);
         var rect = function(e){ var r = e.getBoundingClientRect(); return { x: r.left - pg.left, y: r.top - pg.top, w: r.width, h: r.height }; };
         var strokes = ((a && a.strokes) || []).filter(function(s){ return s && s.pts && s.pts.length > 2; });
-        var P = { n: n, off: off, strokes: strokes, pics: pics.filter(Boolean).map(function(p){ var r = rect(p.im); r.bm = p.bm; r.drawn = p.drawn; r.pdf = !!p.im.closest(".pdfpage"); return r; }), text: tcText(st.body, pg), x0: 0, x1: 794, end: 0, pdf: 0 };
+        var P = { n: n, off: off, strokes: strokes, pics: pics.filter(Boolean).map(function(p){ var r = rect(p.im); r.bm = p.bm; r.drawn = p.drawn; r.src = p.src; r.pdf = !!p.im.closest(".pdfpage"); return r; }), text: tcText(st.body, pg), x0: 0, x1: 794, end: 0, pdf: 0 };
         strokes.forEach(function(s){
           var p = s.pts, w = s.width * (s.tool === "marker" ? 2 : 1), i, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (i = 0; i + 1 < p.length; i += 3){ if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i+1] < y0) y0 = p[i+1]; if (p[i+1] > y1) y1 = p[i+1]; }
           s = { s: s, y0: y0 - w, y1: y1 + w, x0: x0 - off - w, x1: x1 - off + w }; P.end = Math.max(P.end, s.y1); P.x0 = Math.min(P.x0, x0 - off - 8); P.x1 = Math.max(P.x1, x1 - off + 8); (P.ink = P.ink || []).push(s);
@@ -39660,14 +39660,92 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     x.fillStyle = "#1a1d1b"; P.text.forEach(function(t){ if (t.y < cut[1] && t.y + t.h > cut[0]){ x.font = Math.round(t.h * .8) + "px sans-serif"; x.fillText(t.s, t.x, t.y + t.h * .78, Math.max(10, t.w)); } });
   }
 
+  /* ---- plain: the handwriting as lines, not as dots (b260) ----
+     Until then a sheet was one picture with 200 dots to the inch: soft as soon as somebody went nearer, and grey at the edges in print. The strokes are drawn by the very same code as
+     on the screen (drawStroke); here it draws into something that writes down what a PDF calls it. Ten to a unit of the page is finer than any printer. What it does not know, it does not
+     guess: an error, and the sheet becomes a picture as before. */
+  function TcPath(){ this.d = []; this.run = null; }
+  TcPath.prototype = {
+    end: function(){ var r = this.run; this.run = null; if (r && r.length > 2) this.d.push(tcCurves(r)); else if (r) this.d.push(tcTen(r[0]) + " " + tcTen(r[1]) + " m"); },
+    moveTo: function(x, y){ this.end(); this.run = [x, y]; },
+    lineTo: function(x, y){ if (!this.run){ this.d.push(tcTen(x) + " " + tcTen(y) + " l"); return; } this.run.push(x, y); },
+    bezierCurveTo: function(a, b, c, d, e, f){ if (this.run) this.end(); this.d.push([a, b, c, d, e, f].map(tcTen).join(" ") + " c"); },
+    closePath: function(){ var r = this.run; if (r && r.length > 2) r.push(r[0], r[1]); this.end(); this.d.push("h"); },
+    addPath: function(p){ this.end(); p.end(); this.d = this.d.concat(p.d); },
+    out: function(){ this.end(); return this.d.join("\n"); }
+  };
+  function tcTen(v){ return Math.round(v * 10); }
+  /* The outline of a stroke is a hundred and fifty short lines. Written down like that, a page full of writing took 650 KB; as curves that stay within a tenth of a unit (a fortieth of a
+     millimetre) of them it takes a fifth of it. P. J. Schneider's way: one curve through a stretch, a look where it is farthest off, and two where one does not do. Corners stay corners. */
+  function tcCurves(p){
+    var n = p.length / 2, out = [tcTen(p[0]) + " " + tcTen(p[1]) + " m"], q = [p[0], p[1]], i, TOL = .1 * .1;
+    for (i = 1; i < n; i++) if (Math.abs(p[2*i] - q[q.length-2]) + Math.abs(p[2*i+1] - q[q.length-1]) > .02) q.push(p[2*i], p[2*i+1]);
+    n = q.length / 2; if (n < 2) return out[0];
+    var X = function(i){ return q[2*i]; }, Y = function(i){ return q[2*i+1]; }, unit = function(x, y){ var l = Math.sqrt(x * x + y * y) || 1; return [x / l, y / l]; };
+    var line = function(i){ out.push(tcTen(X(i)) + " " + tcTen(Y(i)) + " l"); }, last = 0;
+    var curve = function(b, e){ out.push(tcTen(b[0]) + " " + tcTen(b[1]) + " " + tcTen(b[2]) + " " + tcTen(b[3]) + " " + tcTen(X(e)) + " " + tcTen(Y(e)) + " c"); };
+    var fit = function(a, e, t1, t2, deep){
+      if (e - a === 1){ line(e); return; }
+      var u = [0], k, j; for (k = a + 1; k <= e; k++) u.push(u[k-a-1] + Math.hypot(X(k) - X(k-1), Y(k) - Y(k-1))); var all = u[u.length-1]; for (k = 0; k < u.length; k++) u[k] /= all;
+      var b, worst, at;
+      for (j = 0; j < 4; j++){
+        var c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0, ax = X(a), ay = Y(a), ex = X(e), ey = Y(e);
+        for (k = a; k <= e; k++){ var v = u[k-a], w = 1 - v, b0 = w * w * w, b1 = 3 * v * w * w, b2 = 3 * v * v * w, b3 = v * v * v, px = t1[0] * b1, py = t1[1] * b1, rx = t2[0] * b2, ry = t2[1] * b2;
+          c00 += px * px + py * py; c01 += px * rx + py * ry; c11 += rx * rx + ry * ry; var dx = X(k) - (ax * (b0 + b1) + ex * (b2 + b3)), dy = Y(k) - (ay * (b0 + b1) + ey * (b2 + b3)); x0 += px * dx + py * dy; x1 += rx * dx + ry * dy; }
+        var det = c00 * c11 - c01 * c01, l1 = det ? (x0 * c11 - x1 * c01) / det : 0, l2 = det ? (c00 * x1 - c01 * x0) / det : 0, seg = Math.hypot(ex - ax, ey - ay);
+        if (!(l1 > 1e-3 * seg) || !(l2 > 1e-3 * seg) || l1 > 3 * all || l2 > 3 * all) l1 = l2 = seg / 3;
+        b = [ax + t1[0] * l1, ay + t1[1] * l1, ex + t2[0] * l2, ey + t2[1] * l2]; worst = 0; at = (a + e) >> 1;
+        var nu = [];
+        for (k = a; k <= e; k++){ v = u[k-a]; w = 1 - v; var gx = ax * w * w * w + 3 * b[0] * v * w * w + 3 * b[2] * v * v * w + ex * v * v * v, gy = ay * w * w * w + 3 * b[1] * v * w * w + 3 * b[3] * v * v * w + ey * v * v * v, hx = gx - X(k), hy = gy - Y(k), r = hx * hx + hy * hy; if (r > worst && k > a && k < e){ worst = r; at = k; }
+          var d1x = 3 * (w * w * (b[0] - ax) + 2 * v * w * (b[2] - b[0]) + v * v * (ex - b[2])), d1y = 3 * (w * w * (b[1] - ay) + 2 * v * w * (b[3] - b[1]) + v * v * (ey - b[3])), d2x = 6 * (w * (b[2] - 2 * b[0] + ax) + v * (ex - 2 * b[2] + b[0])), d2y = 6 * (w * (b[3] - 2 * b[1] + ay) + v * (ey - 2 * b[3] + b[1]));
+          var den = d1x * d1x + d1y * d1y + hx * d2x + hy * d2y; nu.push(den ? Math.max(0, Math.min(1, v - (hx * d1x + hy * d1y) / den)) : v); }
+        if (worst <= TOL){ curve(b, e); return; }
+        if (worst > TOL * 25) break; u = nu;
+      }
+      var t = unit(X(at-1) - X(at+1), Y(at-1) - Y(at+1)); fit(a, at, t1, t, deep + 1); fit(at, e, [-t[0], -t[1]], t2, deep + 1);
+    };
+    var stretch = function(a, e){ if (e - a < 3){ for (var k = a + 1; k <= e; k++) line(k); return; } fit(a, e, unit(X(a+1) - X(a), Y(a+1) - Y(a)), unit(X(e-1) - X(e), Y(e-1) - Y(e)), 0); };
+    for (i = 1; i < n - 1; i++){ var f = unit(X(i) - X(i-1), Y(i) - Y(i-1)), g = unit(X(i+1) - X(i), Y(i+1) - Y(i)); if (f[0] * g[0] + f[1] * g[1] < .8){ stretch(last, i); last = i; } }
+    stretch(last, n - 1); return out.join("\n");
+  }
+  function tcCtx(){
+    var out = [], gs = {}, was = {}, stack = [], cur = new TcPath(), dash = [], KEEP = ["globalAlpha", "fillStyle", "strokeStyle", "lineWidth", "lineCap", "lineJoin"];
+    var hue = function(c){ var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c); if (!m) throw new Error("a colour a PDF does not know: " + c); m = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]; return [0, 2, 4].map(function(i){ return Math.round(parseInt(m.substr(i, 2), 16) / 2.55) / 100; }).join(" "); };
+    var put = function(k, v){ if (was[k] !== v){ was[k] = v; out.push(v); } }, see = function(){ var a = Math.max(1, Math.min(100, Math.round(c.globalAlpha * 100))); gs[a] = 1; put("gs", "/MnA" + a + " gs"); };
+    var c = { _px: 2.1, globalAlpha: 1, fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", out: out, gs: gs,
+      save: function(){ stack.push([KEEP.map(function(k){ return c[k]; }), dash]); }, restore: function(){ var l = stack.pop(); KEEP.forEach(function(k, i){ c[k] = l[0][i]; }); dash = l[1]; },
+      setLineDash: function(l){ dash = l; }, beginPath: function(){ cur = new TcPath(); }, moveTo: function(x, y){ cur.moveTo(x, y); }, lineTo: function(x, y){ cur.lineTo(x, y); }, bezierCurveTo: function(a, b, d, e, f, g){ cur.bezierCurveTo(a, b, d, e, f, g); },
+      fill: function(p){ if (!(p instanceof TcPath)) throw new Error("no path"); var d = p.out(); if (!d) return; see(); put("rg", hue(c.fillStyle) + " rg"); out.push(d, "f"); },
+      stroke: function(){ var d = cur.out(); if (!d) return; see(); put("RG", hue(c.strokeStyle) + " RG"); put("w", Math.round(c.lineWidth * 10) + " w"); put("J", { butt: 0, round: 1, square: 2 }[c.lineCap] + " J"); put("j", { miter: 0, round: 1, bevel: 2 }[c.lineJoin] + " j");
+        put("d", "[" + dash.map(function(v){ return Math.max(.1, Math.round(v * 100) / 10); }).join(" ") + "] 0 d"); out.push(d, "S"); } };
+    return c;
+  }
+  /* the strokes between two heights of a page; the lines of the paper too where no picture carries them. In tenths of a unit of the page, y downwards: whoever puts it on a sheet turns it round (tcPdf) */
+  function tcLines(P, cut, paper){
+    var c = tcCtx(), i, own = window.Path2D, dark = document.body.classList.contains("dark");
+    if (paper){
+      c.strokeStyle = paper.grid ? "#e6ebef" : "#dfe6ec"; c.lineWidth = .8; c.beginPath();
+      for (i = Math.ceil(cut[0] / paper.step) * paper.step; i < cut[1]; i += paper.step){ c.moveTo(P.off, i); c.lineTo(794 + P.off, i); }
+      if (paper.grid) for (i = 0; i <= 794; i += paper.step){ c.moveTo(i + P.off, cut[0]); c.lineTo(i + P.off, cut[1]); } c.stroke();
+    }
+    if (dark) document.body.classList.remove("dark");
+    /* drawStroke makes its outlines with Path2D, and what is in one of those cannot be read: for this moment it makes them with ours. Nothing waits in between. */
+    try { window.Path2D = TcPath; (P.ink || []).forEach(function(s){ if (s.y0 < cut[1] && s.y1 > cut[0]) drawStroke(c, s.s, true); }); } finally { window.Path2D = own; if (dark) document.body.classList.add("dark"); }
+    return { ops: c.out.join("\n"), gs: Object.keys(c.gs) };
+  }
+
   /* ---- plain: one sheet -> its picture ---- */
   var TC_HEAD = 30;
-  function tcSheet(st, P, cut, label){
-    var w = P.x1 - P.x0, h = cut[1] - cut[0], k = Math.min(2.1, tc.wide / w), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round((h + TC_HEAD) * k);
+  function tcPaper(P){
+    var own = paperOf(P.n.notebookId).paper, grid = P.n.html && /data-pdfpage/.test(P.n.html) ? 0 : { grid: 26, graph: 12, dot: 24 }[own]; if (!grid && !(own === "lined" && !P.pdf)) return null; return { grid: !!grid, step: grid || lookOf(P.n).l };
+  }
+  function tcSeen(P, cut){ return P.words || P.pics.some(function(r){ return r.y < cut[1] && r.y + r.h > cut[0]; }); }      /* something only a picture can show */
+  function tcSheet(st, P, cut, label, lines){                            /* lines: the handwriting comes as lines (tcLines); the picture holds the rest, and is only the line with the name where there is no rest */
+    var w = P.x1 - P.x0, h = lines && !tcSeen(P, cut) ? 0 : cut[1] - cut[0], k = Math.min(2.1, tc.wide / w), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round((h + TC_HEAD) * k);
     var x = cv.getContext("2d", { willReadFrequently: true }), own = paperOf(P.n.notebookId).paper, grid = { grid: 26, graph: 12, dot: 24 }[own], i;
     x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = "#4a5560"; x.font = "600 13px sans-serif"; x.textBaseline = "alphabetic"; x.fillText(label, 12, 19, w - 24);
-    x.fillStyle = "#c9d0d6"; x.fillRect(0, TC_HEAD - 2, w, 1);
+    x.fillStyle = "#c9d0d6"; x.fillRect(0, TC_HEAD - 2, w, 1); if (!h) return Promise.resolve(cv);
     x.save(); x.beginPath(); x.rect(0, TC_HEAD, w, h); x.clip(); x.translate(-P.x0, TC_HEAD - cut[0]);
     if (P.n.html && /data-pdfpage/.test(P.n.html)) grid = 0;
     if (grid || (own === "lined" && !P.pdf)){
@@ -39677,6 +39755,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     x.imageSmoothingQuality = "high";
     P.pics.forEach(function(r){ if (r.y < cut[1] && r.y + r.h > cut[0]) x.drawImage(r.bm, r.x, r.y, r.w, r.h); });
     return (!P.words ? Promise.resolve() : tc.hand ? Promise.resolve(tcByHand(x, P, cut)) : tcWords(st, P.x0, cut[0], w, h, k).then(function(im){ x.drawImage(im, P.x0, cut[0], w, h); }, function(){ tcByHand(x, P, cut); })).then(function(){
+      if (lines){ x.restore(); return cv; }
       x.translate(-P.off, 0);
       var dark = document.body.classList.contains("dark"); if (dark) document.body.classList.remove("dark");                       /* the colours of the light paper; nothing is shown in between */
       try { P.ink.forEach(function(s){ if (s.y0 < cut[1] && s.y1 > cut[0]) drawStroke(x, s.s, true); }); } finally { if (dark) document.body.classList.add("dark"); }
@@ -39716,12 +39795,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (own){ open(own); put("<</Type/MarginNotebook/V 1/Length " + inside.size + "/Filter/FlateDecode>>stream\n"); parts.push(inside); at += inside.size; put("\nendstream\nendobj\n"); }
     return sheets.reduce(function(ch, s){
       return ch.then(function(){
-        var W = s.pt, H = W * s.img.h / s.img.w, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(H) + " 0 0 cm /I Do Q\n";
+        if (s.hold){ obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<<>>>>"); obj(s.body, "null"); obj(s.pic, "null"); return; }      /* tcMerge puts the PDF's page here */
+        var W = s.pt, pic = W * s.img.h / s.img.w, H = s.h ? W * s.h / s.w : pic, f = W / s.img.w, t = "q " + num(W) + " 0 0 " + num(pic) + " 0 " + num(H - pic) + " cm /I Do Q\n", gs = "";
+        if (s.vec && s.vec.ops){ var u = W / s.w, top = H - TC_HEAD * u; t += "q 0 0 " + num(W) + " " + num(top) + " re W n " + (u / 10).toFixed(6) + " 0 0 " + (-u / 10).toFixed(6) + " " + (-s.vec.x * u).toFixed(3) + " " + (top + s.vec.y * u).toFixed(3) + " cm\n" + s.vec.ops + "\nQ\n";
+          gs = "/ExtGState<<" + s.vec.gs.map(function(a){ return "/MnA" + a + "<</ca " + a / 100 + "/CA " + a / 100 + ">>"; }).join("") + ">>"; }
         if (s.text.length){ t += "BT 3 Tr\n"; s.text.forEach(function(x){
           var size = Math.max(3, x.h * .78 * f), n = Array.from(x.s).length, wide = n * .5 * size; if (!n || !(x.w > 0)) return;
           t += "/F " + num(size) + " Tf " + num(Math.max(5, Math.min(900, 100 * x.w * f / wide))) + " Tz 1 0 0 1 " + num(x.x * f) + " " + num(H - (x.y + x.h * .8) * f) + " Tm <" + glyphs(x.s) + "> Tj\n"; }); t += "ET\n"; }
         return tcZip(enc.encode(t)).then(function(z){
-          obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + num(W) + " " + num(H) + "]/Contents " + s.body + " 0 R/Resources<</XObject<</I " + s.pic + " 0 R>>/Font<</F 3 0 R>>>>" + (s.link ? "/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[" + [s.link.x * f, H - (s.link.y + s.link.h) * f, (s.link.x + s.link.w) * f, H - s.link.y * f].map(num).join(" ") + "]/A<</S/URI/URI(" + s.link.url.replace(/[()\\]/g, "") + ")>>>>]" : "") + ">>");
+          obj(s.page, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + num(W) + " " + num(H) + "]/Contents " + s.body + " 0 R/Resources<</XObject<</I " + s.pic + " 0 R>>/Font<</F 3 0 R>>" + gs + ">>" + (s.link ? "/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[" + [s.link.x * f, H - (s.link.y + s.link.h) * f, (s.link.x + s.link.w) * f, H - s.link.y * f].map(num).join(" ") + "]/A<</S/URI/URI(" + s.link.url.replace(/[()\\]/g, "") + ")>>>>]" : "") + ">>");
           stream(s.body, "/Filter/FlateDecode", z);
           stream(s.pic, "/Type/XObject/Subtype/Image/Width " + s.img.w + "/Height " + s.img.h + "/BitsPerComponent 8" + (s.img.jpeg ? "/ColorSpace/DeviceRGB/Filter/DCTDecode" : "/ColorSpace[/Indexed/DeviceRGB " + (s.img.colours - 1) + "<" + s.img.pal + ">]/Filter/FlateDecode"), s.img.data);
         });
@@ -39742,6 +39824,89 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var from = at, tab = "xref\n0 " + id + "\n0000000000 65535 f \n"; for (i = 1; i < id; i++) tab += ("0000000000" + xref[i]).slice(-10) + " 00000 n \n";
       put(tab + "trailer\n<</Size " + id + "/Root 1 0 R/Info 5 0 R>>\nstartxref\n" + from + "\n%%EOF\n");
       return new Blob(parts, { type: "application/pdf" });
+    });
+  }
+
+  /* ---- plain: the pages of a PDF as they came (b260) ----
+     A page that was made from a PDF went out as a photograph of it: no word in it could be marked or found, and fifty slides became five times as heavy. The file itself is kept since b254.
+     Now the page comes out of it (pdf-lib, MIT, 525 KB, fetched when it is needed and never before), with the handwriting on it as lines. What goes by hand here and why:
+     - Only the pages that are there, never the file. A link to another page of the PDF would bring that page along, and so would a store of pictures that all pages share: so only links to the
+       internet stay, and of what a page may use only what it does use (tcBare).
+     - The box of the page grows where he wrote beside or below it. What the PDF hides outside its own box stays hidden.
+     - A locked or damaged file, one larger than 40 MB, a page with layers, one that was cut or turned, or with typed words on it: a picture as before. Nothing is said about it, nothing is missing. */
+  function tcLib(){
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    return tc.lib || (tc.lib = new Promise(function(res, rej){ var e = document.createElement("script"), no = function(){ tc.lib = null; e.remove(); rej(new Error("the program for PDF pages is not here")); }; e.src = "pdf-lib.min.js"; e.onload = function(){ if (window.PDFLib) res(window.PDFLib); else no(); }; e.onerror = no; document.head.appendChild(e); }));
+  }
+  /* the kept file, opened once for all its pages; null: not to be had */
+  function tcSource(f){
+    var d = tc.docs = tc.docs || {}; if (f in d) return Promise.resolve(d[f]);
+    return C.getAsset(f).then(function(a){ var b = a && a.blob; if (!b || !b.size || b.size > 40 * 1048576) return null; return tcLib().then(function(L){ return b.arrayBuffer().then(function(x){ return L.PDFDocument.load(x, { updateMetadata: false }); }); }).then(function(doc){ doc.each = b.size / Math.max(1, doc.getPageCount()); return doc; }); })
+      .catch(function(e){ console.warn("the PDF's own pages", e); return null; }).then(function(doc){ d[f] = doc; return doc; });
+  }
+  /* This page of the file, made ready to leave it: with nothing on it that leads to another page. Throws where it is not sure. */
+  function tcBare(L, doc, no){
+    var ctx = doc.context, N = function(k){ return L.PDFName.of(k); }, look = function(o){ return o === undefined ? undefined : ctx.lookup(o); }, dict = function(o){ o = look(o); return o instanceof L.PDFDict ? o : null; };
+    var node = doc.getPage(no - 1).node, done = node.tcBare; if (done) return; 
+    var words = function(x){ x = look(x); if (!x) return ""; if (x instanceof L.PDFArray){ var all = ""; for (var i = 0; i < x.size(); i++) all += words(x.get(i)) + "\n"; return all; }
+      var u = x instanceof L.PDFRawStream ? L.decodePDFRawStream(x).decode() : x.getUnencodedContents ? x.getUnencodedContents() : null, t = ""; if (!u) throw new Error("a page that cannot be read"); for (var k = 0; k < u.length; k += 32768) t += String.fromCharCode.apply(null, u.subarray(k, k + 32768)); return t; };
+    var USE = { XObject: /\/([^\s\/\[\]()<>{}%]+)\s+Do\b/g, Font: /\/([^\s\/\[\]()<>{}%]+)\s+[-+.\d]+\s+Tf\b/g, ExtGState: /\/([^\s\/\[\]()<>{}%]+)\s+gs\b/g, Pattern: /\/([^\s\/\[\]()<>{}%]+)\s+(?:scn|SCN)\b/g, Shading: /\/([^\s\/\[\]()<>{}%]+)\s+sh\b/g };
+    var forms = [];
+    /* only what these words use, and the same for every drawing within the drawing */
+    var thin = function(res, text, deep){
+      if (/\/OC\s*\/[^\s]+\s+BDC/.test(text)) throw new Error("a page with layers"); if (deep > 12) throw new Error("too deep");
+      var out = ctx.obj({}), more = ""; res.keys().forEach(function(k){ var n = String(k).slice(1); if (!USE[n] && n !== "Properties") out.set(k, res.get(k)); });
+      var xs = dict(res.get(N("XObject")));
+      if (xs){ var keep = ctx.obj({}), m, seen = {}, todo = text; USE.XObject.lastIndex = 0;
+        while ((m = USE.XObject.exec(todo))){ var key = N(m[1]), ref = xs.get(key); if (ref === undefined || seen[m[1]]) continue; seen[m[1]] = 1; keep.set(key, ref); var x = look(ref);
+          if (x && x.dict && x.dict.get(N("OC")) !== undefined) throw new Error("a page with layers");
+          if (x && x.dict && String(x.dict.get(N("Subtype"))) === "/Form" && forms.indexOf(x) < 0){ forms.push(x); var inner = words(x), own = dict(x.dict.get(N("Resources")));
+            if (own) x.dict.set(N("Resources"), thin(own, inner, deep + 1)); else { more += "\n" + inner; todo += "\n" + inner; } ["StructParent", "StructParents", "PieceInfo", "Metadata", "LastModified"].forEach(function(q){ x.dict.delete(N(q)); }); } }
+        out.set(N("XObject"), keep); }
+      ["Font", "ExtGState", "Pattern", "Shading"].forEach(function(n){ var d = dict(res.get(N(n))); if (!d) return; var l = ctx.obj({}), t = text + more, m; USE[n].lastIndex = 0; while ((m = USE[n].exec(t))){ var v = d.get(N(m[1])); if (v !== undefined) l.set(N(m[1]), v); } out.set(N(n), l); });
+      return out;
+    };
+    var res = dict(node.getInheritableAttribute(N("Resources"))) || ctx.obj({}); res = thin(res, words(node.get(N("Contents"))), 0);
+    var marks = look(node.get(N("Annots"))), list = [], i;
+    if (marks instanceof L.PDFArray) for (i = 0; i < marks.size(); i++){
+      var a = dict(marks.get(i)); if (!a) continue; var kind = String(look(a.get(N("Subtype")))), act = dict(a.get(N("A"))), uri = act && String(look(act.get(N("S")))) === "/URI" ? look(act.get(N("URI"))) : null; if (kind === "/Popup" || (kind === "/Link" && !uri)) continue;
+      var b = ctx.obj({}); ["Type", "Subtype", "Rect", "AP", "AS", "F", "C", "CA", "Border", "BS", "QuadPoints", "InkList", "L", "LE", "Vertices", "IC", "BE", "RD"].forEach(function(k){ var v = a.get(N(k)); if (v !== undefined) b.set(N(k), v); });
+      if (uri){ var go = ctx.obj({}); go.set(N("S"), N("URI")); go.set(N("URI"), uri); b.set(N("A"), go); } list.push(b); }
+    node.keys().forEach(function(k){ if (!/^\/(Type|Parent|Contents|MediaBox|CropBox|Rotate|Group|UserUnit)$/.test(String(k))) node.delete(k); });
+    node.set(N("Resources"), res); if (list.length) node.set(N("Annots"), ctx.obj(list)); node.tcBare = true;
+  }
+  /* may this page come out of the file? -> { f, p, r: where the PDF's page lies on ours } or null */
+  function tcOwnPage(P, job){
+    var r = P.pics.length === 1 && P.pics[0]; if (!r || !r.pdf || !r.src || !r.src.f || !r.src.p || P.words || job.inside || tc.noSrc) return Promise.resolve(null);
+    return tcSource(r.src.f).then(function(doc){
+      if (!doc || r.src.p > doc.getPageCount()) return null;
+      try { tcBare(window.PDFLib, doc, r.src.p); } catch (e) { console.warn("a PDF's page stays a picture", e); return null; }
+      var w = r.src.w || 1; return { f: r.src.f, p: r.src.p, each: doc.each, x: r.x + r.w * (r.src.x || 0), y: r.y, w: r.w * w, all: { x: r.x, y: r.y, w: r.w, h: r.h } };
+    });
+  }
+  /* The file with its empty places -> the same file with the PDF's pages in them. Each empty place stays the page it is, so that the list of pages beside the PDF still leads to it. */
+  function tcMerge(blob, sheets){
+    var L = window.PDFLib, N = function(k){ return L.PDFName.of(k); }, n3 = function(v){ return String(Math.round(v * 1e4) / 1e4); };
+    return blob.arrayBuffer().then(function(b){ return L.PDFDocument.load(b, { updateMetadata: false }); }).then(function(out){
+      var ctx = out.context, files = {}; sheets.forEach(function(s, i){ if (s.hold) (files[s.hold.f] = files[s.hold.f] || []).push(i); });
+      return Object.keys(files).reduce(function(ch, f){ return ch.then(function(){ return out.copyPages(tc.docs[f], files[f].map(function(i){ return sheets[i].hold.p - 1; })); }).then(function(got){
+        got.forEach(function(pg, k){
+          var s = sheets[files[f][k]], h = s.hold, node = out.getPage(files[f][k]).node; 
+          ["Contents", "Resources", "MediaBox", "CropBox", "Rotate", "Group", "Annots", "UserUnit"].forEach(function(q){ var v = pg.node.get(N(q)); if (v === undefined) node.delete(N(q)); else node.set(N(q), v); }); ctx.delete(pg.ref);
+          var page = out.getPage(files[f][k]), c = page.getCropBox(), turn = ((Math.round(page.getRotation().angle / 90) * 90) % 360 + 360) % 360, x0 = c.x, y0 = c.y, x1 = c.x + c.width, y1 = c.y + c.height, W = turn % 180 ? c.height : c.width, H = turn % 180 ? c.width : c.height, u = W / h.w;
+          /* from our page (units, from its top left corner) to the PDF's own points, whichever way it is turned */
+          var X0 = h.x + s.off, Y0 = h.y, m = turn === 90 ? [0, u, u, 0, x0 - u * Y0, y0 - u * X0] : turn === 180 ? [-u, 0, 0, u, x1 + u * X0, y0 - u * Y0] : turn === 270 ? [0, -u, -u, 0, x1 + u * Y0, y1 + u * X0] : [u, 0, 0, -u, x0 - u * X0, y1 + u * Y0];
+          var far = { l: Math.min(h.x, h.all.x), t: Math.min(h.y, h.all.y), r: Math.max(h.x + h.w, h.all.x + h.all.w), b: Math.max(h.y + H / u, h.all.y + h.all.h) }; (s.ink || []).forEach(function(q){ far.l = Math.min(far.l, q.x0 - 6); far.t = Math.min(far.t, q.y0 - 6); far.r = Math.max(far.r, q.x1 + 6); far.b = Math.max(far.b, q.y1 + 6); });
+          var at = function(x, y){ x += s.off; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }, p = at(far.l, far.t), q = at(far.r, far.b), near = .6, box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+          /* a rounding is no writing beside the page: then the box stays exactly the PDF's own */
+          if (Math.abs(box[0] - x0) < near) box[0] = x0; if (Math.abs(box[1] - y0) < near) box[1] = y0; if (Math.abs(box[2] - x1) < near) box[2] = x1; if (Math.abs(box[3] - y1) < near) box[3] = y1;
+          var wider = box[0] !== x0 || box[1] !== y0 || box[2] !== x1 || box[3] !== y1; if (wider){ node.set(N("MediaBox"), ctx.obj(box)); node.set(N("CropBox"), ctx.obj(box)); }
+          var was = node.get(N("Contents")), l = [], o = was === undefined ? null : ctx.lookup(was); if (o instanceof L.PDFArray) for (var i = 0; i < o.size(); i++) l.push(o.get(i)); else if (o) l.push(was);
+          var put = function(t){ return ctx.register(ctx.flateStream(t)); }, pen = s.vec && s.vec.ops ? put("q " + [m[0] / 10, m[1] / 10, m[2] / 10, m[3] / 10, m[4], m[5]].map(function(v){ return v.toFixed(6); }).join(" ") + " cm\n" + s.vec.ops + "\nQ\n") : null;
+          l = [put("q " + n3(x0) + " " + n3(y0) + " " + n3(c.width) + " " + n3(c.height) + " re W n\n")].concat(l, [put("\nQ\n")], pen ? [pen] : []); node.set(N("Contents"), ctx.obj(l));
+          if (pen){ var res = ctx.lookup(node.get(N("Resources"))), g = ctx.lookup(res.get(N("ExtGState")) || ctx.obj({})), gs = ctx.obj({}); g.keys().forEach(function(k){ gs.set(k, g.get(k)); }); s.vec.gs.forEach(function(a){ gs.set(N("MnA" + a), ctx.obj({ ca: a / 100, CA: a / 100 })); }); res.set(N("ExtGState"), gs); }
+        });
+      }); }, Promise.resolve()).then(function(){ return out.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false }); }).then(function(u){ return new Blob([u], { type: "application/pdf" }); });
     });
   }
 
@@ -39892,16 +40057,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     return job.list.reduce(function(ch, it, i){
       return ch.then(function(){
         if (tc.stop) throw new Error("stopped"); tell(i, job.list.length);
-        return new Promise(function(r){ setTimeout(r, 0); }).then(function(){ return tcLay(st, it.n); }).then(function(P){
+        return new Promise(function(r){ setTimeout(r, 0); }).then(function(){ return tcLay(st, it.n); }).then(function(P){ return tcOwnPage(P, job).then(function(own){ P.own = own; return P; }); }).then(function(P){
+          if (P.own) try { var all = tcLines(P, [-1e6, 1e6], null), to = files[files.length - 1]; if (to.length && size > tc.plain.bytes){ files.push(to = []); size = 0; } size += P.own.each + all.ops.length / 3; count++;
+            to.push({ hold: P.own, vec: all, ink: P.ink, off: P.off, text: [], pt: 595, title: it.as || C.displayTitle(it.n) }); P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); return; } catch (e) { console.error("handwriting as lines", e); }
           var cuts = tcCuts(P), name = it.as || C.displayTitle(it.n), file = files[files.length - 1]; if (file.length && size > tc.plain.bytes){ files.push(file = []); size = 0; }
           return cuts.reduce(function(c2, cut, j){
-            var draw = function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : "")); };
+            var vec = null; try { vec = tcLines(P, cut, tcSeen(P, cut) ? null : tcPaper(P)); vec.x = P.x0 + P.off; vec.y = cut[0]; } catch (e) { console.error("handwriting as lines", e); vec = null; }
+            var draw = function(){ return tcSheet(st, P, cut, name + " \u00b7 " + job.book + (cuts.length > 1 ? " \u00b7 sheet " + (j + 1) + " of " + cuts.length : ""), !!vec); };
             return c2.then(draw).then(function(cv){
               try { cv.getContext("2d").getImageData(0, 0, 1, 1); return cv; } catch (e) { if (tc.hand) throw e; tc.hand = true; return draw(); }
             }).then(function(cv){
               var k = cv.width / (P.x1 - P.x0), text = [{ s: name + (j ? " (goes on)" : ""), x: 12 * k, y: 6 * k, w: 200 * k, h: 16 * k }];
               P.text.forEach(function(t){ var mid = t.y + t.h / 2; if (mid >= cut[0] && mid < cut[1]) text.push({ s: t.s, x: (t.x - P.x0) * k, y: (t.y - cut[0] + TC_HEAD) * k, w: t.w * k, h: t.h * k }); });
-              return tcPack(cv).then(function(img){ cv.width = cv.height = 1; size += img.data.length; count++; file.push({ img: img, text: text, pt: 595, title: j ? "" : name }); });
+              return tcPack(cv).then(function(img){ cv.width = cv.height = 1; size += img.data.length; count++; if (vec) size += vec.ops.length / 3; file.push({ img: img, text: text, pt: 595, title: j ? "" : name, w: P.x1 - P.x0, h: cut[1] - cut[0] + TC_HEAD, vec: vec }); });
             });
           }, Promise.resolve()).then(function(){ P.pics.forEach(function(r){ if (r.bm.close) r.bm.close(); }); });
         });
@@ -39929,15 +40097,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function tcName(n){ return n.replace(/[\\\/:*?"<>|\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110).trim() || "Notebook"; }
   function tcMake(job, tell){
     var st = ffStage(); st.all.classList.add("tcstage"); tc.stop = false; tc.missing = 0;
-    return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){
+    tc.docs = {};
+    return flush().then(function(){ return (job.claude ? tcTight : tcPlain)(job, tell, st); }).then(function(files){ tc.held = files.some(function(f){ return f.some && f.some(function(s){ return s.hold; }); });
       st.all.remove(); var letters = 0, fit = tcName;
       if (files.picture){ var t = files.picture.type, one = [new File([files.picture], fit(job.name) + (/png/.test(t) ? ".png" : ".jpg"), { type: t })]; one.sheets = 1; one.cost = files.cost; one.picture = true; return one; } files.forEach(function(f){ f.forEach(function(s){ s.text.forEach(function(t){ letters += t.s.length + 1; }); }); });
       return files.reduce(function(ch, own, i){
-        return ch.then(function(out){ if (job.cover && !i) own.unshift(job.cover); return tcPdf(own, job.title + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : ""), i ? null : job.inside).then(function(b){
+        return ch.then(function(out){ if (job.cover && !i) own.unshift(job.cover); return tcPdf(own, job.title + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : ""), i ? null : job.inside).then(function(b){ return own.some(function(s){ return s.hold; }) ? tcMerge(b, own) : b; }).then(function(b){
           out.push(new File([b], fit(job.name + (files.length > 1 ? ", part " + (i + 1) + " of " + files.length : "")) + ".pdf", { type: "application/pdf" })); return out;
         }); });
       }, Promise.resolve([])).then(function(out){ out.sheets = files.sheets; out.cost = Math.round((files.sheets * 1568 + letters / 3.6) / 100) * 100; return out; });
-    }).catch(function(e){ st.all.remove(); throw e; });
+    }).catch(function(e){
+      st.all.remove();
+      /* it was the PDF's own pages that did not want to be put together: once more, with pictures of them as before */
+      if (tc.held && !tc.noSrc && !tc.stop){ console.error("the PDF's own pages", e); tc.noSrc = true; tc.docs = {}; return tcMake(job, tell).then(function(o){ tc.noSrc = false; return o; }, function(x){ tc.noSrc = false; throw x; }); }
+      throw e;
+    }).then(function(o){ tc.docs = {}; return o; }, function(e){ tc.docs = {}; throw e; });
   }
 
   /* ---- the window ---- */
