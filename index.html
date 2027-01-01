@@ -12854,7 +12854,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (r.nbId) state.nbLast = r.nbId;
     state.noteId = r.noteId;
     state.workId = null;
-    state.view = r.view;
+    state.view = r.view; if (r.view !== "note") lensClear();
     document.body.dataset.view = r.view;
     if (r.view === "search") searchField();
     lhPlace();
@@ -24923,11 +24923,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      - The pen comes first: the drawing goes on in slices of 15 ms, and waits while something is written, scrolled or zoomed.
      - Turned a page: its figure stands in the other box now, and the lens goes along in the same moment (lensMoved). It remembers its place as a share of the picture, not as points of the screen. */
   var LENS_FROM = 1.12, LENS_DOTS = ((navigator.deviceMemory || 8) < 4 ? 4 : 8) * 1e6, LENS_KEEP = 30000;
-  var lens = { t: 0, on: [], todo: [], job: null, file: "", open: null, task: null, pages: {}, none: {}, idle: 0 };
+  var lens = { t: 0, on: [], todo: [], job: null, file: "", open: null, task: null, pages: {}, none: {}, idle: 0, lost: 0 };
   function lensSoon(ms){ if (!lens) return; clearTimeout(lens.t); lens.t = setTimeout(lensLook, ms || 180); }
   /* the pages of PDFs that are in sight and stretched: each with the part that can be seen */
   function lensWants(){
-    var box = $("paper").getBoundingClientRect(), dpr = window.devicePixelRatio || 1, out = [];
+    var box = $("paper").getBoundingClientRect(), dpr = window.devicePixelRatio || 1, out = []; if (lens.lost > 3) return out;            /* a browser that takes the canvas away again and again is not asked any more */
     ["body", "prevPeekBody", "nextPeekBody"].forEach(function(h){
       Array.prototype.forEach.call($(h).querySelectorAll("figure.pdfpage[data-img]"), function(fig){
         var id = fig.getAttribute("data-img"), im = fig.querySelector("img"), k = im && imgKept(id), s = k && k.src; if (!s || k.cut || lens.none[s.f] > Date.now()) return;
@@ -24952,6 +24952,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (lens.todo.some(function(w){ return lensHolds(j, w); })) lens.todo = lens.todo.filter(function(w){ return w.id !== j.id; });      /* it is being drawn already */
       else { j.off = true; if (j.task) j.task.cancel(); lens.job = null; }
     }
+    /* pages that are out of sight give back what was read for them (a scanned sheet is thirty megabytes) */
+    Object.keys(lens.pages).forEach(function(p){ if (want.some(function(w){ return w.src.f === lens.file && String(w.src.p) === p; }) || (lens.job && lens.job.p === p)) return; var q = lens.pages[p]; delete lens.pages[p]; q.then(function(x){ x.cleanup(); }).catch(function(){}); });
     clearTimeout(lens.idle); if (!want.length) lens.idle = setTimeout(lensShut, LENS_KEEP);
     lensNext();
   }
@@ -24960,7 +24962,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* a little more than can be seen, as far as there is room: a finger's width on, and it is still sharp */
     var grow = Math.max(0, Math.min(1.5, Math.sqrt(w.room)) - 1) / 2, gx = (w.e - w.l) * grow, gy = (w.b - w.t) * grow, q = Math.min(1, Math.sqrt(w.room)), d = w.dpr, r = w.r;
     var a = Math.ceil(Math.max(w.l - gx, r.left + w.x * r.width) * d - .02), z = Math.floor(Math.min(w.e + gx, r.left + (w.x + w.w) * r.width) * d + .02), t = Math.ceil(Math.max(w.t - gy, r.top) * d - .02), b = Math.floor(Math.min(w.b + gy, r.bottom) * d + .02);
-    var j = lens.job = { id: w.id, across: w.across, x0: (a / d - r.left) / r.width, x1: (z / d - r.left) / r.width, y0: (t / d - r.top) / r.height, y1: (b / d - r.top) / r.height, off: false, task: null, cv: null };
+    var j = lens.job = { id: w.id, p: String(w.src.p), across: w.across, x0: (a / d - r.left) / r.width, x1: (z / d - r.left) / r.width, y0: (t / d - r.top) / r.height, y1: (b / d - r.top) / r.height, off: false, task: null, cv: null };
     return lensPage(w.src).then(function(page){
       if (j.off || !page) return;
       var base = page.getViewport({ scale: 1 }), s = w.w * r.width * d * q / base.width, sy = r.height * d * q / base.height, cv = document.createElement("canvas"), ctx;
@@ -24969,7 +24971,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       j.task.onContinue = function(go){ (function wait(){ if (j.off) return; if (pageMoving()) setTimeout(wait, 80); else go(); })(); };
       return j.task.promise.then(function(){
         var fig = !j.off && lensFig(j.id); if (!fig) return;
-        cv.addEventListener("contextlost", function(){ lens.on.filter(function(o){ return o.cv === cv; }).forEach(lensDrop); lensSoon(900); });
+        cv.addEventListener("contextlost", function(){ lens.on.filter(function(o){ return o.cv === cv; }).forEach(lensDrop); if (++lens.lost > 3) lensClear(); else lensSoon(900); });
         var was = lens.on.filter(function(o){ return o.id === j.id; }); lens.on.push(j); lensHome(j, fig); was.forEach(lensDrop);
       });
     }).catch(function(e){
@@ -32665,9 +32667,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var h = pageHeightOf(id), low = 0; strokes.forEach(function(s){ var b = s && s.pts && s.pts.length ? boundsOf(s) : null; if (b && b.minY > h && b.maxY > low) low = b.maxY; });
     if (low > h && low < 2e4){ pageExtra[id] = (pageExtra[id] || 0) + Math.ceil(low + 28 - h); savePageExtra(id); }
   }
-  /* the room under the last page: see #paper::after */
+  /* the room under the last page (see #paper::after) goes by the page in hand: it is only ever seen under that one */
   function roomBelow(){
-    var l = state.note ? pageOrder() : [], end = l[l.length - 1], h = Math.min(state.note ? pageHeightOf(state.note.id) : pageFloorPx(), end ? pageHeightOf(end.id) : pageFloorPx(), pageFloorPx());
+    var h = state.note ? Math.min(pageHeightOf(state.note.id), pageFloorPx()) : pageFloorPx();
     if (roomBelow.h !== h){ roomBelow.h = h; $("paper").style.setProperty("--last-h", h + "px"); }
   }
   function pageHeightFor(idOrDepth){
