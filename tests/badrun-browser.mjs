@@ -306,7 +306,7 @@ async function offline() {
   }
   T.head("the app opened on seven days in a row, with no net at all:"); T.eq("it opened every day, in " + slow.map(x => (x / 1000).toFixed(1)).join(", ") + " s", slow.every(x => x < 15000), slow);
   T.eq("every word of every day is there", !lost.length, lost); T.eq("and every stroke", (await Promise.all(p.ids.map(async id => ((await D.ink(id)) || { n: 0 }).n))).join() === "1,2,2,2", await Promise.all(p.ids.map(id => D.ink(id))));
-  T.eq("no message about an error, on any day", !said.length, said); T.eq("the reminder of a backup comes once a day, and Later sends it away until tomorrow", asked.every((x, i) => i === 3 || /backup/.test(x)), asked); console.log("  " + JSON.stringify(asked));
+  T.eq("no message about an error, on any day", !said.length, said); T.eq("on the first day the server still has everything of yesterday: nothing is asked (b256); then the reminder of a backup comes once a day, and Later sends it away until tomorrow", asked.every((x, i) => i === 0 ? !x : i === 3 || /backup/.test(x)), asked); console.log("  " + JSON.stringify(asked));
   T.eq("the backup he made on the fourth day counts, and is spoken of in days", /1 day since/.test(asked[4]) && /2 days since/.test(asked[5]) , asked);
   T.eq("the sign for the copy says that there is no net, not that something is broken", /no internet/i.test(await D.ev(`document.getElementById("syncWord").textContent + document.getElementById("syncChip").title`)), await D.ev(`document.getElementById("syncWord").textContent + document.getElementById("syncChip").title`));
   await day(12); await sleep(1800); T.eq("after another week without one: the sentence is still a sentence", /8 days since your last backup/.test(await bar()), await bar());
