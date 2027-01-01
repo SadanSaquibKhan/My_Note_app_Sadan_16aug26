@@ -2803,7 +2803,8 @@
   /* home: the pages you were on, then the folders, then the books with their first page as cover */
   body.m5 .homeboard{ padding:16px 20px 40px; background:var(--bg) }
   body.m5 .homebar{ margin:0 0 8px; gap:4px } body.m5 .homebar h2, body.m5 .homesub{ font-size:16px; font-weight:600; letter-spacing:0; margin:0 } body.m5 .homesub{ margin:26px 0 10px }
-  .homesafe{ display:block; width:100%; margin:22px 0 0; padding:12px 2px; min-height:44px; border:0; background:none; color:var(--ink-2); font:inherit; font-size:13.5px; line-height:1.4; text-align:left; cursor:pointer } .homesafe[hidden]{ display:none } .homesafe.none{ color:var(--ink) }
+  .welcome h3{ display:flex; align-items:center; gap:12px } .welico{ width:44px; height:44px; flex:none }
+  .homesafe{ display:block; width:100%; margin:22px 0 0; padding:12px 84px 12px 2px; min-height:44px; border:0; background:none; color:var(--ink-2); font:inherit; font-size:13.5px; line-height:1.4; text-align:left; cursor:pointer } .homesafe[hidden]{ display:none } .homesafe.none{ color:var(--ink) }
   .lhbar{ display:flex; align-items:center; gap:4px; margin:26px 0 8px } body.m5 .lhbar .homesub{ margin:0; flex:1 }
   body.m5 .homebar .ghost, .lhbar .ghost{ min-height:40px; border:0; border-radius:12px; background:transparent; font-family:inherit; font-size:14px; letter-spacing:0; text-transform:none; padding:0 12px; color:var(--ink) } body.m5 .homebar .ghost:hover, .lhbar .ghost:hover{ background:var(--m5-soft2) }
   #lhGo{ margin:0 -20px 22px } #lhGo h2{ margin:0 20px 10px; font-size:16px; font-weight:600 }
@@ -4567,7 +4568,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b255";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b256";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -11889,7 +11890,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The first thing somebody sees who has never been here (31 Dec 2026): what this is, and three ways on. It goes with the first notebook. */
   function welcome(folderHost, bookHost){
     var c = document.createElement("div"), row = document.createElement("div"); c.className = "welcome"; row.className = "welrow";
-    c.innerHTML = "<h3>Welcome to Nibleaf</h3><p>A notebook for handwriting, typing, pictures, PDFs and recordings. Your notes stay on this device, and it works without the internet.</p>";
+    c.innerHTML = "<h3><img class=\"welico\" src=\"icon-leaf-192.png\" alt=\"\">Welcome to Nibleaf</h3><p>A notebook for handwriting, typing, pictures, PDFs and recordings. Your notes stay on this device, and it works without the internet.</p>";
     [["Make my first notebook", "homeAddNb", "main"], ["What can I do here?", "featGuideBtn", ""], ["Open a backup file", "importBtn", ""]].forEach(function(b){
       var x = document.createElement("button"); x.type = "button"; x.className = "btn" + (b[2] ? " primary" : ""); x.textContent = b[0]; x.dataset.go = b[1];
       x.addEventListener("click", function(){ $(b[1]).click(); }); row.appendChild(x);
@@ -34974,7 +34975,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function paintSync(){
     var st = sync.eng ? sync.eng.state : null, w = syncWords(), el = $("syncStat"), chip = $("syncChip"), word = $("syncWord");
-    sync.lastErr = st && st.err ? syncWhy(st) : ""; sync.lastOk = st ? st.lastOk : 0;
+    sync.lastErr = st && st.err ? syncWhy(st) : ""; if (st && st.lastOk && state.view === "home" && st.lastOk - sync.lastOk > 30000) setTimeout(paintCopyLine, 0); sync.lastOk = st ? st.lastOk : 0;
     if (el){
       var more = "";
       if (st && st.moving) more = " " + (st.moving.way === "up" ? "Sending " : "Fetching ") + st.moving.name + ": " + (st.moving.at + 1) + " of " + st.moving.of + " MB.";
@@ -37546,7 +37547,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var notes = paintNotes, recent = paintRecent, home = paintHomeBoard;
     paintNotes = function(){ notes.apply(this, arguments); try { lhList(); } catch (e) { console.error("lists", e); } };
     paintRecent = function(){ recent.apply(this, arguments); try { lhRecent(); } catch (e) { console.error("recent", e); } };
-    paintHomeBoard = function(){ home.apply(this, arguments); try { lhHome(); } catch (e) { console.error("home", e); } };
+    paintHomeBoard = function(){ home.apply(this, arguments); try { lhHome(); } catch (e) { console.error("home", e); } paintCopyLine(); };
     lh.on = true;
   }
   try { lhStart(); } catch (e) { console.error("the lists stay as they were", e); }
