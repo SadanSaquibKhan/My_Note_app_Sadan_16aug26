@@ -25,7 +25,7 @@ const look = async () => {
   return { mb: m.JSHeapUsedSize / 1048576, nodes: m.Nodes, ears: m.JSEventListeners, docs: m.Documents, ...w };
 };
 const to = async i => { await ev(c, `(location.hash = "#/nb/${fx.nbId}/note/${fx.pages[i].id}", true)`); await waitFor(c, `document.getElementById("body").dataset.noteId === ${JSON.stringify(fx.pages[i].id)}`, "page " + i); await sleep(260); };
-const tap = id => ev(c, `(() => { const b = document.getElementById("${id}"); if (b && !b.disabled) b.click(); return !!b; })()`), shut = () => ev(c, `document.querySelectorAll("dialog[open]").forEach(d => d.close()), true`);
+const tap = id => ev(c, `(() => { const b = document.getElementById("${id}"); if (b && !b.disabled){ if (/^g(Undo|Redo)$/.test(b.id)){ const o = { bubbles: true, pointerId: 7, pointerType: "mouse" }; b.dispatchEvent(new PointerEvent("pointerdown", o)); b.dispatchEvent(new PointerEvent("pointerup", o)); } else b.click(); } return !!b; })()`), shut = () => ev(c, `document.querySelectorAll("dialog[open]").forEach(d => d.close()), true`);
 const lap = async k => { for (let i = 0; i < PAGES; i++) {
   await to(i); const b = await paperBox(c), x = Math.round(b.l + b.w * .55), y = Math.round(b.t + b.h * .45);
   for (let s = 0; s < 4; s++) await penStroke(c, line(x + s * 22, y + (k % 5) * 30, x + s * 22 + 16, y + 14 + (k % 5) * 30, 10), { stepMs: 3 });

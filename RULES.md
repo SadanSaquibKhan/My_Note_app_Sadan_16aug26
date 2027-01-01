@@ -1076,6 +1076,14 @@ from the kept file, point for point, on a canvas over the picture. Measured at 3
 - The bands had 20vh of padding under a PDF's page that the page in hand has not (`.peekpage:has(figure.pdfpage)`): nobody saw it while 1,500 was longer than everything.
 - Tests: `pdfsize-browser.mjs` (every frame of a pull through all pages, both ways: no picture moves against another, no hole).
 
+### The words of a PDF's page, to copy (b262)
+
+"Copy words of this PDF..." in the menu of a held finger (or the mouse held down) on such a page, and in the three dots (`pwOpen`). No layer of invisible words over the page: it would stand between the finger and the page (scrolling, holding, the two-finger tap) and between the pen and the ink.
+- The words come from the kept file, through the same reader as the lens (`lensPage`), always upright (`rotation: 0`); the place of the finger is turned back with the page. `pwPars`: pieces, lines, paragraphs (a gap, another size, the top of the next column, a line that is set in). A word cut by a hyphen keeps it: nobody can know whether it belongs there.
+- The paragraph that was held is marked, and what is marked is copied. The marking is read at `pointerdown` of the button, before the tap takes it away.
+- No file on this device: the words kept with the note (`words`, for the search), in one piece. None at all: a scanned page, and it says so.
+- `rowSays`: the line under a page's name in the lists; a PDF's page says what stands on it. Test: `pdfwords-browser.mjs`.
+
 ### "Save as a PDF": lines, and the PDF's own pages (b260)
 
 Until b259 every sheet was one picture with 200 dots to the inch. A page out of a PDF went out as a photograph of itself: no word in it could be marked, and a lecture became five times as heavy.

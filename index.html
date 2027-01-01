@@ -9854,7 +9854,7 @@ var MarginCore = (function(){
       });
       return new Promise(function(res, rej){
         t.oncomplete = function(){ gone(ids); if (handed.length){ noted("assets", handed); wrote("assets", handed); } toldAll("erased", ids.map(function(id){ return { id: id }; })); res(ids.length); };
-        t.onerror = function(){ rej(t.error); };
+        t.onerror = t.onabort = function(){ rej(t.error || notWritten()); };           /* taken back by the browser: that is an end too, or "Empty trash" says nothing for ever (03-11) */
       });
     }); });
   }
@@ -13724,9 +13724,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var prev = plan.map(function(p){ return { id: p.id, title: p.from }; });
     var next = plan.map(function(p){ return { id: p.id, title: p.to }; });
     function apply(rows){
-      return rows.reduce(function(ch, r){
-        return ch.then(function(){ return C.saveNote(r.id, { title: r.title }); });
-      }, Promise.resolve()).then(function(){ return refreshLists(); });
+      /* the page in hand keeps its name in the line at the top, and the next word he wrote there saved the old one again (04-3) */
+      return flush().then(function(){ return rows.reduce(function(ch, r){
+        return ch.then(function(){ return C.saveNote(r.id, { title: r.title }); }).then(function(){ if (state.note && state.note.id === r.id){ state.note.title = r.title; $("noteTitle").value = r.title; } });
+      }, Promise.resolve()); }).then(function(){ return refreshLists(); });
     }
     apply(next).then(function(){
       pushBigOp({
@@ -13745,7 +13746,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var name = $("secName").value.trim();
     if (!name){ $("secName").focus(); return; }
     if (!state.nbId) return;
-    var p = secEditing
+    var old = !!secEditing, p = secEditing
       ? C.updateSection(secEditing.id, { name:name, colour:secColour })
       : C.createSection(state.nbId, name, secColour).then(function(s){
           return C.suggestPageTitle(state.nbId, s.id).then(function(title){
@@ -13754,7 +13755,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         });
     p.then(function(s){
       $("secDlg").close();
-      if (s && s.id) state.sectionId = s.id;
+      if (!old && s && s.id) state.sectionId = s.id;             /* a new one is the one in hand; one that only got another name or colour is not (04-6) */
       if (typeof scheduleSync === "function") scheduleSync(800);
       return refreshLists();
     }).catch(dbFail("Could not save the section"));
@@ -14424,11 +14425,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             var a1 = [X[i] + py * h, Y[i] - px * h], a2 = [X[i] + dy * h, Y[i] - dx * h];
             var b1 = [X[i] - py * h, Y[i] + px * h], b2 = [X[i] - dy * h, Y[i] + dx * h];
             if (turn >= 0){                        /* the left side is the outside */
-              L = L.concat(a1, arc(X[i], Y[i], h, from, turn), a2);
+              L.push(a1[0], a1[1]); L.push.apply(L, arc(X[i], Y[i], h, from, turn)); L.push(a2[0], a2[1]);
               R.push(b1[0], b1[1], X[i], Y[i], b2[0], b2[1]);
             } else {
               L.push(a1[0], a1[1], X[i], Y[i], a2[0], a2[1]);
-              R = R.concat(b1, arc(X[i], Y[i], h, from + Math.PI, turn), b2);
+              R.push(b1[0], b1[1]); R.push.apply(R, arc(X[i], Y[i], h, from + Math.PI, turn)); R.push(b2[0], b2[1]);
             }
           }
         }
@@ -25415,11 +25416,11 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function insertImageFile(file, to){
     if (!state.note) return Promise.resolve();
     if (to === undefined) to = picLook();
-    if (!to) return insertAtCaret(file);
+    if (!to) return insertAtCaret(file).catch(picFail);           /* at the caret too he is told when it is not in (14-9) */
     var got = picIn(file); got.catch(function(){});
     return picPageBack(to).then(function(){ return got; }).then(function(r){
       var host = to.sheet ? $("pracText") : $("body"), S = to.sheet ? pracSurface : noteSurface, id = activeNoteId();
-      if (!id || (to.sheet && !prac.open)) return insertAtCaret(file);
+      if (!id || (to.sheet && !prac.open)) return insertAtCaret(file).catch(picFail);
       ink.active = S.name; snapText();
       return C.createImage(id, r.blob, r.w, r.h).then(function(a){
         /* the page was turned while the picture was being stored: back to it, or the picture stood on another page than its record (07-9) */
@@ -28377,6 +28378,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return ch.then(function(found){ return found || !x ? found : C.getNote(x).then(function(n){ return n && !n.deletedAt ? n.id : null; }, function(){ return null; }); });
     }, Promise.resolve(null)).then(function(x){ return x || id; });
   }
+  var recNotBack = false;
   function recoverRecordings(){
     if (rec.mr) return Promise.resolve(0);
     var made = 0, stray = 0, again = false, held = {};
@@ -28418,7 +28420,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
               });
             });
           });
-        }).catch(function(){});
+        }).catch(function(e){
+          console.error("recording cut off", e); if (recNotBack) return; recNotBack = true;                   /* it stays kept, but he has to know of it (07-11) */
+          say("A recording that was cut off is still kept aside: it could not be saved on its page. " + whyNot(e) + " It is tried again at the next start.");
+        });
       }, Promise.resolve());
     }).then(function(){
       if (made){
@@ -28664,7 +28669,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.audioAll = all;
       state.audio = all.filter(function(a){ return a.noteId === id || (a.pages || []).some(function(p){ return p && p.noteId === id; }); });
       var b = $("soundBtn"); b.hidden = !all.length; b.classList.toggle("here", !!state.audio.length);
-      if (m5.menuOf === b && !m5.menu.hidden) soundFill(m5.menu);
+      if (m5.menuOf === b && !m5.menu.hidden && !m5.menu.querySelector("form.soundname")) soundFill(m5.menu);      /* not while he writes its name (08-10) */
     });
   }
   $("soundBtn").addEventListener("click", function(){ m5Open($("soundBtn"), soundFill); });
@@ -29933,7 +29938,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var chip = e.target.closest ? e.target.closest(".filechip") : null;
     if (!chip) return;
     if (!confirm("Take this attachment out of the note?")) return;
-    chip.remove();
+    snapText(); chip.remove(); snapText();                       /* a step of its own: Undo brought the words before it back along with it (08-9) */
     markDirty(); flush();
   });
 
@@ -41210,7 +41215,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (cg.go) return cgGo(cg.go);
     var began = Date.now();
     (cg.text.value.trim() || cg.pics.some(function(p){ return !p.own || p.marks.length; }) ? (cg.stay = true, cgSave()) : Promise.resolve()).then(function(){
-      cg.stay = false;
+      cg.stay = false; if (cg.skip) return;                       /* spoken words are still missing and the button asks "Save without them": not away to Claude yet (11-23) */
       var s = cg.state || { open: [] }, o = to(), url = o.url;
       if (o.words && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.words).catch(function(){});
       if (b && b.isConnected === false && b.id) b = $(b.id);
