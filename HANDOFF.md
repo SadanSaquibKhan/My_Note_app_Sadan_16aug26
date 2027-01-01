@@ -42,11 +42,16 @@ That's it. Everything it needs to catch up is in those three files.
 **Where things stand right now (keep this line honest — update it each build).**
 - **Who builds (31 Dec 2026, noon):** any chat the owner says, in either Claude account; one release at a time. What is open: **`parallel/NEXT.md`**. The four chats of the night of 30 to 31 Dec are finished, their work is in b247;
   their whole history lies as `git bundle` files in the owner's Drive folder `1_2_Margin_night_bundles_30dec26`. One part of that night is kept out of this public repo on purpose: ask chat MG-01.
-- Current build: **b258 — live since 1 Jan 2027, 22:23** (chat MG-01; his change 30, told in the app on 1 Jan at 18:58).
+- Current build: **b259 — live since 2 Jan 2027, 01:13** (chat MG-01; his message of 1 Jan, 22:41: most Android tablets, Windows, in Chrome and as an app; iPad and Mac only if it is easy).
+  **Right in older browsers, walked through in Safari's engine, one press to have it among one's apps, and a net under the start.** Real Chromes of 2023 and 2024 and WebKit were driven by the suites. Three real faults came out: in every Chrome or Edge before summer 2024 handwriting lay up to 212 points beside its place as soon as the page was made larger; in Safari every window was a
+  thin line; every Windows window smaller than the screen was told about "Desktop site". All three are repaired. Not tried by anybody: a real iPad with its pencil, a Mac, Firefox, Samsung Internet.
+  *Does this touch stored data? Is there a migration?* No, neither. Only the place where an old browser puts NEW handwriting is right now; what was written wrongly in such a browser stays where it lies (on his tablet and laptop, both up to date, there is none).
+  **The way back to b258:** `git checkout 334cfcd -- index.html sw.js manifest.webmanifest`, `python tests/bump.py . <next number>`, commit those files, push.
+- Before it: **b258 — 1 Jan 2027, 22:23** (chat MG-01; his change 30, told in the app on 1 Jan at 18:58).
   **Shortening a recording says what stays and what goes.** He had put the two handles around the useless end and it was the good first hour that was taken out: the handles stood around what stays, and nothing said so. Now they mark a part, two buttons say what happens to it ("Remove the marked part", "Keep only the marked part"), and every stretch of the picture carries its word: marked, removed, stays.
   *Does this touch stored data? Is there a migration?* No. `cut` in the record is written as before; only the window is new.
   **The way back to b257:** `git checkout 0aa98df -- index.html sw.js`, `python tests/bump.py . <next number>`, commit those files, push.
-- Before it: **b257 — 1 Jan 2027, 20:59** (chat MG-01; piece F9 (a) of `parallel/NEXT.md`, and what was missing of his change 16).
+- Before that: **b257 — 1 Jan 2027, 20:59** (chat MG-01; piece F9 (a) of `parallel/NEXT.md`, and what was missing of his change 16).
   **A PDF's page is sharp at any size:** when he has gone nearer and the page stands still, the part in sight is drawn anew from the PDF file that has been kept since b254, and laid over the picture. It is never saved.
   **A PDF's page is as tall as its sheet:** "the same size as the PDF pages". A sheet of A4 ends where the PDF's page ends; a slide keeps half a page of lines under it. Only pages that come in from now on.
   *Does this touch stored data? Is there a migration?* No migration. One new optional number, `look.t`, on pages made from a PDF from now on; every older build passes it over and shows such a page as long as every other one.
@@ -791,6 +796,8 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b259** `2b6bfd0` - **older browsers, Safari's engine, the app among one's apps, a net under the start** (chat MG-01, 2 Jan 2027, 01:13; his message of 1 Jan, 22:41). `anybrowser` 27 and `webkit` 28 are new; in real Chromium 111 and 126 the suites with strokes, pictures, windows, two devices pass, save for what that make of browser does by itself (its fonts and its timing).
+  *Stored data?* Nothing changed, no migration. The way back: `334cfcd` (`index.html`, `sw.js`, `manifest.webmanifest`). The whole run, upright: 154 plain files and all 125 browser suites; three had failed beside each other on a full machine or for a line too much in Settings, and pass alone.
 - **b258** `82dcfa6` - **shortening a recording: a part is marked, two buttons say what happens to it** (chat MG-01, 1 Jan 2027, 22:23; his change 30). `recshort` 45, looked at in the light, in the dark and on a phone.
   *Stored data?* Nothing changed, no migration. The way back: `0aa98df` (`index.html`, `sw.js`). Whole run: 277 files, 3,409 checks in the browser and on the server, 69 minutes; nothing new failed (one of the 112 of `chipdrag` under load, passed again alone). New in `chipdrag`: a book with the page heights of b257, 32 checks.
 - **b257** `f2ceceb` - **a PDF's page: sharp at any size, and as tall as its sheet** (chat MG-01, 1 Jan 2027, 20:59; F9 (a), his change 16). `pdflens` 27, `pdfsize` 17, both on a tablet, a phone and a wide screen; on b256 they fail 11 and 6 times.
