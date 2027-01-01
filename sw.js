@@ -5,7 +5,7 @@
    cached — the build number never moved on the tablet even though sync worked.
    Static assets (icons, the on-demand PDF reader) stay cache-first below.
    bump.py bumps CACHE to match index.html's BUILD on every build. */
-const CACHE = "margin-2026-08-16-v257";
+const CACHE = "margin-2026-08-16-v258";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
                "./icon-leaf-192.png", "./icon-leaf-512.png", "./icon-leaf-maskable-512.png"];
 /* The PDF reader is 1.4MB and only matters the first time you import a PDF,
