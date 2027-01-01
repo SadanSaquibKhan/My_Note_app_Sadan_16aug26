@@ -1153,8 +1153,11 @@
      of a written page: the PDF stood a finger further in and a tenth smaller and grew the moment you
      came to it, and what was written on it lay beside its place until then (b223). */
   .peekpage:has(figure.pdfpage){padding:0; background:var(--field)}
-  .peekpage:has(figure.pdfpage) > .prevpeek-body, .peekpage:has(figure.pdfpage) > .nextpeek-body{padding-top:0}
+  .peekpage:has(figure.pdfpage) > .prevpeek-body, .peekpage:has(figure.pdfpage) > .nextpeek-body{padding-top:0; padding-bottom:0}
   .peekpage:has(figure.pdfpage) p:last-child{margin:0}
+
+  /* ...and a page with a height of its own (lookOn) ends there too, with one line to type at */
+  .sheet.ownsize > #body figure.imgblock.pdfpage, .peekpage.ownsize .prevpeek-body figure.imgblock.pdfpage, .peekpage.ownsize .nextpeek-body figure.imgblock.pdfpage{margin-bottom:0}
 
   /* a locked picture says so, and stops taking the drag itself */
   #body figure.imgblock.locked, #pracText figure.imgblock.locked, .prevpeek-body figure.imgblock.locked, .nextpeek-body figure.imgblock.locked{border-color:var(--rule); border-style:dashed}
@@ -2583,10 +2586,10 @@
      and what was written went there. (It happened before with the bars folded; with two slim
      rows the screen is always that tall.) So there is always room below. It is never seen
      under a page that has a next one: the page turns long before. */
-  @media screen{ body.m5 #paper::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--page-h) * var(--z,1))) }
+  @media screen{ body.m5 #paper::after{ height:max(var(--under-sheet,0px), calc(100dvh - var(--last-h,var(--page-h)) * var(--z,1))) }
     /* Made smaller by himself, the page has others beside it on the screen, and the room was a large grey field under the last one, larger still when he pulled for a new page
        (his change 25, b250). There only so much is needed that the last page comes past the line where it is taken in hand (pageHandover: 40%). */
-    body.m5.zoomout.panelsoff #paper::after{ height:max(var(--under-sheet,0px), calc(62dvh - var(--page-h) * var(--z,1))) } }
+    body.m5.zoomout.panelsoff #paper::after{ height:max(var(--under-sheet,0px), calc(62dvh - var(--last-h,var(--page-h)) * var(--z,1))) } }
     /* (panelsoff: with the lists open the last page has to come all the way up, as above, or it is not the one in hand any more when they fold.) */
   /* a page you have not written on yet is an empty page: it needs no instructions (P106) */
   body.m5 #body:empty::before{ content:none }
@@ -11542,6 +11545,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the whole library being fetched again to find them. */
   function patchListRecord(saved){
     if (!saved || !saved.id) return;
+    tallKnow(saved);
     [state.notes, state.allNotes, state.starred, state.weak].forEach(function(list){
       if (!list) return;
       for (var i = 0; i < list.length; i++){
@@ -12537,7 +12541,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       /* size the sheet from the last measured ink BEFORE pictures decode,
          so the first scroll into this page does not grow under you */
       if (typeof pageHeightOf === "function"){
-        $("body").style.minHeight = Math.round(pageHeightOf(state.note.id)) + "px";
+        $("body").style.minHeight = Math.round(pageHeightOf(state.note.id)) + "px"; roomBelow();
       }
       ink.focusOverride = false;
       resetTextHist();
@@ -12805,7 +12809,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.nbId ? C.ensureDefaultSection(state.nbId) : Promise.resolve([]),
       state.nbId ? C.chunksIn(state.nbId) : Promise.resolve([])
     ]).then(function(r){
-      state.notebooks = r[0]; state.notes = r[1].map(asLeft); paperNow();
+      state.notebooks = r[0]; state.notes = r[1].map(asLeft); state.notes.forEach(tallKnow); paperNow();
       state.groups = findable(r[5]);
       state.sections = r[6] || [];
       state.chunks = r[7] || [];
@@ -12873,7 +12877,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.groups = findable(res[7]);
       state.sections = res[8] || [];
       state.chunks = res[10] || [];
-      state.notes = res[1].map(asLeft);
+      state.notes = res[1].map(asLeft); state.notes.forEach(tallKnow);
       var d1 = C.defaultSectionOf(state.sections);
       if (d1){
         if (!state.sectionId || !state.sections.some(function(s){ return s.id === state.sectionId; }))
@@ -17420,6 +17424,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var fresh = { strokes: (a && a.strokes) || [], removed: (a && a.removed) || {},
                     restored: (a && a.restored) || {}, at: Date.now() };
       if (cur && cur.p === p) warm.ink[id] = fresh;
+      inkFits(id, fresh.strokes);
       return fresh;
     });
     warm.ink[id] = { p: p };
@@ -20554,7 +20559,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var k = (n && n.look) || {}, z = Number(k.s), l = Number(k.l), kept = z >= 6 && z <= 99 && l >= 10 && l <= 300;
     return { f: k.f >= 1 ? 1 : 0, s: kept ? z : Number(cfg.fontSize) || 16, l: kept ? l : Number(cfg.lineHeight) || 28, kept: kept };
   }
-  function lookKey(n){ var k = lookOf(n); return k.f + (k.kept ? "/" + k.s + "/" + k.l : ""); }
+  function lookKey(n){ var k = lookOf(n), t = tallOf(n); return k.f + (k.kept ? "/" + k.s + "/" + k.l : "") + (t ? "|" + t : ""); }
   /* a working page in the row of pages is only an entry that points at its record */
   function lookRec(n){
     if (!n || !n.working) return n;
@@ -20563,7 +20568,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* The box in which the words of a page stand (.sheet, .peekpage) gets the look of that page. lines: only the two measures, without touching the letters. */
   function lookOn(box, n, lines){
     if (!box) return;
-    var k = lookOf(n), w = box.style;
+    var k = lookOf(n), w = box.style, own = !!tallOf(n); tallKnow(n); if (box.classList.contains("ownsize") !== own) box.classList.toggle("ownsize", own);
     if (!lines){
       if (k.f){ fontIn(fontNeeds(n && n.html)); fontRest(); }
       if (box.classList.contains("look1") !== !!k.f) box.classList.toggle("look1", !!k.f);
@@ -24876,6 +24881,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (!got.length) for (i = 1; i <= n; i++) got.push(i);
     return got.sort(function(a, b){ return a - b; }).slice(0, PDF_MAX_PAGES);
   }
+  /* As tall as the sheet it came from, and one line to type at. Never lower than 900 of a page's units: above and below the page in hand only one other page is drawn, and two slides
+     would not fill his screen. So a slide has half a page of lines under it, a sheet of A4 none. Nearly as tall as a page of Margin, or taller: nothing is said, it is as it always was. */
+  var PDF_LOW = 900;
+  function pdfTall(ratio){ var t = Math.round(792 * ratio + 2) + 28; return t > 0 && t < 1480 ? Math.max(PDF_LOW, t) : 0; }
   function pdfPut(list, to, room){
     var jobs = [], names = [], q = to.name ? C.splitSecPage(to.name) : null;
     list.forEach(function(p){ var stem = ffStem(p.name).slice(0, 40); p.at = jobs.length; (p.pages || pdfWhich("", p.n)).forEach(function(k, i){ jobs.push({ doc: p.doc, k: k, name: p.name, of: p }); names.push(!i ? stem : q || to.end || to.first ? "" : stem + " (" + (i + 1) + ")"); }); });
@@ -24896,7 +24905,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
             /* data-pdfpage gives the page the shape of the sheet it came from and marks it as one to be left alone: locked, no grips, no large view
                on a tap. One is here to write on it. */
             var html = '<figure class="imgblock pdfpage" contenteditable="false" data-img="' + a.id + '" data-pct="100" data-lock="1" data-pdfpage="1" data-ratio="' + (pic.h / pic.w).toFixed(4) + '"></figure><p><br></p>';
-            return words ? { html: html, words: words } : { html: html };
+            var put = { html: html, tall: pdfTall(pic.h / pic.w) }; if (words) put.words = words; return put;
           });
       });
     }, (jobs.length === 1 ? "a page" : jobs.length + " pages") + " from " + (list.length === 1 ? ffStem(list[0].name) : list.length + " PDFs"), { name: list.length === 1 ? list[0].name : list.length + " PDFs", nums: list.length === 1 ? jobs.map(function(j){ return j.k; }) : null,
@@ -29934,7 +29943,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      longer (chipLong) goes by whole, only a little faster, and nothing shifts under the finger. */
   var pageSeen = {}, lineSeen = [12, 24];
   function pageSpan(id, n){
-    return Math.max((typeof pageHeightOf === "function") ? pageHeightOf(id) : 1500, pageSeen[id] || pageGuess(n || pageById(id)));
+    return Math.max((typeof pageHeightOf === "function") ? pageHeightOf(id) : 1500, pageSeen[id] || (pageTall[id] ? 0 : pageGuess(n || pageById(id))));
   }
   /* A typed page that has not been on the screen yet: its lines are counted, roughly, and taken for as tall as those of the long
      pages seen so far (guessed.k). Without that such pages counted as one sheet, and went by at almost double the speed the first time. */
@@ -30875,7 +30884,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var box = $("pageEnd");
     if (!box) return;
     if (!state.note || state.view !== "note"){ box.hidden = true; return; }
-    box.hidden = false;
+    box.hidden = false; roomBelow();
     var next = neighbourPage(1);
     var peek = $("nextPeek");
     if (!next){
@@ -32641,8 +32650,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   var pageExtra = {};
   var pageInkDepth = {};
+  /* A page with a height of its own (b257): `t` in its look. The pages of a PDF have it, so that the next one follows where the sheet ends ("the same size as the PDF pages", his change 16);
+     until then each had up to two thirds of a page of lined paper under it. Only pages that come in from now on: a page keeps the look it was written with. An older build passes the field
+     over and shows a page as long as every other one; what is written there below the foot makes the page longer here (inkFits). */
+  var pageTall = {};
+  function tallOf(n){ var t = Number(n && n.look && n.look.t); return t >= 600 && t < 1500 ? Math.round(t) : 0; }
+  function tallKnow(n){ if (!n || !n.id) return; var t = tallOf(n); if (t) pageTall[n.id] = t; else if (pageTall[n.id]) delete pageTall[n.id]; }
   function pageHeightOf(id){
-    return pageFloorPx() + ((id && pageExtra[id]) || 0);
+    return ((id && pageTall[id]) || pageFloorPx()) + ((id && pageExtra[id]) || 0);
+  }
+  /* What was written wholly below the foot, on a device that shows this page longer, would lie under the next page. */
+  function inkFits(id, strokes){
+    if (!id || !pageTall[id] || !strokes || !strokes.length) return;
+    var h = pageHeightOf(id), low = 0; strokes.forEach(function(s){ var b = s && s.pts && s.pts.length ? boundsOf(s) : null; if (b && b.minY > h && b.maxY > low) low = b.maxY; });
+    if (low > h && low < 2e4){ pageExtra[id] = (pageExtra[id] || 0) + Math.ceil(low + 28 - h); savePageExtra(id); }
+  }
+  /* the room under the last page: see #paper::after */
+  function roomBelow(){
+    var l = state.note ? pageOrder() : [], end = l[l.length - 1], h = Math.min(state.note ? pageHeightOf(state.note.id) : pageFloorPx(), end ? pageHeightOf(end.id) : pageFloorPx(), pageFloorPx());
+    if (roomBelow.h !== h){ roomBelow.h = h; $("paper").style.setProperty("--last-h", h + "px"); }
   }
   function pageHeightFor(idOrDepth){
     /* one helper, used by live page and both peek bands. Extra is per page;
@@ -39013,7 +39039,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (names.length > 3 || about.nums) ffHow("Page " + (i + 1) + " of " + names.length + "\u2026", true);
       var id = was ? was.id : C.newId("nt"); mark.ids.push(id);
       return note(mark).then(function(){ return was || C.createNote(nbId, title, sec, { id: id, chunkId: join && join.chunkId }); }).then(function(n){
-        made.push(n); return run.until(Promise.resolve(fill(i, n.id, run))).then(function(put){ return C.saveNote(n.id, put); }).then(function(){ return n; });
+        made.push(n); return run.until(Promise.resolve(fill(i, n.id, run))).then(function(put){ if (put.tall) put.look = Object.assign({}, n.look, { t: put.tall }); delete put.tall; return C.saveNote(n.id, put); }).then(function(){ return n; });
       });
     }
     function behind(id, l, off){
