@@ -1,7 +1,7 @@
 # Small faults found by the big reading and still open
 
 Written 31 Dec 2026 by chat MG-01, out of the reading of b246 in the night before. The numbers of lines are those of **b246** (`git show 37bf0f3:index.html`). Most of the 219 finds are repaired in b247;
-these were left. **Looked at again one by one on 2 Jan 2027 (b261), by reading:** 17 had gone by themselves, ten are repaired in b262 (`smallfaults-browser`, `outline`), one was no fault (14-11: closing takes the sheet along, `flush` calls `flushPractice`). What is left stands below, and under the tables the
+these were left. **Looked at again one by one on 2 Jan 2027 (b261), by reading:** 17 had gone by themselves, fourteen are repaired in b262 (`smallfaults-browser`, `outline`), one was no fault (14-11: closing takes the sheet along, `flush` calls `flushPractice`). What is left stands below, and under the tables the
 place as it is now with the smallest repair that was seen; nobody has tried those. First a test that fails, then the repair, then take the line out here.
 Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2): only with the owner's yes and his tablet.
 
@@ -25,7 +25,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 | 17-6 | 8235 saveInk | 600 ms after each stroke the whole page is read from storage and written back, 2.19 million characters for one stroke of 20 points, with 15,001 signatures (strokeSig |
 | 17-7 | 11310 refreshLists | after the first pause (2.5 s) every list is built anew, also when it is folded away (Immerse): 2,428 elements and 615 listeners for 300 pages, 6 whole tables read measured open |
 | 18-1 | 28043 (fit(); "something on screen at once") | he looks at two pages at once (a join on the screen, or zoomed out), and something arrives by sync or from another window: the whole handwriting of the page above and the page below goes away and comes back. |
-| 22-2 | 11706 paintChromeTabs | the notebook tabs at the top are div role=button without tabindex: Tab never reaches them, only their ×. measured, Tab walk open |
 | 03-8 | 10262 (blockRetry) | Start-up stopped because another window held the storage. "Try again" only paints |
 | 06-12 | 21463 (lassoCut) | Cut of five strokes or more asks "Delete n things from this page?" |
 | 07-8 | 25087 nearestAnchor | "Copy a link to this spot" takes any named spot up to 400 points away and says "Link copied" as if it were the held place. |
@@ -45,7 +44,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 | 03-12 | 8783 (restoreNote) | Every deleted record of the page comes back, also a recording or file he had thrown away from the page on purpose long before the page was deleted. keepAlive looks at the moment (t), this does not. |
 | 03-14 | 7859, 7852 | Working sheets are numbered by how many there are: three sheets, the first deleted, a new one is again "…w3" with the same place in the order as the one that is there. |
 | 06-3 | 18595 | Whoever had chosen "two taps = eraser" should have kept it in b246 (if (cfg.tapErase === true) cfg.penTwice = "eraser"), but loadCfg copies only keys that stand in cfg, and tapErase does not any more |
-| 06-4 | 19449 | requestWake is called at every applyCfg (every step of a slider); two calls before the first answer make two locks, only the last is remembered |
 | 07-10 | 23629 picTurn, 23583 Uncrop | No check that the page is still the same when the turned picture is ready (the crop has one, crop.seq): the Undo step is then filed under the page in hand by now |
 | 07-14 | 24212 "[[" | It waits for a keyup with the key "[". Android's keyboard sends "Unidentified", so on the tablet it cannot work with the keyboard on the screen |
 | 08-8 | 27047 | Esc closes any open dialog itself, also "pages for Claude" while it works, although that dialog refuses to be closed then (cancel is prevented at 36516). |
@@ -55,7 +53,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 | 16-8 | 14252, 14277 | Two taps that add half a sheet (or switch to the eraser): both dots are taken off the page, but the first one's step stays in Undo |
 | 17-8 | 30489 parkPageUndo | Undo keeps up to 80 whole copies of the words for every page visited, and all handwriting steps, until the app is closed; a page is let go only when it no longer exists (30777). |
 | 18-2 | 27162 (savePlace: Math.max(0, p.scrollTop - | he stops where the foot of the page above is still in sight (the head of his page up to 40 % down the screen), goes to another page and comes back, or the app starts again |
-| 20-14 | 35575 (ffDocx) | A picture of a Word file that is broken in the file is left out without a note (.catch(function(){})); an ipynb cell is cut at 20,000 letters without a note only read state |
 | 24-1 | 8790 (restoreNotebook) | a section or page group he deleted earlier comes back (empty) when the notebook is deleted and restored |
 
 ## found on 31 Dec, after the reading
@@ -68,8 +65,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 
 - **17-6** saveInk 8992: reads all of the page's asset records, joins and writes the whole ink row after each stroke; a design matter, no small repair. Risk real. Browser to measure.
 - **17-7** refreshLists 12947 / paintNotes 12380 build all lists also when folded away. Repair = defer painting until unfolded; risk real. Browser.
-- **22-2** 13347-13351 paintChromeTabs: div role=button without tabindex or key handler.
-  fix: after `tab.setAttribute("role", "button");` add `tab.tabIndex = 0; tab.addEventListener("keydown", function(e){ if (e.target === tab && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); if (id !== state.nbId) go({ nbId: id }); } });` Risk none. Browser.
 - **03-8** 11782-11785 blockRetry: only hideBlocked + render(); a blocked start-up skips loadCfg, tools, settings wiring etc.
   fix: set `booted = true` in the last then of start-up; in blockRetry first line `if (!booted){ location.reload(); return; }`. Risk small. Browser.
 - **06-12** 23564 lassoCut clicks lassoDelete, which asks "Delete n things?" at 5+ (23409), although all was just copied.
@@ -87,8 +82,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
   fix: `l.length` / `list.length` -> `l.reduce(function(m,x){ return Math.max(m, (x.workOrder||0)+1); }, 0)`. Risk none. Node.
 - **06-3** 20430 migrateCfg reads cfg.tapErase, which loadCfg never copies. Only devices still below cfgRev 6 can be helped.
   fix: `if (cfg.tapErase === true)` -> `if (rev >= 3 && saved && saved.tapErase === true)`. Risk none. Node.
-- **06-4** 21443 requestWake: two calls before the answer make two locks; one is never released.
-  fix: `if (!navigator.wakeLock || wakeRef) return;` -> `... || wakeRef || requestWake.asking) return; requestWake.asking = true;` and reset it in then and catch. Risk none. Node.
 - **07-10** 25960-25985 picTurn (and Uncrop 25914) do not check the page is still the same when ready; Undo step filed under the page now in hand.
   fix: `var page = activeNoteId();` before picSize; first line of `.then(function(to){` (25973): `if (activeNoteId() !== page || !fig.isConnected) return;` (same in uncrop). Risk small. Browser.
 - **07-14** 26557 "[[" waits for keyup "["; Android keyboard sends Unidentified.
@@ -102,8 +95,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 - **16-8** 15934-15940 (half sheet) and 15956-15962 (eraser): both dots removed, first one's step stays in Undo (not in default "window" mode).
   fix: after the filter, splice from S.undo the op with t==="add" && s.id === tapGrow.id / tapErase.id (as nkDrop does). Risk small. Browser.
 - **17-8** parkPageUndo 33390: up to 80 copies per page, pages never capped. Repair = evict old pages; risk real.
-- **20-14** THERE (docx half) - 38874: `.catch(function(){});` drops a broken picture without a note (ipynb cut now has a note).
-  fix: `.catch(function(){ if (!d.picSaid){ d.picSaid = 1; d.notes.push("A damaged picture in this file was left out."); } });` Risk none. Browser (or Node with stub zip).
 - **24-1** 9773-9775 restoreNotebook restores every deleted section/group, also ones deleted earlier.
   fix: before 9769 `var was = r[0].deletedAt || 0;` add to both filters `&& (s.deletedAt >= was - 60000 || notes.some(function(n){ return n.sectionId === s.id; }))` (chunks: n.chunkId). Risk small. Node.
 - **foot-of-page** UNCLEAR - typeAt 24797 / blankPage 26680 accept .sheet; run keyboard-browser's last check.

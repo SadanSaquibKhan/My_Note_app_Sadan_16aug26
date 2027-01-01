@@ -13357,6 +13357,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       tab.className = "chrometab";
       tab.dataset.nb = id;
       tab.setAttribute("role", "button");
+      tab.tabIndex = 0;                                            /* to be reached with the Tab key too (22-2) */
+      tab.addEventListener("keydown", function(e){ if (e.target === tab && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); if (id !== state.nbId) go({ nbId: id }); } });
       tab.setAttribute("aria-current", id === state.nbId ? "true" : "false");
       var slot = recent3.indexOf(id);
       var col = (slot >= 0) ? jumpNbColour(nb, slot) : (SWATCH[nb.colour] || "#94a3b8");
@@ -21451,14 +21453,15 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- screen wake lock ---- */
   var wakeRef = null;
   function requestWake(){
-    if (!navigator.wakeLock || wakeRef) return;
+    if (!navigator.wakeLock || wakeRef || requestWake.asking) return;             /* asked twice before the answer came: two locks, and one of them was never given back, the screen stayed on (06-4) */
+    requestWake.asking = true;
     navigator.wakeLock.request("screen").then(function(w){
-      wakeRef = w;
+      requestWake.asking = false; wakeRef = w;
       /* The system takes the lock back whenever the app is hidden. Until b211
          nothing noticed, so it was never asked for again: the screen could
          sleep in the middle of a lecture after one glance at another app. */
       try { w.addEventListener("release", function(){ if (wakeRef === w) wakeRef = null; }); } catch (e) {}
-    }).catch(function(){});
+    }).catch(function(){ requestWake.asking = false; });
   }
   document.addEventListener("visibilitychange", function(){
     var recording = (typeof rec === "object" && rec && rec.mr);
@@ -38968,7 +38971,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return Promise.all(Object.keys(want).map(function(id){
         var path = rel[id].to.charAt(0) === "/" ? rel[id].to.slice(1) : "word/" + rel[id].to, t = FF_PIC[ffExt(path)];
         if (!t){ d.notes.push("One picture is in a form that only Word shows (" + ffExt(path) + ")."); return null; }
-        return z.get(path).then(function(b){ return !b ? null : t === "image/svg+xml" ? b.text().then(function(x){ media[id] = x; }) : (media[id] = b.slice(0, b.size, t)); }).catch(function(){});
+        return z.get(path).then(function(b){ return !b ? null : t === "image/svg+xml" ? b.text().then(function(x){ media[id] = x; }) : (media[id] = b.slice(0, b.size, t)); }).catch(function(){ if (!d.picGone){ d.picGone = true; d.notes.push("A damaged picture in this file was left out."); } });      /* said, not only left out (20-14) */
       })).then(function(){
         function run(e){
           var p = kid(e, "rPr"), s = "", st = style[val(p, "rStyle")] || {}, m = /consol|courier|mono|menlo/i.test(at(kid(p, "rFonts"), "ascii") || "") || st.mono;
@@ -39559,19 +39562,21 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* ---- a page that takes the app down with it (F5, b261) ----
      The page of last time opens by itself. One that is more than this device can hold (a picture of two hundred megapixels, a drawing that repeats itself without end) would close the app at every start, and every
      other note with it. So a mark is put down before that first page is drawn, and taken away when it has stood for four seconds, or when the app is laid aside by hand: a browser that dies or hangs does neither.
-     Where the mark is found at the next start, that page stays closed for once: Home, and a line with the way in. */
-  var DOOR = "margin.door";
-  function doorMark(id){ try { if (id) localStorage.setItem(DOOR, id); else localStorage.removeItem(DOOR); } catch (e) {} }
+     Where the mark is found at the next start, that page stays closed for once: Home, and a line with the way in.
+     A mark younger than that may belong to another window that is opening the same page just now (Chrome brings back two tabs at once): then it is opened, and only a second time in a row counts. */
+  var DOOR = "margin.door", DOOR_MS = 4000;
+  function doorMark(id, n){ try { if (id) localStorage.setItem(DOOR, id + "|" + Date.now() + "|" + (n || 0)); else localStorage.removeItem(DOOR); } catch (e) {} }
   function doorLook(){
-    var back = location.hash || "", m = /\/note\/([\w-]+)/.exec(back), was = "", t = 0; try { was = localStorage.getItem(DOOR) || ""; } catch (e) {}
+    var back = location.hash || "", m = /\/note\/([\w-]+)/.exec(back), was = "", t = 0, n = 0; try { was = localStorage.getItem(DOOR) || ""; } catch (e) {}
     if (!m){ if (was) doorMark(""); return; }
-    if (was === m[1]){
+    was = was.split("|"); if (was[0] === m[1]) n = Math.abs(Date.now() - Number(was[1] || 0)) > DOOR_MS + 500 ? 2 : Number(was[2] || 0) + 1;
+    if (n > 1){
       doorMark(""); history.replaceState(null, "", "#/home"); C.setMeta("lastHash", "#/home");
       ffReady(function(){ say("Nibleaf was closed while it opened the page of last time. That page stays closed for now; everything else is here.", "Open it", function(){ location.hash = back; }, "Not now"); }); return;
     }
     function done(){ clearTimeout(t); doorMark(""); window.removeEventListener("pagehide", done); document.removeEventListener("visibilitychange", hid); }
     function hid(){ if (document.hidden) done(); }
-    doorMark(m[1]); t = setTimeout(done, 4000); window.addEventListener("pagehide", done); document.addEventListener("visibilitychange", hid);
+    doorMark(m[1], n); t = setTimeout(done, DOOR_MS); window.addEventListener("pagehide", done); document.addEventListener("visibilitychange", hid);
   }
 
   function ffReady(fn){ var n = 0; (function look(){ if (state.notebooks && state.allNotes && (n > 8 || state.view)) return setTimeout(fn, 350); if (n++ < 100) setTimeout(look, 200); })(); }
