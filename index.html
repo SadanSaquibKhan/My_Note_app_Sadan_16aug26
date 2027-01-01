@@ -28672,7 +28672,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       state.audioAll = all;
       state.audio = all.filter(function(a){ return a.noteId === id || (a.pages || []).some(function(p){ return p && p.noteId === id; }); });
       var b = $("soundBtn"); b.hidden = !all.length; b.classList.toggle("here", !!state.audio.length);
-      if (m5.menuOf === b && !m5.menu.hidden && !m5.menu.querySelector("form.soundname")) soundFill(m5.menu);      /* not while he writes its name (08-10) */
+      if (m5.menuOf === b && !m5.menu.hidden && !m5.menu.querySelector("form.soundname:not([data-done])")) soundFill(m5.menu);      /* not while he writes its name (08-10) */
     });
   }
   $("soundBtn").addEventListener("click", function(){ m5Open($("soundBtn"), soundFill); });
@@ -28734,7 +28734,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       r.textContent = "";
       var f = m5El("form", "soundname"), i = m5El("input"); i.value = a.name || ""; i.placeholder = soundName(a); i.maxLength = 80; i.setAttribute("aria-label", "Name of the recording");
       var ok = m5El("button", "", "Save"); f.appendChild(i); f.appendChild(ok); r.appendChild(f); i.focus();
-      f.addEventListener("submit", function(e){ e.preventDefault(); a.name = i.value.trim(); C.saveAsset(a.id, { name: a.name }).then(function(){ if (m === r) m5Close(); return again(); }); });
+      f.addEventListener("submit", function(e){ e.preventDefault(); f.dataset.done = "1"; a.name = i.value.trim(); C.saveAsset(a.id, { name: a.name }).then(function(){ if (m === r) m5Close(); return again(); }); });
     });
     if (a.blob) item("Save as a file", "download", function(){ m5Close(); soundOut(a); });
     /* it stays in storage for thirty days like everything thrown away, so Undo can bring it back (until b252 it said "cannot be brought back", and that was so) */
