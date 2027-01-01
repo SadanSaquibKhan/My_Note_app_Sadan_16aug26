@@ -1,7 +1,7 @@
 # Small faults found by the big reading and still open
 
 Written 31 Dec 2026 by chat MG-01, out of the reading of b246 in the night before. The numbers of lines are those of **b246** (`git show 37bf0f3:index.html`). Most of the 219 finds are repaired in b247;
-these were left. **Looked at again one by one on 2 Jan 2027 (b261), by reading:** 17 had gone by themselves, fourteen are repaired in b262 (`smallfaults-browser`, `outline`), one was no fault (14-11: closing takes the sheet along, `flush` calls `flushPractice`). What is left stands below, and under the tables the
+these were left. **Looked at again one by one on 2 Jan 2027 (b261), by reading:** 17 had gone by themselves, thirteen are repaired in b262, one of them stood here twice (`smallfaults-browser`, `outline`), one was no fault (14-11: closing takes the sheet along, `flush` calls `flushPractice`). What is left stands below, and under the tables the
 place as it is now with the smallest repair that was seen; nobody has tried those. First a test that fails, then the repair, then take the line out here.
 Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2): only with the owner's yes and his tablet.
 
