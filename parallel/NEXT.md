@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 2 Jan 2027, 17:53, written by chat MG-01. `main` is **b264**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 20:36, written by chat MG-01. `main` is **b265**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -57,7 +57,7 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 - [ ] **A8. Handwriting packed before it is sent** (level: must before somebody writes a lot). Measured: a page written full takes about 600 KB on the server, so the 300 MB of one person are full after some 500 pages; packed it would be a third.
   It changes how a page is written down on the server: old and new devices beside each other, an old row is read as before, `tests/syncsim.mjs` and `whose.mjs` with both kinds. First for the shelves of invited people, where nothing is stored yet.
 - [ ] **A9. A page erased for good comes back** if the server's database is ever put back to an earlier day: into the trash, not onto the shelf (level: should).
-- [ ] **A10. A backup file that is damaged in the middle of the typed pages** is refused whole: read what is whole into a notebook "From a damaged file" (level: should). A file that is cut off gives everything that is whole already.
+- [x] **A10. A backup file that is damaged in the middle** gives everything that is whole in it, and says what is missing: b265 (`tornbackup`, rules: "The way back after a disaster").
 - [ ] **A11. The contents of pages erased long ago** stay on the server for ever, only marked (level: consider; it deletes: his yes; proposal: after 90 days).
 
 ## Part B: the app
@@ -97,6 +97,7 @@ The real tablet with the real pen (only he can), a second real person, a real iP
 
 ## Log (newest first)
 
+- 2 Jan 2027, 20:36 · MG-01 · b265 (lists that are always seen; an example; A10; lying down; the phone). Looked at on his own laptop, Chrome 159: the browser lets itself be asked to install, one press in the three dots. **Next:** his own findings first (B1), then F9 (d), B4, F5, and F2 from 5 January on.
 - 2 Jan 2027, 17:53 · MG-01 · b263 and b264 (installing; B3; recordings on the sheets). **Next:** b265 stands on `claude/mg01-b265` (lists that are always seen, an example, a phone, A10), its whole run is the next step; then F9 (d), B4, F5, and F2 from 5 January on.
 - 2 Jan 2027, 04:09 · MG-01 · b262 (F9 c; thirteen faults out of `OPEN.md`, which is up to date again). **Next:** his own findings first (B1), then F9 (d), F10, and F2 from 5 January on.
 - 2 Jan 2027, 02:38 · MG-01 · b261 (F8, the first evening of F5). **Next: F9 (c)**, then F10.
