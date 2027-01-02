@@ -1,5 +1,5 @@
 /* 18-1: two pages on the screen, nobody touches anything, and something arrives from another window (as after every sync that brought a row).
-   The handwriting of the page below must stay on the screen in every painted frame.   node tests/_big-18-rig.mjs big-18-blink-browser.mjs   (b246: fails) */
+   The handwriting of the page below must stay on the screen in every painted frame.   node tests/browser-run.mjs big-18-blink   (b246 to b263: fails) */
 import { openTab, openNote, call, ev, sleep, kit, waitFor } from "./_browser.mjs";
 import { writeFileSync } from "node:fs";
 const T = kit(), tab = await openTab({ width: 876, height: 1351 }), cdp = tab.cdp;

@@ -4713,7 +4713,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b263";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b264";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -30173,6 +30173,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function placeKey(nbId){ return "place:" + nbId; }
   var placeTimer = null, placeRestoring = false;
 
+  var PLACE_UP = .42;
   function savePlace(){
     if (!state.noteId) return;
     if (placeRestoring) return;      /* do not record the scroll we just set */
@@ -30185,7 +30186,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* less whatever is docked over the top, so a place saved with the Strip
        open comes back to the same words with it shut */
     var v = usablePageViewport();
-    var top = p ? Math.max(0, p.scrollTop - prevPad() + v.topInset) : 0;
+    /* Less than nothing (b264; 18-2): the foot of the page above is still in sight, and the head of this one stands that far down. He had it so, and it comes back so; it used to be pushed up to the edge.
+       Not further than where the page above would be the one in hand (pageHandover: 60 in a hundred). */
+    var top = p ? Math.max(-PLACE_UP * v.height, p.scrollTop - prevPad() + v.topInset) : 0;
     var left = p ? p.scrollLeft : 0;
     /* Two records, deliberately. The notebook one answers "where was I in
        this notebook", the page one answers "where was I on this page" — and
@@ -30238,7 +30241,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (chipRun.on && chipRun.p !== chipRun.goal){ placeRestoring = false; if (typeof opening === "object" && opening) opening.id = null; return; }   /* a page chip has the view */
       /* put the band back on: what was stored is a position within the page */
       var v = usablePageViewport();
-      var want = top + prevPad() - v.topInset;
+      var want = Math.max(top, -PLACE_UP * v.height) + prevPad() - v.topInset;              /* kept on a larger screen, it must not land on the page above here */
       p.scrollTop = want; p.scrollLeft = left || 0;
       tries++;
       if (Math.abs(p.scrollTop - want) > 2 && tries < 12){
@@ -31079,7 +31082,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return ctx;
     }
     if (!noteId){ emptyPeekInk(canvasId); return; }
-    fit();                                     /* something on screen at once */
+    /* Another page, or another size: the old picture goes at once. The same page at the same size, whose strokes have only to be fetched anew (something came by sync, or from another window): its picture
+       stays until the new one is there. It was cleared first, and he saw the whole handwriting of both neighbours go and come back at every arrival (b264; 18-1). */
+    if (!(cv._shows === noteId && cv._z === ((typeof state === "object" && state && state.zoom) || 1))){ fit(); cv._shows = null; }
+    function shown(){ cv._shows = noteId; }
     /* THE SHIFT AT THE JOIN.
 
        Growing this band pushes the live page down, and every stroke on the live
@@ -31107,7 +31113,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         host.style.minHeight = "0px";
       }
       var cW = fit();
-      if (cW) wstrokes.forEach(function(s){ drawStroke(cW, s); });
+      if (cW){ wstrokes.forEach(function(s){ drawStroke(cW, s); }); shown(); }
       followPad();
       return;
     }
@@ -31123,7 +31129,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         host.style.minHeight = "0px";
       }
       var cK = fit(wk.strokes);
-      if (cK){ wk.strokes.forEach(function(s){ drawStroke(cK, s); }); drawGuests(cK, noteId); }
+      if (cK){ wk.strokes.forEach(function(s){ drawStroke(cK, s); }); drawGuests(cK, noteId); shown(); }
       followPad();
       return;
     }
@@ -31144,7 +31150,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var c2 = fit(strokes);                   /* re-measure against the grown band */
       if (!c2){ followPad(); return; }
       strokes.forEach(function(s){ drawStroke(c2, s); });
-      drawGuests(c2, noteId);
+      drawGuests(c2, noteId); shown();
       followPad();
     }).catch(function(){});
   }
@@ -31188,7 +31194,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function emptyPeekInk(id){
     var cv = $(id);
     if (!cv) return;
-    cv.removeAttribute("data-for");
+    cv.removeAttribute("data-for"); cv._shows = null;
     cv.width = cv.height = 1;
     cv.style.left = cv.style.top = cv.style.width = cv.style.height = "0px";
   }

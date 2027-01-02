@@ -63,5 +63,16 @@ try {
   await sleep(500);
   const aft = await where();
   T.eq("scrolled into page 7: page 7 is the page in hand", aft.mounted === P[6].id && aft.light === before + 1, [P.map(p => p.id).indexOf(aft.mounted) + 1, before, aft.light]);
+
+  T.head("left with the foot of the page above still in sight (b264; 18-2):");
+  const H = await ev(cdp, `document.getElementById("paper").clientHeight`), name = id => P.map(p => p.id).indexOf(id) + 1, light = async () => (await where()).light;
+  for (const part of [.12, .3, .39]){
+    await openNote(cdp, fx, 3); await sleep(500); const w0 = await where(); await call(cdp, function(d){ document.getElementById("paper").scrollTop += d; }, w0.top - Math.round(H * part)); await sleep(900); const put = await where();
+    await ev(cdp, `location.hash = "#/nb/${fx.nbId}/note/${P[6].id}"`); await sleep(1100); const n0 = await light(); await ev(cdp, `location.hash = "#/nb/${fx.nbId}/note/${P[3].id}"`); await sleep(1300); const back = await where();
+    T.eq("its head " + Math.round(part * 100) + " % down the screen: it comes back exactly so, and no other page is turned to", back.mounted === P[3].id && back.light === n0 && Math.abs(back.top - Math.min(put.top / put.z * back.z, H * .42)) <= 4 && put.top > H * (part - .02), [name(back.mounted), put, back, n0]);
+  }
+  { const put = await where(); await cdp.send("Page.navigate", { url: `${APP}?t=${Date.now()}#/nb/${fx.nbId}/note/${P[3].id}` }); await waitFor(cdp, `typeof MarginCore === "object" && document.getElementById("body") && document.getElementById("body").dataset.noteId === ${JSON.stringify(P[3].id)}`, "page 4 open"); await sleep(1600); const back = await where(); T.eq("the app started again: the same", back.mounted === P[3].id && back.light === 0 && Math.abs(back.top / back.z - put.top / put.z) <= 4, [name(back.mounted), put, back]); }
+  await ev(cdp, `location.hash = "#/nb/${fx.nbId}/note/${P[6].id}"`); await sleep(900); await ev(cdp, `MarginCore.setMeta("nplace:${P[3].id}", { top: -2600, left: 0, zoom: 1, at: Date.now() }).then(() => 1)`); await ev(cdp, `location.hash = "#/nb/${fx.nbId}/note/${P[3].id}"`); await sleep(1400);
+  { const back = await where(); T.eq("a place kept on a much larger screen does not land on the page above", back.mounted === P[3].id && back.top <= H * .45, [name(back.mounted), back.top, H]); }
 } catch (e) { T.eq("the suite ran to the end", false, String(e && e.stack || e)); }
 finally { await tab.close(); T.done(); }

@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), run = readFileSync(join(here, "browser-run.mjs"), "utf8");
 const LEFT = { "bardot-browser.mjs": "by hand, with a browser on port 9222", "peekink-browser.mjs": "by hand, with a browser on port 9222", "setscroll-browser.mjs": "by hand, with a browser on port 9222", "chiprate-browser.mjs": "a measuring tool", "chipseam-browser.mjs": "a measuring tool (chipseam-matrix.mjs)",
-  "big-16-everything-browser.mjs": "at random, for an evening: SEED=1,2 STEPS=25", "big-18-frames-browser.mjs": "at random, findings only", "big-18-blink-browser.mjs": "18-1 of parallel/OPEN.md, still open: the neighbour's handwriting blinks when something arrives" };
+  "big-16-everything-browser.mjs": "at random, for an evening: SEED=1,2 STEPS=25", "big-18-frames-browser.mjs": "at random, findings only" };
 let bad = 0; const eq = (w, ok, x) => { console.log((ok ? "  ok   " : "  FAIL ") + w + (ok ? "" : "   <- " + x)); if (!ok) bad++; }, all = readdirSync(here).filter(f => /-browser\.mjs$/.test(f));
 const names = [...run.matchAll(/"([\w-]+-browser\.mjs)"/g)].map(m => m[1]), lists = [...run.matchAll(/^const ([A-Z][A-Z0-9_]*) = \["[\w-]+-browser\.mjs"/gm)].map(m => m[1]), sum = /^const suites = (.*)$/m.exec(run)[1];
 eq("each of the " + all.length + " browser suites is in the list, or has a reason", all.every(f => names.includes(f) || LEFT[f]), all.filter(f => !names.includes(f) && !LEFT[f]).join(", "));
