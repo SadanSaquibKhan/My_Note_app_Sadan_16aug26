@@ -20685,7 +20685,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return firstEver(saved).then(function(born){ newHere.on = newHere.on || born; return [saved, born]; });
     }).then(function(r){
       var saved = r[0]; pensRead.cfg = true;
-      barsOfThisDevice(r[1], saved);
+      barsOfThisDevice(r[1], saved); if (r[1]) deskSize();
       var moved = migrateCfg(saved);
       moved = migratePen(saved) || moved;
       applyCfg();
@@ -20714,7 +20714,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      the paper: what was left of the first page was a stripe. So an app in which nobody has ever written begins with the page, and nothing beside it. All the rest is one tap
      away: the lists behind the first sign at the top left, the bars in Settings. A laptop has the room for the lists: there they stand.
      It is the look of a device, not of a library: whoever opens his own notes on a new device gets his bars with his settings (`b.fresh` above, `cfgBorn`). */
-  var newHere = { on: false };
+  var newHere = { on: false, zr: 0 };
   function firstEver(saved){
     try { if (saved || localStorage.getItem("margin-bars")) return Promise.resolve(false); } catch (e){ return Promise.resolve(false); }
     return C.allNotes({ includeDeleted: true }).then(function(l){ return !l.length; }, function(){ return false; });
@@ -20724,6 +20724,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     c.favBar = c.jumpBar = c.edgeTabs = false;
     if (window.innerWidth < 1100 || (window.matchMedia && matchMedia("(pointer: coarse)").matches)) c.listMin = c.secMin = true;
     return c;
+  }
+  /* A page as wide as the window is right for the pen on a tablet. On a screen of 1,900 points its typed letters were 36 points high, and a third of it was in sight. Somebody new at a computer finds the page about as wide
+     as a sheet on a desk (b265). Only the size one begins with: every page keeps its own, and a device on which notes have been written is never touched. */
+  function deskSize(){
+    var w = window.innerWidth - 45;
+    if (w < 1300 || (window.matchMedia && matchMedia("(pointer: coarse)").matches)) return;
+    newHere.zr = Math.max(.5, Math.round(1200 / w * 20) / 20);      /* the start may have asked for the size already: it takes this one */
+    C.setMeta("zr", newHere.zr); applyZoom(newHere.zr * (baseScale() || 1));
   }
   function firstWords(){
     if (!state.note) return;
@@ -42053,7 +42061,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     /* the stored preference is a ratio of the fit; at boot the page may not be
        measurable yet, in which case baseScale falls back to 1 and this is
        exactly what it always was */
-    applyZoom((prefs[0] || 1) * (baseScale() || 1));
+    applyZoom((newHere.zr || prefs[0] || 1) * (baseScale() || 1));
     if (typeof loadInkPin === "function") loadInkPin().then(pinFresh).then(function(){ setTimeout(pinByItself, 5000); });
     C.getMeta("inkInsetSeen", null).then(function(v){ if (typeof v === "number" && isFinite(v) && ink.insetSeen == null) ink.insetSeen = v; });
     ink.input = ownHand() || prefs[1] || "penmouse";

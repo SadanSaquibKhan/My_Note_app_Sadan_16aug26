@@ -131,7 +131,7 @@ eq("stepping works in ratios and converts once at the end",
 eq("the 100% preset goes to the fit", /applyZoom\(baseScale\(\)\); C\.setMeta\("zr", 1\)/.test(html));
 eq("Ctrl+0 goes to the fit", /k === "0"\)\{ e\.preventDefault\(\); applyZoom\(baseScale\(\)\)/.test(html));
 eq("and boot treats its stored preference as a ratio",
-   /applyZoom\(\(prefs\[0\] \|\| 1\) \* \(baseScale\(\) \|\| 1\)\)/.test(html));
+   /applyZoom\(\(newHere\.zr \|\| prefs\[0\] \|\| 1\) \* \(baseScale\(\) \|\| 1\)\)/.test(html));
 
 console.log("the page's margins are the page's, not the screen's:");
 /* 4vw is a slice of the window. With the side panels open the page is far

@@ -70,4 +70,11 @@ try {
 
   T.head("a laptop, 1366 wide:"); d = await device(1366, 660, 1, 0); c = d.cdp; await d.boot(); await d.firstBook(); s = await d.look();
   T.eq("the lists stand beside the page, no bar lies on it", s.list && s.list.w > 150 && s.sec && !s.fav && !s.jump && !s.tabs && s.paper.w > 800, s); T.eq("nothing in the row at the top is cut off", !s.over.length, s.over); await d.close();
+
+  /* b265: on a wide screen the first page was as wide as the window, with letters of 36 points */
+  const wide = () => call(c, () => { const p = document.getElementById("paper").getBoundingClientRect(), s = document.getElementById("body").closest(".sheet").getBoundingClientRect(); return { page: Math.round(s.width), room: Math.round(p.width), side: Math.round(s.left - p.left) }; });
+  T.head("a computer, 1900 wide:"); d = await device(1900, 900, 1, 0); c = d.cdp; await d.boot(); await d.firstBook(); let w = await wide(); await ev(c, `document.getElementById("focusBtn").click()`); await sleep(900); const alone = await wide();
+  T.eq("the first page is a sheet on the desk, about 1,200 wide with the lists away", alone.page > 1050 && alone.page < 1300 && alone.side > 100 && w.page > 750 && w.page < 1100, [w, alone]); await d.boot(); await sleep(400);
+  T.eq("  and at the next start as well", Math.abs((await wide()).page - alone.page) < 6 || Math.abs((await wide()).page - w.page) < 6, [await wide(), alone, w]); await d.close();
+  T.head("a tablet lying down, 1400 wide:"); d = await device(1400, 827, 2, 1, AND(0)); c = d.cdp; await d.boot(); await d.firstBook(); w = await wide(); T.eq("its page has the whole width, for the pen", w.page >= w.room - 4, w); await d.close();
 } catch (e) { T.eq("the suite ran to its end", false, String(e && e.stack || e).slice(0, 600)); } finally { T.done(); process.exit(); }
