@@ -2942,7 +2942,8 @@
   body.m5 dialog:not(.ffdlg, .sx) .check{ display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:500 } body.m5 dialog:not(.ffdlg, .sx) .check input{ flex:none; width:20px; height:20px; margin:0; accent-color:var(--live) } body.m5 .mathprev{ border-radius:12px }
   body.m5 .jumppop .jumph, body.m5 .blank .mk, body.m5 .outlinepane h3{ font-family:inherit; font-size:14px; font-weight:650; font-variation-settings:normal; letter-spacing:0; text-transform:none }
   body.m5 #featDlg, body.m5 #helpDlg{ width:min(600px, calc(100vw - 28px)) } body.m5 .keys td{ padding:10px 6px; border-color:var(--m5-line); font-size:14.5px } body.m5 .keys td:first-child{ width:42%; font-family:inherit; font-size:14.5px; font-weight:600; color:var(--ink); white-space:normal }
-  body.m5 .feathead{ margin:18px 0 4px 2px; font-family:inherit; font-size:14px; font-weight:650; letter-spacing:0; text-transform:none } body.m5 .featrow{ margin:0 0 2px; border:0; border-radius:14px; background:transparent } body.m5 .featrow:hover, body.m5 .featrow.on{ background:var(--m5-soft) } body.m5 .featrow b{ font-size:15.5px; font-weight:600 } body.m5 .featrow span, body.m5 .featmore{ font-size:14px } body.m5 .featintro{ font-size:14px }
+  body.m5 .welcome .btn{ padding:0 18px; border:0; border-radius:22px; background:var(--m5-soft); font-weight:600 } body.m5 .welcome .btn.primary{ background:var(--live); color:#fff } body.m5.dark .welcome .btn.primary{ color:#0d1220 }
+  body.m5 #featExample{ margin:2px 0 6px } body.m5 .feathead{ margin:18px 0 4px 2px; font-family:inherit; font-size:14px; font-weight:650; letter-spacing:0; text-transform:none } body.m5 .featrow{ margin:0 0 2px; border:0; border-radius:14px; background:transparent } body.m5 .featrow:hover, body.m5 .featrow.on{ background:var(--m5-soft) } body.m5 .featrow b{ font-size:15.5px; font-weight:600 } body.m5 .featrow span, body.m5 .featmore{ font-size:14px } body.m5 .featintro{ font-size:14px }
   /* Nibleaf as an app (b263): one device at a time, its steps, and the address as a square for the camera of that device. Always dark on white: a camera reads nothing else for certain. */
   #inDlg .m5seg{ margin:2px 8px 14px } #inDlg .m5seg button{ line-height:1.2 } .insteps{ margin:0 10px 10px; padding:0; list-style:none; counter-reset:in } .insteps li{ position:relative; margin:0; padding:7px 0 7px 42px; font-size:16px; line-height:1.45; counter-increment:in }
   .insteps li::before{ content:counter(in); position:absolute; left:0; top:5px; width:28px; height:28px; border-radius:50%; background:var(--m5-soft); font-weight:650; line-height:28px; text-align:center }
@@ -12038,9 +12039,9 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function welcome(folderHost, bookHost){
     var c = document.createElement("div"), row = document.createElement("div"); c.className = "welcome"; row.className = "welrow";
     c.innerHTML = "<h3><img class=\"welico\" src=\"icon-leaf-192.png\" alt=\"\">Welcome to Nibleaf</h3><p>A notebook for handwriting, typing, pictures, PDFs and recordings. Your notes stay on this device, and it works without the internet.</p>";
-    [["Make my first notebook", "homeAddNb", "main"], ["What can I do here?", "featGuideBtn", ""], ["Open a backup file", "importBtn", ""]].forEach(function(b){
+    [["Make my first notebook", "homeAddNb", "main"], ["Look at an example", "example", ""], ["What can I do here?", "featGuideBtn", ""], ["Open a backup file", "importBtn", ""]].forEach(function(b){
       var x = document.createElement("button"); x.type = "button"; x.className = "btn" + (b[2] ? " primary" : ""); x.textContent = b[0]; x.dataset.go = b[1];
-      x.addEventListener("click", function(){ $(b[1]).click(); }); row.appendChild(x);
+      x.addEventListener("click", function(){ if (b[1] === "example") exampleOpen(x); else $(b[1]).click(); }); row.appendChild(x);
     });
     c.appendChild(row);
     if (!instOn()){                                                  /* in a tab: the other way to have it, and on an iPad the one that keeps the notes */
@@ -21163,6 +21164,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     intro.className = "featintro";
     intro.textContent = "Tap a row to read more. Hold the pen just above a button without touching it, and it says what it does.";
     box.appendChild(intro);
+    var ex = document.createElement("button"); ex.type = "button"; ex.className = "btn"; ex.id = "featExample"; ex.textContent = "Open the example notebook";
+    ex.addEventListener("click", function(){ exampleOpen(ex).then(function(ok){ if (ok) $("featDlg").close(); }); }); box.appendChild(ex);
     FEATURE_GUIDE.forEach(function(g){
       var h = document.createElement("div");
       h.className = "feathead";
@@ -39902,6 +39905,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     document.addEventListener(k, function(e){ var t = e.changedTouches[0]; if (t && t.touchType === "stylus" && ink.mode !== "type" && e.cancelable && t.target.closest && t.target.closest("#paper, #pracPaper")) e.preventDefault(); }, { passive: false, capture: true });
   });
   /* ================= Nibleaf as an app, end ================= */
+
+  /* ---- a notebook to look around in (b265) ----
+     Somebody new saw an empty page and a list of what one can do. This shows it: eight pages with handwriting, a short note beside its page, a worked problem on a working sheet, tape over answers, formulas, and
+     seven small things to try on the first page. It is a notebook like any other, taken in as one that somebody shares (example.json, made by tests/_example-make.mjs), and it goes like any other. Only once: is it
+     there already, it is opened. It comes from the net the first time it is asked for, and not with every update. */
+  var EXAMPLE = "A look around", exampleBusy = null;
+  function exampleOpen(btn){
+    if (exampleBusy) return exampleBusy;
+    var was = btn && btn.textContent, end = function(ok){ exampleBusy = null; if (btn){ btn.disabled = false; btn.textContent = was; } return ok; };
+    if (btn){ btn.disabled = true; btn.textContent = "One moment\u2026"; }
+    return exampleBusy = flush().then(function(){ return C.allNotebooks(); }).then(function(l){
+      var there = l.filter(function(n){ return n.name === EXAMPLE && !n.deletedAt; })[0]; if (there) return { nbId: there.id };
+      return fetch("./example.json").then(function(r){ if (!r.ok) throw new Error("offline"); return r.blob(); }, function(){ throw new Error("offline"); }).then(function(b){ return C.openShared(new File([b], "example.json", { type: "application/json" })); }).then(function(got){
+        got.words.notes.forEach(function(x){ if (x) x.html = safeHtml(x.html); });
+        return C.takeShared(got, "copy");
+      }).then(function(res){ return refreshLists().then(function(){ if (typeof warmDropAll === "function") warmDropAll(); if (typeof scheduleSync === "function") scheduleSync(1500); return res; }); });
+    }).then(function(res){
+      return Promise.all([C.notesIn(res.nbId), C.sectionsIn(res.nbId)]).then(function(r){                 /* straight onto its first page */
+        var g = C.notesBySection(C.ordinaryPages(r[0], r[1]), r[1]).filter(function(x){ return x.notes.length && !(x.section && x.section.kind); })[0];
+        go({ nbId: res.nbId, noteId: g ? g.notes[0].id : null }); return end(true);
+      });
+    }).catch(function(e){
+      if (/offline/.test(e && e.message)) say("The example comes from the internet the first time, and there is none at the moment. Everything else works without it."); else { console.error("example", e); say("The example could not be opened: " + ffWhy(e) + "."); }
+      return end(false);
+    });
+  }
 
   /* ================= Pages for Claude, begin (b223) =================
      Pages leave Margin as one file that Claude reads well and that anybody can open: a PDF. Every
