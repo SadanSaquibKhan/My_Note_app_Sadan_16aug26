@@ -728,6 +728,10 @@ The plan and the design: `parallel/ACCOUNTS.md`. What must never be undone:
   `paintCopyLine`: one quiet line at the foot of Home says where the second copy is. Every place that makes one calls `backupMade`. Test: `secondcopy-browser.mjs`.
 - **Opening a backup:** the typed pages first (`onWords`), before any attachment; whole attachments one by one after a damaged place or without room; the report says what is missing. A file
   that is refused has written nothing. Backup files have handwriting before pictures before sound: what is cut off is cut off at the end.
+- **Damaged among its pages, or cut off there, it gives everything that can still be read** (b265; it was refused whole). `savedWords` takes the records one by one: each begins with `{"id":"`, and a text has a `\` before its quotation marks, so that beginning is never inside one (the same for attachments: `NEXT_ANY`). `tornRecord` mends the one that was hit: its number before all, because the handwriting
+  hangs on it, its name, its notebook, the words before and behind the hole, and a line that says so (`TORN_SAYS`). `tornInk`: every stroke that stands whole; one bad letter used to cost the page. Handwriting whose page is gone gets a page in "Recovered notes".
+  A mended record carries `torn` and a clock one tick behind: the whole one, from a better file or another device, takes its place (`importBundle`), as long as nobody has written on it. It never goes over a page that is here (`whole` in `importFile`), and "Take the one from the file" is refused as for every broken file.
+  `tests/tornbackup.mjs`: holes, lost marks, noise and cuts at random (`SEED=… N=…`, the same numbers give the same file); every page, word and stroke outside the damaged place must be there. 20,000 of them on 2 Jan 2027.
 
 ### Packed handwriting on its way, and how a form of the data is changed (b252)
 
@@ -927,8 +931,11 @@ His changes 3 and 4 (28 Dec 2026): the shortcuts bar lay over the notebooks, and
 - **The search keeps its field**: from the first letter the search page takes over focus and caret (`searchField`, `searchFor(q, true)`). Upright the old field was gone after two letters and the keyboard with it.
 - The lists Bookmarks, Weak topics and All rough working opened an EMPTY screen upright (the narrow layout knew only three of the views). A new view needs its line in the narrow layout too.
 - **In a folder** the arrow goes one folder up, the house to the top, and a new notebook or folder is offered for that folder (`homeFolder()`).
+- **Folded lists, "Focus" and "Only the page" count only while a page is open** (`body[data-view="note"][data-focus="1"]`, b265). Search, Starred, Bookmarks, Weak topics, All rough working and Recently deleted ARE lists: from a page with the lists folded away, the state one writes in, they came up
+  with no size at all and "No note open. Pick a note on the left". Lying down (from 1,000 points) such a list has the room of the page that is not there. A new view of this kind needs nothing: the rules name the page, not the lists. Test: `foundlists-browser.mjs`.
 - The bar without notebook tabs (`cfg.chromeTabs` off: that is how his tablet is set) has other rules (`.chrometabs[hidden] ~ …`): look at both when the top row changes.
 - `cgCopy` keeps the bare name of what is hidden (no content, `display:none`): rules about neighbours decide by it, and without it his picture showed the buttons on the wrong side.
+- The five lists have drawn signs (`--fi`), and "All rough working" a number only when it has been counted (`pracKnown`: that reads the handwriting of every sheet; until b264 it said 0).
 - Test: `home-browser.mjs`.
 
 ### The pens of one's own (b216)
@@ -1388,6 +1395,11 @@ to a user-chosen subset of tools. All bars:
   back into the main notebook scroll. Pen, lasso, pictures and scroll
   inside the sheet stay the same as a normal page. Named chips on the
   parent page (`span.pracpin`, e.g. S1P2w3) open and hide that overlay.
+  A page with a title of its own gives "Try it here w1" (`workingName`, b265).
+  **A chip from before b265 keeps its old name and its size to the pixel**: it
+  stands between typed words, and another width could turn a line over under
+  the handwriting. New ones carry `data-look="2"` and do not stretch their
+  line. Test: `sheetsign-browser.mjs` (it draws the old chip beside it).
 - A second floating **shortcuts bar** (`jumpBar`) sits on the opposite side
   of the screen: Home (notebook list, current notebook stays open), Open
   (notebooks already open), Places (this notebook's sections + every
@@ -1410,6 +1422,9 @@ to a user-chosen subset of tools. All bars:
   if settings of another device come in by then and want the bars, they come up (`barsOfThisDevice`; `cfgBorn` starts from the same look, so the joining sees what was really chosen). A device with notes in it is never touched by this.
 - **The three tabs can be switched off** (`cfg.edgeTabs`, this device only), never with only the page on the screen: there they are the way back (`paintEdge`).
 - **On 700 points or less the row at the top loses what the three dots can hold** (`m5Away` puts it there, in this order). The three dots are never pushed out of sight: until b254 they were, on every phone.
+- **Nothing here and nothing in the trash: one card** (`body.newhere`, b265), no empty shelves, no five lists with a 0. Its second button opens **the example** (`exampleOpen`): `example.json` beside `index.html`, a notebook in the form in which one is shared, taken in as a copy. It is fetched when it is asked for (not in the service worker's list: 645 KB),
+  a second press opens the one that is there. It is made by `tests/_example-make.mjs`, never by hand; its handwriting comes from `tests/_penhand.mjs`, nobody's hand. Test: `example-browser.mjs`.
+- **On a phone every button of a row must be on the screen** (b265): a row of its own for what does not fit is better than one that runs out. The sheet's row (`.prachead`) had its cross outside. "Open a file" stands behind the three dots of the notebooks there (`lhHomeMenu`). Test: `phone-browser.mjs`, 390 and 360 points.
 - **Below 700 points there is one pane at a time** (`onePane`): folded lists and pulled widths have no meaning there. The button for the lists goes to the notebook's list, and from there back to the page one came from (`m5Phone`); sections stand beside the pages, and a tap on a section only changes the list.
 - **Typing on a phone** brings the words to fifteen points, with the place he tapped under his finger (`typeNear`), and back with the pen or another page (`typeFar`). It is not his zoom: no page remembers it (`loadNoteZoom` takes it back first).
 - `firstlook-browser` opens windows with nothing in them (a browser context of their own). Every other suite: `openTab` with `bars: true` has both bars, as a device with notes in it has.

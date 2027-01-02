@@ -2570,7 +2570,7 @@
   body.m5 .sidestrip .edgestack{ position:static; transform:none; gap:0; opacity:1 !important; margin:0 !important }
   body.m5 .sidestrip .edgestack .edgetab{ width:auto; margin:0 3px; height:var(--side-h, 40px); border-radius:11px !important; background:transparent; box-shadow:none; color:var(--ink) }
   body.m5 .sidestrip .edgestack .edgetab.on{ background:var(--m5-on); color:var(--live) } body.m5 .sidestrip .edgestack .edgetab::before{ width:calc(var(--side-h, 40px) * .5) !important; height:calc(var(--side-h, 40px) * .5) !important }
-  body.m5 .sidestrip .favbar:not(.pulled){ position:static; width:auto; max-height:none; overflow:visible; margin:0 !important; padding:0; gap:0; border:0; border-radius:0; background:none; box-shadow:none !important; opacity:1 !important; touch-action:pan-y; --fav-size:var(--side-h, 40px) }
+  body.m5 .sidestrip .favbar:not(.pulled){ position:static; width:auto; max-height:none; overflow:visible; margin:0 !important; padding:0; gap:0; border:0; border-radius:0; background:none; box-shadow:none !important; opacity:1 !important; touch-action:pan-y; --fav-size:var(--side-h, 40px) !important }      /* !important: the size he gave the bar when it floats is written on the bar itself, and held the buttons of the strip at 42 on a low screen; the last ones stood below its edge (b265) */
   body.m5 .sidestrip .favbar:not(.pulled) button{ display:flex; align-items:center; justify-content:center; width:auto; min-width:0; margin:0 2px; align-self:stretch }
   body.m5 .sidestrip .favbar:not(.pulled) button:not(.favpen) > svg{ width:calc(var(--side-h, 40px) * .5); height:calc(var(--side-h, 40px) * .5) }
   body.m5 .sidestrip .favbar:not(.pulled) button[hidden], body.m5 .sidestrip .favbar:not(.pulled) :is(.favmini, .favsize){ display:none }
@@ -17226,6 +17226,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return;
       }
       if (S.name === "note" && !onCatch && offPaper(e)) return;
+      if (S.name === "practice" && ink.tool !== "lasso" && ink.tool !== "eraser" && besidePaper(e, $("pracLive"))) return;      /* as on a page (b265): lying down a sheet has the desk on both sides, and what was written there was gone when the tablet was held upright */
       /* in a sheet the page under the nib is always there to be taken up */
       if (S.name === "practice" && sheetTurnUnder(e) < 0) return;
       if (S.name === "note" && isPenType(e) && typeof inkSeenNow === "function") inkSeenNow(sc);
@@ -32449,12 +32450,17 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      page writes nothing (it was stored somewhere left or right of the page, to be seen only while the page is small). Under the last
      page it gets a page. */
   var underEnd = { from: null, p: null };
+  function besidePaper(e, sheet){
+    var r = sheet.getBoundingClientRect(), wide = 16;
+    if (!r.width || (e.clientX >= r.left - wide && e.clientX <= r.right + wide)) return false;
+    hint("That is beside the page."); return true;
+  }
   function offPaper(e){
     if (ink.tool === "lasso" || ink.tool === "eraser" || cfg.pageFlow === false) return false;
     var h = pagesHere(); underEnd.from = null;
     if (!h) return false;
-    var r = $("body").closest(".sheet").getBoundingClientRect(), wide = 16;
-    if (e.clientX < r.left - wide || e.clientX > r.right + wide){ hint("That is beside the page."); return true; }
+    var sh = $("body").closest(".sheet"), r = sh.getBoundingClientRect();
+    if (besidePaper(e, sh)) return true;
     if (!h.down && e.clientY > r.bottom + 14 * h.z && !neighbourPage(1) && pageById(h.id)){ underEnd.from = h.id; underEnd.since = undoSeq; pageAtEnd().catch(function(){}); }
     return false;
   }
