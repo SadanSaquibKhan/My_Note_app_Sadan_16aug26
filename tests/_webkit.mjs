@@ -9,7 +9,7 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const DRIVER = ["/usr/bin/WebKitWebDriver", "/usr/local/bin/WebKitWebDriver"].find(existsSync), MINI = ["/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser", "/usr/lib/aarch64-linux-gnu/webkit2gtk-4.1/MiniBrowser", "/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/MiniBrowser"].find(existsSync), XVFB = ["/usr/bin/Xvfb"].find(existsSync);
 const free = () => new Promise((yes, no) => { const t = tcp(); t.on("error", no); t.listen(0, "127.0.0.1", () => { const p = t.address().port; t.close(() => yes(p)); }); });
 /* in the page: a pen, a finger, with the hold on its first element that a real pointer has */
-const PEN = `window.__pen || (window.__pen = (function(){ var cap = {}, E = Element.prototype, set = E.setPointerCapture, rel = E.releasePointerCapture, has = E.hasPointerCapture;
+export const PEN = `window.__pen || (window.__pen = (function(){ var cap = {}, E = Element.prototype, set = E.setPointerCapture, rel = E.releasePointerCapture, has = E.hasPointerCapture;
   E.setPointerCapture = function(id){ if (id > 900) cap[id] = this; else set.call(this, id); }; E.releasePointerCapture = function(id){ if (id > 900) delete cap[id]; else rel.call(this, id); }; E.hasPointerCapture = function(id){ return id > 900 ? cap[id] === this : has.call(this, id); };
   function fire(type, x, y, o){ var id = o.id || 901, el = cap[id] || document.elementFromPoint(x, y) || document.body, up = type === "pointerup", hover = o.hover;
     el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, pointerId: id, pointerType: o.kind || "pen", isPrimary: true, pressure: up || hover ? 0 : o.press || .5, width: 1, height: 1, button: type === "pointermove" ? -1 : 0, buttons: up || hover ? 0 : 1 })); return el; }
@@ -31,7 +31,13 @@ export async function start({ width = 900, height = 1300, shut = false, dir } = 
   /* a computer that lacks an instruction the painter was built for: every page dies at once ("session deleted because of page crash", 2 Jan 2027). Then the slow painter, for the rest of the run. */
   if (!process.env.GALLIUM_DRIVER) try { await rq("POST", S + "/url", { url: "data:text/html,<p>a" }); await sleep(700); await rq("GET", S + "/title"); }
   catch (e) { console.log("  (the fast painter of this computer crashes: the slow one is taken)"); kids.forEach(k => { try { k.kill("SIGKILL"); } catch (x) {} }); process.env.GALLIUM_DRIVER = "softpipe"; return start({ width, height, shut, dir: home }); }
-  const t = { version: s.capabilities.browserVersion, files: !!py, home,
+  const t = talk(rq, S, s, { files: !!py, home,
+    stop: async () => { await Promise.race([rq("DELETE", S).catch(() => {}), sleep(1500)]); for (const k of kids.reverse()) try { k.kill("SIGTERM"); } catch (e) {} await sleep(300); if (!dir) try { rmSync(home, { recursive: true, force: true }); } catch (e) {} } });
+  return t;
+}
+/* what can be said to a browser, the same for every one that speaks WebDriver (_real.mjs: Firefox, Edge, Safari, an iPad) */
+export function talk(rq, S, s, more){
+  const t = { version: s.capabilities.browserVersion, rq: (m, p, b) => rq(m, S + p, b),
     ev: async x => { const v = await rq("POST", S + "/execute/async", { args: [], script: "var done = arguments[arguments.length - 1]; Promise.resolve().then(function(){ return (0, eval)(" + JSON.stringify(x) + "); }).then(function(v){ done({ v: v === undefined ? null : v }); }, function(e){ done({ e: String(e) + ' ' + String(e && e.stack || '').slice(0, 400) }); });" }); if (v.e) throw new Error(v.e); return v.v; },
     call: (f, ...a) => t.ev(`(${f.toString()})(${a.map(x => JSON.stringify(x)).join(",")})`),
     go: async url => { await rq("POST", S + "/url", { url }); await t.wait(`document.readyState === "complete" && typeof MarginCore === "object" && window.MarginBrowser && MarginBrowser.isUp`, "the app"); await sleep(700); await t.ev(PEN); },
@@ -44,8 +50,7 @@ export async function start({ width = 900, height = 1300, shut = false, dir } = 
     drag: async (a, b) => rq("POST", S + "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", duration: 0, x: a[0], y: a[1] }, { type: "pointerDown", button: 0 }, { type: "pointerMove", duration: 250, x: b[0], y: b[1] }, { type: "pointerUp", button: 0 }] }] }),
     wheel: async (x, y, dy) => rq("POST", S + "/actions", { actions: [{ type: "wheel", id: "wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY: dy, duration: 120 }] }] }).then(() => rq("DELETE", S + "/actions")),          /* let go, or the next turn of the wheel does nothing */
     keys: async (text, held = []) => { const a = held.map(k => ({ type: "keyDown", value: k })); for (const c of text) a.push({ type: "keyDown", value: c }, { type: "keyUp", value: c }); held.forEach(k => a.push({ type: "keyUp", value: k })); await rq("POST", S + "/actions", { actions: [{ type: "key", id: "keys", actions: a }] }); await sleep(60); },
-    png: async () => Buffer.from(await rq("GET", S + "/screenshot"), "base64"), shot: async f => writeFileSync(f, await t.png()),
-    stop: async () => { await Promise.race([rq("DELETE", S).catch(() => {}), sleep(1500)]); for (const k of kids.reverse()) try { k.kill("SIGTERM"); } catch (e) {} await sleep(300); if (!dir) try { rmSync(home, { recursive: true, force: true }); } catch (e) {} } };
+    png: async () => Buffer.from(await rq("GET", S + "/screenshot"), "base64"), shot: async f => writeFileSync(f, await t.png()), ...more };
   return t;
 }
 export const CTRL = "\uE009", ENTER = "\uE007", BACK = "\uE003", META = "\uE03D", SHIFT = "\uE008", ESC = "\uE00C", DOWN = "\uE015", END = "\uE010", HOME = "\uE011";

@@ -1,5 +1,5 @@
-# The app on real systems: Windows, a Mac, an iPad (simulator), Android (emulator), Firefox.
-# Runs only when something is pushed to a branch of this name. It reads the code and nothing else: no secret is given to it.
+# The app on real systems: Firefox, Edge and Chrome on Windows, Safari on a Mac, Safari on an iPad and an iPhone (Apple's simulator).
+# Runs only when something is pushed to a branch of this name. It reads the code and nothing else: no secret is given to it, and it can write nowhere.
 name: real systems
 on:
   push:
@@ -7,8 +7,36 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: windows-latest, browser: firefox }
+          - { os: windows-latest, browser: edge }
+          - { os: windows-latest, browser: chrome }
+          - { os: macos-latest, browser: safari }
+          - { os: macos-latest, browser: ipad }
+          - { os: macos-latest, browser: iphone }
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
     steps:
-      - run: echo "::notice::firefox $(firefox --version) gecko $(geckodriver --version | head -1) chrome $(google-chrome --version) android $ANDROID_HOME $(ls $ANDROID_HOME/platforms | tr '\n' ' ') kvm $(ls -la /dev/kvm | cut -c1-40)"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: runner.os == 'macOS'
+        run: sudo safaridriver --enable; sw_vers; system_profiler SPDisplaysDataType | grep Resolution || true
+      - if: matrix.browser == 'ipad' || matrix.browser == 'iphone'
+        run: |
+          KIND=$([ "${{ matrix.browser }}" = ipad ] && echo iPad || echo iPhone)
+          xcrun simctl list devices available | grep "$KIND" | tail -12
+          ID=$(xcrun simctl list devices available | grep "$KIND" | grep -v "mini" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b | tail -2
+      - run: mkdir -p shots && node tests/webkit.mjs
+        env: { MARGIN_REAL: "${{ matrix.browser }}", SHOTS: shots }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.browser }}-${{ matrix.os }}", path: shots, if-no-files-found: ignore, retention-days: 5 }
