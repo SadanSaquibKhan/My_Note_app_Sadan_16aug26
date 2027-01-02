@@ -1,0 +1,14 @@
+# The app on real systems: Windows, a Mac, an iPad (simulator), Android (emulator), Firefox.
+# Runs only when something is pushed to a branch of this name. It reads the code and nothing else: no secret is given to it.
+name: real systems
+on:
+  push:
+    branches: ["claude/real-systems*"]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "::notice::firefox $(firefox --version) gecko $(geckodriver --version | head -1) chrome $(google-chrome --version) android $ANDROID_HOME $(ls $ANDROID_HOME/platforms | tr '\n' ' ') kvm $(ls -la /dev/kvm | cut -c1-40)"
