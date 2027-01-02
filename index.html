@@ -15653,16 +15653,32 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
        Now it is drawn whole, in its final shape, at every move, on a clear layer
        above the rest. Lifting adds that one stroke to the page and clears the
        layer. Nothing else on the page is touched. */
-    S.live = function(ahead){
-      var d = S.drawing, st = d && d.stroke;
-      if (!st){ S.liveOff(); return; }
+    S.overCtx = function(){
       if (!S.over){
         S.over = document.createElement("canvas");
         S.over.className = "inklayer"; S.over.id = name + "Live";
         S.over.setAttribute("aria-hidden", "true");
         S.canvas.parentNode.insertBefore(S.over, S.canvas.nextSibling);
       }
-      var ctx = S.ctx(S.over);
+      return S.ctx(S.over);
+    };
+    /* ---- and so has what the lasso has in hand (b264; 17-4) ----
+       The loop while it is drawn, and the piece while it is moved or pulled larger. Every report of the pen used to draw the whole page again for it: on a full page five thousand shapes, and the
+       loop ran behind the nib. Now the page is drawn once without the piece, and from then on only this layer. */
+    S.inHand = function(){ var d = S.drawing; return !!d && lasso.surface === S && (d.lassoing ? 1 : (d.moving || d.scaling) && lasso.picked.length ? 2 : 0); };
+    S.handLayer = function(ctx){
+      S.wipe(ctx); S.over._on = true;
+      if (S.drawing.lassoing) return drawLasso(ctx, S.drawing.replacing ? lasso.draft : lasso.poly, false);
+      lasso.picked.forEach(function(s){ drawStroke(ctx, s); }); drawLasso(ctx, lasso.poly, true);
+    };
+    S.handMoved = function(){
+      var ctx = S.inHand() && S.drawing.lifted && S.over && S.over._on && S.overCtx();
+      if (ctx) S.handLayer(ctx); else S.redraw();
+    };
+    S.live = function(ahead){
+      var d = S.drawing, st = d && d.stroke;
+      if (!st){ S.liveOff(); return; }
+      var ctx = S.overCtx();
       if (!ctx) return;
       S.wipe(ctx);
       S.over._on = true;
@@ -15694,12 +15710,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       S.wipe(ctx);
       S.canvas._blank = false;
       var now = S.drawing && S.drawing.stroke;     /* that one is on its own layer */
-      var late = name === "note" ? playLate() : null;       /* a recording is open: what it has not come to yet is faint */
-      var faint = [];
-      visibleStrokes(S).forEach(function(s){ if (s === now) return; if (late && s.t > late.now && s.t <= late.end) faint.push(s); else drawStroke(ctx, s); });
+      var late = playLate();                                /* a recording is open: what it has not come to yet is faint, on a sheet too (b264) */
+      var faint = [], hand = S.inHand(), octx = hand && S.overCtx(), up = null; if (hand && !octx) hand = false;
+      if (hand && S.drawing.lassoing !== true){ up = {}; lasso.picked.forEach(function(s){ up[s.id] = 1; }); }
+      visibleStrokes(S).forEach(function(s){ if (s === now || (up && up[s.id])) return; if (late && s.t > late.now && s.t <= late.end) faint.push(s); else drawStroke(ctx, s); });
       if (faint.length){ ctx.save(); ctx.globalAlpha = 0.2; faint.forEach(function(s){ drawStroke(ctx, s); }); ctx.restore(); }
       if (now || (S.over && S.over._on)) S.live();
-      if (lasso.surface === S){
+      if (hand){
+        if (S.drawing.lassoing && S.drawing.replacing && lasso.poly) drawLasso(ctx, lasso.poly, lassoHas());
+        S.drawing.lifted = true; S.handLayer(octx);
+      } else if (lasso.surface === S){
         if (lasso.poly) drawLasso(ctx, lasso.poly, lassoHas());
         if (lasso.draft) drawLasso(ctx, lasso.draft, false);
       }
@@ -15849,7 +15869,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
           if (!lasso[dest]) lasso[dest] = [];
           evs.forEach(function(ev){ var q2 = S.toPage(ev); lasso[dest].push(q2.x, q2.y); });
         }
-        S.redraw();
+        S.handMoved();
         return;
       }
       if (S.drawing.scaling){
@@ -15924,6 +15944,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         return;
       }
       if (d.moving || d.scaling){
+        if (d.lifted) S.redraw();                  /* the piece is back on its page */
         if (d.moving && S.name === "note" && lassoCross(S, lasso.undoBefore)){ lasso.undoBefore = null; return; }
         if (typeof lassoCommit === "function") lassoCommit(S, lasso.undoBefore);
         lasso.undoBefore = null; lasso.scaleOrig = null;
@@ -19351,6 +19372,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (T.moved || t - T.at > 320){ T.t = 0; return; }
     sheetTurnUnder(e);
     ink.active = "practice";
+    if (hearTap(e, pracSurface)){ T.t = 0; return; }                   /* a word with a recording behind it, as on the page (b264) */
     var near = T.t && t - T.t < 420 && Math.abs(e.clientX - T.x) < 32 && Math.abs(e.clientY - T.y) < 32;
     T.t = near ? 0 : t; T.x = e.clientX; T.y = e.clientY;
     if (!near || ink.mode === "type" || cfg.dblType === false || ink.penNear || !prac.rec) return;
@@ -23311,7 +23333,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (lasso.drawn && lasso.drawn !== lasso.poly){
       for (var j = 0; j < lasso.drawn.length; j += 2){ lasso.drawn[j] += dx; lasso.drawn[j+1] += dy; }
     }
-    if (S) S.redraw();
+    if (S) S.handMoved();
     placeLassoPop();
   }
   /* ---- the corner stays under the nib (his twelfth change, b237) ----
@@ -23425,8 +23447,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       lasso.drawn = nd;
     }
     if (o.words) lassoSnapBox();                   /* typed words break into lines as they like: the frame goes by the words */
-    dropBounds(S.strokes);
-    S.redraw();
+    dropBounds(lasso.picked);                       /* only what has changed: on a full page thousands were measured anew for twelve */
+    S.handMoved();
     placeLassoPop();
   }
   /* Typed words grow as a block. Its lines grow with them, by whole lines of the paper: they were printed over each other. The words
@@ -28684,7 +28706,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      stayed lit; and a line changed later lost the moment it was written.) */
   function stampCaretBlock(){
     if (!rec.mr) return;
-    var sel = window.getSelection(), host = $("body"), n = sel && sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+    var sel = window.getSelection(), host = this === $("pracText") ? this : $("body"), n = sel && sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
     if (!el || el === host || !host.contains(el)) return;
     var b = el.closest("li"); if (!b || !host.contains(b)) for (b = el; b.parentNode !== host; ) b = b.parentNode;
     var at = Number(b.getAttribute("data-at") || 0), up = b.previousElementSibling;
@@ -28692,9 +28714,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (at >= rec.startedAt && !(up && Number(up.getAttribute("data-at") || 0) === at)) return;
     b.setAttribute("data-at", Date.now());
   }
-  /* note only: it walks up to $("body") to find the block to stamp, and a
-     recording is pinned to the note's own lines, not to a working sheet's */
   $("body").addEventListener("input", stampCaretBlock);
+  $("pracText").addEventListener("input", stampCaretBlock);          /* a sheet's lines too (b264) */
 
   /* ---- 2. which recordings there are ---- */
   function loadAudio(){
@@ -28818,7 +28839,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     play.url = URL.createObjectURL(asset.blob);
     var au = new Audio(play.url);
     play.audio = au; play.asset = asset; play.nbId = state.nbId; play.lost = false;
-    play.end = C.momentInAudio(asset, asset.dur || 1e7) + 1500; play.track = playTrack(asset, null); play.wrote = play.bins = null;
+    play.end = C.momentInAudio(asset, asset.dur || 1e7) + 1500; play.track = playTrack(asset, null); play.wrote = play.bins = play.runs = play.kinds = null; follow.noSheet = false; follow.sheetOn = null;
     play.now = C.momentInAudio(asset, at || 0); follow.away = false; follow.key = "";
     au.currentTime = at || 0;
     au.defaultPlaybackRate = au.playbackRate = play.speed;
@@ -28843,7 +28864,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function playOff(){
     var au = play.audio, url = play.url;
-    play.audio = null; play.asset = null; play.wrote = play.bins = null; play.url = "";
+    play.audio = null; play.asset = null; play.wrote = play.bins = play.runs = play.kinds = null; play.url = "";
     if (au){ au.pause(); setTimeout(function(){ URL.revokeObjectURL(url); }, 2000); }
     try { navigator.mediaSession.metadata = null; } catch (e) {}
     moveStop();
@@ -28852,7 +28873,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     playOff();
     document.body.classList.remove("playing");
     playRow(false);
-    playLit(null); playBands(0); noteSurface.redraw();
+    playLit(null); playBands(0); noteSurface.redraw(); if (prac.open){ playLit(null, $("pracText")); pracSurface.redraw(); }
     if (!rec.mr && !cfg.wakeLock) releaseWake();
   }
   $("audioStop").addEventListener("click", stopAudio);
@@ -28918,24 +28939,39 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* When he wrote, page by page: from the strokes' own times and the typed lines' stamps. The slider shows it,
      and a page that was open for a moment only counts if something was written there. */
   function playRead(a){
-    soundWrote(a, function(){ return play.asset !== a; }).then(function(wrote){
+    var kinds = {};
+    soundWrote(a, function(){ return play.asset !== a; }, kinds).then(function(wrote){
       if (play.asset !== a) return;
-      play.wrote = wrote; play.track = playTrack(a, wrote); play.bins = null; paintPlayer();
+      play.wrote = wrote; play.track = playTrack(a, wrote); play.kinds = kinds; play.runs = playRuns(play.track, wrote, kinds); play.bins = null; paintPlayer(); if (play.audio) followAudio();
     }).catch(function(){});
   }
-  /* { page: [moments] }: when something was written while this recording ran */
-  function soundWrote(a, off){
-    var ids = [], wrote = {}, to = C.momentInAudio(a, a.dur || 1e7) + 1500;
+  /* { page: [moments] }: when something was written while this recording ran. The working sheets and short notes of the notebook belong to it as well, whichever page was behind them (b264); `kinds`, if given, hears which they are. */
+  function soundWrote(a, off, kinds){
+    var ids = [], wrote = {}, sheets = {}, to = C.momentInAudio(a, a.dur || 1e7) + 1500;
     (a.pages || []).concat([{ noteId: a.noteId }]).forEach(function(p){ if (p && p.noteId && ids.indexOf(p.noteId) < 0) ids.push(p.noteId); });
-    return ids.reduce(function(go, id){ return go.then(function(){
+    return C.getNote(a.noteId || ids[0]).then(function(n){ var nb = n && n.notebookId || state.nbId; return nb ? Promise.all([C.workingRun(nb), C.summaryRun(nb)]) : [[], []]; }).catch(function(){ return [[], []]; }).then(function(r){
+      r.forEach(function(l, i){ (l || []).forEach(function(x){ if (!x || ids.indexOf(x.id) >= 0) return; ids.push(x.id); sheets[x.id] = i ? "summary" : "working"; }); });
+      return ids;
+    }).then(function(){ return ids.reduce(function(go, id){ return go.then(function(){
       if (off && off()) return;
-      return Promise.all([id === noteSurface.owner && !noteSurface.loading ? noteSurface : warmInkNow(id) || C.getPageInk(id), C.getNote(id)]).then(function(r){
+      return Promise.all([sheets[id] ? (id === pracSurface.owner && !pracSurface.loading ? pracSurface : C.workInk(id)) : id === noteSurface.owner && !noteSurface.loading ? noteSurface : warmInkNow(id) || C.getPageInk(id), C.getNote(id)]).then(function(r){
         var l = [], m, re = /data-at="(\d{12,14})"/g, html = r[1] && r[1].html || "";
         ((r[0] && r[0].strokes) || []).forEach(function(s){ if (s.t >= a.startedAt && s.t <= to) l.push(s.t); });
         while ((m = re.exec(html))) if (+m[1] >= a.startedAt && +m[1] <= to) l.push(+m[1]);
-        wrote[id] = l;
-      });
-    }); }, Promise.resolve()).then(function(){ return wrote; });
+        if (!sheets[id]) wrote[id] = l; else if (l.length){ wrote[id] = l; if (kinds) kinds[id] = sheets[id]; }
+      }, function(e){ if (!sheets[id]) throw e; });
+    }); }, Promise.resolve()); }).then(function(){ return wrote; });
+  }
+  /* Where he was writing at a moment: on a sheet (its name), or on the page (null). Only the changes are kept, [[from, sheet or null], …]: this is asked ten times a second. */
+  function playRuns(track, wrote, kinds){
+    var l = track.map(function(p){ return [p.at, null]; }), out = [];
+    Object.keys(wrote).forEach(function(id){ wrote[id].forEach(function(t){ l.push([t, kinds[id] ? id : null]); }); });
+    l.sort(function(p, q){ return p[0] - q[0]; }).forEach(function(p){ if (!out.length || out[out.length - 1][1] !== p[1]) out.push(p); });
+    return out;
+  }
+  function playSheet(now){
+    var l = play.runs || [], id = null; for (var i = 0; i < l.length && l[i][0] <= now; i++) id = l[i][1];
+    return id;
   }
   /* the slider is a picture of the lecture: a bar where he wrote, taller where he wrote more, a line where he turned the page */
   function playMarks(){
@@ -28965,8 +29001,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      "Back to the sound". */
   var follow = { heldOff: 0, away: false, turning: null, mine: null, lit: null, key: "", raf: 0 };
   function pauseAudioFollow(){ follow.heldOff = Date.now() + 6000; moveStop(); }
-  ["pointerdown", "pointerup", "pointercancel", "wheel"].forEach(function(n){ $("paper").addEventListener(n, function(){ if (play.audio) pauseAudioFollow(); }, { passive: true, capture: true }); });
-  $("body").addEventListener("beforeinput", function(){ if (play.audio) pauseAudioFollow(); });
+  ["paper", "pracSheet"].forEach(function(where){ ["pointerdown", "pointerup", "pointercancel", "wheel"].forEach(function(n){ $(where).addEventListener(n, function(){ if (play.audio) pauseAudioFollow(); }, { passive: true, capture: true }); }); });
+  ["body", "pracText"].forEach(function(where){ $(where).addEventListener("beforeinput", function(){ if (play.audio) pauseAudioFollow(); }); });
   /* paintDoc says that another page is open */
   function playTurned(id){
     if (!play.audio) return;
@@ -28992,13 +29028,43 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function followAudio(asked){
     var au = play.audio, a = play.asset;
     if (!au || !a) return;
-    var now = play.now = C.momentInAudio(a, au.currentTime), want = playPage(now), there = state.view === "note" && state.noteId === want && $("body").dataset.noteId === want;
-    if (asked){ follow.heldOff = 0; follow.away = false; moveStop(); }
+    var now = play.now = C.momentInAudio(a, au.currentTime), want = playPage(now), there = state.view === "note" && state.noteId === want && $("body").dataset.noteId === want, sheet = playSheet(now);
+    if (asked){ follow.heldOff = 0; follow.away = follow.noSheet = false; moveStop(); }
     if (there) follow.away = false;
-    $("playFollow").hidden = there || !follow.away;
+    /* he has put the sheet away while the sound is on it: it stays away until he asks */
+    if (sheet && follow.sheetOn && !prac.open && !follow.sheetTurning) follow.noSheet = true;
+    if (!sheet || !prac.open) follow.sheetOn = null; else if (prac.rec && prac.rec.id === sheet) follow.sheetOn = sheet;
+    $("playFollow").hidden = there ? !(sheet && follow.noSheet) : !follow.away;
     playLight(now);
     if (!asked && (au.paused || follow.away || Date.now() < follow.heldOff || followBusy())) return;
-    if (there) playReveal(now, asked); else playTurn(want, asked);
+    if (!there) return playTurn(want, asked);
+    if (sheet && !follow.noSheet) followSheet(sheet, now, asked); else playReveal(now, asked);
+  }
+  /* What was written at this moment stands on a working sheet or a short note: it comes up as it was then, at the words (b264; his wish of 27 December: what works on the page works on the sheets) */
+  function followSheet(id, now, asked){
+    if (follow.sheetTurning || sheetBusy()) return;
+    if (prac.open && prac.rec && prac.rec.id === id) return playSheetReveal(now, asked);
+    follow.sheetTurning = id;
+    var over = function(){ follow.sheetTurning = null; };
+    Promise.resolve(openSheet(play.kinds[id], id)).then(function(){
+      (function look(n){                                             /* its handwriting comes from storage a moment later */
+        if (n < 30 && prac.open && prac.rec && prac.rec.id === id && pracSurface.loading) return setTimeout(function(){ look(n + 1); }, 40);
+        over(); if (!play.audio || !prac.open || !prac.rec || prac.rec.id !== id) return;
+        follow.sheetOn = id; follow.sheetKey = ""; playLight(play.now); playSheetReveal(play.now, "land");
+      })(0);
+    }, over);
+  }
+  function playSheetReveal(now, how){
+    var p = $("pracPaper"), q = p.getBoundingClientRect(), H = q.height, slot = prac.rec && prac.slots[prac.rec.id]; if (H < 60 || !slot || pracSurface.loading) return;
+    var o = pracSurface.where(), w = playWords(pracSurface.strokes, now, !!how), l = playLine(now, $("pracText")), b = null;
+    if (w && (!l || w.t >= l.t || w.t > now)) b = { t: o.y + w.y0 * o.z, b: o.y + w.y1 * o.z };
+    if (l && (!b || (w && w.t > now))){ var r = l.el.getBoundingClientRect(); b = { t: r.top, b: r.bottom }; }
+    if (!b || (b.t >= q.top + H * .1 && b.b <= q.top + H * .82)) return;
+    /* never so far that the next page of the sheet is the one in hand (checkSheetPage: 45 in a hundred, and a little slack) */
+    var e = slot.el.getBoundingClientRect(), dy = Math.min(b.t - (q.top + H * .33), Math.max(0, e.bottom - q.top - H * .56)); dy = Math.max(dy, Math.min(0, e.top - q.top - H * .38));
+    if (Math.abs(dy) < 3) return;
+    prac.quiet = Date.now() + 900; stopGlide();
+    if (how || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ p.scrollTop += dy; pracSurface.redraw(); } else p.scrollTo({ top: p.scrollTop + dy, behavior: "smooth" });
   }
   function playTurn(id, asked){
     if (!id || follow.turning === id) return;
@@ -29038,22 +29104,27 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   /* The typed line of this moment: the newest, not the last on the page. Lines that share one moment were
      there before the recording (builds up to b225 stamped them all when Record was pressed). */
-  function playLine(now){
+  function playLine(now, host){
     var from = play.asset.startedAt, l = [];
-    Array.prototype.forEach.call($("body").querySelectorAll("[data-at]"), function(el){ var t = Number(el.getAttribute("data-at")); if (t >= from - 1000 && t <= now) l.push({ t: t, el: el }); });
+    Array.prototype.forEach.call((host || $("body")).querySelectorAll("[data-at]"), function(el){ var t = Number(el.getAttribute("data-at")); if (t >= from - 1000 && t <= now) l.push({ t: t, el: el }); });
     l.sort(function(p, q){ return q.t - p.t; });
     for (var i = 0; i < l.length; i++) if (!(l[i + 1] && l[i].t - l[i + 1].t < 40) && !(l[i - 1] && l[i - 1].t - l[i].t < 40)) return l[i];
     return null;
   }
-  function playLit(el){
-    if (follow.lit === el && (!el || el.classList.contains("lit"))) return;
-    Array.prototype.forEach.call($("body").querySelectorAll(".lit"), function(o){ o.classList.remove("lit"); if (!o.className) o.removeAttribute("class"); });
+  function playLit(el, host){
+    if (!host && follow.lit === el && (!el || el.classList.contains("lit"))) return;
+    if (host && el && el.classList.contains("lit")) return;
+    Array.prototype.forEach.call((host || $("body")).querySelectorAll(".lit"), function(o){ o.classList.remove("lit"); if (!o.className) o.removeAttribute("class"); });
     if (el) el.classList.add("lit");
-    follow.lit = el;
+    if (!host) follow.lit = el;
   }
   /* light the line, and draw the page again when another word has been reached */
   function playLight(now){
     if (state.view !== "note" || !state.note) return;
+    if (prac.open && prac.rec){
+      var pl = playLine(now, $("pracText")), m = 0, pk; playLit(pl && pl.el, $("pracText")); pracSurface.strokes.forEach(function(s){ if (s.t > now && s.t <= play.end) m++; });
+      pk = prac.rec.id + " " + m; if (pk !== follow.sheetKey){ follow.sheetKey = pk; pracSurface.queueRedraw(); }
+    }
     var l = playLine(now), n = 0; playLit(l && l.el);
     noteSurface.strokes.forEach(function(s){ if (s.t > now && s.t <= play.end) n++; });
     var key = noteSurface.owner + " " + n + " " + ($("nextPeekInk") ? $("nextPeekInk").getAttribute("data-for") : "");
@@ -29105,46 +29176,49 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      that moment. Sound starts from the button only, never from the tap. While something is playing, the tap
      itself goes there. */
   var hear = { down: null, word: null, timer: 0, eat: 0 };
-  $("paper").addEventListener("pointerdown", function(e){
+  ["paper", "pracPaper"].forEach(function(where){ $(where).addEventListener("pointerdown", function(e){
     hearOffer(null);
     if (e.pointerType === "pen" && !ink.reading) return;             /* the pen writes; in "Only read" it points, like a finger */
     hear.down = e.isPrimary === false ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
-  }, true);
-  $("paper").addEventListener("scroll", function(){ if (hear.word) hearOffer(null); }, { passive: true });
-  $("paper").addEventListener("mousedown", function(e){ if (Date.now() - hear.eat < 700){ e.preventDefault(); e.stopPropagation(); } }, true);
-  function hearTap(e){
+  }, true); });
+  ["paper", "pracPaper"].forEach(function(where){
+    $(where).addEventListener("scroll", function(){ if (hear.word) hearOffer(null); }, { passive: true });
+    $(where).addEventListener("mousedown", function(e){ if (Date.now() - hear.eat < 700){ e.preventDefault(); e.stopPropagation(); } }, true);
+  });
+  function hearTap(e, S){
     var d = hear.down; hear.down = null;
     if (!d || d.id !== e.pointerId || Date.now() - d.t > 350 || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 12) return false;
     if (cfg.tapHear === false && !play.audio) return false;
-    if (noteSurface.drawing || Date.now() - lastStrokeEnd < 500 || (pinchLive && pinchLive.on) || lassoHas() || document.activeElement === $("body")) return false;
-    var w = wordAt(e.clientX, e.clientY);
+    S = S || noteSurface;                                            /* the sheet's own surface, when the tap was on a sheet (b264) */
+    if (S.drawing || Date.now() - lastStrokeEnd < 500 || (pinchLive && pinchLive.on) || prac.pinching || lassoHas() || document.activeElement === (S === pracSurface ? $("pracText") : $("body"))) return false;
+    var w = wordAt(e.clientX, e.clientY, S);
     if (w && w.ink) hear.eat = Date.now();                       /* the finger meant the word: no caret, no keyboard */
     if (w && play.audio) playAudio(w.audio, w.at); else hearOffer(w);
     return !!w;
   }
-  function wordAt(x, y){
-    var list = (state.audio || []).filter(function(a){ return a.blob; }); if (!list.length) return null;
-    var p = noteSurface.toPage({ clientX: x, clientY: y }), best = null, r, i, o = noteSurface.where(), box, t;
-    for (r = 8; r <= 24 && !best; r += 8) noteSurface.strokes.forEach(function(s){ if (s.t && C.strokeHit(s, p.x, p.y, r / o.z)) best = s; });
+  function wordAt(x, y, S){
+    var sheet = S === pracSurface, list = ((sheet ? state.audioAll : state.audio) || []).filter(function(a){ return a.blob; }); if (!list.length) return null;
+    var p = S.toPage({ clientX: x, clientY: y }), best = null, r, i, o = S.where(), box, t;
+    for (r = 8; r <= 24 && !best; r += 8) S.strokes.forEach(function(s){ if (s.t && C.strokeHit(s, p.x, p.y, r / o.z)) best = s; });
     if (best){
       /* the word, not the stroke: what was written just before it, close by */
       var b = boundsOf(best); t = best.t; box = { x0: b.minX, y0: b.minY, x1: b.maxX, y1: b.maxY };
-      noteSurface.strokes.filter(function(s){ return s.t <= t && s.t > t - 15000; }).sort(function(a, c){ return c.t - a.t; }).forEach(function(s){
+      S.strokes.filter(function(s){ return s.t <= t && s.t > t - 15000; }).sort(function(a, c){ return c.t - a.t; }).forEach(function(s){
         var c = boundsOf(s); if (!c || t - s.t > 1600 || c.minX > box.x1 + 24 || c.maxX < box.x0 - 24 || c.minY > box.y1 + 12 || c.maxY < box.y0 - 12) return;
         t = s.t; box.x0 = Math.min(box.x0, c.minX); box.y0 = Math.min(box.y0, c.minY); box.x1 = Math.max(box.x1, c.maxX); box.y1 = Math.max(box.y1, c.maxY);
       });
       box = { l: o.x + box.x0 * o.z, r: o.x + box.x1 * o.z, t: o.y + box.y0 * o.z, b: o.y + box.y1 * o.z };
     } else {
-      var el = document.elementFromPoint(x, y); el = el && el.closest && el.closest("#body [data-at]"); if (!el) return null;
+      var el = document.elementFromPoint(x, y); el = el && el.closest && el.closest(sheet ? "#pracText [data-at]" : "#body [data-at]"); if (!el) return null;
       t = Number(el.getAttribute("data-at")); r = el.getBoundingClientRect(); box = { l: Math.max(r.left, x - 40), r: r.right, t: r.top, b: r.bottom };
     }
     var f = C.audioAt(list, t); if (!f) return null;
-    return { audio: f.audio, at: Math.max(0, f.at - 2), said: f.at, box: box, ink: !!best };          /* two seconds before: one writes what has just been said */
+    return { audio: f.audio, at: Math.max(0, f.at - 2), said: f.at, box: box, ink: !!best, sheet: sheet };          /* two seconds before: one writes what has just been said */
   }
   function hearOffer(w){
     var b = $("hearHere"); clearTimeout(hear.timer); hear.word = w; b.hidden = !w; if (!w) return;
     b.textContent = fmtTime(w.said); b.setAttribute("aria-label", "Hear what was said here, " + fmtTime(w.said));
-    var v = usablePageViewport(), q = v.paper.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight, y = w.box.t - H - 8;
+    var v = w.sheet ? { paper: $("pracPaper") } : usablePageViewport(), q = v.paper.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight, y = w.box.t - H - 8; if (w.sheet){ v.top = q.top; v.bottom = q.bottom; }
     if (y < v.top + 4) y = w.box.b + 8;
     b.style.left = Math.round(Math.max(q.left + 6, Math.min(w.box.l - 4, q.right - W - 6))) + "px";
     b.style.top = Math.round(Math.max(v.top + 4, Math.min(y, v.bottom - H - 4))) + "px";
