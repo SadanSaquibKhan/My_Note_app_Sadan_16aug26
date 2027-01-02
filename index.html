@@ -25529,7 +25529,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (/^http/.test(u.protocol)) h += (u.pathname + u.search).replace(/^\/$/, ""); return Promise.resolve(h.length > room ? h.slice(0, room - 1) + "\u2026" : h);
   }
   function plNote(s, p){                                              /* the page here that was made from page p: as a rule as many pages on as in the PDF, otherwise wherever it is in this notebook */
-    return C.notesIn(state.nbId).then(function(l){
+    return C.notesIn(state.note && state.note.notebookId || state.nbId).then(function(l){
       l = C.sortPages(l); var at = l.findIndex(function(n){ return n.id === state.noteId; }), first = l[at + p - s.p]; if (first) l = [first].concat(l);
       l = l.map(function(n){ var f = /<figure[^>]*\bpdfpage\b[^>]*>/.exec(n.html || ""), i = f && /data-img="([^"]+)"/.exec(f[0]); return i && [n, i[1]]; }).filter(Boolean);
       return (function next(k){ return k >= l.length ? null : C.getAsset(l[k][1]).then(function(a){ return a && a.src && a.src.f === s.f && a.src.p === p ? l[k][0] : next(k + 1); }); })(0);
