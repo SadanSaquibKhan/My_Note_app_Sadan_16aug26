@@ -681,7 +681,7 @@
   .prevpeek-body span.anchor, .nextpeek-body span.anchor{display:inline-block; color:var(--live); font-size:.85em; padding:0 2px; vertical-align:super; cursor:default;}
   .prevpeek-body span.anchor.flash, .nextpeek-body span.anchor.flash{background:var(--live-soft); border-radius:2px}
   .prevpeek-body span.anchor.autoanchor.flash, .nextpeek-body span.anchor.autoanchor.flash{background:var(--live-soft)}
-  .prevpeek-body span.pracpin:hover, .nextpeek-body span.pracpin:hover{background:var(--live-soft); border-radius:2px}
+  .prevpeek-body span.pracpin:hover, .nextpeek-body span.pracpin:hover{ background:color-mix(in srgb, currentColor 24%, transparent) }
   .prevpeek-body .lit, .nextpeek-body .lit{background:var(--live-soft); border-radius:3px}
   .prevpeek-body ul.todolist, .nextpeek-body ul.todolist{list-style:none; padding-left:30px}
   .prevpeek-body li.todo, .nextpeek-body li.todo{position:relative}
@@ -1468,17 +1468,23 @@
   }
   #body span.pracpin::before, .prevpeek-body span.pracpin::before, .nextpeek-body span.pracpin::before{content:"\25E7"; font-size:14px}
   #body span.pracpin::after, .prevpeek-body span.pracpin::after, .nextpeek-body span.pracpin::after{content:attr(data-name)}
+  #body span.pracpin[data-look], .prevpeek-body span.pracpin[data-look], .nextpeek-body span.pracpin[data-look]{ min-height:0; height:31px; box-sizing:border-box; border:5px solid transparent; margin:-5px -1px; padding:0 8px 0 7px; background-clip:padding-box !important; border-radius:13px; font-family:"Inter", system-ui, sans-serif; font-weight:550; letter-spacing:0; line-height:1 }      /* 21 high to the eye: the line it stands in keeps its height, so the words below stay on their ruling; 31 for the finger */
+  #body span.pracpin[data-look]::before, .prevpeek-body span.pracpin[data-look]::before, .nextpeek-body span.pracpin[data-look]::before{ content:"" !important; width:14px; height:14px; background:currentColor; -webkit-mask:var(--i-notebook-pen) center/contain no-repeat; mask:var(--i-notebook-pen) center/contain no-repeat }
+  #body span.pracpin[data-look][data-kind="summary"]::before, .prevpeek-body span.pracpin[data-look][data-kind="summary"]::before, .nextpeek-body span.pracpin[data-look][data-kind="summary"]::before{ -webkit-mask-image:var(--i-sticky-note); mask-image:var(--i-sticky-note) }
   #body span.pracpin.on{background:var(--live); color:var(--panel)}
   /* warm for rough working, cool for a short note — the same pairing the two
      papers use, so the marker and the sheet it opens match */
-  #body span.pracpin[data-kind="working"], .prevpeek-body span.pracpin[data-kind="working"], .nextpeek-body span.pracpin[data-kind="working"]{color:#8a6d3b}
-  #body span.pracpin[data-kind="summary"], .prevpeek-body span.pracpin[data-kind="summary"], .nextpeek-body span.pracpin[data-kind="summary"]{color:#2f6f9f}
+  #body span.pracpin[data-kind="working"], .prevpeek-body span.pracpin[data-kind="working"], .nextpeek-body span.pracpin[data-kind="working"]{color:#7d602f; background:color-mix(in srgb, #b98a3c 15%, transparent); border-color:transparent}
+  #body span.pracpin[data-kind="summary"], .prevpeek-body span.pracpin[data-kind="summary"], .nextpeek-body span.pracpin[data-kind="summary"]{color:#2a648f; background:color-mix(in srgb, #2f6f9f 13%, transparent); border-color:transparent}
+  body.dark #body span.pracpin[data-kind="working"], body.dark .prevpeek-body span.pracpin[data-kind="working"], body.dark .nextpeek-body span.pracpin[data-kind="working"]{color:#dcc08a; background:color-mix(in srgb, #dcc08a 17%, transparent)}
+  body.dark #body span.pracpin[data-kind="summary"], body.dark .prevpeek-body span.pracpin[data-kind="summary"], body.dark .nextpeek-body span.pracpin[data-kind="summary"]{color:#9ccbee; background:color-mix(in srgb, #9ccbee 17%, transparent)}
+  #body span.pracpin[data-kind].on, body.dark #body span.pracpin[data-kind].on{background:var(--live); color:var(--panel)}
   #body span.pracpin[data-kind="summary"]::before, .prevpeek-body span.pracpin[data-kind="summary"]::before, .nextpeek-body span.pracpin[data-kind="summary"]::before{content:"\2637"}
   /* an anchor Margin dropped itself, so a way back can be exact: no glyph,
      but still a real box for the jump to scroll to */
   #body span.anchor.autoanchor, .prevpeek-body span.anchor.autoanchor, .nextpeek-body span.anchor.autoanchor{font-size:0; padding:0; color:transparent}
   #body span.anchor.autoanchor.flash{background:var(--live-soft)}
-  #body span.pracpin:hover{background:var(--live-soft); border-radius:2px}
+  #body span.pracpin[data-kind]:not(.on):hover{ background:color-mix(in srgb, currentColor 24%, transparent) }
   .filechip{
     display:inline-flex; align-items:center; gap:6px; padding:4px 10px; margin:0 3px;
     border:1px solid var(--rule); border-radius:16px; background:var(--slab);
@@ -1746,7 +1752,7 @@
     word-wrap:break-word; color:var(--ink);
   }
 
-  body[data-focus="1"] .rail, body[data-focus="1"] .list, body[data-focus="1"] .sec{display:none}
+  body[data-view="note"][data-focus="1"] .rail, body[data-view="note"][data-focus="1"] .list, body[data-view="note"][data-focus="1"] .sec{display:none}
 
   .zoomer{display:flex; gap:0; flex:none}
   .zoomer .ghost{border-radius:0; padding:9px 8px; min-width:34px}
@@ -2080,12 +2086,14 @@
   /* Focus and Immerse must beat the per-view pane rules, which use ids and so
      outrank a class selector no matter where they sit. This is why the notes
      list refused to collapse between 700 and 999 pixels. */
-  body[data-focus="1"] #railPane,
-  body[data-focus="1"] #listPane,
-  body[data-focus="1"] #secPane,
-  body[data-immerse="1"] #railPane,
-  body[data-immerse="1"] #listPane,
-  body[data-immerse="1"] #secPane,
+  /* Only while a page is open (b265). What was found, what is starred, the bookmarks, the trash: there the list IS the answer, and with the lists folded away to write, the state one comes from,
+     the search said "No note open. Pick a note on the left", and there was nothing on the left. */
+  body[data-view="note"][data-focus="1"] #railPane,
+  body[data-view="note"][data-focus="1"] #listPane,
+  body[data-view="note"][data-focus="1"] #secPane,
+  body[data-view="note"][data-immerse="1"] #railPane,
+  body[data-view="note"][data-immerse="1"] #listPane,
+  body[data-view="note"][data-immerse="1"] #secPane,
   body[data-immerse="1"] #outlinePane{display:none !important}
   /* the chrome-like notebook tabs stay in Immerse: that is the point of the
      toggle on the shortcuts bar */
@@ -2799,7 +2807,6 @@
   body.m5 .homeboard > .railfoot .recenthead{ flex:1 0 100%; padding:0 } body.m5 .homeboard > .railfoot .recenthead h3{ margin:0; padding:0; font-size:16px; font-weight:600; color:var(--ink) } body.m5 .homeboard > .railfoot .foldmini{ display:none }
   body.m5 .homeboard > .railfoot .row{ width:auto; margin:0; min-height:44px; padding:0 14px; gap:9px; align-items:center; border-radius:14px; background:var(--panel); box-shadow:0 0 0 1px var(--m5-line); color:var(--ink) }
   body.m5 .homeboard > .railfoot .row .rowmain{ flex:none }
-  body.m5 .homeboard > .railfoot #trashRow .swatch{ width:16px; height:16px; border-radius:0; background:var(--ink-2); -webkit-mask:var(--i-trash-2) center/contain no-repeat; mask:var(--i-trash-2) center/contain no-repeat }
   /* What floats over a page belongs to a page (b230, his third change: the shortcuts bar lay over the notebooks). Where no page
      is open none of it is there; it comes back where it was with the next page. A recording and its player stay. */
   body:not([data-view="note"]) :is(.favbar, .favdot, .navchip, .dockrail, .shortstrip, .edgestack, .edgetab, .scrolldot, .zoompop){ display:none !important }
@@ -2890,6 +2897,7 @@
     --i-minimize-2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 10 7-7'/%3E%3Cpath d='M20 10h-6V4'/%3E%3Cpath d='m3 21 7-7'/%3E%3Cpath d='M4 14h6v6'/%3E%3C/svg%3E");
     --i-paintbrush:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14.622 17.897-10.68-2.913'/%3E%3Cpath d='M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z'/%3E%3Cpath d='M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15'/%3E%3C/svg%3E");
     --i-scissors:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M8.12 8.12 12 12'/%3E%3Cpath d='M20 4 8.12 15.88'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M14.8 14.8 20 20'/%3E%3C/svg%3E");
+    --i-triangle-alert:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
     --i-trash-2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E");
     --i-x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
   }
@@ -2944,6 +2952,21 @@
   body.m5 #featDlg, body.m5 #helpDlg{ width:min(600px, calc(100vw - 28px)) } body.m5 .keys td{ padding:10px 6px; border-color:var(--m5-line); font-size:14.5px } body.m5 .keys td:first-child{ width:42%; font-family:inherit; font-size:14.5px; font-weight:600; color:var(--ink); white-space:normal }
   body.m5 .welcome .btn{ padding:0 18px; border:0; border-radius:22px; background:var(--m5-soft); font-weight:600 } body.m5 .welcome .btn.primary{ background:var(--live); color:#fff } body.m5.dark .welcome .btn.primary{ color:#0d1220 }
   body.m5 #featExample{ margin:2px 0 6px } body.m5 .feathead{ margin:18px 0 4px 2px; font-family:inherit; font-size:14px; font-weight:650; letter-spacing:0; text-transform:none } body.m5 .featrow{ margin:0 0 2px; border:0; border-radius:14px; background:transparent } body.m5 .featrow:hover, body.m5 .featrow.on{ background:var(--m5-soft) } body.m5 .featrow b{ font-size:15.5px; font-weight:600 } body.m5 .featrow span, body.m5 .featmore{ font-size:14px } body.m5 .featintro{ font-size:14px }
+  /* What was found, what is starred, bookmarks, the trash, on a wide screen (b265): no page stands beside them, so the list has the room. It was a strip of 280 in which the word that was looked for could not be read, beside half a
+     screen of "No note open". Held upright it has had the whole width since b230. */
+  @media (min-width:1000px){
+    body.m5:not([data-view="note"], [data-view="notebook"], [data-view="home"]) #docPane, body.m5:not([data-view="note"], [data-view="notebook"], [data-view="home"]) #secPane{ display:none !important }
+    body.m5:not([data-view="note"], [data-view="notebook"], [data-view="home"]) #listPane{ flex:1 1 0 !important; width:auto !important; max-width:none !important }
+  }
+  /* Older corners in the dress of the rest (b265): the menus that open beside a finger, the field of "Find on this page", the two small buttons of the side, the five lists with drawn signs. */
+  body.m5 .holdmenu{ padding:6px; border:1px solid var(--m5-line); border-radius:16px; box-shadow:0 14px 44px var(--shadow) }
+  body.m5 .holditem{ padding:10px 12px; border-radius:10px; font-size:15px } body.m5 .holditem:hover{ background:var(--m5-soft); color:inherit } body.m5 .holditem.danger{ color:var(--warn) } body.m5 .holditem:disabled{ color:var(--ink-2); opacity:.5 }
+  body.m5 .findbar input{ border-radius:10px; border-color:var(--m5-line) }
+  body.m5 .foldmini{ width:32px; height:32px; border:0; border-radius:9px; font-size:15px } body.m5 .foldmini:hover{ background:var(--m5-soft) }
+  body.m5 .foldchip{ font-family:inherit; font-size:13px; letter-spacing:0; text-transform:none; border-color:var(--m5-line); border-radius:10px }
+  body.m5 .railfoot .row .swatch{ flex:none; width:17px; height:17px; border-radius:0; font-size:0; background:var(--ink-2); -webkit-mask:var(--fi) center/contain no-repeat; mask:var(--fi) center/contain no-repeat }
+  body.m5 .railfoot .row[aria-current="true"] .swatch{ background:var(--live) }
+  #weakRow{ --fi:var(--i-triangle-alert) } #pracAllRow{ --fi:var(--i-notebook-pen) } #marksRow{ --fi:var(--i-bookmark) } #starredRow{ --fi:var(--i-star) } #trashRow{ --fi:var(--i-trash-2) }
   /* Nibleaf as an app (b263): one device at a time, its steps, and the address as a square for the camera of that device. Always dark on white: a camera reads nothing else for certain. */
   #inDlg .m5seg{ margin:2px 8px 14px } #inDlg .m5seg button{ line-height:1.2 } .insteps{ margin:0 10px 10px; padding:0; list-style:none; counter-reset:in } .insteps li{ position:relative; margin:0; padding:7px 0 7px 42px; font-size:16px; line-height:1.45; counter-increment:in }
   .insteps li::before{ content:counter(in); position:absolute; left:0; top:5px; width:28px; height:28px; border-radius:50%; background:var(--m5-soft); font-weight:650; line-height:28px; text-align:center }
@@ -3392,8 +3415,8 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
       <button type="button" class="homesafe" id="homeSafe" hidden></button>
     </div>
     <div class="blank" id="docBlank">
-      <span class="mk">No note open</span>
-      <p>Pick a note on the left, or start a new one.</p>
+      <span class="mk">No page open</span>
+      <p>Choose a page in the list, or start a new one.</p>
     </div>
     <div class="docstack" id="docLive" hidden>
       <div class="docbar">
@@ -8660,18 +8683,23 @@ var MarginCore = (function(){
       return m;
     });
   }
-  /* S2P2w1 — the page it was started from, then which working sheet. */
-  function workingName(parent, index){
-    var base = "P";
+  /* S2P2w1 — the page it was started from, then which working sheet. A page with a title of its own: "Try it here w1". It was "Tryitherew1" until b264; `old` still gives that, for the signs that
+     stand in the words of pages from then: a sign of another width could turn a line over, and the handwriting above it would stand on other words. */
+  function workingName(parent, index, old){
+    var base = "P", t;
     if (parent){
       var sp = splitSecPage(parent.title);
       if (sp) base = "S" + sp.s + "P" + sp.p;
-      else {
-        var t = String(parent.title || "").trim();
-        base = t ? t.replace(/\s+/g, "").slice(0, 10) : "P";
-      }
+      else if ((t = String(parent.title || "").replace(/\s+/g, " ").trim())) base = old ? t.replace(/ /g, "").slice(0, 10) : nameShort(t);
     }
-    return base + "w" + (index + 1);
+    return base + (old || base === "P" || /^\S*\d$/.test(base) ? "" : " ") + "w" + (index + 1);
+  }
+  /* the first words of a title, as many as 18 letters hold, and no "and" left standing at the end */
+  function nameShort(t){
+    if (t.length <= 18) return t;
+    var w = t.slice(0, 19).split(" "); if (w.length > 1) w.pop();
+    while (w.length > 1 && w[w.length - 1].length < 4) w.pop();
+    return w.join(" ").slice(0, 18).replace(/[\s,;:.\u2013-]+$/, "");
   }
   /* does this page have working attached, and has any of it been used?
      Used is now two questions rather than one, because the ink moved out of
@@ -12062,7 +12090,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function onePane(){ return window.innerWidth < 700; }
   function applyPanes(){
     var inBook = !!state.nbId, one = onePane();
-    var focused = document.body.dataset.focus === "1";
+    var focused = document.body.dataset.focus === "1" && document.body.dataset.view === "note";      /* folded away to write: only where one writes (b265) */
     document.body.classList.toggle("railmin", !focused && inBook && cfg.railMin !== false);
     document.body.classList.toggle("secmin", !focused && ((cfg.secMin === true && !one) || !inBook));
     document.body.classList.toggle("listmin", !focused && ((cfg.listMin === true && !one) || !inBook));
@@ -12216,7 +12244,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("marksRow").setAttribute("aria-current", state.view === "marks" ? "true" : "false");
     $("weakCount").textContent = state.weak.length;
     $("weakRow").setAttribute("aria-current", state.view === "weak" ? "true" : "false");
-    $("pracAllCount").textContent = state.pracAll.length;
+    $("pracAllCount").textContent = state.pracKnown ? state.pracAll.length : "";      /* counted when its list is opened (that reads the handwriting of every sheet); until then no number: it said 0 (b265) */
     $("pracAllRow").setAttribute("aria-current", state.view === "pracAll" ? "true" : "false");
   }
 
@@ -12411,7 +12439,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (state.view === "marks") return paintMarks();
     if (state.view === "weak") return paintWeak();
     if (state.view === "pracAll"){
-      C.practiceAll().then(function(l){ state.pracAll = l; paintPracticeAll(); });
+      C.practiceAll().then(function(l){ state.pracAll = l; state.pracKnown = true; paintTrashRow(); paintPracticeAll(); });
       return;
     }
     $("trashBar").hidden = true;
@@ -18863,7 +18891,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var words = (lone ? "from " : "for ") + spanWords(order[span.from], order[span.to]);
     return { home: order[span.from], words: words, topics: topics, has: function(id){ return !!ids[id]; } };
   }
-  function sheetName(rec){
+  function sheetName(rec, old){
     if (!rec) return "";
     var i = -1, k = 0;
     prac.pages.forEach(function(r, j){ if (r.id === rec.id) i = j; });
@@ -18872,7 +18900,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     for (var j = 0; j < i; j++) if (prac.pages[j].worksFor === rec.worksFor) k++;
     if (i < 0) k = rec.workOrder || 0;
     var parent = mainPage(rec.worksFor);
-    return parent ? C.workingName(parent, k) : (rec.title || "Working");
+    return parent ? C.workingName(parent, k, old) : (rec.title || "Working");
   }
   function sheetPageName(i){ return sheetName(prac.pages[i]); }
   /* What a page is called in the lists. Every short note is titled "Summary", so
@@ -26759,7 +26787,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     $("searchBar").hidden = true;
     if (!state.pracAll.length){
       host.innerHTML = '<div class="empty"><b>No rough working yet.</b><br>' +
-        'Open a note and tap Practice to start some.</div>';
+        'Open a page and tap the notebook with the pencil at the top: a sheet for trying things, kept with the page.</div>';
       return;
     }
     state.pracAll.forEach(function(p){
@@ -27404,25 +27432,25 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      The marker stores the practice record's own pr_ id, never its position in
      the list: pages are addressed by ordinal everywhere else, and an ordinal
      silently means something different as soon as another page is added. */
-  function workNameForId(pracId){
+  function workNameForId(pracId, old){
     if (!state.note || !pracId) return "w";
     /* a page of the run that is open knows its own name, short notes included */
     if (prac.open) for (var r = 0; r < prac.pages.length; r++)
-      if (prac.pages[r].id === pracId) return sheetName(prac.pages[r]);
+      if (prac.pages[r].id === pracId) return sheetName(prac.pages[r], old);
     if (String(pracId).indexOf("sm") === 0) return "Short note";
     var list = (state.workByNote && state.workByNote[state.note.id]) || [];
     for (var i = 0; i < list.length; i++){
       if ((list[i].id || list[i]) === pracId)
-        return (typeof C.workingName === "function") ? C.workingName(state.note, i) : ("w" + (i + 1));
+        return C.workingName(state.note, i, old);
     }
-    return (typeof C.workingName === "function") ? C.workingName(state.note, 0) : "w1";
+    return C.workingName(state.note, 0, old);
   }
   function paintWorkPins(){
     var host = $("body");
     if (!host) return;
     Array.prototype.forEach.call(host.querySelectorAll("span.pracpin"), function(pin){
       var id = pin.getAttribute("data-pracid");
-      var name = workNameForId(id);
+      var name = workNameForId(id, !pin.hasAttribute("data-look"));
       pin.setAttribute("data-name", name);
       pin.setAttribute("title", name + " — tap to open or hide");
       pin.classList.toggle("on", !!(prac.open && prac.rec && prac.rec.id === id));
@@ -27449,7 +27477,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       paintWorkPins(); return exist;
     }
     var el = document.createElement("span");
-    el.className = "pracpin";
+    el.className = "pracpin"; el.setAttribute("data-look", "2");      /* the letters of the app and a drawn sign (b265); a sign set by an earlier build keeps its own, to the pixel */
     el.setAttribute("contenteditable", "false");
     el.setAttribute("data-pracid", pracId);
     /* Both kinds leave a marker in the same place and behave the same way, so
@@ -27903,7 +27931,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       }
       /* the summaries badge: how many short notes cover this page */
       var bits = [];
-      if (sums) bits.push(sums + (sums === 1 ? " summary" : " summaries"));
+      if (sums) bits.push(sums + (sums === 1 ? " short note" : " short notes"));
       if (work) bits.push(work + " working");
       el.textContent = bits.join(" \u00B7 ");
       el.title = "Written about this page. Tap to open.";
@@ -36415,7 +36443,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     rulerBtn: ["ruler", "Ruler"], fmtBold: ["bold", "Bold"], fmtItalic: ["italic", "Italic"], fmtUnder: ["underline", "Underline"], fmtStrike: ["strikethrough", "Strike through"],
     fmtSup: ["superscript", "Raised"], fmtSub: ["subscript", "Lowered"], fmtUl: ["list", "Bullets"], fmtOl: ["list-ordered", "Numbers"], fmtTodo: ["square-check-big", "Tick box"],
     fmtH1: ["heading-1", "Title"], fmtH2: ["heading-2", "Heading"], fmtH3: ["heading-3", "Small heading"], fmtBody: ["pilcrow", "Plain text"], fmtClear: ["remove-formatting", "Clear the styling"],
-    imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], ffBtn: ["file-input", "File from Claude, as pages"], mathBtn: ["sigma", "Formula"],
+    imgBtn: ["image", "Picture"], camBtn: ["camera", "Camera"], fileBtn: ["paperclip", "File"], pdfPagesBtn: ["file-plus", "PDF as pages"], ffBtn: ["file-input", "File as pages"], mathBtn: ["sigma", "Formula"],
     calloutBtn: ["message-square-quote", "Callout"], codeBtn: ["code", "Code"], linkBtn: ["link", "Link"], quoteBtn: ["quote", "Quote"], ruleBtn: ["minus", "Line across"],
     foldBtn: ["chevron-down", "Folding part"], tagBtn: ["tag", "Tags"], findBtn: ["text-search", "Find on this page"], mdBtn: ["file-text", "Save as text"], pngBtn: ["image", "Writing as a picture"], printBtn: ["printer", "Print or PDF"], tcBtn: ["file-output", "Give pages to Claude"],
     playPause: ["play", "Play"], playBack10: ["rotate-ccw", "Back 10 seconds"], playFwd10: ["rotate-cw", "Forward 10 seconds"], audioStop: ["x", "Close the player"],
