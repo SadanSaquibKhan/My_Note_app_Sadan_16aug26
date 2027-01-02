@@ -32,6 +32,10 @@ try {
   const dark = await call(cdp, async function(){ document.body.classList.add("dark"); await new Promise(r => setTimeout(r, 200)); const out = [...document.querySelectorAll("#body span.pracpin:not(.on)")].map(e => getComputedStyle(e).color); document.body.classList.remove("dark"); return out; });
   T.eq("on dark paper its words are light", dark.length > 0 && dark.every(c => { const v = (c.match(/[\d.]+/g) || []).map(Number); return v.length >= 3 && v[0] + v[1] + v[2] > 420; }), dark);
 
+  const letter = await call(cdp, async function(){ document.body.classList.add("dark"); await new Promise(r => setTimeout(r, 200)); const lum = c => { const v = (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(x => { x = x / 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const e = document.createElement("button"); e.className = "jumpnb"; e.textContent = "A"; e.style.background = "var(--hl-blue)"; document.body.append(e); const s = getComputedStyle(e), a = lum(s.color), b = lum(s.backgroundColor); e.remove(); document.body.classList.remove("dark"); return [s.color, s.backgroundColor, Math.round((Math.max(a, b) + .05) / (Math.min(a, b) + .05) * 10) / 10]; });
+  T.eq("  and so is the letter of a notebook in the strip", letter[2] >= 4.5, letter);
+
   /* the number beside "All rough working": none until it is known, then the right one */
   await ev(cdp, `document.getElementById("chromeHome").click(); 1`); await sleep(600); const c0 = await ev(cdp, `document.getElementById("pracAllCount").textContent`);
   await call(cdp, async function(id){ await MarginCore.saveNote(id, { html: "<p>worked out</p>" }); }, fx.w1);

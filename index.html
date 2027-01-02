@@ -1016,6 +1016,7 @@
   .jumpnb[aria-current="true"]{
     box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--ink);
   }
+  body.dark .jumpnb{ color:#eef2f8 !important; border-color:rgba(255,255,255,.3) !important; text-shadow:none }      /* on dark paper the circle is dark, and the letter on it was too (b265) */
   .jumpnb[hidden]{display:none !important}
   .favbar .jumpnb.two{font-size:calc(var(--fav-size) * 0.33); letter-spacing:-.02em}
   .jumpbar button svg{display:block; margin:0 auto}
@@ -1718,7 +1719,11 @@
   .pracwhere:empty{display:none}
   .pracmenu .holditem .on{float:right; color:var(--live); font-weight:600}
   .pracmenu .holditem .off{float:right; color:var(--ink-2)}
-  @media (max-width:560px){ .prackind button{padding:0 8px} .pracpage{display:none} }
+  @media (max-width:560px){ .prackind button{padding:0 8px} .pracpage{display:none}
+    /* On a phone the row ran out of the screen, and with it the three dots and the cross that puts the sheet away (b265). One scrolls through the sheets there: the two arrows can go, and "+ Page" is a plus. */
+    .prachead{gap:2px; padding:0 4px 5px} .prachead #pracPrev, .prachead #pracNext{display:none} .prachead #pracAdd{font-size:0; padding:0} .prachead #pracAdd::before{content:"+"; font-size:22px; line-height:1}
+  }
+  @media (max-width:430px){ .pracwhere:not(.relink, .goback){display:none} }
   /* the source page is gone: say so where the name would have been, and make
      it obviously tappable rather than a dead label */
   .pracwhere.relink{color:var(--warn, #c2410c); cursor:pointer; text-decoration:underline dotted; font-weight:600}
@@ -2961,7 +2966,10 @@
   /* Older corners in the dress of the rest (b265): the menus that open beside a finger, the field of "Find on this page", the two small buttons of the side, the five lists with drawn signs. */
   body.m5 .holdmenu{ padding:6px; border:1px solid var(--m5-line); border-radius:16px; box-shadow:0 14px 44px var(--shadow) }
   body.m5 .holditem{ padding:10px 12px; border-radius:10px; font-size:15px } body.m5 .holditem:hover{ background:var(--m5-soft); color:inherit } body.m5 .holditem.danger{ color:var(--warn) } body.m5 .holditem:disabled{ color:var(--ink-2); opacity:.5 }
-  body.m5 .findbar input{ border-radius:10px; border-color:var(--m5-line) }
+  body.m5 .findbar input, body.m5 .trashbar input[type="text"]{ border-radius:10px; border-color:var(--m5-line) } .trashbar input[type="text"]{ min-height:36px; padding:6px 10px }
+  body.m5 .pageend-line span{ font-family:inherit; letter-spacing:.02em } body.m5 .pageend-line.secjoin span{ font-size:12.5px; font-weight:600; letter-spacing:0; text-transform:none }      /* the line between two sections: its height is its own, only the letters change */
+  body.m5 .homeboard > .railfoot .count:empty{ display:none }
+  body.m5.newhere .homeboard > :not(#homeBooks){ display:none !important } body.m5.newhere .homeboard > #homeBooks{ min-height:min(74dvh, 620px); align-content:center } body.m5.newhere .welcome{ justify-self:center }
   body.m5 .foldmini{ width:32px; height:32px; border:0; border-radius:9px; font-size:15px } body.m5 .foldmini:hover{ background:var(--m5-soft) }
   body.m5 .foldchip{ font-family:inherit; font-size:13px; letter-spacing:0; text-transform:none; border-color:var(--m5-line); border-radius:10px }
   body.m5 .railfoot .row .swatch{ flex:none; width:17px; height:17px; border-radius:0; font-size:0; background:var(--ink-2); -webkit-mask:var(--fi) center/contain no-repeat; mask:var(--fi) center/contain no-repeat }
@@ -2985,7 +2993,8 @@
   .m5item.ffrow{ min-height:56px } .ffrow span{ display:flex; flex-direction:column; gap:2px; min-width:0 } .ffrow b{ font-weight:600; font-size:15px } .ffrow small{ font-size:13px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   /* home: the buttons stand beside the word, as with the folders, and not under the floating bar at the edge */
   body.m5 .lhbar .homesub{ flex:none; margin-right:8px }
-  .lhbar .ghost{ white-space:nowrap } @media (max-width:430px){ .lhbar .ghost{ padding:0 8px !important; font-size:13px !important } body.m5 .lhbar .homesub{ margin-right:0 } .lhbar{ gap:0 } }
+  .lhbar .ghost{ white-space:nowrap } .lhbar{ flex-wrap:wrap } @media (max-width:430px){ .lhbar .ghost{ padding:0 6px !important; font-size:13px !important } body.m5 .lhbar .homesub{ margin-right:0 } .lhbar{ gap:0 } #ffHome{ display:none } }
+  #searchBar{ flex-wrap:wrap } #searchBar label{ white-space:nowrap }
   /* the folder of a notebook was nineteen points high: a finger passed it by (b255) */
   dialog .field select{ min-height:42px; max-width:100%; padding:0 10px; border:1px solid var(--line-2, rgba(0,0,0,.2)); border-radius:10px; background:var(--panel); color:var(--ink); font-family:inherit; font-size:15px }
   /* Files that become pages ==== end */
@@ -6874,7 +6883,7 @@ var MarginCore = (function(){
   function suggestNotebookName(){
     return allNotebooks().then(function(list){
       var names = sortNotebooks(list).map(function(nb){ return nb.name; });
-      return nextSeriesName(names, "NB1");
+      return nextSeriesName(names, "Notebook 1");
     });
   }
   function suggestPageTitle(nbId, sectionId){
@@ -12005,6 +12014,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var gid = state.homeGroupId || "";
     var here = gid ? state.groups.filter(function(g){ return g.id === gid; })[0] : null;
     document.body.classList.toggle("homein", !!here);
+    /* Nothing here yet, and nothing in the trash either: only the first card. Empty shelves, a search and five lists with a 0 each say nothing to somebody new (b265). */
+    document.body.classList.toggle("newhere", !gid && !(state.notebooks || []).length && !(state.groups || []).length && !(state.trash || []).length);
     if ($("homeTitle")) $("homeTitle").textContent = here ? here.name : "Folders";
     if ($("homeAll")) $("homeAll").hidden = !here;
     if ($("homeBooksTitle")) $("homeBooksTitle").textContent = here ? "Notebooks in this folder" : "Notebooks";
@@ -12073,7 +12084,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     });
     c.appendChild(row);
     if (!instOn()){                                                  /* in a tab: the other way to have it, and on an iPad the one that keeps the notes */
-      var a = document.createElement("p"), ab = document.createElement("button"), w = instWhere(); a.className = "welapp"; ab.type = "button"; ab.className = "btn"; ab.textContent = "As an app"; ab.addEventListener("click", instDo);
+      var a = document.createElement("p"), ab = document.createElement("button"), w = instWhere(); a.className = "welapp"; ab.type = "button"; ab.className = "btn"; ab.textContent = "Install"; ab.addEventListener("click", instDo);
       a.appendChild(document.createTextNode(w === "ipad" || w === "mac" ? "First put it among your apps: Safari empties the store of a website that was not opened for seven days, and the notes with it. " : "It can stand among your apps as well, with its own icon and the whole screen. "));
       a.appendChild(ab); c.appendChild(a);
     }
@@ -12332,7 +12343,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       if (h.where === "practice"){
         lead = "in rough working" + (h.parent ? " on " + C.displayTitle(h.parent) : "") + " \u00B7 ";
       }
-      s.appendChild(document.createTextNode(lead + h.notebook + " \u00B7 "));
+      s.appendChild(document.createTextNode(lead + h.notebook + (h.snippet ? " \u00B7 " : "")));
       s.appendChild(markMatch(h.snippet, state.query));
       m.appendChild(t); m.appendChild(s);
       b.appendChild(m);
@@ -23997,7 +24008,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     host.textContent = "";
     var hs = $("body").querySelectorAll("h1,h2,h3");
     if (!hs.length){
-      host.innerHTML = '<p class="hint">No headings in this note yet.</p>';
+      host.innerHTML = '<p class="hint">No headings on this page yet.</p>';
     }
     Array.prototype.forEach.call(hs, function(h, i){
       var b = document.createElement("button");
@@ -36491,8 +36502,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function m5Item(id, words){
     var el = $(id), n = M5_NAMES[id];
     if (!el || el.hidden) return null;                       /* put away in Settings: it stays away */
-    var b = m5El("button", "m5item" + (m5Is(el) ? " on" : ""), words || n[1]);
-    b.type = "button"; b.disabled = !!el.disabled; b.setAttribute("data-for", id); b.style.setProperty("--ico", "var(--i-" + (id === "themeBtn" && document.body.classList.contains("dark") ? "sun" : n[0]) + ")");
+    var lit = id === "themeBtn" && document.body.classList.contains("dark"), b = m5El("button", "m5item" + (m5Is(el) && !lit ? " on" : ""), words || (lit ? "Light paper" : n[1]));
+    b.type = "button"; b.disabled = !!el.disabled; b.setAttribute("data-for", id); b.style.setProperty("--ico", "var(--i-" + (lit ? "sun" : n[0]) + ")");
     b.addEventListener("click", function(){ m5Close(); el.click(); });
     return b;
   }
@@ -37984,6 +37995,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function lhHomeMenu(m){
     lhRow(m, "Select notebooks and folders", "square-check-big", function(){ shPick(true); });
+    if (window.innerWidth <= 430 && lh.file) lhRow(m, "Open a file", "file-input", function(){ lh.file.click(); });      /* on a phone the row above has no room for it (b265) */
     m.appendChild(m5El("h4", "", "How they are shown"));
     [["cards", "Pictures", "layout-grid"], ["list", "A list, with the whole name", "layout-list"]].forEach(function(v){ lhRow(m, v[1], v[2], function(){ cfg.homeView = v[0]; saveCfg(); paintHomeBoard(); }, (cfg.homeView || "cards") === v[0]); });
     m.appendChild(m5El("h4", "", "Notebooks on this page"));
@@ -39735,7 +39747,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var f = ff.pick = document.createElement("input"); f.type = "file"; f.multiple = true; f.hidden = true; f.id = "ffFile"; document.body.appendChild(f);
     f.addEventListener("change", function(){ var a = Array.prototype.slice.call(f.files || []); f.value = ""; ffOpen(a); });
     $("ffBtn").addEventListener("click", function(){ f.click(); });
-    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; hb.title = "PDF, Word, a file from Claude \u2026: as pages of a new notebook. Several PDFs at once can each become one"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
+    if ($("homeAddNb")){ var hb = m5El("button", "ghost", "Open a file"); hb.type = "button"; hb.id = "ffHome"; lh.file = hb; hb.title = "PDF, Word, a file from Claude \u2026: as pages of a new notebook. Several PDFs at once can each become one"; hb.addEventListener("click", function(){ f.click(); }); $("homeAddNb").parentNode.insertBefore(hb, $("homeAddNb")); }
     /* dropped outside the page the browser would open the file itself, and Margin would be gone */
     var files = function(e){ return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
     document.addEventListener("dragover", function(e){ if (files(e)) e.preventDefault(); });

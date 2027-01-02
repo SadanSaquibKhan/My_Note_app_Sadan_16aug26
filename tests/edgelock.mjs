@@ -8,9 +8,9 @@ const has = re => re.test(html);
 
 console.log("writing folds notebooks, sections and pages:");
 eq("focus-hide includes the sections pane, same as the other two",
-   has(/body\[data-focus="1"\] #secPane/));
+   has(/body\[data-view="note"\]\[data-focus="1"\] #secPane/));      /* only where a page is open (b265): in the lists the list is the answer */
 eq("immerse hides sections too",
-   has(/body\[data-immerse="1"\] #secPane/));
+   has(/body\[data-view="note"\]\[data-immerse="1"\] #secPane/));
 eq("the pen still sets all three min flags",
    has(/if \(!cfg\.lockRail\) cfg\.railMin = true;/) &&
    has(/if \(!cfg\.lockSec\)  cfg\.secMin  = true;/) &&
