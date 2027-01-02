@@ -23,6 +23,8 @@ try {
   await down(310); a = await at(); await go(fx, P[3]); let b = await at(); T.eq("(another one, at its top)", b.id === P[3] && near(b.top, 0), b);
   await go(fx, P[1]); b = await at(); T.eq("back on it: the same place (" + b.top + " for " + a.top + ")", b.id === P[1] && near(b.top, a.top), [a, b]);
   await sleep(900); b = await at(); T.eq("and it stays there", b.id === P[1] && near(b.top, a.top), b);
+  { const line = await call(cdp, function(){ const p = document.getElementById("paper"), b = document.getElementById("body").getBoundingClientRect(); return Math.round(b.height - p.clientHeight * .45); });      /* its foot at 45 in a hundred: still the page in hand, and it used to come back lower (b264) */
+    await down(line); a = await at(); await go(fx, P[3]); await go(fx, P[1]); b = await at(); T.eq("its foot less than half-way up the screen: the same place, to the pixel", a.id === P[1] && b.id === P[1] && near(b.top, a.top, 2), [a, b, line]); }
   await down(150, 120); a = await at(); await go(fx, P[2]); await go(fx, P[1]); b = await at(); T.eq("left at once after scrolling: that place too", b.id === P[1] && near(b.top, a.top), [a, b]);
   /* near its foot, where the next page already shows */
   const foot = await call(cdp, function(){ const p = document.getElementById("paper"), b = document.getElementById("body").getBoundingClientRect(); return Math.round(b.height - p.clientHeight * .62); });

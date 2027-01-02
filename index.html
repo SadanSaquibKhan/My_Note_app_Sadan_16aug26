@@ -12797,7 +12797,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
                  read it. The first time, and after being left at its top, it opens at its top. */
               var k = own && own.zoom > 0 && state.zoom > 0 ? state.zoom / own.zoom : 1;
               var sheet = $("body").closest(".sheet"), long = Math.max(pageHeightOf(openingId) * (state.zoom || 1), sheet ? sheet.getBoundingClientRect().height : 0);      /* a long typed page is longer than its sheet */
-              var most = Math.max(0, long - usablePageViewport().height * 0.55);
+              var most = Math.max(0, long - usablePageViewport().height * PLACE_UP);      /* its foot may stand that high: the next page takes over at 40 in a hundred (pageHandover). It was 55, and what stood between came back lower than he had left it */
               var top = own ? Math.min(most, (own.top || 0) * k) : 0, left = own ? (own.left || 0) * k : 0;
               if (state.nbId) C.setMeta(placeKey(state.nbId), { noteId: openingId, top: top, left: left, zoom: state.zoom, at: Date.now() });
               restoreScroll(top, left);
