@@ -1,5 +1,6 @@
-# The app on real systems: Firefox, Edge and Chrome on Windows, Safari on a Mac, Safari on an iPad and an iPhone (Apple's simulator).
-# Runs only when something is pushed to a branch of this name. It reads the code and nothing else: no secret is given to it, and it can write nowhere.
+# The app on real systems: Firefox, Edge and Chrome on Windows, Safari on a Mac, Safari on an iPad and an iPhone (Apple's simulator), Chrome on an Android tablet (emulator).
+# Runs only when something is pushed to a branch of this name, and only what the last message names: [firefox] [edge] [chrome] [safari] [ipad] [iphone] [android], or [all].
+# It reads the code and nothing else: no secret is given to it, and it can write nowhere.
 name: real systems
 on:
   push:
@@ -7,18 +8,21 @@ on:
 permissions:
   contents: read
 jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs: { walks: "${{ steps.w.outputs.walks }}", android: "${{ steps.w.outputs.android }}" }
+    steps:
+      - id: w
+        env: { SAID: "${{ github.event.head_commit.message }}" }
+        run: |
+          node -e '
+            const said = process.env.SAID, all = /\[all\]/.test(said), has = n => all || said.includes("[" + n + "]");
+            const l = [["ubuntu-latest","firefox"],["windows-latest","firefox"],["windows-latest","edge"],["windows-latest","chrome"],["macos-latest","safari"],["macos-latest","ipad"],["macos-latest","iphone"]].filter(x => has(x[1])).map(([os, browser]) => ({ os, browser }));
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "walks=" + JSON.stringify({ include: l }) + "\nandroid=" + has("android") + "\nany=" + !!l.length + "\n");'
   walk:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, browser: firefox }
-          - { os: windows-latest, browser: firefox }
-          - { os: windows-latest, browser: edge }
-          - { os: windows-latest, browser: chrome }
-          - { os: macos-latest, browser: safari }
-          - { os: macos-latest, browser: ipad }
-          - { os: macos-latest, browser: iphone }
+    needs: which
+    if: needs.which.outputs.walks != '{"include":[]}'
+    strategy: { fail-fast: false, matrix: "${{ fromJSON(needs.which.outputs.walks) }}" }
     name: ${{ matrix.browser }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -31,12 +35,40 @@ jobs:
         run: sudo safaridriver --enable; sw_vers; system_profiler SPDisplaysDataType | grep Resolution || true
       - if: matrix.browser == 'ipad' || matrix.browser == 'iphone'
         run: |
-          KIND=$([ "${{ matrix.browser }}" = ipad ] && echo iPad || echo iPhone)
-          xcrun simctl list devices available | grep "$KIND" | tail -12
-          ID=$(xcrun simctl list devices available | grep "$KIND" | grep -v "mini" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b | tail -2
+          KIND=$([ "${{ matrix.browser }}" = ipad ] && echo "iPad Pro 13" || echo "iPhone")
+          L=$(xcrun simctl list devices available | grep "$KIND" | head -1); echo "$L"; ID=$(echo "$L" | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl launch "$ID" com.apple.mobilesafari || true; sleep 45
       - run: mkdir -p shots && node tests/webkit.mjs
         env: { MARGIN_REAL: "${{ matrix.browser }}", SHOTS: shots }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.browser }}-${{ matrix.os }}", path: shots, if-no-files-found: ignore, retention-days: 5 }
+  android:
+    needs: which
+    if: needs.which.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: a tablet
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH; echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH; echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          IMG="system-images;android-35;google_apis;x86_64"; (yes || true) | sdkmanager --install "$IMG" emulator platform-tools > /tmp/sdk.log 2>&1; tail -2 /tmp/sdk.log
+          echo no | avdmanager create avd -n tab -k "$IMG" -d pixel_tablet --force | tail -1
+          nohup emulator -avd tab -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > /tmp/emu.log 2>&1 &
+          timeout 300 adb wait-for-device; for i in $(seq 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; adb shell getprop ro.build.version.release
+          for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done
+          adb root; sleep 3; adb wait-for-device
+          adb shell wm size 1752x2800; adb shell wm density 320; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+          adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
+          adb shell dumpsys package com.android.chrome | grep versionName | head -1; adb shell svc power stayon true; sleep 20
+      - run: mkdir -p shots && node tests/android.mjs
+        env: { SHOTS: shots }
+      - if: failure()
+        run: tail -20 /tmp/emu.log; adb logcat -d -t 400 | grep -iE "chromium|FATAL|ANR" | tail -40
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-android, path: shots, if-no-files-found: ignore, retention-days: 5 }

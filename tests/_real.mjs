@@ -19,7 +19,8 @@ export async function start({ width = 900, height = 1300 } = {}){
   const port = await free(), kid = spawn(K.bin, K.args(port), { stdio: E.MARGIN_REAL_LOUD ? "inherit" : "ignore", env: { ...E, ...K.env } }), B = "http://127.0.0.1:" + port; kid.on("error", e => console.log("the driver does not start: " + e.message));
   const rq = async (m, p, b) => { const r = await fetch(B + p, { method: m, body: m === "POST" ? JSON.stringify(b || {}) : undefined, headers: { "content-type": "application/json" } }), j = await r.json(); if (j.value && j.value.error) throw new Error(p.replace(/session\/[^/]*/, "") + " " + j.value.error + ": " + String(j.value.message).slice(0, 400)); return j.value; };
   for (let i = 0; i < 100; i++) try { await rq("GET", "/status"); break; } catch (e) { await sleep(200); }
-  const s = await rq("POST", "/session", { capabilities: { alwaysMatch: K.caps } }), S = "/session/" + s.sessionId;
+  let s; for (let i = 0; !s; i++) try { s = await rq("POST", "/session", { capabilities: { alwaysMatch: K.caps } }); } catch (e) { if (i > 4) throw e; console.log("  (once more: " + e.message.slice(0, 160) + ")"); await sleep(15000); }       /* the first start of Safari on a fresh iPad takes its time */
+  const S = "/session/" + s.sessionId;
   await rq("POST", S + "/timeouts", { script: 90000, pageLoad: 90000 }); if (!/^ip/.test(E.MARGIN_REAL)) await rq("POST", S + "/window/rect", { x: 0, y: 0, width, height: height + 90 }).catch(e => console.log("  (the window keeps its size: " + e.message.slice(0, 120) + ")"));
   const t = talk(rq, S, s, { files: true, stop: async () => { await Promise.race([rq("DELETE", S).catch(() => {}), sleep(4000)]); try { kid.kill(); } catch (e) {} await sleep(300); } }), wheel = t.wheel;
   t.wheel = (x, y, dy) => wheel(x, y, dy).catch(() => t.ev(`(document.getElementById("paper").scrollTop += ${dy}, 1)`));       /* Apple's driver knows no wheel */
