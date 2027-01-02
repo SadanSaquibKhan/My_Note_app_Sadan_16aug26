@@ -62,12 +62,10 @@ eq("and each page's pause timer is its own",
 eq("parking a page's undo names that page",
    /var hist = histFor\(id\);/.test(html));
 
-console.log("one is deliberately still the note's alone:");
-/* A recording is pinned to the note's own lines; the walk up to $("body") finds
-   nothing at all from inside the sheet. */
-eq("audio caret stamping is not shared yet, and says why",
-   /\$\("body"\)\.addEventListener\("input", stampCaretBlock\)/.test(html) &&
-   /recording is pinned to the note's own lines/.test(html));
+console.log("a recording knows the lines of both (b264; until then only the note's):");
+eq("a line typed while it records gets its moment, on the page and on the sheet",
+   /\$\("body"\)\.addEventListener\("input", stampCaretBlock\)/.test(html) && /\$\("pracText"\)\.addEventListener\("input", stampCaretBlock\)/.test(html) &&
+   /host = this === \$\("pracText"\) \? this : \$\("body"\)/.test(html));
 
 console.log("and two must never be shared:");
 /* A working marker lives on the page the sheet was started from. A marker

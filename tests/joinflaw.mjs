@@ -261,7 +261,7 @@ eq("54 paintDoc will not restore a remembered place on top of a swap",
    with the Strip shut. */
 eq("55 restoreScroll treats 0 as the top, not as 'do nothing'",
    has(/0 is a real place/) &&
-   has(/var want = top \+ prevPad\(\) - v\.topInset;/));
+   has(/var want = Math\.max\(top, -PLACE_UP \* v\.height\) \+ prevPad\(\) - v\.topInset;/));        /* b264: and less than 0 is one too, as far as the foot of the page above may be in sight */
 
 process.exitCode = bad ? 1 : 0;
 console.log("\n" + n + " join checks, " + bad + " failed");

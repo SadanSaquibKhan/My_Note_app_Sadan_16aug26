@@ -27,8 +27,8 @@ eq("guarded so it cannot throw before those helpers exist",
    /if \(typeof prevPad !== "function" \|\| typeof redrawAll !== "function"\) return;/.test(html));
 
 console.log("\nboth branches follow it, including the one that finishes late:");
-eq("the ready-strokes branch", /if \(cW\) wstrokes\.forEach\(function\(s\)\{ drawStroke\(cW, s\); \}\);\s*\n\s*followPad\(\);/.test(html));
-eq("the fetched-ink branch", /strokes\.forEach\(function\(s\)\{ drawStroke\(c2, s\); \}\);\s*\n\s*drawGuests\(c2, noteId\);\s*\n\s*followPad\(\);/.test(html));
+eq("the ready-strokes branch", /if \(cW\)\{ wstrokes\.forEach\(function\(s\)\{ drawStroke\(cW, s\); \}\); shown\(\); \}\s*\n\s*followPad\(\);/.test(html));
+eq("the fetched-ink branch", /strokes\.forEach\(function\(s\)\{ drawStroke\(c2, s\); \}\);\s*\n\s*drawGuests\(c2, noteId\); shown\(\);\s*\n\s*followPad\(\);/.test(html));
 /* The band can grow and the re-fit still fail — the live page has still moved,
    so the live ink is still stale and still has to be told. */
 eq("and even when the peek canvas cannot be re-fitted, the live page is told",
