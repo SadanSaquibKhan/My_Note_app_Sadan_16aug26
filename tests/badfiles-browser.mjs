@@ -69,16 +69,19 @@ async function backup(){
   /* since lane A's night: what is whole in a broken file comes in, and it says what is missing. What is here is never touched. */
   const partly = async (what, name, t, data, sentence) => { const f = file(name, data), was = await dumpAll(A), s = await press(f); await sleep(500); const now = await dumpAll(A), d = differ(was, now, true).filter(x => x !== "meta/recent changed"), p = Object.keys(now.notes).filter(k => k.startsWith("nt_z" + t)).length;
     T.eq(what + ": what was in the app is in it, letter for letter", !d.length, d.slice(0, 4)); T.eq(what + ": all forty pages come in", p === 40, p); T.eq(what + ": it says what is missing", plainly(s) && sentence.test(s), s); T.eq(what + ": he can see it, over the open window", await inSight(A)); };
+  /* since b265 also among the typed pages (A10): it was refused whole there. Every page that stands whole in the file comes in, word for word, and of the torn one what can be read. */
+  const torn = async (what, name, t, x, data, sentence) => { const f = file(name, data), was = await dumpAll(A), s = await press(f); await sleep(500); const now = await dumpAll(A), d = differ(was, now, true).filter(x => x !== "meta/recent changed"), whole = JSON.parse(x).notes.filter(n => data.includes(JSON.stringify(n))), gone = whole.filter(n => !now.notes[n.id] || now.notes[n.id].html !== n.html), p = Object.keys(now.notes).filter(k => k.startsWith("nt_z" + t)).length;
+    T.eq(what + ": what was in the app is in it, letter for letter", !d.length, d.slice(0, 4)); T.eq(what + ": every page that is whole in the file comes in, and one torn page at most", whole.length > 1 && whole.length < 40 && !gone.length && p - whole.length <= 1, [whole.length, p, gone.length]); T.eq(what + ": one plain sentence says that something is missing", plainly(s) && sentence.test(s), s); T.eq(what + ": he can see it, over the open window", await inSight(A)); };
   T.head("a file that is cut off:");
   { const x = again("k"); await partly("cut off at 70 %, in the middle of the pictures", "cut70.json", "k", x.slice(0, Math.floor(x.length * .7)), /cut off: all typed pages were in it/); } await snap(A, "backup-cut");
-  await bad("cut off after half of the notes", "cuthalf.json", text.slice(0, text.indexOf("their page 20")), /cut off/);
+  { const x = again("h"); await torn("cut off after half of the notes", "cuthalf.json", "h", x, x.slice(0, x.indexOf("their page 20")), /cut off/); }
   await partly("only the last letter is missing", "cut1.json", "l", again("l").slice(0, -1), /cut off/);
   await bad("cut off after the first letters", "cut20.json", text.slice(0, 20), /cut off|isn't a Nibleaf backup/);
 
   T.head("a file with one byte changed:");
   { const x = again("q"), k = x.indexOf('"data":"data:image/png;base64,', Math.round(x.length * .9)); await partly("a quotation mark near the end", "byte1.json", "q", at(x, x.indexOf('"kind"', k), "x"), /damaged/); }
   { const x = again("m"); await partly("a bracket between two pictures", "byte2.json", "m", at(x, x.lastIndexOf("},{") + 2, ";"), /damaged/); }
-  await bad("in the notes", "byte3.json", at(text, text.indexOf('"title"') + 7, "#"), /damaged/);
+  { const x = again("n"); await torn("in the notes", "byte3.json", "n", x, at(x, x.indexOf('"title"') + 7, "#"), /damaged/); }
   { /* in the middle of a picture the file can still be read: everything else is worth having, and it says so */
     const f = file("byte4.json", at(text, some + 60, "!")), was = await dumpAll(A), s = await press(f); await sleep(400); const now = await dumpAll(A), d = differ(was, now, true), pics = Object.values(now.assets).filter(a => a.kind === "image" && !was.assets[a.id]), notes = Object.keys(now.notes).length - Object.keys(was.notes).length;
     T.eq("in one of the 120 pictures: what was here is untouched", !d.length, d.slice(0, 4));

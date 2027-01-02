@@ -81,6 +81,8 @@ try {
 
     T.head("the first line of the page below, then the last line of the page above — " + tag + ":");
     await openNote(cdp, fx, 1, { immerse });
+    /* Since b264 a page comes back to the line, also with its foot as high as 42 in a hundred of the screen; nearer on top of that the next page takes over, as it should (pageHandover). So: well into the page first, then the size. */
+    await joinAt(0.72); await sleep(200);
     await setZoom(); await sleep(250); await approach();
     await joinAt(0.72); await sleep(250);
     let w3 = await whereIs(P[2].id);
