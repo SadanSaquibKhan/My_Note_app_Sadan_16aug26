@@ -32,15 +32,17 @@ try {
 
   T.head("an address:"); await open(0); const was = await call(c, async id => (await MarginCore.getNote(id)).html, pages[0]);
   let b = await tap(150, 96, 9000); T.eq("a tap shows where it leads", b === "example.org/paper?id=7", b); await snap("address"); T.eq("and opens nothing", (await opened()).length === 0);
-  T.eq("no keyboard, no cursor: the tap was for the link", await ev(c, `document.activeElement !== document.getElementById("body")`));
+  await sleep(200); const typing = () => ev(c, `document.activeElement === document.getElementById("body")`); T.eq("no keyboard, no cursor: the tap was for the link", !(await typing()));
   await press(); let o = await opened(); T.eq("a tap on the button opens it, in a window of its own that cannot reach back", o.length === 1 && o[0][0] === "https://www.example.org/paper?id=7" && o[0][1] === "_blank" && /noopener/.test(o[0][2]), o); T.eq("and the button is gone", await ev(c, `document.getElementById("hearHere").hidden`));
   b = await tap(150, 109); T.eq("beside it by less than half a finger counts too", /^example\.org/.test(b), b); b = await tap(150, 150); T.eq("where no link is, nothing comes", b === "", b);
+  await ev(c, `(document.activeElement.blur(), window.__in = 0, document.getElementById("body").addEventListener("focus", () => window.__in++), true)`); b = await tap(150, 96); await sleep(300); T.eq("the second time the cursor does not even come for a moment", /^example/.test(b) && (await ev(c, `window.__in`)) === 0, [b, await ev(c, `window.__in`)]);
   b = await tap(100, 196); T.eq("a mail address", b === "Write to author@example.org", b);
   b = await tap(100, 496); T.eq("a program in the place of an address: nothing", b === "", b);
-  b = await tap(100, 596); T.eq("a very long one: short, and the end of the name can be read", b.length <= 46 && /^\u2026.*\.example\.net/.test(b), b); T.eq("the button stays on the screen", await ev(c, `(r => r.left >= 0 && r.right <= innerWidth)(document.getElementById("hearHere").getBoundingClientRect())`));
+  b = await tap(100, 596); T.eq("a very long one: short, and the end of the name can be read", b.length <= 46 && /^\u2026.*\.example\.net/.test(b), b); T.eq("the button stays on the screen, beside open lists too", await ev(c, `(r => r.left >= 0 && r.right <= innerWidth)(document.getElementById("hearHere").getBoundingClientRect())`));
   let q = await spot(150 / 595, 96 / 842); await sleep(450); await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: q.x, y: q.y, button: "left", clickCount: 1 }); await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: q.x, y: q.y, button: "left", clickCount: 1 }); await sleep(500);
   T.eq("a click of the mouse does the same", await ev(c, `document.getElementById("hearHere").textContent + document.getElementById("hearHere").hidden`) === "example.org/paper?id=7false"); await opened();
   await ev(c, `(document.getElementById("paper").scrollTop += 60, true)`); await sleep(300); T.eq("scrolled on: the button goes", await ev(c, `document.getElementById("hearHere").hidden`));
+  T.eq("the page itself is as it was", (await call(c, async id => (await MarginCore.getNote(id)).html, pages[0])) === was);
   q = await spot(150 / 595, 96 / 842); await sleep(450); await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: q.x, y: q.y, button: "left", clickCount: 1, pointerType: "pen", force: .5 }); await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: q.x, y: q.y, button: "left", clickCount: 1, pointerType: "pen" }); await sleep(700);
   T.eq("the pen writes there, it follows no link", await ev(c, `document.getElementById("hearHere").hidden`)); await ev(c, `(document.getElementById("undoBtn") || { click(){} }).click(), true`); await sleep(900);
 
@@ -50,6 +52,5 @@ try {
   await open(0); b = await tap(100, 396); await press(); T.eq("a page that is not here any more: it says so, and how to see it", await until(`/Page 2 of this PDF is not in this notebook/.test(document.getElementById("notice").innerText)`), await here()); await ev(c, `document.getElementById("noticeOk") && document.getElementById("noticeOk").click(), true`);
 
   T.head("other pages:"); await open(3); { const x = 1 - 96 / 842, y = 150 / 595; const p = await spot(x, y); await sleep(450); await touch(p); await waitFor(c, `!document.getElementById("hearHere").hidden`, "button", 2000).catch(() => {}); b = await ev(c, `(b => b.hidden ? "" : b.textContent)(document.getElementById("hearHere"))`); } T.eq("turned by a quarter: the link lies where its words are", b === "example.org/paper?id=7", b); await snap("turned");
-  T.eq("the page itself is as it was", (await call(c, async id => (await MarginCore.getNote(id)).html, pages[0])) === was);
 } catch (e) { T.eq("the suite ran to its end", false, e && e.stack || e); } finally { await t.close(); }
 T.done();

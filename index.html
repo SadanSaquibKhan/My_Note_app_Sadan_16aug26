@@ -4747,7 +4747,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b265";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b266";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -25524,9 +25524,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   /* Where it leads, as short as the screen asks for. The name of the place is never cut at its end: that is where one sees whose it is. */
   function plSays(s, q){
     if (!q.url) return plPage(s, q).then(function(n){ return n ? "Page " + n : ""; });
-    var u, h, room = Math.max(24, Math.min(46, Math.floor((window.innerWidth - 90) / 8))); try { u = new URL(q.url); } catch (e) { return Promise.resolve(""); }
+    var u, h, room = Math.max(20, Math.min(46, Math.floor(($("paper").clientWidth - 76) / 8.8))); try { u = new URL(q.url); } catch (e) { return Promise.resolve(""); }
     h = /^http/.test(u.protocol) ? u.host.replace(/^www\./, "") : (u.protocol === "tel:" ? "Call " : "Write to ") + u.pathname; if (h.length > room) h = "\u2026" + h.slice(1 - room);
-    if (/^http/.test(u.protocol)) h += (u.pathname + u.search).replace(/^\/$/, ""); return Promise.resolve(h.length > room ? h.slice(0, room - 1) + "\u2026" : h);
+    var way = /^http/.test(u.protocol) ? (u.pathname + u.search).replace(/^\/$/, "") : "", left = room - h.length; if (way.length > left) way = left > 4 ? way.slice(0, left - 1) + "\u2026" : "";
+    return Promise.resolve(h + way);
   }
   function plNote(s, p){                                              /* the page here that was made from page p: as a rule as many pages on as in the PDF, otherwise wherever it is in this notebook */
     return C.notesIn(state.note && state.note.notebookId || state.nbId).then(function(l){
@@ -25543,15 +25544,23 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function plTap(e, d){
     var run = ++pl.run, x = e.clientX, y = e.clientY; if (!d || d.id !== e.pointerId || Date.now() - d.t > 350 || Math.abs(x - d.x) + Math.abs(y - d.y) > 12) return;
     if (noteSurface.drawing || Date.now() - lastStrokeEnd < 500 || (pinchLive && pinchLive.on) || lassoHas()) return;
-    var fig = pwFig(x, y), k = fig && imgKept(fig.getAttribute("data-img")), s = k && !k.cut && k.src; if (!s) return;
-    plLinks(s).then(function(l){
-      var im = fig.querySelector("img"), r, w, left, best = null, least = 1e12; if (run !== pl.run || !l.length || !im || !im.isConnected) return;
+    var fig = pwFig(x, y), k = fig && imgKept(fig.getAttribute("data-img")), s = k && !k.cut && k.src, was = document.activeElement, know = s && pl.of[s.f + ":" + s.p]; if (!s) return;
+    function find(l){                                                  /* the one under the finger, or beside it by less than half a finger; of two the smaller one */
+      var im = fig.querySelector("img"), r, w, left, best = null, least = 1e12; if (!l.length || !im || !im.isConnected) return null;
       r = im.getBoundingClientRect(); w = (s.w || 1) * r.width; left = r.left + (s.w ? s.x || 0 : 0) * r.width;
-      l.forEach(function(q){                                          /* the one under the finger, or beside it by less than half a finger; of two the smaller one */
+      l.forEach(function(q){
         var b = { l: left + q.x0 * w, r: left + q.x1 * w, t: r.top + q.y0 * r.height, b: r.top + q.y1 * r.height }, off = Math.max(b.l - x, x - b.r, b.t - y, y - b.b, 0), n = off * 1e7 + (b.r - b.l) * (b.b - b.t);
         if (off <= 12 && n < least){ least = n; best = { q: q, box: b }; }
       });
-      return best && plSays(s, best.q).then(function(t){ if (t && run === pl.run) hearOffer({ says: t, go: function(){ plGo(s, best.q); }, box: best.box }); });
+      return best;
+    }
+    if (know && find(know)) hear.eat = Date.now();                      /* the finger meant the link: no cursor, no keyboard */
+    plLinks(s).then(function(l){
+      var best = run === pl.run && find(l); return best && plSays(s, best.q).then(function(t){
+        if (!t || run !== pl.run) return;
+        if (e.pointerType !== "mouse" && was !== $("body") && document.activeElement === $("body")) $("body").blur();       /* the first link of a page is known only now, and the tap has brought the cursor meanwhile */
+        hearOffer({ says: t, go: function(){ plGo(s, best.q); }, box: best.box });
+      });
     }).catch(function(e){ console.warn("links of a PDF", e && e.message || e); }).then(function(){ lensSoon(1000); });       /* and the file is let go again, as after the lens */
   }
   document.addEventListener("visibilitychange", function(){ if (document.hidden) lensClear(); else lensSoon(500); });

@@ -1104,7 +1104,8 @@ A tap of a finger or a click of the mouse on a link of a PDF's page brings the s
 - The links are asked of the kept file at the tap (`plTap`, `plLinks`, through the reader of the lens, `lensPage`), and the answer stays in memory (`pl.of`). Nothing is stored, and the file of a page that nobody taps is never opened. No file here, or a picture that was cut: nothing, as before.
 - Only `https`, `http`, `mailto`, `tel`. pdf.js leaves `url` empty for a program or a file on the computer; `new URL` writes a foreign alphabet in plain letters, so a look-alike name is seen. The end of the name is never cut off: that is where one sees whose it is.
 - Inside the PDF: `plNote` looks for the page that was made from that page (`src.f`, `src.p` of its picture), first as many pages on as in the PDF, then in the whole notebook.
-- A word with a recording behind it comes first (`hearTap`). The pen never follows a link, except in "Only read". Test: `pdflinks-browser.mjs`.
+- A word with a recording behind it comes first (`hearTap`). The pen never follows a link, except in "Only read". A tap on a link brings no cursor and no keyboard (`hear.eat`); at the first link of a page that is known only when the file has answered, and the cursor is taken away again.
+- The button is as long as the paper allows, also beside open lists (`plSays`, `room`). Test: `pdflinks-browser.mjs`.
 
 ### "Save as a PDF": lines, and the PDF's own pages (b260)
 
