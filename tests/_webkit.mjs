@@ -28,6 +28,9 @@ export async function start({ width = 900, height = 1300, shut = false, dir } = 
   for (let i = 0; i < 40; i++){ try { await rq("GET", "/status"); break; } catch (e) { await sleep(200); } }
   const s = await rq("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": app } } }), S = "/session/" + s.sessionId;
   await rq("POST", S + "/timeouts", { script: 90000, pageLoad: 60000 }); await rq("POST", S + "/window/rect", { width, height });
+  /* a computer that lacks an instruction the painter was built for: every page dies at once ("session deleted because of page crash", 2 Jan 2027). Then the slow painter, for the rest of the run. */
+  if (!process.env.GALLIUM_DRIVER) try { await rq("POST", S + "/url", { url: "data:text/html,<p>a" }); await sleep(700); await rq("GET", S + "/title"); }
+  catch (e) { console.log("  (the fast painter of this computer crashes: the slow one is taken)"); kids.forEach(k => { try { k.kill("SIGKILL"); } catch (x) {} }); process.env.GALLIUM_DRIVER = "softpipe"; return start({ width, height, shut, dir: home }); }
   const t = { version: s.capabilities.browserVersion, files: !!py, home,
     ev: async x => { const v = await rq("POST", S + "/execute/async", { args: [], script: "var done = arguments[arguments.length - 1]; Promise.resolve().then(function(){ return (0, eval)(" + JSON.stringify(x) + "); }).then(function(v){ done({ v: v === undefined ? null : v }); }, function(e){ done({ e: String(e) + ' ' + String(e && e.stack || '').slice(0, 400) }); });" }); if (v.e) throw new Error(v.e); return v.v; },
     call: (f, ...a) => t.ev(`(${f.toString()})(${a.map(x => JSON.stringify(x)).join(",")})`),

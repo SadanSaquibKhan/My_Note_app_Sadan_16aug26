@@ -1878,6 +1878,8 @@
   .docfoot .grow{flex:1}
   /* beside the open lists there is little room: the three buttons lay under "+ page" and "next", and the dates stood letter under letter. The buttons come first, the rest is cut short. */
   .docfoot{gap:6px; padding:8px 10px} .docfoot button{flex:none; order:-1; font-family:var(--display); font-size:12.5px; letter-spacing:0; text-transform:none; padding-left:9px; padding-right:9px} .docfoot span:not(.grow){white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  /* b263: it was a line of typewriter capitals, 57 high, with three grey boxes in it: on a laptop with the lists open the heaviest thing on the screen, for what is only looked up now and then */
+  body.m5 .docfoot{gap:2px; padding:2px 10px; font-family:inherit; font-size:12.5px; letter-spacing:0; text-transform:none} body.m5 .docfoot button{min-height:36px; border-color:transparent; background:transparent; font-size:13px; color:var(--ink-2)} body.m5 .docfoot button:hover{background:var(--m5-soft); color:var(--ink)} body.m5 .docfoot button.danger:hover{color:var(--warn)} body.m5 .docfoot #docStamp{margin-left:10px} body.m5 .docfoot #wordCount{margin-right:6px}
   /* The footer carries Duplicate / Move / Delete, which act on the note as a
      whole, plus its dates and counts — all of it reference, none of it needed
      mid-sentence. When the panels fold away to write, it goes with them and
@@ -2926,6 +2928,27 @@
   .ffx{ position:absolute; right:10px; top:10px; z-index:1 }
   .ffbody h3{ margin:0 46px 2px 10px; font-family:inherit; font-size:19px; font-weight:650; line-height:1.3; letter-spacing:0; text-transform:none; overflow-wrap:anywhere }
   .ffsum{ margin:0 10px 12px; font-size:14px; color:var(--ink-2) }
+  /* The thirteen older windows in the dress of the newer ones (b263). Typewriter capitals, square corners and a black line around it: "New notebook" was the first window a new person ever saw. */
+  body.m5 dialog:not(.ffdlg, .sx){ width:min(480px, calc(100vw - 28px)); border:1px solid var(--m5-line); border-radius:20px }
+  body.m5 dialog:not(.ffdlg, .sx) .dlg-head{ padding:20px 22px 6px; border:0; font-family:inherit; font-size:19px; font-weight:650; font-variation-settings:normal; line-height:1.3; letter-spacing:0; text-transform:none }
+  body.m5 dialog:not(.ffdlg, .sx) .dlgx{ width:42px; height:42px; margin:-8px -12px -8px 0; border:0; border-radius:50%; font-size:25px } body.m5 dialog:not(.ffdlg, .sx) .dlgx:hover{ background:var(--m5-soft) }
+  body.m5 dialog:not(.ffdlg, .sx) .dlg-body{ padding:10px 22px 14px } body.m5 dialog:not(.ffdlg, .sx) .dlg-foot{ padding:8px 22px 20px; border:0 }
+  body.m5 dialog:not(.ffdlg, .sx) .field > label{ margin-bottom:8px; font-family:inherit; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--ink) }
+  body.m5 dialog:not(.ffdlg, .sx) .field input[type=text]{ min-height:48px; padding:0 14px; border-radius:12px; font-size:16px } body.m5 dialog:not(.ffdlg, .sx) .field select{ min-height:46px; border-color:var(--rule); border-radius:12px }
+  body.m5 dialog:not(.ffdlg, .sx) .btn{ min-height:44px; padding:0 20px; border:0; border-radius:22px; background:var(--m5-soft); font-family:inherit; font-size:15px; font-weight:600; font-variation-settings:normal; letter-spacing:0; text-transform:none; color:var(--ink) }
+  body.m5 dialog:not(.ffdlg, .sx) .btn.primary{ background:var(--live); color:#fff } body.m5.dark dialog:not(.ffdlg, .sx) .btn.primary{ color:#0d1220 } body.m5 dialog:not(.ffdlg, .sx) .btn.danger{ padding:0 12px; background:transparent; color:var(--warn) } body.m5 dialog:not(.ffdlg, .sx) .btn.danger:hover{ background:var(--warnbg) }
+  body.m5 dialog:not(.ffdlg, .sx) .stack .btn{ min-height:48px; padding:6px 16px; border-radius:12px; font-weight:500 } body.m5 dialog:not(.ffdlg, .sx) .btn:disabled{ opacity:.45 }
+  body.m5 dialog:not(.ffdlg, .sx) .swatches{ gap:12px } body.m5 dialog:not(.ffdlg, .sx) .swatches button{ width:44px; height:44px; border-radius:50% } body.m5 dialog:not(.ffdlg, .sx) .swatches button[aria-pressed="true"]{ border-color:transparent; box-shadow:0 0 0 3px var(--panel), 0 0 0 5px var(--live) }
+  body.m5 dialog:not(.ffdlg, .sx) .check{ display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:500 } body.m5 dialog:not(.ffdlg, .sx) .check input{ flex:none; width:20px; height:20px; margin:0; accent-color:var(--live) } body.m5 .mathprev{ border-radius:12px }
+  body.m5 .jumppop .jumph, body.m5 .blank .mk, body.m5 .outlinepane h3{ font-family:inherit; font-size:14px; font-weight:650; font-variation-settings:normal; letter-spacing:0; text-transform:none }
+  body.m5 #featDlg, body.m5 #helpDlg{ width:min(600px, calc(100vw - 28px)) } body.m5 .keys td{ padding:10px 6px; border-color:var(--m5-line); font-size:14.5px } body.m5 .keys td:first-child{ width:42%; font-family:inherit; font-size:14.5px; font-weight:600; color:var(--ink); white-space:normal }
+  body.m5 .feathead{ margin:18px 0 4px 2px; font-family:inherit; font-size:14px; font-weight:650; letter-spacing:0; text-transform:none } body.m5 .featrow{ margin:0 0 2px; border:0; border-radius:14px; background:transparent } body.m5 .featrow:hover, body.m5 .featrow.on{ background:var(--m5-soft) } body.m5 .featrow b{ font-size:15.5px; font-weight:600 } body.m5 .featrow span, body.m5 .featmore{ font-size:14px } body.m5 .featintro{ font-size:14px }
+  /* Nibleaf as an app (b263): one device at a time, its steps, and the address as a square for the camera of that device. Always dark on white: a camera reads nothing else for certain. */
+  #inDlg .m5seg{ margin:2px 8px 14px } #inDlg .m5seg button{ line-height:1.2 } .insteps{ margin:0 10px 10px; padding:0; list-style:none; counter-reset:in } .insteps li{ position:relative; margin:0; padding:7px 0 7px 42px; font-size:16px; line-height:1.45; counter-increment:in }
+  .insteps li::before{ content:counter(in); position:absolute; left:0; top:5px; width:28px; height:28px; border-radius:50%; background:var(--m5-soft); font-weight:650; line-height:28px; text-align:center }
+  .inqr{ display:flex; align-items:center; gap:18px; margin:4px 8px 12px; padding:14px; border-radius:16px; background:var(--m5-soft) } .inqr svg{ flex:none; display:block; width:172px; height:172px; border-radius:10px; background:#fff }
+  .inqr p{ margin:0 0 10px; font-size:15px; line-height:1.45 } .inqr p.inurl{ font-size:14px; font-weight:600; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text } .inqr button{ min-height:42px; padding:0 18px; border:0; border-radius:21px; background:var(--panel); color:var(--ink); font:600 15px/1 inherit; font-family:inherit; cursor:pointer }
+  @media (max-width:520px){ .inqr{ flex-direction:column; align-items:flex-start } .inqr svg{ width:200px; height:200px; align-self:center } }
   .pwtext{ position:relative; margin:0 10px 12px; max-height:min(56dvh, 620px); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; border:1px solid var(--m5-line); border-radius:var(--m5-r); background:var(--field); font-size:16px; line-height:1.5; -webkit-user-select:text; user-select:text; overflow-wrap:anywhere; outline:none }
   .pwtext p{ margin:0 0 .8em } .pwtext p:last-child{ margin:0 }
   .ffwarn{ margin:0 10px 10px; padding:9px 12px; border-radius:var(--m5-r); background:var(--m5-soft); font-size:13.5px; line-height:1.4 }
@@ -3678,8 +3701,8 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
     <div class="dlg-head" id="nbDlgHead">New notebook</div>
     <div class="dlg-body">
       <div class="field">
-        <label for="nbName">Subject name</label>
-        <input type="text" id="nbName" maxlength="80" autocomplete="off" placeholder="e.g. Capacitive sensing">
+        <label for="nbName">Name</label>
+        <input type="text" id="nbName" maxlength="80" autocomplete="off" placeholder="e.g. Physics">
       </div>
       <div class="field">
         <label>Colour</label>
@@ -3706,7 +3729,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
     <div class="dlg-body">
       <div class="field">
         <label for="gpName">Folder name</label>
-        <input type="text" id="gpName" maxlength="80" autocomplete="off" placeholder="e.g. VLSI job prep">
+        <input type="text" id="gpName" maxlength="80" autocomplete="off" placeholder="e.g. Second term">
       </div>
       <div class="field">
         <label>Colour</label>
@@ -3756,7 +3779,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
 <!-- move note -->
 <dialog id="moveDlg">
   <form method="dialog">
-    <div class="dlg-head">Move note to</div>
+    <div class="dlg-head">Move the page to</div>
     <div class="dlg-body"><div class="stack" id="moveList"></div></div>
     <div class="dlg-foot">
       <span class="grow"></span>
@@ -4177,7 +4200,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
 </dialog>
 
 <dialog id="featDlg">
-  <div class="dlg-head">What can I do<span class="grow"></span><button type="button" class="dlgx" id="featX" aria-label="Close">&times;</button></div>
+  <div class="dlg-head">What can I do here?<span class="grow"></span><button type="button" class="dlgx" id="featX" aria-label="Close">&times;</button></div>
   <div class="dlg-body settings" id="featBody"></div>
   <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn" id="featClose">Close</button></div>
 </dialog>
@@ -4188,7 +4211,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
     <div class="dlg-body">
       <div class="field">
         <label for="mathTex">LaTeX</label>
-        <input type="text" id="mathTex" autocomplete="off" placeholder="\\frac{\\partial C}{\\partial t} = D \\nabla^2 C">
+        <input type="text" id="mathTex" autocomplete="off" placeholder="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}">
         <label class="check"><input type="checkbox" id="mathBlock"> Show on its own line</label>
       </div>
       <div class="field">
@@ -4268,7 +4291,7 @@ ticks|Margin Ticks|400|normal|d09GMgABAAAAAAXEAA8AAAAACgwAAAVuAAICDAAAAAAAAAAAAA
         <tr><td>Hold Box / Free</td><td>catch a piece, or only what is fully inside</td></tr>
         <tr><td>Two / three fingers</td><td>tap to undo / redo</td></tr>
         <tr><td>Hold Undo</td><td>keep undoing until you let go</td></tr>
-        <tr><td>Blue chip / grey chip</td><td>this section / the whole notebook</td></tr>
+        <tr><td>The numbers at the right edge</td><td>drag one: all pages run past; tap it: to the beginning, tap again: to the end. Blue: this section, grey: the whole notebook</td></tr>
         <tr><td>Pen side button</td><td>hold it: eraser; let go: the pen again</td></tr>
         <tr><td>Hold a notebook or a folder</td><td>take it, and then others: favourite, move, copy, name and colour, delete</td></tr>
         <tr><td>Two taps of the pen</td><td>a window at the nib: the last tool (tap a third time), your pens, eraser, lasso, Undo</td></tr>
@@ -4690,7 +4713,7 @@ var MarginCore = (function(){
   /* The trailing bXX must match the CACHE line in sw.js. Without it the top
      bar read the same on every build, so there was no way to tell a fix that
      had not worked from one the tablet had simply not fetched yet. */
-  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b262";
+  var BUILD      = "v12 \u00B7 2026-08-16 \u00B7 b263";
   var TRASH_DAYS = 30;     /* also the tombstone lifetime — see notes */
 
   /* ---------- ids ---------- */
@@ -13605,7 +13628,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   function fillGroupSelect(sel, chosen, exclude){
     sel.textContent = "";
     var top = document.createElement("option");
-    top.value = ""; top.textContent = "— none (top level) —";
+    top.value = ""; top.textContent = "No folder";
     sel.appendChild(top);
     groupPathOptions(exclude).forEach(function(o){
       var op = document.createElement("option");
@@ -20944,7 +20967,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      row is a one-line brief; tap it for the longer explanation. The same
      briefs are used when the S Pen hovers over a matching button, so the
      two stay in step as things are added or changed. */
-  /* "What can I do here?": written anew on 31 Dec 2026 (his old wish P099: with small pictures, and with what is there today). Thirty things, in
+  /* "What can I do here?": written anew on 31 Dec 2026 (his old wish P099: with small pictures, and with what is there today), and looked through once more for b263. Some forty things, in
      the order in which somebody meets them. `icon` is a sign of the app, as it stands on the button itself; "~name" a small drawing of a gesture (GUIDE_DRAW).
      When a tool is added or a gesture changes, its row changes here in the same build (tests/featguide.mjs). */
   var FEATURE_GUIDE = [
@@ -20960,7 +20983,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       { id: "gUndo", icon: "undo-2", name: "Undo", brief: "Everything can be taken back, also a page or a picture.",
         more: "It goes to the page and the place, so that you see what it takes back. A tap of two fingers on the page is Undo as well, three fingers is Redo." },
       { id: "homeAddNb", icon: "notebook", name: "Notebooks", brief: "The house leads to all of them; \u201cNew notebook\u201d makes one.",
-        more: "Hold a notebook for a moment: name, colour, folder, copy, favourite, delete. Favourites stand first." }
+        more: "Hold a notebook for a moment, and a bar offers what can be done with it: share, favourite, move, copy, name and colour, delete. Tap others to take them along. Favourites stand first." }
     ]},
     { group: "Writing with the pen", items: [
       { id: "tool_pen", icon: "pen", name: "Pens", brief: "Tap a pen to take it, tap it again to change it.",
@@ -20995,16 +21018,20 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Its bar: crop, turn, copy, lock, caption, delete. You can write on it." },
       { id: "pdfPagesBtn", icon: "file-text", name: "A PDF to write on", brief: "Each of its pages becomes a page of your notebook.",
         more: "Tick \u201cRoom beside it for my notes\u201d, and the PDF takes two thirds of the page. The PDF itself is kept too: three dots, \u201cThe PDF as it came\u201d. Or hang it on the page as a small sign that opens it." },
+      { id: null, icon: "copy", name: "Words out of a PDF", brief: "Three dots, \u201cCopy words of this PDF\u2026\u201d: mark them, and copy.",
+        more: "They stand in a window of their own, to be marked as in any text. A finger held on a line of the PDF offers the same, with that line marked already. A scanned PDF is a picture and has no words." },
       { id: "ffBtn", icon: "file-input", name: "Files as pages", brief: "Word, Markdown, web pages, tables, LaTeX, drawings, a .zip of them.",
         more: "Formulas, tables and drawings keep their shape. You can also drop a file on Nibleaf, or share it to Nibleaf from another app." },
       { id: null, icon: "file-down", name: "Save as a PDF", brief: "Three dots: this page, a section, or the whole notebook.",
-        more: "One file, as you see it, with rough working and short notes right behind their pages." },
+        more: "As you see it: handwriting stays sharp however near one looks, and the words can be marked. Rough working and short notes stand right behind their pages." },
       { id: "mathBtn", icon: "sigma", name: "Formulas", brief: "Type LaTeX, and it is drawn as real maths.",
         more: "\u201cOn its own line\u201d puts it in the middle. In the text, $x^2$ works as well." }
     ]},
     { group: "Studying", items: [
       { id: "recBtn", icon: "mic", name: "Record", brief: "Record a lecture while you write.",
         more: "Later tap a word you wrote with a finger, and hear what was said then. The page goes along while it plays. The recording is kept even if the app is closed in the middle." },
+      { id: "soundBtn", icon: "audio-lines", name: "Recordings", brief: "All recordings of this notebook: play, shorten, send, rename, delete.",
+        more: "\u201cShorten\u201d plays while you look for the place: mark a part, then say whether it stays or goes. Nothing is lost by it, \u201cThe whole recording again\u201d brings all of it back." },
       { id: "pracBtn", icon: "notebook-pen", name: "Rough working", brief: "A sheet from below for trying things, kept with this page.",
         more: "It stays out of the notebook and out of the search. Scroll it, and the main notes turn to the page it belongs to." },
       { id: "sumBtn", icon: "sticky-note", name: "Short notes", brief: "A summary beside the pages it is about.",
@@ -21017,6 +21044,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     { group: "Pages and notebooks", items: [
       { id: null, icon: "~hold", name: "Move pages", brief: "Hold a page in the list, then drag it to its place.",
         more: "The numbers go through by themselves. \u201cSelect pages\u201d in the three dots takes several at once. Held without moving, a page asks for a new name." },
+      { id: null, icon: "share-2", name: "Share a notebook", brief: "Hold it on Home, then \u201cShare\u201d: by WhatsApp, mail or any other app.",
+        more: "As a notebook for somebody who has Nibleaf too, and it can be written on there; or as a PDF that everybody can open. What comes back is laid beside your own, never over it." },
       { id: "sortSel", icon: "list-ordered", name: "The page list", brief: "As small or large pictures, by number, date or name.",
         more: "The two signs beside \u201cFind in this notebook\u201d. Sections stand to the left of it. The arrows at the edge show and hide the lists." },
       { id: "secChip", icon: "~chips", name: "The numbers at the edge", brief: "Drag one: all pages run past, as with a scroll bar.",
@@ -21031,12 +21060,16 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     { group: "Your notes are safe", items: [
       { id: "syncChip", icon: "refresh-cw", name: "On two devices", brief: "Settings, Sync and backup: tablet and laptop stay alike.",
         more: "Both may change the same page; what each of them wrote is joined. Without the internet you just go on, and it is made up later." },
-      { id: "dataBtn", icon: "download", name: "Save everything", brief: "A file with all your notes, once a week at least.",
-        more: "Settings, Sync and backup. The app also keeps a copy of the last five days on this device." },
+      { id: "dataBtn", icon: "archive", name: "Save everything", brief: "A file with all your notes, once a week at least.",
+        more: "Settings, Sync and backup. There it can also lay a file into a folder every day by itself. The app keeps a copy of the last five days on this device as well." },
       { id: "trashRow", icon: "trash-2", name: "Recently deleted", brief: "What you delete stays there for 30 days.",
         more: "It is on Home, under Lists." },
       { id: "faultBtn", icon: "message-square-quote", name: "Report a problem", brief: "Write down what went wrong, then copy it or save it as a file.",
         more: "In Settings, under Help. Below your words it shows what the app noted about its own faults, never a word of your notes. Nothing is sent by itself." },
+      { id: "installBtn", icon: "download", name: "Nibleaf as an app", brief: "Three dots, \u201cInstall as an app\u201d: its own icon, and the whole screen.",
+        more: "Hold that icon on the tablet, or click it with the right button on Windows: Quick note, Record, Search. Settings, About Nibleaf shows the way on every other device." },
+      { id: null, icon: "history", name: "What is new", brief: "Three dots, \u201cWhat is new\u201d: what each build brought.",
+        more: "The newest stands first. Tap a line, and it says what was asked, what changed and how to try it." },
       { id: "setBtn", icon: "settings", name: "Settings", brief: "Type a word at the top to find a setting.",
         more: "Each row says how it stands now. Undo at the foot takes back what you changed." }
     ]}
@@ -23997,6 +24030,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       return (made ? C.notesIn(nb.id).then(function(l){ return l[0] || C.createNote(nb.id, ""); }) : C.createNote(nb.id, "")).then(function(n){
         go({ nbId:nb.id, noteId:n.id });
         if (typing) setTimeout(function(){ $("body").focus(); }, 80);
+        return n.id;
       });
     }).catch(dbFail("Could not make the page"));
   }
@@ -36399,7 +36433,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         var b = m5El("button", "m5item", c.title); b.type = "button"; b.style.setProperty("--ico", "var(--i-panel-top)");
         b.addEventListener("click", function(){ m5Close(); c.click(); }); return b;
       })));
-    m5Items(m, "Nibleaf", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", wnItem(), "helpBtn"]);
+    m5Items(m, "Nibleaf", ["navBack", "navFwd", "captureBtn", "switchBtn", "syncChip", "dataBtn", "setBtn", wnItem(), "helpBtn", instItem()]);
     var f = m5El("p", "m5foot", "Nibleaf " + ($("buildTag") ? $("buildTag").textContent : "") + " \u00B7 " + $("saveWord").textContent); m.appendChild(f);
   }
   function spaceItem(){
@@ -37327,7 +37361,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       "",
       ["say", function(){ return "Nibleaf, build " + String(C.BUILD || "").split("\u00b7").pop().trim().replace(/^b/, ""); }],
       ["say", function(){ return "Your notes are on this device and, if copying is on, on " + (ppGuest() ? "the server of the person who invited you" : "your own server") + ". Nowhere else. If this browser\u2019s data is cleared, notes that were not copied or saved to a file are gone."; }],
-      ["do", "installBtn", "Nibleaf as an app", "Its own icon, the whole screen, and the browser keeps what you write. Install it on the desktop, the taskbar or the Home Screen.", "Show"],
+      ["do", "installBtn", "Nibleaf as an app", "Its own icon, the whole screen, and the browser keeps what you write. Here, and how to install it on a tablet, a phone, a Windows computer, an iPad or a Mac.", "Show"],
       ["do", "privacyBtn", "Your notes and who can see them", "What is kept where, and what goes over the internet.", "Read"],
       ["do", "licencesBtn", "What Nibleaf is made with", "The parts others made, and their licences.", "Read"],
       ["do", "screenBtn", "Check the screen", "Shows whether the app has the whole screen.", "Check"],
@@ -39622,27 +39656,125 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (/Android/.test(u) || /^Linux (arm|aarch)/i.test(navigator.platform || "")) return "android";
     return /Edg\//.test(u) ? "edge" : /Chrome\//.test(u) ? "chrome" : "other";
   }
-  function instHow(){
-    var w = instWhere(), own = " Do it before you write much: the app begins empty. Notes that are here already: Settings, Sync and backup, \u201cSave everything\u201d, and open that file in the app.",
-        same = " Is it among your apps already? Then open it there, the notes are the same.";
-    return ({
-      ipad: "Tap the Share button of the browser (the square with the arrow), then \u201cAdd to Home Screen\u201d." + own,
-      mac: "At the very top, in the menu of Safari: File, then \u201cAdd to Dock\u201d." + own,
-      samsung: "Tap the three lines at the bottom right, then \u201cAdd page to\u201d, then \u201cHome screen\u201d." + same,
-      android: "Tap the three dots at the top right, then \u201cAdd to Home screen\u201d, then \u201cInstall\u201d." + same,
-      firefox: "Firefox puts web pages among the apps on a phone or tablet (three dots, \u201cAdd to Home screen\u201d), on a computer not everywhere. In Chrome or Edge it is one press; the notes that are here go there as a file.",
-      edge: "Click the three dots at the top right, \u201cMore tools\u201d, \u201cApps\u201d, then \u201cInstall this site as an app\u201d." + same,
-      chrome: "Click the three dots at the top right, \u201cCast, save and share\u201d, then \u201cInstall page as app\u201d." + same
-    })[w] || "Look in the menu of this browser for \u201cInstall\u201d or \u201cAdd to Home screen\u201d.";
+  /* The window (b263). He looked for it in the three dots (his picture of 2 January 2027), where a program is installed from everywhere else: there it stands too, as long as this is a tab.
+     Four kinds of device, one at a time. This one: one press where the browser lets it be asked, otherwise the way in words for the browser at hand. Every other one: its steps, and the
+     address as a square for its camera, because nobody types an address as long as ours without a mistake. */
+  var IN_KINDS = [["android", "Android"], ["windows", "Windows"], ["ipad", "iPad, iPhone"], ["mac", "Mac"]];
+  function instKind(){ var w = instWhere(); return w === "ipad" || w === "mac" ? w : w === "android" || w === "samsung" || /Android/.test(navigator.userAgent) ? "android" : "windows"; }
+  function instSteps(kind, here){
+    var w = here ? instWhere() : "", first = function(x){ return here ? [] : ["Open the address there in " + x + "."]; };
+    if (w === "samsung") return ["Tap the three lines at the bottom right.", "Tap \u201cAdd page to\u201d, then \u201cHome screen\u201d."];
+    if (w === "firefox") return kind === "android" ? ["Tap the three dots, then \u201cAdd to Home screen\u201d."] : ["Firefox cannot do it on every computer. Open the address below in Chrome or Edge: there it is one press.", "Notes that are here go there as a file: Settings, Sync and backup, \u201cSave everything\u201d."];
+    if (w === "other") return ["Look in the menu of this browser for \u201cInstall\u201d or \u201cAdd to Home screen\u201d. Chrome and Edge have it for certain."];
+    if (kind === "android") return first("Chrome").concat(["Tap the three dots at the top right, then \u201cAdd to Home screen\u201d.", "Tap \u201cInstall\u201d. After a moment its icon stands among the apps."]);
+    if (kind === "windows") return first("Chrome or Edge").concat([w === "edge" ? "At the right end of the address bar, click the three squares with a plus. (Not there? The three dots, \u201cMore tools\u201d, \u201cApps\u201d, \u201cInstall this site as an app\u201d.)" : "At the right end of the address bar, click the small screen with an arrow."
+      + (here ? " (Not there? The three dots, \u201cCast, save and share\u201d, \u201cInstall page as app\u201d.)" : " In Edge: the three squares with a plus."), "Click \u201cInstall\u201d. It stands in the Start menu then; a right click there pins it to the taskbar."]);
+    if (kind === "ipad") return first("Safari").concat(["Tap Share, the square with the arrow.", "Tap \u201cAdd to Home Screen\u201d, then \u201cAdd\u201d.", "Write only in that one: the app on the Home Screen begins empty."]);
+    return first("Safari").concat(["At the very top, in the menu: File, then \u201cAdd to Dock\u201d.", "Write only in that one: the app in the Dock begins empty. (In Chrome it is as on Windows, and the notes are the same.)"]);
+  }
+  function instUrl(){ return location.href.split(/[?#]/)[0].replace(/index\.html$/, ""); }
+  /* the rows of a QR code as one picture: a path of little squares, with the four empty rows around it that a camera needs */
+  function qrPic(text, says){
+    var M = qrOf(text); if (!M) return null;
+    var NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"), d = "", n = M.length + 8;
+    M.forEach(function(l, y){ for (var x = 0, e; x < l.length; x = e + 1){ e = x; if (!l[x]) continue; while (l[e + 1]) e++; d += "M" + (x + 4) + " " + (y + 4) + "h" + (e - x + 1) + "v1h-" + (e - x + 1) + "z"; } });
+    g.setAttribute("viewBox", "0 0 " + n + " " + n); g.setAttribute("shape-rendering", "crispEdges"); g.setAttribute("role", "img"); g.setAttribute("aria-label", says); p.setAttribute("d", d); p.setAttribute("fill", "#000"); g.appendChild(p); return g;
+  }
+  /* ---- a square for the camera of another device: a QR code (ISO 18004), bytes, level M, as large as it has to be up to version 20. Gives back its rows, 1 is dark. ---- */
+  function qrOf(text){
+    var D = new TextEncoder().encode(text), EC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26], BL = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16], v = 0, i, j, k, n, all, room;
+    do {                                                             /* the smallest one with room for it */
+      if (++v > 20) return null;
+      n = Math.floor(v / 7) + 2; all = (16 * v + 128) * v + 64 - (v > 1 ? (25 * n - 10) * n - 55 : 0) - (v > 6 ? 36 : 0); all = all >> 3; room = all - EC[v] * BL[v];
+    } while (D.length + (v < 10 ? 2 : 3) > room);
+    var bits = [], put = function(x, len){ while (len--) bits.push(x >> len & 1); }, S = 4 * v + 17, M = [], F = [];
+    put(4, 4); put(D.length, v < 10 ? 8 : 16); D.forEach(function(b){ put(b, 8); }); put(0, Math.min(4, room * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    for (i = 236; bits.length < room * 8; i ^= 253) put(i, 8);
+    /* the words that repair: Reed and Solomon over GF(256) */
+    var mul = function(a, b){ var r = 0; for (; b; b >>= 1){ if (b & 1) r ^= a; a = a << 1 ^ (a & 128 ? 285 : 0); } return r; }, gen = [1], root = 1, parts = [], at = 0, e = EC[v], few = BL[v] - all % BL[v], len = Math.floor(all / BL[v]) - e;
+    for (i = 0; i < e; i++, root = mul(root, 2)){ gen.push(0); for (j = gen.length - 1; j; j--) gen[j] ^= mul(gen[j - 1], root); }
+    for (i = 0; i < BL[v]; i++){
+      var d = [], r = new Array(e).fill(0); for (j = 0; j < len + (i < few ? 0 : 1); j++, at++) d.push(parseInt(bits.slice(at * 8, at * 8 + 8).join(""), 2));
+      d.forEach(function(b){ var f = b ^ r.shift(); r.push(0); for (k = 0; k < e; k++) r[k] ^= mul(gen[k + 1], f); }); parts.push([d, r]);
+    }
+    var out = []; for (j = 0; j <= len; j++) parts.forEach(function(p){ if (j < p[0].length) out.push(p[0][j]); }); for (j = 0; j < e; j++) parts.forEach(function(p){ out.push(p[1][j]); });
+    /* the fixed figures: three corners, the small squares, the dotted lines, and the room for what says how to read it */
+    for (i = 0; i < S; i++){ M.push(new Array(S).fill(0)); F.push(new Array(S).fill(0)); }
+    var set = function(x, y, on){ if (x >= 0 && y >= 0 && x < S && y < S){ M[y][x] = on ? 1 : 0; F[y][x] = 1; } }, pos = [6], step = Math.ceil((S - 13) / (n * 2 - 2)) * 2;
+    for (i = 0; i < S; i++){ set(6, i, !(i % 2)); set(i, 6, !(i % 2)); }
+    [[3, 3], [S - 4, 3], [3, S - 4]].forEach(function(c){ for (var y = -4; y < 5; y++) for (var x = -4; x < 5; x++){ var m = Math.max(Math.abs(x), Math.abs(y)); set(c[0] + x, c[1] + y, m !== 2 && m !== 4); } });
+    if (v > 1){ for (i = S - 7; pos.length < n; i -= step) pos.splice(1, 0, i);
+      pos.forEach(function(a, p){ pos.forEach(function(b, q){ if ((!p && !q) || (!p && q === n - 1) || (p === n - 1 && !q)) return; for (var y = -2; y < 3; y++) for (var x = -2; x < 3; x++) set(a + x, b + y, Math.max(Math.abs(x), Math.abs(y)) !== 1); }); }); }
+    var form = function(mask){
+      var w = mask, b, y; for (y = 0; y < 10; y++) w = w << 1 ^ (w >> 9) * 1335; b = (mask << 10 | w) ^ 21522;                /* level M is 00 */
+      for (y = 0; y < 15; y++){ var on = b >> y & 1; if (y < 6) set(8, y, on); else if (y < 8) set(8, y + 1, on); else if (y === 8) set(7, 8, on); else set(14 - y, 8, on); if (y < 8) set(S - 1 - y, 8, on); else set(8, S - 15 + y, on); }
+      set(8, S - 8, 1);
+    };
+    form(0);
+    if (v > 6){ for (k = v, i = 0; i < 12; i++) k = k << 1 ^ (k >> 11) * 7973; k |= v << 12; for (i = 0; i < 18; i++){ set(S - 11 + i % 3, Math.floor(i / 3), k >> i & 1); set(Math.floor(i / 3), S - 11 + i % 3, k >> i & 1); } }
+    /* the words themselves, in columns of two, up and down */
+    for (i = 0, j = S - 1; j > 0; j -= 2){ if (j === 6) j = 5; for (k = 0; k < S; k++) for (var s = 0; s < 2; s++){ var X = j - s, Y = (j + 1) & 2 ? k : S - 1 - k; if (!F[Y][X] && i < out.length * 8){ M[Y][X] = out[i >> 3] >> (7 - (i & 7)) & 1; i++; } } }
+    /* one of eight patterns over it: the one that gives a camera the least to mistake */
+    var R = [function(x, y){ return (x + y) % 2; }, function(x, y){ return y % 2; }, function(x){ return x % 3; }, function(x, y){ return (x + y) % 3; }, function(x, y){ return (Math.floor(x / 3) + Math.floor(y / 2)) % 2; },
+      function(x, y){ return x * y % 2 + x * y % 3; }, function(x, y){ return (x * y % 2 + x * y % 3) % 2; }, function(x, y){ return ((x + y) % 2 + x * y % 3) % 2; }];
+    var turn = function(m){ for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) if (!F[y][x] && !R[m](x, y)) M[y][x] ^= 1; };
+    var bad = function(){
+      var p = 0, dark = 0, lines = M.map(function(l){ return l.join(""); }).concat(M.map(function(l, x){ return M.map(function(q){ return q[x]; }).join(""); }));
+      lines.forEach(function(l){ (l.match(/0{5,}|1{5,}/g) || []).forEach(function(q){ p += q.length - 2; }); for (var x = 0; x + 11 <= S; x++){ var q = l.substr(x, 11); if (q === "10111010000" || q === "00001011101") p += 40; } });
+      for (var y = 0; y < S; y++) for (var x = 0; x < S; x++){ dark += M[y][x]; if (x && y && M[y][x] === M[y - 1][x] && M[y][x] === M[y][x - 1] && M[y][x] === M[y - 1][x - 1]) p += 3; }
+      return p + Math.floor(Math.abs(dark / S / S * 20 - 10)) * 10;
+    }, best = 0, least = Infinity;
+    for (i = 0; i < 8; i++){ turn(i); form(i); k = bad(); if (k < least){ least = k; best = i; } turn(i); }
+    turn(best); form(best); return M;
+  }
+  function instOpen(kind){
+    var mine = instKind(), me = instOn();
+    if (!inst.dlg){
+      var D = inst.dlg = document.createElement("dialog"), off = m5Btn("x", "Close", function(){ D.close(); }); D.id = "inDlg"; D.className = "ffdlg"; D.setAttribute("aria-label", "Nibleaf as an app"); off.classList.add("ffx");
+      inst.body = m5El("div", "ffbody"); D.appendChild(off); D.appendChild(inst.body); document.body.appendChild(D); D.addEventListener("click", function(e){ if (e.target === D) D.close(); });
+    }
+    kind = kind || (me ? (mine === "android" ? "windows" : "android") : mine);              /* it is one here already: then the question is about another device */
+    var b = inst.body, here = kind === mine && !me, foot; b.textContent = "";
+    b.appendChild(m5El("h3", "", "Nibleaf as an app")); b.appendChild(m5El("p", "ffsum", "Its own icon, the whole screen, and it works without the internet."));
+    b.appendChild(m5Seg(IN_KINDS, kind, instOpen));
+    if (kind === mine && me) b.appendChild(m5El("p", "ffsum", "On this device it is one already. Another one of the same kind:"));
+    if (here && inst.ask){ foot = m5El("div", "tcfoot"); var go = m5El("button", "tcgo", "Install on this device"); go.type = "button"; go.id = "inGo"; go.addEventListener("click", function(){ inst.dlg.close(); instDo(); }); foot.appendChild(go); b.appendChild(foot); }
+    else { var ol = m5El("ol", "insteps"); instSteps(kind, here).forEach(function(t){ ol.appendChild(m5El("li", "", t)); }); b.appendChild(ol); }
+    if (here && !(inst.ask || instWhere() === "firefox")) b.appendChild(m5El("p", "ffsum", mine === "ipad" || mine === "mac" ? "Notes that are here already go over as a file: Settings, Sync and backup, \u201cSave everything\u201d, and open that file in the app." : "Is it among your apps already? Then open it there, the notes are the same."));
+    if (!here){
+      var box = m5El("div", "inqr"), side = m5El("div"), url = instUrl(), pic = qrPic(url, "The address as a square for a camera"), copy = m5El("button", "", "Copy the address"); copy.type = "button"; copy.id = "inCopy";
+      if (pic) box.appendChild(pic); side.appendChild(m5El("p", "", "Point the camera of the other device at this square, or type the address:")); side.appendChild(m5El("p", "inurl", url.replace(/^https?:\/\//, "").replace(/\/$/, ""))); side.appendChild(copy); box.appendChild(side); b.appendChild(box);
+      copy.addEventListener("click", function(){ (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ copy.textContent = "Copied"; }, function(){ copy.textContent = "Mark it and copy"; }).then(function(){ setTimeout(function(){ copy.textContent = "Copy the address"; }, 2500); }); });
+      b.appendChild(m5El("p", "ffsum", ppGuest() ? "Better still: open your own invitation link on that device. Then your notes come along by themselves." : sync.key ? "Your notes come along as soon as that device is connected too: there, Settings, Sync and backup."
+        : "It begins empty there. To take your notes along: here Settings, Sync and backup, \u201cSave everything\u201d, and open that file there."));
+    }
+    if (!inst.dlg.open) inst.dlg.showModal();
   }
   function instDo(){
-    if (instOn()) return say("It is one already: this is the app, not a tab of the browser.");
-    var q = inst.ask; if (!q) return say(instHow());
+    var q = inst.ask; if (instOn() || !q) return instOpen();
     inst.ask = null;                                                 /* the browser lets it be asked once */
-    try { Promise.resolve(q.prompt()).then(function(){ return q.userChoice; }).then(function(c){ if (c && c.outcome !== "accepted") hint("Not now, then. Settings, About Nibleaf has it."); }, function(){ say(instHow()); }); }
-    catch (e) { say(instHow()); }
+    try { Promise.resolve(q.prompt()).then(function(){ return q.userChoice; }).then(function(c){ if (c && c.outcome !== "accepted") hint("Not now, then. The three dots have it."); }, function(){ instOpen(); }); }
+    catch (e) { instOpen(); }
+  }
+  function instItem(){                                               /* in the three dots, as long as this is a tab */
+    if (instOn()) return null;
+    var b = m5El("button", "m5item", "Install as an app"); b.type = "button"; b.id = "inItem"; b.style.setProperty("--ico", "var(--i-download)"); b.addEventListener("click", function(){ m5Close(); instDo(); }); return b;
+  }
+  /* Said once to somebody who has written for two days in a tab, and only where one press does it. The browser's own line about it is held back (preventDefault), so without this nobody would hear of it. */
+  function instOffer(){
+    if (!inst.ask || instOn() || !(state.allNotes || []).length) return;
+    C.getMeta("instSaid", 0).then(function(t){
+      t = Number(t) || 0; if (t === 1) return;
+      if (!t) return C.setMeta("instSaid", Date.now());
+      if (Date.now() - t < 2 * 864e5) return;
+      (function look(n){
+        if (n > 40 || !inst.ask) return; if (handsBusy() || !$("notice").hidden || document.querySelector("dialog[open]") || document.visibilityState !== "visible") return setTimeout(function(){ look(n + 1); }, 5000);
+        C.setMeta("instSaid", 1); say("Nibleaf can stand among the apps of this device, with its own icon and the whole screen. The notes stay the same. Install it?", "Install", instDo, true);
+      })(0);
+    }).catch(function(){});
   }
   window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); inst.ask = e; });
+  setTimeout(instOffer, 9000);
   window.addEventListener("appinstalled", function(){ inst.ask = null; hint("Nibleaf is among your apps now, with the same notes."); var w = document.querySelector(".welapp"); if (w) w.remove(); });
   if ($("installBtn")) $("installBtn").addEventListener("click", instDo);
   /* Safari's seven days, said to somebody who has begun to write in a tab: once a day, until it is an app. Everywhere else a store that is never emptied by the calendar, and the question
@@ -39652,7 +39784,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     C.getMeta("backupSafari", 0).then(function(t){
       if (Date.now() - (Number(t) || 0) < 864e5 || !$("notice").hidden) return;
       C.setMeta("backupSafari", Date.now());
-      say("Safari empties the store of a website that was not opened for seven days, and your notes would be gone. As an app Nibleaf keeps them.", "How?", function(){ setTimeout(function(){ say(instHow()); }, 50); }, "Later");
+      say("Safari empties the store of a website that was not opened for seven days, and your notes would be gone. As an app Nibleaf keeps them.", "How?", function(){ setTimeout(instOpen, 50); }, "Later");
     }).catch(function(){});
   }
   setTimeout(instSafari, 6000);
@@ -39671,6 +39803,19 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     var l = p && p.files ? Array.prototype.slice.call(p.files) : []; if (!l.length) return;
     Promise.all(l.map(function(h){ return h.getFile(); })).then(function(files){ ffReady(function(){ ffOpen(files); }); }, function(){ say("That file could not be read."); });
   });
+  /* Started for one thing (b263): the menu of its icon (held on the tablet, right click on Windows: `shortcuts` in manifest.webmanifest), or a pen that asks for a new note (`note_taking`).
+     The word goes out of the address first: a page that is loaded again must not make another note. */
+  (function(){
+    var m = /[?&]do=(note|record|search)\b/.exec(location.search); if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    ffReady(function(){
+      if (m[1] === "search"){ go({}); setTimeout(function(){ if (lh.box) lh.box.focus(); }, 400); return; }
+      quickNote(false).then(function(id){
+        if (m[1] !== "record" || !id) return;
+        (function look(n){ if (state.note && state.note.id === id && $("body").dataset.noteId === id) return $("recBtn").click(); if (n < 50) setTimeout(function(){ look(n + 1); }, 100); })(0);
+      });
+    });
+  })();
   /* Apple's pencil over something one can type into: iPadOS takes the strokes for itself and makes typed words of them. Not where the pen writes. Only Apple's touches say what kind they
      are, so no other device comes here; on a real iPad nobody has tried it yet. */
   if (window.Touch && "touchType" in Touch.prototype) ["touchstart", "touchmove"].forEach(function(k){
@@ -41415,7 +41560,10 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
       var send = sxEl("button", "sxbtn main", "Send\u2026"); send.id = "ppSend"; row.appendChild(send);
       send.addEventListener("click", function(){ navigator.share({ title: "Nibleaf for " + l.name, text: "Nibleaf for " + l.name + ". Open this link in Chrome:", url: l.url }).catch(function(e){ if (e && e.name !== "AbortError") ppSaid("The list of apps did not open. Copy the link instead."); }); });
     }
-    c.appendChild(row); c.appendChild(sxEl("p", "pphow", "It is shown only this once. Should it get lost, make a new one."));
+    c.appendChild(row);
+    var cam = qrPic(l.url, "The link for " + l.name + " as a square for a camera");          /* somebody who sits beside him: no mail, no typing (b263) */
+    if (cam){ var sq = sxEl("div", "inqr"), sw = sxEl("div"); sq.id = "ppSquare"; sq.appendChild(cam); sw.appendChild(sxEl("p", "", "Is " + l.name + " beside you? Then point the camera of that device at this square, and open what it finds in Chrome.")); sq.appendChild(sw); c.appendChild(sq); }
+    c.appendChild(sxEl("p", "pphow", "It is shown only this once. Should it get lost, make a new one."));
     c.scrollIntoView({ block: "nearest" });
   }
   function ppAsk1(path, body, then){                     /* one request at a time; what it brought is shown, then the list anew */

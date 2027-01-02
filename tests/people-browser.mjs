@@ -70,6 +70,8 @@ try {
   const card = await O.ev(`document.querySelector("#ppBox .pplink").textContent`); T.eq("with what it is worth, in plain words", /^Send this link to Asha\. Whoever has it can read and write Asha\u2019s notes\./.test(card), card);
   T.eq("and Asha stands in the list", !!(await until(async () => (await rows(O)).length === 1)) && (await rows(O))[0].how === "Has not opened the link yet", await rows(O)); await snap(O, "03_link");
   await O.call(() => { window.__copied = ""; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; }); await tap(O, "#ppCopy");
+  { const { qrFromPath } = await import("./_qrread.mjs"), q = await O.ev(`(function(){ var g = document.querySelector("#ppSquare svg"); return g && [g.firstChild.getAttribute("d"), +g.getAttribute("viewBox").split(" ")[2], g.getBoundingClientRect().width]; })()`); let said = ""; try { said = qrFromPath(q[0], q[1]).text; } catch (e) { said = e.message; }
+    T.eq("the same link stands there as a square for a camera, for somebody who sits beside him", said === link1 && q[2] / q[1] >= 2.4, [said.slice(0, 60), q && q.slice(1)]); }
   T.eq("Copy takes the whole link", (await O.ev("window.__copied")) === link1 && (await O.ev(`document.getElementById("ppCopy").textContent`)) === "Copied");
   if (!(await O.ev("!!navigator.share"))) T.eq("no \u201cSend\u201d where the browser has no window for it", !(await O.ev(`!!document.getElementById("ppSend")`)));
   await O.call(() => { window.__shared = null; navigator.share = o => { window.__shared = o; return Promise.resolve(); }; });

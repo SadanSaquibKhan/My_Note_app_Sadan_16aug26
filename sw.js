@@ -5,7 +5,7 @@
    cached — the build number never moved on the tablet even though sync worked.
    Static assets (icons, the on-demand PDF reader) stay cache-first below.
    bump.py bumps CACHE to match index.html's BUILD on every build. */
-const CACHE = "margin-2026-08-16-v262";
+const CACHE = "margin-2026-08-16-v263";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
                "./icon-leaf-192.png", "./icon-leaf-512.png", "./icon-leaf-maskable-512.png"];
 /* The PDF reader is 1.4MB and only matters the first time you import a PDF,
@@ -81,6 +81,7 @@ self.addEventListener("fetch", e => {
   /* Sync talks to another host. Caching those replies (or falling back to
      index.html when they fail) would poison a pull with the app's own HTML. */
   if (url.origin !== self.location.origin) return;
+  if (/\/pictures\//.test(url.pathname)) return;      // what the browser shows when it asks about installing: never needed without the internet, and not worth a place in the store
   /* The app SHELL — the page itself and its code — is NETWORK-FIRST, so a new
      build reaches the tablet the moment it is online, then falls back to the
      cache offline. It used to be cache-first for everything, which pinned an
