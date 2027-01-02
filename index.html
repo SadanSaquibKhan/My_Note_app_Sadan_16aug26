@@ -3148,6 +3148,7 @@
   }
   .hearhere[hidden]{ display:none }
   .hearhere::before{ content:""; width:15px; height:15px; background:currentColor; -webkit-mask:var(--i-play) center / contain no-repeat; mask:var(--i-play) center / contain no-repeat }
+  .hearhere.link{ white-space:nowrap } .hearhere.link::before{ -webkit-mask-image:var(--i-link); mask-image:var(--i-link) }
   .soundrow{ display:flex; align-items:center; gap:2px } .soundrow > .ffrow{ flex:1 1 0; min-width:0 } .soundrow > .m5btn{ flex:none }
   .ctbox{ margin:0 10px } .ctbox canvas{ display:block; width:100%; color:var(--ink); touch-action:none; outline:none } .ctbox canvas:focus-visible{ box-shadow:0 2px 0 var(--live) } .ctbox canvas[hidden]{ display:none } .ctall{ height:112px; cursor:pointer } .ctnear{ height:84px; margin-top:8px; cursor:grab; border-radius:10px }
   .ctplay{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin:10px 10px 0 } .cttime{ font-size:21px; font-weight:600; font-variant-numeric:tabular-nums } .ctmid{ display:flex; align-items:center; gap:12px }
@@ -14273,7 +14274,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     typeAt(e.clientX, e.clientY);
   });
   $("paper").addEventListener("pointerup", function(e){
-    if (hearTap(e)) return;                            /* a word with a recording behind it */
+    var d = hear.down; if (hearTap(e)) return;         /* a word with a recording behind it */
+    plTap(e, d);                                       /* a link in a PDF */
     if (e.pointerType === "pen") return;
     if (e.pointerType === "touch" && (backToType.moved || Date.now() - backToType.downAt > 320)) return;      /* a scroll, or a held finger */
     if (!canTapType(e)) return;
@@ -21222,6 +21224,8 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
         more: "Tick \u201cRoom beside it for my notes\u201d, and the PDF takes two thirds of the page. The PDF itself is kept too: three dots, \u201cThe PDF as it came\u201d. Or hang it on the page as a small sign that opens it." },
       { id: null, icon: "copy", name: "Words out of a PDF", brief: "Three dots, \u201cCopy words of this PDF\u2026\u201d: mark them, and copy.",
         more: "They stand in a window of their own, to be marked as in any text. A finger held on a line of the PDF offers the same, with that line marked already. A scanned PDF is a picture and has no words." },
+      { id: null, icon: "link", name: "A link in a PDF", brief: "Tap it with a finger. A button says where it leads.",
+        more: "Tap the button, and the web page opens, or the page of the PDF that is meant, if you have it here. So no PDF can send you somewhere without your seeing where." },
       { id: "ffBtn", icon: "file-input", name: "Files as pages", brief: "Word, Markdown, web pages, tables, LaTeX, drawings, a .zip of them.",
         more: "Formulas, tables and drawings keep their shape. You can also drop a file on Nibleaf, or share it to Nibleaf from another app." },
       { id: null, icon: "file-down", name: "Save as a PDF", brief: "Three dots: this page, a section, or the whole notebook.",
@@ -25493,7 +25497,62 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function pwItem(){
     var fig = pwFig(); if (!fig) return null;
-    var b = m5El("button", "m5item", "Words of this PDF\u2026"); b.type = "button"; b.id = "pwBtn"; b.style.setProperty("--ico", "var(--i-copy)"); b.addEventListener("click", function(){ m5Close(); pwOpen(); }); return b;
+    var b = m5El("button", "m5item", "Copy words of this PDF\u2026"); b.type = "button"; b.id = "pwBtn"; b.style.setProperty("--ico", "var(--i-copy)"); b.addEventListener("click", function(){ m5Close(); pwOpen(); }); return b;
+  }
+  /* ---- a link in a PDF (F9 (d), b266) ----
+     An address in a paper, a line of its contents: tapped with a finger, or clicked, it gets the small button that also offers a recording, and on the button stands where it leads: "example.org/paper", "Page 12".
+     Never at once: a PDF can say one thing and lead to another, and a tap can be a slip. The file is asked at the tap itself and the answer kept while Nibleaf is open, so nothing new is stored, and the file of a
+     page whose links nobody wants is never opened. Inside the PDF a link leads to the page here that came out of that page. No file on this device: nothing happens, as before. */
+  var pl = { of: {}, n: 0, run: 0 };
+  function plLinks(s){
+    var key = s.f + ":" + s.p; if (pl.of[key]) return Promise.resolve(pl.of[key]);
+    return lensPage(s).then(function(page){ return page && page.getAnnotations().then(function(l){
+      var v = page.getViewport({ scale: 1 }), out = [];
+      l.forEach(function(a){
+        var url = /^(https?|mailto|tel):/i.test(a.url || "") ? a.url : "", r; if (a.subtype !== "Link" || !a.rect || !(url || (a.dest && !a.url))) return;
+        r = v.convertToViewportRectangle(a.rect); out.push({ x0: Math.min(r[0], r[2]) / v.width, x1: Math.max(r[0], r[2]) / v.width, y0: Math.min(r[1], r[3]) / v.height, y1: Math.max(r[1], r[3]) / v.height, url: url, dest: a.dest, p: 0 });
+      });
+      if (++pl.n > 400){ pl.of = {}; pl.n = 1; }
+      return pl.of[key] = out;
+    }); }).then(function(l){ return l || []; });
+  }
+  function plPage(s, q){                                              /* which page of the PDF a link inside it means, counted from 1 */
+    return q.p ? Promise.resolve(q.p) : lensPage(s).then(function(){ return lens.open; }).then(function(d){
+      return d && Promise.resolve(typeof q.dest === "string" ? d.getDestination(q.dest) : q.dest).then(function(a){ var t = Array.isArray(a) ? a[0] : null; return t == null ? 0 : typeof t === "number" ? t + 1 : d.getPageIndex(t).then(function(i){ return i + 1; }); });
+    }).then(function(n){ return q.p = n || 0; });
+  }
+  /* Where it leads, as short as the screen asks for. The name of the place is never cut at its end: that is where one sees whose it is. */
+  function plSays(s, q){
+    if (!q.url) return plPage(s, q).then(function(n){ return n ? "Page " + n : ""; });
+    var u, h, room = Math.max(24, Math.min(46, Math.floor((window.innerWidth - 90) / 8))); try { u = new URL(q.url); } catch (e) { return Promise.resolve(""); }
+    h = /^http/.test(u.protocol) ? u.host.replace(/^www\./, "") : (u.protocol === "tel:" ? "Call " : "Write to ") + u.pathname; if (h.length > room) h = "\u2026" + h.slice(1 - room);
+    if (/^http/.test(u.protocol)) h += (u.pathname + u.search).replace(/^\/$/, ""); return Promise.resolve(h.length > room ? h.slice(0, room - 1) + "\u2026" : h);
+  }
+  function plNote(s, p){                                              /* the page here that was made from page p: as a rule as many pages on as in the PDF, otherwise wherever it is in this notebook */
+    return C.notesIn(state.nbId).then(function(l){
+      l = C.sortPages(l); var at = l.findIndex(function(n){ return n.id === state.noteId; }), first = l[at + p - s.p]; if (first) l = [first].concat(l);
+      l = l.map(function(n){ var f = /<figure[^>]*\bpdfpage\b[^>]*>/.exec(n.html || ""), i = f && /data-img="([^"]+)"/.exec(f[0]); return i && [n, i[1]]; }).filter(Boolean);
+      return (function next(k){ return k >= l.length ? null : C.getAsset(l[k][1]).then(function(a){ return a && a.src && a.src.f === s.f && a.src.p === p ? l[k][0] : next(k + 1); }); })(0);
+    });
+  }
+  function plGo(s, q){
+    if (/^http/i.test(q.url)) return void window.open(q.url, "_blank", "noopener"); if (q.url) return void (location.href = q.url);
+    flush().then(function(){ return plNote(s, q.p); }).then(function(n){ if (n) goNote(n); else say("Page " + q.p + " of this PDF is not in this notebook. \u201cThe PDF as it came\u201d, in the three dots, has all of it."); }).catch(dbFail("The page could not be opened"));
+  }
+  /* d: where the finger went down. The pen writes, so it never follows a link; in "Only read" it points, like a finger. */
+  function plTap(e, d){
+    var run = ++pl.run, x = e.clientX, y = e.clientY; if (!d || d.id !== e.pointerId || Date.now() - d.t > 350 || Math.abs(x - d.x) + Math.abs(y - d.y) > 12) return;
+    if (noteSurface.drawing || Date.now() - lastStrokeEnd < 500 || (pinchLive && pinchLive.on) || lassoHas()) return;
+    var fig = pwFig(x, y), k = fig && imgKept(fig.getAttribute("data-img")), s = k && !k.cut && k.src; if (!s) return;
+    plLinks(s).then(function(l){
+      var im = fig.querySelector("img"), r, w, left, best = null, least = 1e12; if (run !== pl.run || !l.length || !im || !im.isConnected) return;
+      r = im.getBoundingClientRect(); w = (s.w || 1) * r.width; left = r.left + (s.w ? s.x || 0 : 0) * r.width;
+      l.forEach(function(q){                                          /* the one under the finger, or beside it by less than half a finger; of two the smaller one */
+        var b = { l: left + q.x0 * w, r: left + q.x1 * w, t: r.top + q.y0 * r.height, b: r.top + q.y1 * r.height }, off = Math.max(b.l - x, x - b.r, b.t - y, y - b.b, 0), n = off * 1e7 + (b.r - b.l) * (b.b - b.t);
+        if (off <= 12 && n < least){ least = n; best = { q: q, box: b }; }
+      });
+      return best && plSays(s, best.q).then(function(t){ if (t && run === pl.run) hearOffer({ says: t, go: function(){ plGo(s, best.q); }, box: best.box }); });
+    }).catch(function(e){ console.warn("links of a PDF", e && e.message || e); }).then(function(){ lensSoon(1000); });       /* and the file is let go again, as after the lens */
   }
   document.addEventListener("visibilitychange", function(){ if (document.hidden) lensClear(); else lensSoon(500); });
   if (typeof MutationObserver === "function") (function(){ var eye = new MutationObserver(lensMoved); ["body", "prevPeekBody", "nextPeekBody"].forEach(function(h){ eye.observe($(h), { childList: true }); }); })();
@@ -29359,7 +29418,7 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
      itself goes there. */
   var hear = { down: null, word: null, timer: 0, eat: 0 };
   ["paper", "pracPaper"].forEach(function(where){ $(where).addEventListener("pointerdown", function(e){
-    hearOffer(null);
+    hearOffer(null); pl.run++;
     if (e.pointerType === "pen" && !ink.reading) return;             /* the pen writes; in "Only read" it points, like a finger */
     hear.down = e.isPrimary === false ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
   }, true); });
@@ -29399,14 +29458,14 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
   }
   function hearOffer(w){
     var b = $("hearHere"); clearTimeout(hear.timer); hear.word = w; b.hidden = !w; if (!w) return;
-    b.textContent = fmtTime(w.said); b.setAttribute("aria-label", "Hear what was said here, " + fmtTime(w.said));
+    b.textContent = w.says || fmtTime(w.said); b.setAttribute("aria-label", w.says ? "Open " + w.says : "Hear what was said here, " + fmtTime(w.said)); b.classList.toggle("link", !!w.says);
     var v = w.sheet ? { paper: $("pracPaper") } : usablePageViewport(), q = v.paper.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight, y = w.box.t - H - 8; if (w.sheet){ v.top = q.top; v.bottom = q.bottom; }
     if (y < v.top + 4) y = w.box.b + 8;
     b.style.left = Math.round(Math.max(q.left + 6, Math.min(w.box.l - 4, q.right - W - 6))) + "px";
     b.style.top = Math.round(Math.max(v.top + 4, Math.min(y, v.bottom - H - 4))) + "px";
     hear.timer = setTimeout(function(){ hearOffer(null); }, 6000);
   }
-  $("hearHere").addEventListener("click", function(){ var w = hear.word; hearOffer(null); if (w) playAudio(w.audio, w.at); });
+  $("hearHere").addEventListener("click", function(){ var w = hear.word; hearOffer(null); if (w && w.go) w.go(); else if (w) playAudio(w.audio, w.at); });
 
   /* ---- 6. shorter (b253; b255: his change 29, "I should be able to listen to it while shortening"; b258: his change 30, "it is not very clear, which I want to select, which I want to remove") ----
      Two handles mark a part, and two buttons say what happens to it: "Remove the marked part", "Keep only the marked part", each with the length that is left then. So do the recorders of Google, Samsung,

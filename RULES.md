@@ -1098,6 +1098,14 @@ from the kept file, point for point, on a canvas over the picture. Measured at 3
 - No file on this device: the words kept with the note (`words`, for the search), in one piece. None at all: a scanned page, and it says so.
 - `rowSays`: the line under a page's name in the lists; a PDF's page says what stands on it. Test: `pdfwords-browser.mjs`.
 
+### A link in a PDF (b266)
+
+A tap of a finger or a click of the mouse on a link of a PDF's page brings the small button that also offers a recording (`#hearHere`, `hearOffer({ says, go, box })`), with the place it leads to: "example.org/paper", "Page 12". The button opens it; the tap alone never does, because a PDF can say one thing and lead to another.
+- The links are asked of the kept file at the tap (`plTap`, `plLinks`, through the reader of the lens, `lensPage`), and the answer stays in memory (`pl.of`). Nothing is stored, and the file of a page that nobody taps is never opened. No file here, or a picture that was cut: nothing, as before.
+- Only `https`, `http`, `mailto`, `tel`. pdf.js leaves `url` empty for a program or a file on the computer; `new URL` writes a foreign alphabet in plain letters, so a look-alike name is seen. The end of the name is never cut off: that is where one sees whose it is.
+- Inside the PDF: `plNote` looks for the page that was made from that page (`src.f`, `src.p` of its picture), first as many pages on as in the PDF, then in the whole notebook.
+- A word with a recording behind it comes first (`hearTap`). The pen never follows a link, except in "Only read". Test: `pdflinks-browser.mjs`.
+
 ### "Save as a PDF": lines, and the PDF's own pages (b260)
 
 Until b259 every sheet was one picture with 200 dots to the inch. A page out of a PDF went out as a photograph of itself: no word in it could be marked, and a lecture became five times as heavy.
