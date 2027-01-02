@@ -310,6 +310,7 @@ scrolling, zooming out, zooming in … should be flawless". A test that does thi
    is no neighbour, call `emptyPeekInk(id)`. Without it the first page's handwriting stood twice, 13 px apart, after every return to it.
 2. **A neighbour's canvas is as large as its handwriting, not as its page** (`paintPeekInk` → `fit` with `inkReach(strokes, r, z, below)`). A stroke belongs to one page
    and may lie past its edge; the page in hand draws all of it, so the band must too, or it is gone when the page turns.
+   Its picture stays until the new one is there when only its strokes are fetched anew (`cv._shows`, b264): cleared first, both neighbours went away for up to half a second whenever something came by sync (`big-18-blink-browser.mjs`).
 3. **`.peekink` lies above pictures that were dragged** (z-index 6), as `#inkLayer` lies above the live page's.
 4. **A stroke gets the page it lies on** (block "handwriting goes over to the page it lies on"). Dragged across the join with the lasso: to the page its middle lies
    on (`lassoCross`), one step for Undo (`op.over`). Eraser and lasso take hold of a neighbour's stroke that lies here (`takeGuests`). Writing under the end of the last
@@ -380,6 +381,7 @@ screen" and `pageHandover` turned to it. **You opened page 6 and were on page 5.
 - In the same `paintDoc`, once the band above has been painted, the scroll is
   set to the page's own head (`prevPad() - topInset`), so the first frame of an
   opened page shows that page. The remembered place follows a moment later.
+- A place may be less than nothing (b264): the foot of the page above is in sight, and the head of this one stands up to `PLACE_UP` of the screen down. It comes back so; on a smaller screen it is cut to what does not turn to the page above. Its foot may stand as high as `PLACE_UP`, too (the next page takes over at 40 in a hundred): it was cut at 55 until b264, and came back lower.
 - `tests/openpage-browser.mjs`. Left as found: on a narrow screen the head can
   sit some tens of pixels off for a frame or two while the page's zoom lands.
 
@@ -477,6 +479,10 @@ Everything stands in one block of `index.html`, "a recording, and hearing it aga
   A jump takes 10 to 100 ms, also in three and a half hours (measured): no index is needed in the file. `cutLevels` decodes a minute at a time at 8 kHz (a whole lecture at once is more than a gigabyte) and is kept while the app is open, never stored. `cutQuiet` offers where the talking stops, `soundWrote` where he wrote last.
 - **Forgotten to stop** (`recHand`, `alone`, `cfg.recAlone`, 40 minutes): it says so, buzzes, and offers "Stop and shorten". **It never stops a recording by itself:** a lecture during which nobody touches the tablet would lose its end.
 - Delete has Undo: the record stays thirty days like everything thrown away.
+
+**What was written on the sheets** while it ran belongs to a recording as well (b264; "everything that is working in normal notes should also work in short notes and working pages", 27 Dec 2026). `soundWrote` reads the working sheets and short notes of the notebook too, and says which they are (`kinds`); `playRuns` makes of it the few moments at which he changed between page and sheet, `playSheet(now)` asks it.
+`followSheet` opens the sheet at that page and `playSheetReveal` brings the words into sight, never so far that the next page of the sheet would be the one in hand. He puts the sheet away while the sound is on it: it stays away (`follow.noSheet`) until he presses "Back to the sound". A tap on a word of a sheet: `hearTap(e, pracSurface)`, all recordings of the notebook.
+Never ask a sheet's `createdAt`: a copied notebook has new dates and old strokes. Test: `sheetsound-browser.mjs`.
 - Tests: `reccut.mjs` (the reckoning, the clock, the file), `recshort-browser.mjs` (forty minutes out of Chrome's own recorder; `SHOT=<folder>`).
 
 ### What comes in from outside is kept as good as it is of use (b253)
@@ -978,6 +984,7 @@ His change 12 (29 Dec 2026): "they start with the corner, but when I keep increa
   piece of writing the corner ran 200 px ahead of the pen. The nib rarely lands on the very corner: the rest melts away on the first 40 px (`off`, `far`).
 - **A catch is never thinner than 20** (`lassoSnapBox`): a straight line had no height, its corners lay on one spot and it leapt to eight times its size.
 - **A picture's corners** (`figStart`, `figPull`) have one rule for the finger's grips and for the lasso. A picture that stands in the text stays in it (`scaleOrig.fig`); it used to fall out and cover the words below.
+- **What is in hand has the pen's layer** (`S.inHand`, `S.handLayer`, `S.handMoved`; b264): the loop while it is drawn, and the piece that is moved or pulled. The page is drawn once without the piece (`S.drawing.lifted`), then only the layer. Each report used to draw the whole page again: 96,000 shapes for one loop on a page of 2,400 strokes. When the drag ends, `S.redraw()` puts the piece back: every new way out of a drag has to do that. Test: `lassolayer-browser.mjs`.
 - **Typed words count where they stand** (`lassoWordsIn`, `lassoWordsBox`, `lasso.words`): a paragraph is as wide as the page, and a box round a picture on the right took words on the left along. The frame hugs the words that were caught;
   the block grows as a whole, its `line-height` by whole lines of the paper, and never out of the page on the left (`lassoScaleWords`).
 - **A second finger means zoom or scroll** (`touchGesture`, first lines): what the first finger had begun goes back (`fingerYields` for writing and the lasso, `imgYields` for a picture). A finger on a selected picture counts as a finger
@@ -1423,9 +1430,12 @@ to a user-chosen subset of tools. All bars:
   This is the net for a release that is broken: **keep `exportFile` in `core`, without any window.**
 - Chrome's "Desktop site" is only looked for in Chrome on Android: every Windows window smaller than the screen was told about it.
 
-**As an app** (`inst…`). `beforeinstallprompt` is kept and asked with one press (the first card on Home; Settings, About); where the browser offers nothing, the way is said in words for the browser at hand. On an iPad and a Mac with the reason: Safari empties the store of a website after seven days without a visit, not that of an app on the Home Screen, and that app begins
+**As an app** (`inst…`). `beforeinstallprompt` is kept and asked with one press (the first card on Home; Settings, About; since b263 the three dots, where he had looked for it, as long as this is a tab: `instItem`); where the browser offers nothing, or it was asked once already, `instOpen` shows the way, step by step, for this device and for every other kind (Android, Windows, iPad, Mac),
+with the address as a square for the camera of that device. Once, after two days of writing in a tab, it is offered by itself (`instOffer`, meta `instSaid`). On an iPad and a Mac with the reason: Safari empties the store of a website after seven days without a visit, not that of an app on the Home Screen, and that app begins
 with an empty store of its own, so first install, then write. `instSafari` says it once a day to somebody who writes in a tab there. `file_handlers` in the manifest and `launchQueue`: "Open with" on a computer; no `launch_handler`, because with `focus-existing` a file shared from another app on Android would never arrive.
-Tests: `anybrowser-browser.mjs` (makes today's browser answer like an old one, a browser without `PointerEvent`, an app broken on purpose).
+**The square** (`qrOf`, `qrPic`) is a QR code made here: bytes, level M, up to version 20; always dark on white, four empty rows around it. An invitation has one too (`ppCard`): it is the key itself, so it stands only where the link stands. `tests/qr.mjs` reads it back with a reader written apart from it.
+**The manifest** has `screenshots` (made-up notes, `pictures/`, JPEG, one shape for each `form_factor`; the browser shows them when it asks; `sw.js` leaves them alone), `shortcuts` and `note_taking`: `?do=note|record|search`. The word goes out of the address before anything is done, or a reload would make another note. Its `id` never changes: another one is another app, with a second icon.
+Tests: `install-browser.mjs`; `anybrowser-browser.mjs` (makes today's browser answer like an old one, a browser without `PointerEvent`, an app broken on purpose).
 
 ### The name and the icon of the app (b256)
 

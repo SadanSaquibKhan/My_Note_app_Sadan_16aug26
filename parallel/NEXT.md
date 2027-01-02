@@ -1,6 +1,6 @@
 # What is open, piece by piece: one list for every chat, in every Claude account
 
-State: 2 Jan 2027, 04:09, written by chat MG-01. `main` is **b262**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
+State: 2 Jan 2027, 17:53, written by chat MG-01. `main` is **b264**. Read this after `AGENTS.md` and Part 1 and 2 of `HANDOFF.md`; nothing else is needed to begin.
 This repo is public: no names of people, no private addresses, no keys, nothing about prices in here.
 
 **Who builds now.** Whichever chat the owner says. The four chats of that night are finished; chat MG-01 has joined and released their work. Their whole history (380 commits, all papers, the 219 finds of the big reading) lies as `git bundle` files and
@@ -67,10 +67,9 @@ Inviting people is built and released (b247): Settings, Sync and backup, People.
 
 - [ ] **B1. What he finds on the tablet with b247** comes before everything else here.
 - [ ] **B2. The small faults that are left:** `parallel/OPEN.md`, one line each. The first ones could lose something. One or two in an evening, each with a test that fails before.
-- [ ] **B3. Three things that change how the pen or the scrolling feels** (17-4, 18-1, 18-2 in `parallel/OPEN.md`; 09-2 is gone where the strip of b251 stands): the loop of the lasso on a very full page is slow · the handwriting of the
-  neighbour page blinks when something arrives by sync · coming back to a page that was half scrolled. Each behind a switch in Settings, so that he can compare on his tablet.
+- [x] **B3. Three things that change how the pen or the scrolling feels** (17-4, 18-1, 18-2): b264 (`lassolayer`, `big-18-blink`, `openpage`, `places`).
 - [ ] **B4. Room beside a PDF for pages that are there already** (a PDF that comes in has it since b247): in the page's three dots, with Undo, the handwriting on the PDF going along (level: should).
-- [ ] **B5. Pictures of the app in `manifest.webmanifest`** with made-up notes (level: only if there is room).
+- [x] **B5. Pictures of the app in `manifest.webmanifest`**, and a way to install it where one looks for it: b263 (`install-browser`).
 - [ ] **B6. An interactive web page opened from its icon stands still since b247**, for safety. A safe way to let it move: a window of its own without access to Margin (level: only if he misses it).
 - [ ] **B10. Recordings, what is left** (level: only if he asks): quiet parts skipped while playing · the room of what was cut away given back (it deletes: his yes) · a recording cut in two.
 - [ ] **B7. Small wishes left over** (level: only if there is room): the length of a recording on the page's card · taking a colour from the page · turning what the lasso holds · choosing what two and three fingers do.
@@ -98,6 +97,7 @@ The real tablet with the real pen (only he can), a second real person, a real iP
 
 ## Log (newest first)
 
+- 2 Jan 2027, 17:53 · MG-01 · b263 and b264 (installing; B3; recordings on the sheets). **Next:** b265 stands on `claude/mg01-b265` (lists that are always seen, an example, a phone, A10), its whole run is the next step; then F9 (d), B4, F5, and F2 from 5 January on.
 - 2 Jan 2027, 04:09 · MG-01 · b262 (F9 c; thirteen faults out of `OPEN.md`, which is up to date again). **Next:** his own findings first (B1), then F9 (d), F10, and F2 from 5 January on.
 - 2 Jan 2027, 02:38 · MG-01 · b261 (F8, the first evening of F5). **Next: F9 (c)**, then F10.
 - 2 Jan 2027, 02:30 · MG-01 · b260 (F9 b). b261 (F5 and F8: the locks against foreign pages) stands on `claude/mg01-doors`; its whole run is the next step.

@@ -42,12 +42,18 @@ That's it. Everything it needs to catch up is in those three files.
 **Where things stand right now (keep this line honest — update it each build).**
 - **Who builds (31 Dec 2026, noon):** any chat the owner says, in either Claude account; one release at a time. What is open: **`parallel/NEXT.md`**. The four chats of the night of 30 to 31 Dec are finished, their work is in b247;
   their whole history lies as `git bundle` files in the owner's Drive folder `1_2_Margin_night_bundles_30dec26`. One part of that night is kept out of this public repo on purpose: ask chat MG-01.
-- Current build: **b262 — live since 2 Jan 2027, 04:09** (chat MG-01; piece F9 (c) of `parallel/NEXT.md`, and thirteen faults out of `parallel/OPEN.md`).
+- Current build: **b264 — live since 2 Jan 2027, 17:53** (chat MG-01; b263 and b264 went out together).
+  **b263, as an app:** the three dots have "Install as an app" in a tab (he had looked for it there on the laptop); its window shows how it is done on Android, Windows, iPad and Mac, with the address as a QR square made in the app; pictures for the browser's own install window; "Quick note", "Record", "Search my notes" behind the icon; thirteen older windows in the dress of the rest.
+  **b264, three old faults that touch pen and scrolling (17-4, 18-1, 18-2), and recordings that know the sheets:** a tap on a word of a working sheet or short note plays what was said, the sheet comes up by itself while a recording plays. The loop of the lasso, and the piece in its hand, have a layer of their own: forty drawings of the whole page for one loop before, one now.
+  Neighbours do not blink when something arrives. A place on a page comes back to the line, also where two pages are in sight (the whole run found the second half of that: a foot less than half-way up the screen came back up to 170 pixels lower, in every build since b228).
+  *Does this touch stored data? Is there a migration?* No migration. A line typed on a sheet while a recording runs carries the same small mark of time as one on a page (`data-at`).
+  **The way back to b262:** `git checkout 8ae9d2d -- index.html sw.js manifest.webmanifest`, `python tests/bump.py . <next number>`, commit these, push.
+- Before it: **b262 — 2 Jan 2027, 04:09** (chat MG-01; piece F9 (c) of `parallel/NEXT.md`, and thirteen faults out of `parallel/OPEN.md`).
   **The words of a PDF's page can be copied:** hold a finger on a paragraph, "Copy words of this PDF...", "Copy". A window, not a layer of invisible words over the page, so nothing changes for pen and finger.
   **Thirteen small faults less,** each wrong every time it came up (`smallfaults-browser`); and shading without lifting the pen does not lag any more: the outline of a stroke full of corners was copied anew at every corner (`outline`; 4,000 points: 300 ms before, 2 ms now, the same outline number by number).
   *Does this touch stored data? Is there a migration?* No, neither.
   **The way back to b261:** `git checkout cd598fe -- index.html`, `python tests/bump.py . <next number>`, commit `index.html` and `sw.js`, push.
-- Before it: **b261 — 2 Jan 2027, 02:38** (chat MG-01; pieces F5 and F8 of `parallel/NEXT.md`).
+- Before that: **b261 — 2 Jan 2027, 02:38** (chat MG-01; pieces F5 and F8 of `parallel/NEXT.md`).
   **Four locks against a page that somebody else made.** Without any script such a page could take the name of a part of the app (the app did not start any more), or lie over every button, at every start anew, because the page of last time opens by itself. Now names are changed and such places given up, the words stay. And from the last line of `index.html` on the browser itself refuses every
   script in the markup, whatever `safeHtml` may have missed. A page during whose opening the browser died stays closed once: Home, and a line with the way in. A packed file is counted while it unpacks.
   **For whoever builds on this:** no `onclick="…"`, no `javascript:`, no `eval`, no program from another address (rules: "What a page from somebody else may not do").
@@ -812,6 +818,9 @@ layers, both in `tests/`:
 
 ## Build log (append one line per shipped build — newest at top)
 
+- **b264** `ab53488` - **recordings and the sheets; the lasso under the pen; nothing blinks; places to the line** (chat MG-01, 2 Jan 2027, 17:53; B3: 17-4, 18-1, 18-2). New: `sheetsound` 17, `lassolayer` 12 (the build before: 96,040 shapes for one loop), `big-18-blink` 2; `openpage` 14, `places` 18.
+  *Stored data?* No migration; typed lines on a sheet carry `data-at` while a recording runs. The way back: `8ae9d2d` (`index.html`, `sw.js`, `manifest.webmanifest`). The whole run upright (876 x 1351, 133 suites, all 159 plain checks) on `bcb40b4`: everything passes, apart from `places`, which found the foot of a page (repaired after it, with a check of its own; `places`, `openpage`, `chipdrag`, `lightturn`, `monkey` with seeds 301 to 303 and `undoall` once more on what went out).
+- **b263** `63f153f` - **install from the three dots, for every device** (chat MG-01, went out with b264; B5). New: `install` 28, `qr.mjs` (145 squares, read back by a reader written apart). Stored data: nothing changed.
 - **b262** `5113067` - **copy words out of a PDF; thirteen small faults less** (chat MG-01, 2 Jan 2027, 04:09; F9 (c), `OPEN.md`). New: `pdfwords` 18, `smallfaults` 11 (five failed on b261), `outline`, `soak` 7 (a long lecture: nothing grows from lap to lap).
   *Stored data?* Nothing changed, no migration. The way back: `cd598fe` (`index.html`, `sw.js`). The whole run, upright: 157 plain files and 127 browser suites; one check failed, for something new in this very build (the field for a recording's name stayed open), repaired, and the suites around recordings, the plain tests and the new suites passed on the state that went out.
 - **b261** `82df77b` - **what a page from somebody else may not do** (chat MG-01, 2 Jan 2027, 02:38; F5, F8). `doors` (plain) and `doors-browser` 20 are new; on b260 seven of its checks fail. Safari's engine keeps the second wall too (`webkit` 32).

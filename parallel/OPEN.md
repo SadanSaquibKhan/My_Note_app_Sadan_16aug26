@@ -3,7 +3,7 @@
 Written 31 Dec 2026 by chat MG-01, out of the reading of b246 in the night before. The numbers of lines are those of **b246** (`git show 37bf0f3:index.html`). Most of the 219 finds are repaired in b247;
 these were left. **Looked at again one by one on 2 Jan 2027 (b261), by reading:** 17 had gone by themselves, thirteen are repaired in b262, one of them stood here twice (`smallfaults-browser`, `outline`), one was no fault (14-11: closing takes the sheet along, `flush` calls `flushPractice`). What is left stands below, and under the tables the
 place as it is now with the smallest repair that was seen; nobody has tried those. First a test that fails, then the repair, then take the line out here.
-Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2): only with the owner's yes and his tablet.
+One of them changes how the pen or the scrolling feels (09-2): only with the owner's yes and his tablet. (17-4, 18-1 and 18-2 are repaired, b264.)
 
 
 ## could lose something
@@ -21,10 +21,8 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 
 | nr | where in b246 | what happens |
 |---|---|---|
-| 17-4 | 14146 (loop of the lasso), 21185 (lassoMove) | each report while the loop is drawn draws the whole page again at once (S.redraw, not queueRedraw): 4,967 fills each, 198,680 in 40 reports. |
 | 17-6 | 8235 saveInk | 600 ms after each stroke the whole page is read from storage and written back, 2.19 million characters for one stroke of 20 points, with 15,001 signatures (strokeSig |
 | 17-7 | 11310 refreshLists | after the first pause (2.5 s) every list is built anew, also when it is folded away (Immerse): 2,428 elements and 615 listeners for 300 pages, 6 whole tables read measured open |
-| 18-1 | 28043 (fit(); "something on screen at once") | he looks at two pages at once (a join on the screen, or zoomed out), and something arrives by sync or from another window: the whole handwriting of the page above and the page below goes away and comes back. |
 | 03-8 | 10262 (blockRetry) | Start-up stopped because another window held the storage. "Try again" only paints |
 | 06-12 | 21463 (lassoCut) | Cut of five strokes or more asks "Delete n things from this page?" |
 | 07-8 | 25087 nearestAnchor | "Copy a link to this spot" takes any named spot up to 400 points away and says "Link copied" as if it were the held place. |
@@ -52,7 +50,6 @@ Four of them change how the pen or the scrolling feels (09-2, 17-4, 18-1, 18-2):
 | 14-15 | 4437 (onversionchange) | a newer build in another window takes the storage away at once |
 | 16-8 | 14252, 14277 | Two taps that add half a sheet (or switch to the eraser): both dots are taken off the page, but the first one's step stays in Undo |
 | 17-8 | 30489 parkPageUndo | Undo keeps up to 80 whole copies of the words for every page visited, and all handwriting steps, until the app is closed; a page is let go only when it no longer exists (30777). |
-| 18-2 | 27162 (savePlace: Math.max(0, p.scrollTop - | he stops where the foot of the page above is still in sight (the head of his page up to 40 % down the screen), goes to another page and comes back, or the app starts again |
 | 24-1 | 8790 (restoreNotebook) | a section or page group he deleted earlier comes back (empty) when the notebook is deleted and restored |
 
 ## found on 31 Dec, after the reading
