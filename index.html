@@ -10217,23 +10217,108 @@ var MarginCore = (function(){
      whatever happens further on. A file that ends too early (a broken download, a stick pulled
      out) or has a bad place in it used to give nothing at all, although every page was in it.
      The answer then says `cut`, and `broken`: how many attachments could not be read. */
+  /* The part with the pages is damaged (b265): a bad place on a stick, a download with a hole in it. Such a file was refused whole, though one page of a thousand was hit. So its records are read one by one. In our files each
+     begins with {"id":" and a text has a \ before each of its quotation marks: that beginning never stands inside one. A record that does not read as a whole is mended as far as it goes (tornRecord): the page keeps its
+     number before all, because its handwriting hangs on that, its notebook, its name, and the words before and after the hole. Answers null where there is nothing to save. `hurt`: how many pieces were hit; `torn`: the
+     pages among them that are here only in part. */
+  var WORD_LISTS = ["notebooks", "notes", "practices", "groups", "sections", "chunks"], WORD_KIND = { nb: "notebooks", gp: "groups", sc: "sections", ck: "chunks", nt: "notes", sm: "notes" };
+  /* to the bracket that closes the record beginning at i; -1 when there is none before `to` */
+  function closing(t, i, to){
+    for (var d = 0, c, q, n; i < to; i++){
+      c = t.charCodeAt(i);
+      if (c === 34){ do { q = t.indexOf('"', i + 1); if (q < 0 || q > to) return -1; for (n = 0; t.charCodeAt(q - 1 - n) === 92; n++){} i = q; } while (n % 2); }
+      else if (c === 123 || c === 91) d++;
+      else if ((c === 125 || c === 93) && --d === 0) return i + 1;
+    }
+    return -1;
+  }
+  function savedWords(t){
+    var b = { app: "margin", hurt: 0, torn: {}, meta: {} }, top = t.slice(0, 4000), START = /[\[,](?=\{"id":")/g, list = "notes", at = 0, m, k, e, one, next, piece;
+    if (!/"app":"margin"/.test(top) && !(/"notebooks":\[/.test(t) && /"notes":\[/.test(t))) return null;
+    if ((k = t.lastIndexOf(',"meta":{')) > 0){ one = t.slice(k + 8); t = t.slice(0, k); e = closing(one, 0, one.length); if (e > 0) try { b.meta = JSON.parse(one.slice(0, e)); } catch (err2) {} }      /* the settings stand last; they are not pages */
+    WORD_LISTS.forEach(function(x){ b[x] = []; });
+    ["format", "schema", "exportedAt"].forEach(function(x){ var v = top.match(new RegExp('"' + x + '":(\\d+)')); if (v) b[x] = Number(v[1]); });
+    ["audioOmitted", "picturesOmitted"].forEach(function(x){ if (top.indexOf('"' + x + '":true') > 0) b[x] = true; });
+    function startFrom(i){ START.lastIndex = i; var r = START.exec(t); return r ? r.index + 1 : -1; }
+    function keep(x){ var k = WORD_KIND[String(x.id).split("_")[0]] || (list === "practices" ? list : typeof x.html === "string" ? "notes" : ""); if (k) b[k].push(x); }
+    /* `torn` and a clock one tick behind: the whole one, from a better file or from another device, takes its place (importBundle) */
+    function mend(piece){ b.hurt++; tornRecord(piece).forEach(function(x){ var r = x.rec; if (x.part) b.torn[r.id] = 1; r.torn = r.lastEdited = Math.max(1, (Number(r.lastEdited) || 2) - 1); keep(r); }); }
+    for (k = startFrom(0); k > 0; k = next){
+      /* between two records there is a comma, or the end of one list and the beginning of another. Anything more: one whose beginning is gone */
+      if (k - 1 > at && !/^[\]\s,]*(?:"[a-z]+":\[[\]\s,]*)*(?:"[a-z]+":)?$/.test(t.slice(at, k - 1).slice(0, 400)) && at) mend(t.slice(at, k - 1));
+      if (t.charCodeAt(k - 1) === 91){ m = t.slice(Math.max(0, k - 24), k - 1).match(/"([a-z]+)":$/); if (m && WORD_LISTS.indexOf(m[1]) >= 0) list = m[1]; }
+      next = startFrom(k + 1); e = closing(t, k, Math.min(t.length, Math.max(next, k + 8000000))); one = null;
+      if (e > 0) try { one = JSON.parse(t.slice(k, e)); } catch (err) {}
+      if (one){ keep(one); at = e; next = startFrom(e - 1); }
+      else { mend(t.slice(k, next > 0 ? next - 1 : t.length)); at = next > 0 ? next - 1 : t.length; }
+    }
+    return b.notes.length || b.notebooks.length ? b : null;
+  }
+  function tornFields(part, last){
+    var o = {}, one = /"([a-zA-Z]+)":(-?\d+(?:\.\d+)?|true|false|null|"[^"\\\x00-\x1f]*(?:\\.[^"\\\x00-\x1f]*)*")(?=[,}])/g, f, c;
+    while ((f = one.exec(part))) if (last || !(f[1] in o)) try { o[f[1]] = JSON.parse(f[2]); } catch (e) {}
+    if ((c = part.match(/"covers":(\[[^\]]*\])/))) try { o.covers = JSON.parse(c[1]); } catch (e2) {}
+    return o;
+  }
+  /* A page of handwriting with a hole in it: every stroke that stands whole. One bad letter used to cost the whole page. */
+  function tornInk(s){
+    var id = (s.match(/^\{"id":"(ink_[\w-]{4,90})"/) || [])[1], i = s.indexOf('{"id":"', 5) - 1, r = { id: id, kind: "page", strokes: [] }, f, one = /\{"id":"/g, m, e, x;
+    if (!id || i < 0) return null;
+    f = tornFields(s.slice(0, i)); ["noteId", "kind"].forEach(function(k){ if (typeof f[k] === "string") r[k] = f[k]; }); if (!r.noteId) r.noteId = id.slice(4);
+    for (one.lastIndex = i; (m = one.exec(s)); ){
+      e = closing(s, m.index, s.length); x = null; if (e > 0) try { x = JSON.parse(s.slice(m.index, e)); } catch (err) {}
+      if (x && Array.isArray(x.pts)){ r.strokes.push(x); one.lastIndex = e; }
+    }
+    f = tornFields(s.slice(one.lastIndex || i), true); ["h", "createdAt", "lastEdited", "deletedAt"].forEach(function(k){ if (typeof f[k] === "number") r[k] = f[k]; });
+    ["removed", "restored"].forEach(function(k){ var l = s.match(new RegExp('"' + k + '":(\\[[^\\[\\]]*\\])')); if (l) try { r[k] = JSON.parse(l[1]); } catch (e2) {} });
+    return r.strokes.length ? r : null;
+  }
+  /* What can still be read of one record, or of two that have run into each other: a list of { rec, part }. Every simple field that stands whole, the first of each name; of the words of a page what stands before and
+     after the hole. Words whose page has lost its beginning, and its number with it, become a page of their own. */
+  function tornRecord(s){
+    var id = (s.match(/^\{"id":"([a-z]{2,4}_[\w-]{4,80})"/) || [])[1], isPage = !id || /^(nt|sm|pr)_/.test(id), out = [], at = [], H = /"html":"/g, m, r, k, x, h;
+    function words(h){
+      var z = h.search(/"(?:,"[a-zA-Z]+":|\}\s*[,\]]?\s*$)/); if (z >= 0) h = h.slice(0, z);
+      h = h.replace(/[\x00-\x1f\ufffd]+/g, " \u2026 ").replace(/\\(?!["\\\/bfnrt]|u[0-9a-fA-F]{4})/g, "").replace(/\\*"/g, function(q){ return q.length % 2 ? "\\" + q : q; }).replace(/(^|[^\\])((?:\\\\)*)\\$/, "$1$2");
+      try { h = JSON.parse('"' + h + '"'); } catch (e) { h = h.replace(/\\./g, " "); }
+      return h.replace(/<[^<>]*$/, "");
+    }
+    while (isPage && (m = H.exec(s))) at.push(m.index);
+    if (id){
+      r = tornFields(at.length > 1 ? s.slice(0, at[1]) : s); r.id = id; x = typeof r.html === "string";
+      if (isPage && !x) r.html = TORN_SAYS + (at.length ? words(s.slice(at[0] + 8)) : "");
+      out.push({ rec: r, part: isPage && !x });
+    }
+    for (k = id ? 1 : 0; k < at.length; k++){
+      h = tornFields(s.slice(k ? at[k - 1] + 8 : 0, at[k]), true); x = { id: newId("nt"), notebookId: h.notebookId || (r || {}).notebookId || null, sectionId: h.sectionId || null, title: h.title || "", html: TORN_SAYS + words(s.slice(at[k] + 8)) };
+      ["createdAt", "lastEdited"].forEach(function(n){ var v = s.slice(at[k]).match(new RegExp('"' + n + '":(\\d+)')); if (v) x[n] = Number(v[1]); });
+      out.push({ rec: x, part: true });
+    }
+    if (!id && !at.length && /[A-Za-z\u0080-\uffff]{2,}[^"]*<\//.test(h = words(s))) out.push({ rec: { id: newId("nt"), notebookId: null, title: "", html: TORN_SAYS + h.replace(/^[^<>]*>/, "") }, part: true });
+    return out;
+  }
+  var TORN_SAYS = "<p><em>Only a part of this page could be read: the backup file is damaged here.</em></p>";
   var NEXT_ONE = /[}\]],\{"id":"(?:ink|img|aud|file|ver)_/;      /* where one attachment ends and the next begins: a text has a \ before each of its quotation marks, so this never stands inside one */
+  var NEXT_ANY = /[^:\[]\{"id":"(?:ink|img|aud|file|ver)_/;            /* looked for after a damaged one only: the comma before it, and what stands before the comma, may be gone as well (b265) */
   function readBackupFile(file, onAssets, progress, onWords){
     var STEP = 4194304, pos = 0, dec = new TextDecoder("utf-8");
     var out = "", mode = 0, depth = 0, deep = 0, str = false, odd = 0, item = [], lot = [], lotSize = 0, gap = "";
-    var headAt = 0, words = null, broken = 0, lost = null;
+    var headAt = 0, words = null, broken = 0, lost = null, passed = 0, bad = null, inkPart = 0;
     function no(t){ return new Error(t); }
     /* An attachment is damaged. If a quotation mark was lost there, the count of the marks is wrong from then on, and everything after it
        would be swallowed: so what has been gathered is looked through for the place where the next attachment begins, and reading goes on there. */
     function skip(t){
-      broken++; item = []; mode = 1; str = false; odd = 0; deep = 0; lost = ""; gap = "";
+      broken++; item = []; mode = 1; str = false; odd = 0; deep = 0; lost = ""; gap = ""; bad = /^\{"id":"ink_/.test(t) ? "" : null;
       eat(t);
     }
+    /* what there is of a damaged page of handwriting */
+    function mendInk(t){ var r = tornInk(t); bad = null; if (r){ lot.push(r); lotSize += t.length; broken--; inkPart++; } }
     function eat(s){
-      var i = 0, from = 0, c, q, k, n;
+      var i = 0, from = 0, c, q, k, n, rest;
       if (lost !== null){
-        s = lost + s; n = s.search(NEXT_ONE);
-        if (n < 0){ lost = s.slice(-60); return; }
+        s = lost + s; n = s.search(NEXT_ANY);
+        if (n < 0){ if (bad !== null) bad = bad.length > 60000000 ? null : bad + s.slice(0, -60); lost = s.slice(-60); return; }
+        if (bad !== null) mendInk(bad + s.slice(0, n + 1));
         lost = null; i = from = n + 1;
       }
       while (i < s.length){
@@ -10266,7 +10351,8 @@ var MarginCore = (function(){
             item.push(s.slice(from, i + 1));
             var t = item.join(""), one = null; item = [];
             try { one = JSON.parse(t); } catch (e) {}
-            if (!one){ skip(t + s.slice(i + 1)); return; }
+            /* by chance a damaged place can read as a whole record: handwriting without strokes, or with two lists of them, a stroke on its own, the next page inside this one (b265) */
+            if (!one || (/^ink_/.test(one.id) && ((!Array.isArray(one.strokes) && t.indexOf('{"id":"', 5) > 0) || t.indexOf('"strokes":[') !== t.lastIndexOf('"strokes":[') || NEXT_ONE.test(t))) || (one.id && Array.isArray(one.pts))){ skip(t + s.slice(i + 1)); return; }
             lot.push(one); lotSize += t.length;
             mode = 1; from = i + 1;
           }
@@ -10274,6 +10360,18 @@ var MarginCore = (function(){
         i++;
       }
       if (mode === 0) out += s.slice(from); else if (mode === 2) item.push(s.slice(from));
+      /* A quotation mark was lost among the pages: then the count is wrong and the place where the attachments begin was passed over; or that very place is what is damaged. It can be known by the first of them: inside a
+         text there would be a \ before the marks, and no page carries such a record in itself (b265). */
+      if (mode === 0 && !headAt){
+        k = out.slice(Math.max(0, passed - 40)).search(/[,\[](?=\{"id":"(?:ink|img|aud|file|ver)_)/);
+        if (k >= 0){ k += Math.max(0, passed - 40) + 1; rest = out.slice(k); out = out.slice(0, k); headAt = k; mode = 1; depth = 1; str = false; odd = 0; eat(rest); }
+        else passed = out.length;
+      }
+      /* the list of attachments has ended, and here comes another one: then it was no end */
+      else if (mode === 0 && headAt && (k = out.slice(Math.max(headAt, passed - 40)).search(NEXT_ANY)) >= 0){
+        k += Math.max(headAt, passed - 40) + 1; rest = out.slice(k); out = out.slice(0, headAt); passed = 0; broken++; mode = 1; depth = 1; str = false; odd = 0; eat(rest);
+      }
+      else if (mode === 0) passed = out.length;
     }
     /* still inside one attachment, and another one has begun: then it is damaged */
     function swallowed(){
@@ -10283,7 +10381,7 @@ var MarginCore = (function(){
     function handOver(all){
       if (!headAt && out.length > STEP && !/"app"\s*:\s*"margin"/.test(out.slice(0, 4000))) return Promise.reject(no("That file isn't a Nibleaf backup."));      /* a film, picked by mistake: not read to its end */
       if (headAt && !words){
-        try { words = JSON.parse(out.slice(0, headAt) + "]}"); } catch (e) { return Promise.reject(no("That file is damaged in the part with the pages. Nothing was taken in; please open another backup.")); }
+        try { words = JSON.parse(out.slice(0, headAt) + "]}"); } catch (e) { words = savedWords(out.slice(0, headAt)); if (!words) return Promise.reject(no("That file is damaged in the part with the pages. Nothing was taken in; please open another backup.")); }
         /* in another order (another program has sorted it): the pages stand behind the attachments. So nothing is known yet, and the end will say */
         if (!validBundle(words)){ if (words.app !== "margin") return Promise.reject(no("That file isn't a Nibleaf backup.")); words = { late: true }; }
         /* a file from long ago has its sections after the attachments: then the words have to wait for the end */
@@ -10294,7 +10392,11 @@ var MarginCore = (function(){
       return Promise.resolve(onAssets(l)).then(function(){ return handOver(all); });
     }
     function step(){
-      if (pos >= file.size) return Promise.resolve();
+      if (pos >= file.size){                                        /* the last one: damaged, or cut off with the file */
+        if (lost !== null && bad !== null) mendInk(bad + lost);
+        else if (mode === 2 && item.length && /^\{"id":"ink_/.test(item[0])){ var had = inkPart; broken++; mendInk(item.join("")); if (inkPart === had) broken--; }
+        return Promise.resolve();
+      }
       var piece = file.slice(pos, pos + STEP);
       return Promise.resolve(piece.arrayBuffer()).catch(function(){ throw no("That file could not be read to its end."); }).then(function(buf){
         var t = dec.decode(buf, { stream: pos + STEP < file.size });
@@ -10310,23 +10412,41 @@ var MarginCore = (function(){
       var head = null, given = !!(words && words.given);
       if (!/\S/.test(out)) throw no("That file is empty.");
       if (lost !== null && /\]\s*\}\s*$/.test(lost)) out += "]}";       /* it was the last one that is damaged, not the end that is missing */
-      try { head = JSON.parse(out); } catch (e) {}
+      try { head = words && words.hurt ? null : JSON.parse(out); } catch (e) {}
       if (!head){
-        if (words && !words.late){ words.cut = true; words.broken = broken; return words; }
+        if (words && !words.late){ words.cut = !words.hurt || !/\]\s*\}\s*$/.test(out); words.broken = broken; words.inkPart = inkPart; return words; }
         if (!/^\s*\{\s*"app"\s*:\s*"margin"/.test(out)) throw no("That file isn't a Nibleaf backup.");
+        /* no attachments were reached: what stands before the place is read all the same */
+        if (!headAt && (words = savedWords(out))){ words.cut = !/"assets":\[[^{]*\]\s*\}\s*$/.test(out); words.broken = broken; words.hurt = words.hurt || 1; return words; }
         /* whole at its end, or not even that? */
         throw no(/\}\s*$/.test(out) && !headAt ? "That file is damaged. Nothing was taken in; please open another backup." : "That file is cut off before all pages are in it. Nothing was taken in; please open another backup.");
       }
-      if (!validBundle(head)) throw no("That file isn't a Nibleaf backup.");
+      if (!validBundle(head)){                                         /* the name of a list is hit: its records are known by their numbers */
+        if (head.app !== "margin" || !(words = savedWords(out))) throw no("That file isn't a Nibleaf backup.");
+        words.hurt = words.hurt || 1; words.broken = broken; words.inkPart = inkPart; return words;
+      }
       if (given && /^\s*\]\s*\}\s*$/.test(out.slice(headAt))) head.given = true;      /* nothing more came after the attachments */
-      head.broken = broken; return head;
+      head.broken = broken; head.inkPart = inkPart; return head;
     });
   }
   /* Open a backup file of any size. The report says what happened to everything in
      it: nothing is left out without being counted. */
   function importFile(file, opts, progress){
     opts = opts || {};
-    var sum = null, empty = false, full = "", left = 0, leftInk = 0, here = {}, room = Infinity;
+    var sum = null, empty = false, full = "", left = 0, leftInk = 0, here = {}, room = Infinity, pages = {}, inked = {}, torn = 0;
+    /* A page that could be read only in part never goes over the one that is here: it is left out when yours says all of it, and else it lies beside yours. */
+    function whole(w){
+      var t = w.torn; if (!t) return w;
+      w.notes = w.notes.filter(function(n){
+        var mine = pages[n.id], part = mine && n.torn, says;
+        if (part){ says = String(n.html || "").replace(TORN_SAYS, "").split(/(?=<(?:p|div|li|h[1-6]|blockquote|figure|table)\b)/).filter(function(x){ return x.indexOf(" \u2026 ") < 0; }).join(""); if (!(helper() && SyncCore.htmlWithin(says, mine.html || ""))) w.notes2 = (w.notes2 || []).concat([n]); }
+        if (!part) pages[n.id] = pages[n.id] || n;
+        if (t[n.id] && !part) torn++;
+        return !part;
+      });
+      (w.notes2 || []).forEach(function(n){ n.conflictOf = n.id; n.id = newId("nt"); n.title = (n.title || "untitled") + " (from a damaged file)"; w.notes.push(n); torn++; }); delete w.notes2;
+      return w;
+    }
     function miss(a){ if (Array.isArray(a.strokes)) leftInk++; else left++; }
     var began = null;                      /* opts.begin is asked before the first record is written */
     function take(b, more){ began = began || Promise.resolve(opts.begin ? opts.begin() : null); return began.then(function(){ return importBundle(b, { mode: opts.mode, fresh: more }); }).then(add); }
@@ -10357,17 +10477,24 @@ var MarginCore = (function(){
        before anything is written. The other ways never put anything over something newer, so there what is whole in a broken file comes in. */
     var twice = opts.mode === "theirs", part = function(k){ return progress ? function(at, of){ progress((twice ? k * of + at : at), (twice ? 2 : 1) * of); } : null; };
     var look = !twice ? Promise.resolve() : readBackupFile(file, function(){}, part(0)).then(function(h){
-      if (h.cut || h.broken) throw new Error((h.cut ? "That file is cut off: its last part is missing." : "That file is damaged in places.") + " \u201cTake the one from the file\u201d is done with a whole file only. Choose \u201cKeep both, side by side\u201d and open it again: what is whole in it comes in.");
+      if (h.cut || h.broken || h.hurt || h.inkPart) throw new Error((h.cut ? "That file is cut off: its last part is missing." : "That file is damaged in places.") + " \u201cTake the one from the file\u201d is done with a whole file only. Choose \u201cKeep both, side by side\u201d and open it again: what is whole in it comes in.");
     });
     return look.then(function(){
       return Promise.all([getAll("notes"), open().then(function(d){ return wrap(d.transaction(["assets"], "readonly").objectStore("assets").getAllKeys()); }),
         navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function(){ return {}; }) : {}]);
     }).then(function(r){
-      empty = !r[0].length; r[1].forEach(function(id){ here[id] = 1; });
+      empty = !r[0].length; r[1].forEach(function(id){ here[id] = 1; }); r[0].forEach(function(n){ pages[n.id] = n; });
       if (r[2].quota) room = Math.max(0, r[2].quota - (r[2].usage || 0) - 20000000);
-      return readBackupFile(file, attach, part(1), function(words){ return take(words, empty); });
+      return readBackupFile(file, function(l){ l.forEach(function(a){ if (a && a.noteId && a.kind === "page" && !a.deletedAt && (a.strokes || []).length) inked[a.noteId] = 1; }); return attach(l); }, part(1), function(words){ return take(whole(words), empty); });
     }).then(function(head){
-      return (head.given ? Promise.resolve() : take(head, empty)).then(function(){
+      return (head.given ? Promise.resolve() : take(whole(head), empty)).then(function(){
+        /* of these pages nothing but the handwriting is left: a page for each, or nobody would ever see it */
+        var bare = head.hurt ? Object.keys(inked).filter(function(id){ return !pages[id]; }) : [], now = Date.now();
+        if (!bare.length) return null;
+        torn += bare.length; return take({ app: "margin", notebooks: [], notes: bare.map(function(id, i){ return { id: id, notebookId: null, title: "Recovered page " + (i + 1), html: TORN_SAYS, createdAt: now + i, lastEdited: 1, torn: 1 }; }) });
+      }).then(function(){
+        if (head.hurt){ sum.hurt = head.hurt; sum.torn = torn; }
+        if (head.inkPart) sum.inkPart = head.inkPart;
         sum.audioOmitted = !!head.audioOmitted; sum.picturesOmitted = !!head.picturesOmitted;
         if (head.cut) sum.cut = true; sum.broken = (sum.broken || 0) + (head.broken || 0); if (left) sum.left = left; if (leftInk) sum.leftInk = leftInk;
         if (head.format > FORMAT || head.schema > DB_VERSION) sum.newer = true;
@@ -10550,7 +10677,7 @@ var MarginCore = (function(){
     var seen = [];
     return readBackupFile(file, function(lot){ lot.forEach(function(a){ if (a && typeof a.id === "string") seen.push({ id: a.id, noteId: a.noteId, kind: a.kind }); }); }, progress)
       .catch(function(e){ console.error("notebook in a file", e); throw new Error("the notebook in this file is damaged. Ask for it once more"); }).then(function(b){
-        if (b.cut || b.broken) throw new Error("the notebook in this file is damaged. Ask for it once more");
+        if (b.cut || b.broken || b.hurt || b.inkPart) throw new Error("the notebook in this file is damaged. Ask for it once more");
         if (!b.shared || typeof b.shared !== "object" || b.notebooks.length !== 1 || typeof (b.notebooks[0] || {}).id !== "string") throw new Error("there is no notebook in this file");
         if (b.format > FORMAT || b.schema > DB_VERSION) throw new Error("this notebook was made with a newer Nibleaf. Close Nibleaf and open it again, then it can read it");
         return { words: b, seen: seen, file: file };
@@ -10855,6 +10982,8 @@ var MarginCore = (function(){
         [inNb, inNt, inPr, inAs, inGp, inSc, inCk].forEach(function(incoming, i){
           incoming.forEach(function(x){
             var mine = have[i][x.id];
+            /* here only in part, out of a damaged file, and not touched since: the whole one takes its place, whatever was chosen (b265) */
+            if (mine && i !== 3 && mine.torn && mine.torn === mine.lastEdited && !x.torn){ write[i].push(x); res.updated++; return; }
             if (mine && mode === "both" && !(i === 1 && !x.deletedAt && !mine.deletedAt && conflicting(mine, x) && !nothingMore(mine, x) && !nothingMore(x, mine))){
               var got = keepBoth(i, mine, x);
               if (got){ write[i].push(i === 3 ? keepLocalBytes(mine, got) : got); if (got === x) res.updated++; }
@@ -10894,11 +11023,13 @@ var MarginCore = (function(){
           });
         });
 
+        /* out of a damaged file: where it stood is not known here. The whole file, or another device, will say: then that one counts (`torn`, as in savedWords) */
+        function half(x){ if (b.hurt && !x.torn) x.torn = x.lastEdited = Math.max(1, (x.lastEdited || 2) - 1); }
         /* a note whose notebook is nowhere would be invisible; park it */
         var nbIds = {};
         Object.keys(have[0]).forEach(function(k){ nbIds[k] = 1; });
         write[0].forEach(function(x){ nbIds[x.id] = 1; });
-        var orphanage = null;
+        var orphanage = (light && cur[0].filter(function(n){ return n.name === "Recovered notes" && !n.deletedAt && Date.now() - (n.createdAt || 0) < 3600000; })[0]) || null;
         write[1].forEach(function(x){
           if (!nbIds[x.notebookId]){
             if (!orphanage){
@@ -10909,7 +11040,7 @@ var MarginCore = (function(){
               };
               write[0].push(orphanage); res.added++;
             }
-            x.notebookId = orphanage.id;
+            x.notebookId = orphanage.id; half(x);
           }
         });
 
@@ -10918,14 +11049,14 @@ var MarginCore = (function(){
         var gpIds = {};
         Object.keys(have[4]).forEach(function(k){ gpIds[k] = 1; });
         write[4].forEach(function(x){ gpIds[x.id] = 1; });
-        write[0].forEach(function(x){ if (x.groupId && !gpIds[x.groupId]) x.groupId = null; });
-        write[4].forEach(function(x){ if (x.parentId && !gpIds[x.parentId]) x.parentId = null; });
+        write[0].forEach(function(x){ if (x.groupId && !gpIds[x.groupId]){ x.groupId = null; half(x); } });
+        write[4].forEach(function(x){ if (x.parentId && !gpIds[x.parentId]){ x.parentId = null; half(x); } });
 
         /* a page pointing at a section that did not arrive becomes unfiled */
         var scIds = {};
         Object.keys(have[5]).forEach(function(k){ scIds[k] = 1; });
         write[5].forEach(function(x){ scIds[x.id] = 1; });
-        write[1].forEach(function(x){ if (x.sectionId && !scIds[x.sectionId]) x.sectionId = null; });
+        write[1].forEach(function(x){ if (x.sectionId && !scIds[x.sectionId]){ x.sectionId = null; half(x); } });
 
         /* A chunk whose section did not arrive would hide every page in it, and
            a page pointing at a chunk that did not arrive would be filed under
@@ -10935,8 +11066,8 @@ var MarginCore = (function(){
         var ckIds = {};
         Object.keys(have[6]).forEach(function(k){ ckIds[k] = 1; });
         write[6].forEach(function(x){ ckIds[x.id] = 1; });
-        write[6].forEach(function(x){ if (x.sectionId && !scIds[x.sectionId]) x.sectionId = null; });
-        write[1].forEach(function(x){ if (x.chunkId && !ckIds[x.chunkId]) x.chunkId = null; });
+        write[6].forEach(function(x){ if (x.sectionId && !scIds[x.sectionId]){ x.sectionId = null; half(x); } });
+        write[1].forEach(function(x){ if (x.chunkId && !ckIds[x.chunkId]){ x.chunkId = null; half(x); } });
 
         return aside.reduce(function(p, n){ return p.then(function(){ return keepVersion(n.id, n, true); }); }, Promise.resolve()).then(function(){
         return putCompared(["notebooks","notes","practices","assets","groups","sections","chunks"], write, have); })
@@ -35201,11 +35332,13 @@ if (typeof module === "object" && module.exports) module.exports = MarginCore;
     if (r.joined) l.push("handwriting of " + some(r.joined, "page") + " put together from both");
     if (r.bytes) l.push(some(r.bytes, "missing picture, file or recording", "missing pictures, files or recordings") + " filled in");
     if (r.conflicts) l.push(some(r.conflicts, "page") + " kept as both copies \u2014 the other one is marked \u201cfrom\u2026\u201d and lies next to its twin");
-    var out = l.length ? "From the file: " + l.join(", ") + "." : r.older || r.left || r.leftInk || r.broken || r.cut ? "Nothing new came from the file." : "Everything in the file is already here.";
+    var out = l.length ? "From the file: " + l.join(", ") + "." : r.older || r.left || r.leftInk || r.broken || r.cut || r.hurt || r.inkPart ? "Nothing new came from the file." : "Everything in the file is already here.";
     if (r.binned) out += " " + some(r.binned, "page") + " of the file " + (r.binned === 1 ? "is" : "are") + " in Recently deleted here and stay" + (r.binned === 1 ? "s" : "") + " there; put " + (r.binned === 1 ? "it" : "them") + " back from Recently deleted if you want " + (r.binned === 1 ? "it" : "them") + ".";
     if (r.settings) out += " Your settings came along too.";
     if (r.older) out += " " + some(r.older, "page") + " here " + (r.older === 1 ? "is" : "are") + " newer than in the file and stayed as " + (r.older === 1 ? "it is" : "they are") + ".";
-    if (r.cut) out += " The file is cut off: all typed pages were in it, but handwriting, pictures or recordings at its end are missing. If you have the whole file, open that one too.";
+    if (r.hurt) out += (r.cut ? " The file is cut off in the middle of its pages: only what stands before that place is here." : " The file is damaged where its pages stand.") + (r.torn ? " " + some(r.torn, "page") + " could be read only in part, and " + (r.torn === 1 ? "says" : "say") + " so." : "") + (r.cut ? "" : " Everything else is here.") + " If you have an older backup, open that one too.";
+    else if (r.cut) out += " The file is cut off: all typed pages were in it, but handwriting, pictures or recordings at its end are missing. If you have the whole file, open that one too.";
+    if (r.inkPart && !r.cut) out += " The handwriting of " + some(r.inkPart, "page") + " is damaged in the file: the strokes that could be read are here.";
     if (r.broken) out += " " + some(r.broken, "attachment") + " in it " + (r.broken === 1 ? "is" : "are") + " damaged and could not be read; the rest is here. An older backup may still have " + (r.broken === 1 ? "it" : "them") + ": open that one as well.";
     if (r.left || r.leftInk) out += " There was no room for " + [r.leftInk && "the handwriting of " + some(r.leftInk, "page"), r.left && some(r.left, "picture, recording or file", "pictures, recordings and files")].filter(Boolean).join(" and ") + ". Make room and open the same file again: it goes on where it stopped.";
     if (r.odd) out += " " + some(r.odd, "entry", "entries") + " in it made no sense and " + (r.odd === 1 ? "was" : "were") + " left out.";
